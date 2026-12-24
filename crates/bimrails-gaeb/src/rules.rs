@@ -1,44 +1,38 @@
 //! The rules of the `gaeb` annotations: where a version and phase have a place
-//! for a value, and the conditions under which a rule holds.
+//! for a value of the model, and the conditions under which a rule holds.
 
 use crate::Version;
-use crate::xml::Element;
 
-/// Where a value is read or written; conditions depend on it.
+/// Where a value of the model is; conditions depend on it.
 #[derive(Clone, Copy)]
 pub(crate) struct Cx<'a> {
     pub(crate) version: Version,
-    /// Code of the phase; empty when reading, where no rule applies.
-    pub(crate) phase: &'a str,
-    /// Name of the element the value belongs to.
-    pub(crate) within: &'a str,
-    /// Role of the element, from the annotation `role`.
+    /// The version that says what belongs to a phase.
+    pub(crate) phases_of: Version,
+    /// Code of the phase; empty while it is not known.
+    pub(crate) phase: &'static str,
+    /// Name of the field or variant the value belongs to.
+    pub(crate) within: &'static str,
+    /// Role of the value, from the annotation `role`.
     pub(crate) role: &'static str,
-    /// Whether the version and phase have a place for the element.
+    /// Whether the version and phase have a place for the value.
     pub(crate) has_place: bool,
-    /// Whether white space around a text is kept when reading.
-    pub(crate) raw: bool,
+    /// The fields of the struct that have a value.
+    pub(crate) fields: &'a [&'static str],
 }
 
-impl<'a> Cx<'a> {
+impl Cx<'_> {
     /// The context of a whole document.
-    pub(crate) fn new(version: Version, phase: &'a str) -> Self {
+    pub(crate) fn new(version: Version, phase: &'static str) -> Self {
         Self {
             version,
+            phases_of: version,
             phase,
             within: "",
             role: "",
             has_place: true,
-            raw: false,
+            fields: &[],
         }
-    }
-
-    /// The context of the fields of the element `within`.
-    pub(crate) fn at<'b>(&self, within: &'b str) -> Cx<'b>
-    where
-        'a: 'b,
-    {
-        Cx { within, ..*self }
     }
 }
 
@@ -52,7 +46,7 @@ pub(crate) struct Clause {
     pub(crate) phases: Names,
     pub(crate) within: Names,
     pub(crate) roles: Names,
-    /// Child elements that are present.
+    /// Fields of the same struct that have a value.
     pub(crate) present: &'static [&'static str],
 }
 
@@ -82,34 +76,76 @@ impl Clause {
         present: &[],
     };
 
-    pub(crate) fn holds(&self, element: &Element, cx: &Cx<'_>) -> bool {
+    pub(crate) fn holds(&self, cx: &Cx<'_>) -> bool {
+        self.can_hold(cx) && self.present.iter().all(|field| cx.fields.contains(field))
+    }
+
+    /// Whether the clause holds if the fields it needs have a value.
+    pub(crate) fn can_hold(&self, cx: &Cx<'_>) -> bool {
         let version = |(from, to): &(Version, Version)| (*from..=*to).contains(&cx.version);
         (self.versions.is_empty() || self.versions.iter().any(version))
             && self.phases.hold(cx.phase)
             && self.within.hold(cx.within)
             && self.roles.hold(cx.role)
-            && (self.present.iter()).all(|name| element.elements().any(|c| c.name == *name))
     }
 }
 
-/// Whether the condition holds for `element`.
-pub(crate) fn holds(cond: Cond, element: &Element, cx: &Cx<'_>) -> bool {
-    cond.iter().any(|clause| clause.holds(element, cx))
+/// Whether the condition holds.
+pub(crate) fn holds(cond: Cond, cx: &Cx<'_>) -> bool {
+    cond.iter().any(|clause| clause.holds(cx))
 }
 
 /// Values with their conditions; the first that holds applies.
 pub(crate) type Valued<T> = &'static [(Clause, T)];
 
-/// The value that applies to `element`, if any.
-pub(crate) fn value<T: Copy>(rule: Valued<T>, element: &Element, cx: &Cx<'_>) -> Option<T> {
-    rule.iter()
-        .find(|(clause, _)| clause.holds(element, cx))
-        .map(|(_, value)| *value)
+/// The value that applies, if any.
+pub(crate) fn value<T: Copy>(rule: Valued<T>, cx: &Cx<'_>) -> Option<T> {
+    let mut rule = rule.iter();
+    rule.find(|(clause, _)| clause.holds(cx)).map(|(_, v)| *v)
 }
 
-/// A value that the version or phase does not allow.
-pub(crate) fn value_not_allowed(text: &str) -> String {
-    format!("value {text:?} not allowed in this version or phase")
+/// What the model says about a field, or about a variant of a choice.
+pub(crate) struct Member {
+    pub(crate) name: &'static str,
+    /// The value is a part of what the field belongs to: conditions see its
+    /// fields as if they were there.
+    pub(crate) inline: bool,
+    pub(crate) role: Valued<&'static str>,
+    pub(crate) holds: Holds,
+    pub(crate) rules: Rules,
+}
+
+/// What a member stands for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holds {
+    /// A field that always has a value.
+    Always,
+    /// A field with at most one value.
+    One,
+    /// A field with several values.
+    Many,
+    /// A variant of a choice.
+    Variant,
+    /// A field that is calculated.
+    Computed,
+}
+
+impl Member {
+    /// The context of the values of this field or variant. The role stays
+    /// within parts and variants; other values lose it.
+    pub(crate) fn cx(&self, cx: &Cx<'_>) -> Cx<'static> {
+        let inherits = self.inline || self.holds == Holds::Variant;
+        let inherited = if inherits { cx.role } else { "" };
+        Cx {
+            version: cx.version,
+            phases_of: cx.phases_of,
+            phase: cx.phase,
+            within: if self.inline { cx.within } else { self.name },
+            role: value(self.role, cx).unwrap_or(inherited),
+            has_place: cx.has_place && self.rules.has_place(cx),
+            fields: &[],
+        }
+    }
 }
 
 /// Where a field, or a variant of a choice, has a place.
@@ -137,21 +173,18 @@ pub(crate) enum LinkKind {
 }
 
 impl Rules {
-    pub(crate) const NONE: Self = Self {
-        only: &[Clause::ALWAYS],
-        forbidden: &[],
-        values: &[],
-        links: &[],
-    };
-
     /// Whether the version and phase have the field.
-    pub(crate) fn has_place(&self, element: &Element, cx: &Cx<'_>) -> bool {
-        holds(self.only, element, cx) && !holds(self.forbidden, element, cx)
+    fn has_place(&self, cx: &Cx<'_>) -> bool {
+        let phases = &Cx {
+            version: cx.phases_of,
+            ..*cx
+        };
+        holds(self.only, cx) && !holds(self.forbidden, cx) && !holds(self.forbidden, phases)
     }
 
     /// Whether a text is one of the `values`, if there are any. Like all texts
     /// it keeps the white space around it.
-    pub(crate) fn lists(&self, text: &str, element: &Element, cx: &Cx<'_>) -> bool {
-        value(self.values, element, cx).is_none_or(|values| values.contains(&text))
+    pub(crate) fn lists(&self, text: &str, cx: &Cx<'_>) -> bool {
+        value(self.values, cx).is_none_or(|values| values.contains(&text))
     }
 }

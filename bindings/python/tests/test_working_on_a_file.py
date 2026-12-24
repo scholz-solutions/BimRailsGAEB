@@ -235,7 +235,7 @@ def test_a_new_structure_keeps_all_the_work(
     for count in range(data.draw(st.integers(3, 12))):
         change = _any_change(document, f"new{count}", data)
         if change.wanted is None:
-            with pytest.raises(ValueError, match="GAEB/Award/BoQ"):
+            with pytest.raises(ValueError, match="^bill_of_quantities: "):
                 change.apply()
             continue
         before = _parts(document)

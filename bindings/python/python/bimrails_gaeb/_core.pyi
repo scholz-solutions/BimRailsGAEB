@@ -867,7 +867,8 @@ class Content:
     @final
     class Items(Content):
         """
-        Items.
+        Items. Entries besides them, which the schema does not know, are put in
+        front.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -1726,8 +1727,8 @@ class Loss:
     @property
     def path(self, /) -> str:
         """
-        Path of the element or attribute in the document before, e.g.
-        `GAEB/PrjInfo/CtlgAssign[2]`.
+        The fields down to the value in the document before, e.g.
+        `project.catalogue_assignments[1]`; numbers start at 0.
         """
     @property
     def replacement(self, /) -> str | None:
@@ -3285,7 +3286,7 @@ class Version:
     """
     V3_1_2007: Final[Version]
     """
-    3.1, edition 2007-11 (any `VersDate` other than 2009-12).
+    3.1, edition 2007-11 (any other than 2009-12).
     """
     V3_1_2009: Final[Version]
     """

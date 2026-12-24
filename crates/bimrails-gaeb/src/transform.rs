@@ -89,8 +89,8 @@ impl From<Document> for Transformed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Loss {
-    /// Path of the element or attribute in the document before, e.g.
-    /// `GAEB/PrjInfo/CtlgAssign[2]`.
+    /// The fields down to the value in the document before, e.g.
+    /// `project.catalogue_assignments[1]`; numbers start at 0.
     pub path: String,
     /// The value that is there instead; none if there is nothing.
     pub replacement: Option<String>,

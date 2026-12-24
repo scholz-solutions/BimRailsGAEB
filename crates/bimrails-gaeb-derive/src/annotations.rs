@@ -1,8 +1,9 @@
-//! The `#[gaeb(...)]` annotations of fields and variants, and the table
-//! entries (`crate::fields::Member`) made from them.
+//! The `#[gaeb(...)]` annotations of types, fields and variants, and the table
+//! entries made from them: a `crate::rules::Member` for what they say about the
+//! meaning, and a `crate::xml::binding::Binding` for the place in the XML.
 
 use darling::util::{Flag, Override};
-use darling::{FromField, FromMeta, FromVariant};
+use darling::{FromDeriveInput, FromField, FromMeta, FromVariant};
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::spanned::Spanned;
@@ -26,6 +27,25 @@ impl Place {
     }
 }
 
+/// The annotations of a type.
+#[derive(FromDeriveInput)]
+#[darling(attributes(gaeb))]
+pub(crate) struct Container {
+    /// The type is a whole document with this root element.
+    pub(crate) root: Option<String>,
+    /// The namespace of the document, with conditions.
+    namespace: Option<String>,
+    /// The type is a value list whose texts are in these elements, separated by
+    /// spaces.
+    pub(crate) elements: Option<String>,
+}
+
+impl Container {
+    pub(crate) fn namespace(&self) -> Tokens {
+        valued(self.namespace.as_deref(), |t| Ok(quote!(#t)))
+    }
+}
+
 /// The annotations of a field.
 #[derive(FromField)]
 #[darling(attributes(gaeb))]
@@ -34,9 +54,8 @@ pub(crate) struct Field {
     pub(crate) ty: syn::Type,
     /// Elements down to the value, e.g. `Award/DP`, `RefItem/@IDRef`, `@ID`,
     /// or `.` for the element itself: its text, or the fields of a struct.
-    pub(crate) path: Option<String>,
-    /// The values are child elements by the names of the variants.
-    children: Flag,
+    /// With `*` the values are the children by the names of their variants.
+    path: String,
     role: Option<String>,
     /// White space around the text is kept.
     raw: Flag,
@@ -58,13 +77,20 @@ pub(crate) struct Field {
 pub(crate) struct Variant {
     pub(crate) ident: syn::Ident,
     pub(crate) fields: darling::ast::Fields<syn::Type>,
-    /// Element of a variant of a choice.
+    /// Element of a variant of a choice, like the path of a field.
     pub(crate) path: Option<String>,
     role: Option<String>,
     #[darling(default)]
     wrapper: Flag,
+    /// A text without an element is this variant.
+    #[darling(default)]
+    bare: Flag,
     /// Text of a variant of a value list.
     pub(crate) value: Option<String>,
+    /// The same for a list whose texts are in several `elements`.
+    pub(crate) texts: Option<String>,
+    /// Another first text that is read as this variant.
+    pub(crate) alias: Option<String>,
     /// The variant takes all other texts; they are written where the
     /// condition holds.
     pub(crate) other: Option<Override<String>>,
@@ -75,7 +101,7 @@ pub(crate) struct Variant {
     forbidden: Option<String>,
 }
 
-type Tokens = std::result::Result<TokenStream, String>;
+pub(crate) type Tokens = std::result::Result<TokenStream, String>;
 
 /// The names of a path.
 fn path(text: &str) -> TokenStream {
@@ -83,8 +109,8 @@ fn path(text: &str) -> TokenStream {
     quote!(&[#(#names),*])
 }
 
-/// Allowed texts, separated by spaces.
-fn words(text: &str) -> TokenStream {
+/// Words separated by spaces.
+pub(crate) fn words(text: &str) -> TokenStream {
     let words = text.split_whitespace();
     quote!(&[#(#words),*])
 }
@@ -93,36 +119,34 @@ fn cond(text: Option<&str>) -> std::result::Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
 }
 
+/// The two table entries of a field or variant.
+pub(crate) struct Entry {
+    pub(crate) member: TokenStream,
+    pub(crate) binding: TokenStream,
+}
+
 impl Field {
-    /// The table entry; `names` are the names of all fields.
-    pub(crate) fn member(&self, names: &[String]) -> Result<TokenStream> {
+    /// The table entries; `names` are the names of all fields.
+    pub(crate) fn entry(&self, names: &[String]) -> Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
-        self.tokens(names).map_err(|e| Error::new(span, e))
+        let member = self.member(names).map_err(|e| Error::new(span, e))?;
+        let binding = self.binding().map_err(|e| Error::new(span, e))?;
+        Ok(Entry { member, binding })
     }
 
-    fn tokens(&self, names: &[String]) -> Tokens {
-        if self.path.is_some() == self.children.is_present() {
-            return Err("expected `path` or `children`".to_owned());
-        }
-        let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
+    fn member(&self, names: &[String]) -> Tokens {
+        let (ty, name) = (&self.ty, self.ident.as_ref().map(ToString::to_string));
+        let inline = self.path.ends_with(['.', '*']);
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
-        let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
-        let plain = cond(self.plain.as_deref())?;
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
         let values = valued(self.values.as_deref(), |t| Ok(words(t)))?;
         let links = self.links(names)?;
-        let ty = &self.ty;
-        let value = quote!(<#ty as crate::fields::ReadField>);
-        Ok(quote!(crate::fields::Member {
-            path: #path,
+        Ok(quote!(crate::rules::Member {
+            name: #name,
+            inline: #inline,
             role: #role,
-            raw: #raw,
-            wrapper: #wrapper,
-            plain: #plain,
-            present: <#value::Value as crate::fields::Read>::present,
-            variants: <#value::Value as crate::fields::Read>::members,
-            holds: #value::HOLDS,
+            holds: <#ty as crate::parts::Field>::HOLDS,
             rules: crate::rules::Rules {
                 only: #only,
                 forbidden: #forbidden,
@@ -130,6 +154,23 @@ impl Field {
                 links: &[#(#links),*],
             },
         }))
+    }
+
+    fn binding(&self) -> Tokens {
+        let path = valued(Some(&self.path), |t| Ok(path(t)))?;
+        let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
+        let plain = cond(self.plain.as_deref())?;
+        let ty = &self.ty;
+        let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
+        Ok(quote! {
+            path: #path,
+            raw: #raw,
+            wrapper: #wrapper,
+            plain: #plain,
+            bare: false,
+            present: <#value as crate::xml::read::Read>::present,
+            variants: <#value as crate::xml::read::Read>::bindings,
+        })
     }
 
     /// The links to other fields: parts separated by `;` with an optional
@@ -171,33 +212,66 @@ impl Variant {
         self.fields.fields.first()
     }
 
-    /// The table entry of a variant of a choice.
-    pub(crate) fn member(&self) -> Result<TokenStream> {
-        self.member_tokens()
-            .map_err(|e| Error::new(self.ident.span(), e))
+    /// The type of a variant that holds all values of an element, and is no
+    /// element of its own.
+    pub(crate) fn content(&self) -> Option<&syn::Type> {
+        let path = self.path.as_deref().unwrap_or_default();
+        self.ty().filter(|_| path.ends_with('*'))
     }
 
-    fn member_tokens(&self) -> Tokens {
+    /// The table entries of a variant of a choice.
+    pub(crate) fn entry(&self) -> Result<Entry> {
+        let error = |e| Error::new(self.ident.span(), e);
         if self.path.is_none() || self.fields.fields.len() > 1 {
-            return Err("expected `path` and at most one value".to_owned());
+            return Err(error("expected `path` and at most one value".to_owned()));
         }
-        let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
+        let member = self.member().map_err(error)?;
+        let binding = self.binding().map_err(error)?;
+        Ok(Entry { member, binding })
+    }
+
+    fn member(&self) -> Tokens {
+        let name = self.ident.to_string();
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
-        let wrapper = self.wrapper.is_present();
+        let holds = self.content().map_or_else(
+            || quote!(crate::rules::Holds::Variant),
+            |ty| quote!(<#ty as crate::parts::Field>::HOLDS),
+        );
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
-        Ok(quote!(crate::fields::Member {
-            path: #path,
+        Ok(quote!(crate::rules::Member {
+            name: #name,
+            inline: false,
             role: #role,
-            wrapper: #wrapper,
-            holds: crate::fields::Holds::Variant,
+            holds: #holds,
             rules: crate::rules::Rules {
                 only: #only,
                 forbidden: #forbidden,
-                ..crate::rules::Rules::NONE
+                values: &[],
+                links: &[],
             },
-            ..crate::fields::Member::NEW
         }))
+    }
+
+    fn binding(&self) -> Tokens {
+        let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
+        let (wrapper, bare) = (self.wrapper.is_present(), self.bare.is_present());
+        let variants = self.content().map_or_else(
+            || quote!(|| &[]),
+            |ty| {
+                let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
+                quote!(<#value as crate::xml::read::Read>::bindings)
+            },
+        );
+        Ok(quote! {
+            path: #path,
+            raw: false,
+            wrapper: #wrapper,
+            plain: &[],
+            bare: #bare,
+            present: |_, _| true,
+            variants: #variants,
+        })
     }
 
     /// The variant of the annotation `instead`.

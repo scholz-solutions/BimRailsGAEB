@@ -7,9 +7,8 @@
 use std::any::Any;
 
 use crate::calc::Computed;
-use crate::fields::Member;
 use crate::model::Document;
-use crate::rules::{Clause, Cond};
+use crate::rules::{Clause, Cond, Holds, Member};
 
 /// A type of the model that [`Document::edit`] finds. It is sealed: only the
 /// types of this crate implement it.
@@ -18,15 +17,21 @@ pub trait Part: Any + Sealed {}
 /// Keeps other crates from implementing [`Part`]; not exported.
 pub trait Sealed {}
 
+/// What the annotations say about the fields of a struct, or about the variants
+/// of a choice.
+pub(crate) trait Members {
+    const MEMBERS: &'static [Member];
+}
+
 /// A value of the model with the values in it.
 pub(crate) trait Node: Any {
     /// The fields with their annotations, or the content of a choice, in the
-    /// order in which they are written.
+    /// order of their declaration.
     fn parts(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
         Vec::new()
     }
 
-    /// The annotations of the variant, if the type is a choice of elements.
+    /// The annotations of the variant, if the type is a choice.
     fn variant(&self) -> Option<&'static Member> {
         None
     }
@@ -36,7 +41,7 @@ pub(crate) trait Node: Any {
         None
     }
 
-    /// Where the value of a value list may be written.
+    /// Where the value of a value list has a place.
     fn allowed(&self) -> Cond {
         &[Clause::ALWAYS]
     }
@@ -54,9 +59,6 @@ impl Node for String {
     }
 }
 
-/// The content of an empty element, e.g. a line break.
-impl Node for () {}
-
 /// A field: one value or a container of values.
 pub(crate) trait Slot {
     fn is_empty(&self) -> bool;
@@ -64,6 +66,31 @@ pub(crate) trait Slot {
     /// Visits the values with their numbers and removes those for which `keep`
     /// is false. A value that is always there stays.
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool);
+}
+
+/// How many values a type of a field holds.
+pub(crate) trait Field {
+    const HOLDS: Holds;
+}
+
+impl<T: Node> Field for T {
+    const HOLDS: Holds = Holds::Always;
+}
+
+impl<T: Node> Field for Option<T> {
+    const HOLDS: Holds = Holds::One;
+}
+
+impl<T: Node> Field for Vec<T> {
+    const HOLDS: Holds = Holds::Many;
+}
+
+impl<T: Node, const N: usize> Field for [Option<T>; N] {
+    const HOLDS: Holds = Holds::Many;
+}
+
+impl<T> Field for Computed<T> {
+    const HOLDS: Holds = Holds::Computed;
 }
 
 impl<T: Node> Slot for T {

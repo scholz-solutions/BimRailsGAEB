@@ -129,7 +129,7 @@ pub struct CostType {
     #[gaeb(path = "@Key")]
     pub key: Option<String>,
     /// Description.
-    #[gaeb(path = "CostDescription")]
+    #[gaeb(path = "CostDescription", role = "cost")]
     pub description: Option<Text>,
     /// Unit.
     #[gaeb(path = "CostTypeUnit")]

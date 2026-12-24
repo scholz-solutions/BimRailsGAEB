@@ -11,7 +11,6 @@ use crate::model::{
     ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
     SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
-use crate::xml::trim;
 
 /// Whether the version has another place for a part of a text, to which
 /// [`adapt`] moves it, or what it contains.
@@ -141,7 +140,7 @@ fn remove_formatting(agreement: &mut MasterAgreement) {
         let text = plain(&label.content);
         *label = Text {
             content: vec![TextNode::Span(Span {
-                text: trim(&text).to_owned(),
+                text: text.trim_ascii().to_owned(),
                 ..Span::default()
             })],
             ..Text::default()

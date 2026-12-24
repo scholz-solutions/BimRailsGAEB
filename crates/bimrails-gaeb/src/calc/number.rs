@@ -2,8 +2,6 @@
 
 use std::fmt;
 
-use crate::xml::trim;
-
 /// An amount of money in the currency of the bill, exact to the cent.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Amount(i64);
@@ -115,7 +113,7 @@ impl Number {
     /// Reads an `xs:decimal`. Zeros at the end do not count, so equal numbers
     /// are equal.
     pub(crate) fn parse(text: &str) -> Known<Self> {
-        let text = trim(text);
+        let text = text.trim_ascii();
         let (sign, text) = match text.strip_prefix('-') {
             Some(text) => (-1, text),
             None => (1, text.strip_prefix('+').unwrap_or(text)),

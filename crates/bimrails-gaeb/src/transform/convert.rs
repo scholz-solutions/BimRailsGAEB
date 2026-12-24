@@ -1,17 +1,15 @@
 //! Another version or phase: the document without what has no place there.
 //!
-//! The annotations of the model say what has a place. So a new field, version or phase needs no change here.
+//! The annotations of the model say what has a place. So a new field, version
+//! or phase needs no change here.
 
 use std::any::Any;
-use std::collections::HashSet;
 
 use super::{Loss, Transformation, Transformed, wording};
 use crate::Error;
-use crate::fields::{Holds, Member, numbered};
 use crate::model::{Document, Phase, TextNode, Version};
 use crate::parts::{Node, Slot};
-use crate::rules::{Cx, LinkKind, holds, value_not_allowed};
-use crate::xml::Element;
+use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 
 /// Takes a document to another version, phase or both.
 ///
@@ -79,244 +77,169 @@ impl Transformation for Convert {
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         let phase = self.phase.unwrap_or(document.phase);
         let version = self.version.unwrap_or(document.version);
-        let cx = &Cx::new(version, phase.code());
-        let mut root = Element::new("GAEB");
-        if !holds(phase.allowed(), &root, cx) {
-            let reason = value_not_allowed(phase.code());
-            return Err(Error::invalid("GAEB/Award/DP", reason));
+        let mut cx = Cx::new(version, phase.code());
+        if !holds(phase.allowed(), &cx) {
+            let reason = format!("{:?} is not in version {}", phase.code(), version.number());
+            return Err(Error::invalid("phase", reason));
+        }
+        // The schema of 3.1 is the same for all phases but 84. So it does not say
+        // what belongs to a phase, but that of 3.2 does.
+        if self.phase.is_some() && phase != Phase::Bid {
+            cx.phases_of = version.max(Version::V3_2);
         }
         (document.version, document.phase) = (version, phase);
         wording::simplify(&mut document);
-        let mut fitting = Fitting {
-            // The schema of 3.1 is the same for all phases but 84. So it does
-            // not say what belongs to a phase, but that of 3.2 does.
-            phases_of_3_2: self.phase.is_some() && version < Version::V3_2 && phase != Phase::Bid,
-            losses: Vec::new(),
-        };
-        let place = Place {
-            path: &root.name.clone(),
-            element: &mut root,
-            cx,
-            exists: true,
-            repeats: false,
-        };
-        fitting.fit(&mut document, place);
+        let mut fitting = Fitting::default();
+        fitting.fit(&mut document, "", &cx);
         wording::adapt(&mut document);
         Ok(Transformed {
             document,
-            losses: outermost(fitting.losses),
+            losses: fitting.losses,
         })
     }
 }
 
-/// The losses without those within an element that is left out as a whole: the
-/// text and the attributes of an element are different fields of the model.
-fn outermost(mut losses: Vec<Loss>) -> Vec<Loss> {
-    let left_out = losses.iter().filter(|loss| loss.replacement.is_none());
-    let left_out: HashSet<_> = left_out.map(|loss| loss.path.clone()).collect();
-    losses.retain(|loss| {
-        let mut above = loss.path.match_indices('/').map(|(i, _)| &loss.path[..i]);
-        !above.any(|path| left_out.contains(path))
-    });
-    losses
+/// Fits the values of a document into a version and phase.
+#[derive(Default)]
+struct Fitting {
+    losses: Vec<Loss>,
 }
 
-type Field<'a> = (&'static Member, &'a mut dyn Slot);
+impl Fitting {
+    /// Leaves out the parts of the value at `path` that have no place.
+    fn fit(&mut self, node: &mut dyn Node, path: &str, cx: &Cx<'_>) {
+        // The path says where a value is, not which variant it is.
+        let is_choice = node.variant().is_some();
+        let mut fields: Vec<_> = (node.parts().into_iter())
+            .map(|(member, slot)| Field {
+                path: if is_choice {
+                    path.to_owned()
+                } else {
+                    join(path, member.name)
+                },
+                member,
+                slot,
+                is_lost: false,
+            })
+            .collect();
+        let present = fields.iter().filter(|field| field.is_present());
+        let present: Vec<_> = present.map(|field| field.member.name).collect();
+        let cx = &Cx {
+            fields: &present,
+            ..*cx
+        };
+        for field in &mut fields {
+            let was_present = field.is_present();
+            let (member, path) = (field.member, &field.path);
+            (field.slot).retain(&mut |number, value| {
+                self.keep(member, value, &member_path(member, path, number), cx)
+            });
+            field.is_lost = was_present && !field.is_present();
+        }
+        while let Some(i) = conflict(&fields, cx) {
+            self.leave_out(&mut fields[i]);
+        }
+    }
+
+    /// Leaves out all values of a field, and what is known of their parts.
+    fn leave_out(&mut self, field: &mut Field<'_>) {
+        let (member, path) = (field.member, &field.path);
+        (self.losses).retain(|loss| !is_within(&loss.path, path));
+        (field.slot).retain(&mut |number, _| {
+            self.lose(&member_path(member, path, number), None);
+            false
+        });
+        field.is_lost = true;
+    }
+
+    fn lose(&mut self, path: &str, replacement: Option<String>) {
+        self.losses.push(Loss {
+            path: path.to_owned(),
+            replacement,
+        });
+    }
+
+    /// Fits a value of the field or variant `member`; false if it has no place.
+    fn keep(&mut self, member: &Member, value: &mut dyn Node, path: &str, cx: &Cx<'_>) -> bool {
+        let mut inner = member.cx(cx);
+        if member.holds == Holds::Variant {
+            // Whether the variant has a place is known from the field it is in.
+            inner.has_place = cx.has_place;
+        } else if let Some(variant) = value.variant() {
+            let node = (value as &dyn Any).downcast_ref::<TextNode>();
+            let moves = inner.has_place && node.is_some_and(wording::moves);
+            inner.has_place = moves || variant.cx(&inner).has_place;
+        }
+        // Of a value that is always there, only the parts are left out.
+        if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
+            self.lose(path, None);
+            return false;
+        }
+        let suits = |value: &dyn Node| {
+            holds(value.allowed(), &inner)
+                && (value.text()).is_none_or(|text| member.rules.lists(text, &inner))
+        };
+        if !suits(value) {
+            let is_replaced = value.substitute() && suits(value);
+            let text = value.text().filter(|_| is_replaced);
+            self.lose(path, text.map(str::to_owned));
+            return is_replaced;
+        }
+        self.fit(value, path, &inner);
+        true
+    }
+}
+
+/// A field of a value that is fitted.
+struct Field<'a> {
+    member: &'static Member,
+    slot: &'a mut dyn Slot,
+    path: String,
+    /// It had a value, which has no place.
+    is_lost: bool,
+}
+
+impl Field<'_> {
+    /// A value that is always there stays even if it is lost.
+    fn is_present(&self) -> bool {
+        !self.is_lost && !self.slot.is_empty()
+    }
+}
 
 /// A field that has no place because of another one: it needs one that was
-/// `lost`, or comes after one that excludes it.
-fn conflict(fields: &[Field<'_>], lost: &[bool], place: &Place<'_>) -> Option<usize> {
-    // A value that is always there stays even if it is lost.
-    let present = |i: &usize| !lost[*i] && !fields[*i].1.is_empty();
+/// lost, or comes after one that excludes it.
+fn conflict(fields: &[Field<'_>], cx: &Cx<'_>) -> Option<usize> {
+    let present = |i: &usize| fields[*i].is_present();
     (0..fields.len()).filter(present).find_map(|own| {
-        let links = fields[own].0.rules.links.iter();
-        let mut links = links.filter(|link| holds(link.when, place.element, place.cx));
+        let links = fields[own].member.rules.links.iter();
+        let mut links = links.filter(|link| holds(link.when, cx));
         links.find_map(|link| match link.kind {
             LinkKind::Requires => {
-                let gone = !link.others.iter().any(present) && link.others.iter().any(|i| lost[*i]);
-                gone.then_some(own)
+                let is_lost = link.others.iter().any(|i| fields[*i].is_lost);
+                (is_lost && !link.others.iter().any(present)).then_some(own)
             }
             LinkKind::Excludes => link.others.iter().copied().find(present),
         })
     })
 }
 
-/// Fits the values of a document into a version and phase.
-struct Fitting {
-    /// Whether a phase contains only what it does in version 3.2.
-    phases_of_3_2: bool,
-    losses: Vec<Loss>,
-}
-
-/// Where the parts of a value are written.
-struct Place<'a> {
-    /// The element, with an empty child for each one of the original so far:
-    /// conditions depend on them, and their numbers are those of the original.
-    element: &'a mut Element,
-    /// The context of the element; the conditions of its fields need its name.
-    cx: &'a Cx<'a>,
-    path: &'a str,
-    /// Whether there is such a place; if not, all parts are left out.
-    exists: bool,
-    /// Whether the element may have several values with the same parts.
-    repeats: bool,
-}
-
-impl Place<'_> {
-    fn within(&self, label: &str) -> String {
-        format!("{}/{label}", self.path)
+fn join(path: &str, name: &str) -> String {
+    if path.is_empty() {
+        name.to_owned()
+    } else {
+        format!("{path}.{name}")
     }
 }
 
-impl Fitting {
-    /// Leaves out the parts of `node` that have no place.
-    fn fit(&mut self, node: &mut dyn Node, place: Place<'_>) {
-        let name = place.element.name.clone();
-        let cx = &place.cx.at(&name);
-        let mut place = Place { cx, ..place };
-        let mut parts = node.parts();
-        let mut lost = vec![false; parts.len()];
-        for ((member, slot), lost) in parts.iter_mut().zip(&mut lost) {
-            let empty = slot.is_empty();
-            slot.retain(&mut |number, value| self.keep(member, number, value, &mut place));
-            *lost = !empty && slot.is_empty();
-        }
-        while let Some(i) = conflict(&parts, &lost, &place) {
-            self.leave_out_field(&mut parts[i], &place);
-            lost[i] = true;
-        }
+/// The path of one value of a field.
+fn member_path(member: &Member, path: &str, number: usize) -> String {
+    match member.holds {
+        Holds::Many => format!("{path}[{number}]"),
+        _ => path.to_owned(),
     }
+}
 
-    fn leave_out_field(&mut self, (member, slot): &mut Field<'_>, place: &Place<'_>) {
-        slot.retain(&mut |number, _| {
-            let number = (member.holds == Holds::Many).then_some(number);
-            let label = member.label(place.element, place.cx, number);
-            self.leave_out(place.within(&label));
-            false
-        });
-    }
-
-    fn leave_out(&mut self, path: String) {
-        self.losses.push(Loss {
-            path,
-            replacement: None,
-        });
-    }
-
-    /// Fits a value of the field `member`; false if it has no place.
-    fn keep(
-        &mut self,
-        member: &'static Member,
-        number: usize,
-        value: &mut dyn Node,
-        place: &mut Place<'_>,
-    ) -> bool {
-        let names = member.path(place.element, place.cx);
-        let above = match names {
-            [] => names,
-            [above @ .., "."] => above,
-            _ => return self.keep_element(member, number, value, place, false),
-        };
-        // The value has no element of its own, but its parts have.
-        let exists = place.exists && self.has_place(member, place);
-        let cx = &member.cx(place.element, place.cx);
-        let path = &above
-            .iter()
-            .fold(place.path.to_owned(), |path, name| format!("{path}/{name}"));
-        let element = place.element.descend(above);
-        let name = element.name.clone();
-        let mut inner = Place {
-            element,
-            cx: &cx.at(&name),
-            path,
-            exists,
-            repeats: member.holds == Holds::Many || names.is_empty() && place.repeats,
-        };
-        let Some(variant) = value.variant() else {
-            self.fit(value, inner);
-            return exists;
-        };
-        let node = (value as &dyn Any).downcast_ref::<TextNode>();
-        let moves = exists && node.is_some_and(wording::moves);
-        let Some((_, content)) = value.parts().pop() else {
-            return self.keep_element(variant, 0, &mut (), &mut inner, moves);
-        };
-        let mut keep = true;
-        content.retain(&mut |_, content| {
-            keep = self.keep_element(variant, 0, content, &mut inner, moves);
-            keep
-        });
-        keep
-    }
-
-    /// Fits a value that is an element or attribute of its own. If it `moves`,
-    /// it has a place, though not this one.
-    fn keep_element(
-        &mut self,
-        member: &'static Member,
-        number: usize,
-        value: &mut dyn Node,
-        place: &mut Place<'_>,
-        moves: bool,
-    ) -> bool {
-        let exists = moves || place.exists && self.has_place(member, place);
-        let cx = &member.cx(place.element, place.cx);
-        let Some((last, wrappers)) = member.path(place.element, place.cx).split_last() else {
-            return exists;
-        };
-        // Each of several attributes is in an element of its own.
-        let (counted, wrappers) = match wrappers.split_last() {
-            Some((own, above)) if member.holds != Holds::One && last.starts_with('@') => {
-                (*own, above)
-            }
-            _ => (*last, wrappers),
-        };
-        let parent = place.element.descend(wrappers);
-        let name = numbered(counted, number);
-        let before = parent.children.iter().filter(|c| c.name == name).count();
-        parent.children.push(Element::new(name));
-        let number = match member.holds {
-            Holds::One if before == 0 && !place.repeats => None,
-            _ if last.ends_with('#') => Some(number),
-            _ => Some(before),
-        };
-        let path = place.within(&member.label(place.element, place.cx, number));
-        let mut child = Element::new(numbered(last, 0));
-        let suits = |value: &dyn Node| {
-            holds(value.allowed(), &child, cx)
-                && (value.text()).is_none_or(|text| member.rules.lists(text, &child, cx))
-        };
-        if !exists {
-            self.leave_out(path);
-            return false;
-        }
-        if !suits(value) {
-            let replaced = value.substitute() && suits(value);
-            self.losses.push(Loss {
-                path,
-                replacement: value.text().filter(|_| replaced).map(str::to_owned),
-            });
-            return replaced;
-        }
-        let place = Place {
-            element: &mut child,
-            cx,
-            path: &path,
-            exists,
-            repeats: false,
-        };
-        self.fit(value, place);
-        true
-    }
-
-    /// Whether the version and phase have the field or variant.
-    fn has_place(&self, member: &Member, place: &Place<'_>) -> bool {
-        let (rules, element) = (&member.rules, &*place.element);
-        let cx_3_2 = &Cx {
-            version: Version::V3_2,
-            ..*place.cx
-        };
-        rules.has_place(element, place.cx)
-            && !(self.phases_of_3_2 && holds(rules.forbidden, element, cx_3_2))
-    }
+fn is_within(path: &str, outer: &str) -> bool {
+    path.strip_prefix(outer)
+        .is_some_and(|rest| rest.starts_with(['.', '[']))
 }

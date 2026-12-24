@@ -200,7 +200,7 @@ impl Levels<'_> {
 fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Error> {
     let level = level.ok_or_else(|| refuse(format!("no level of the breakdown for {of}")))?;
     let length = level.length.as_deref().unwrap_or_default();
-    let width = usize::from(length.trim().parse::<u8>().unwrap_or_default());
+    let width = usize::from(length.trim_ascii().parse::<u8>().unwrap_or_default());
     let text = format!("{number:0width$}");
     if text.len() > width {
         let reason = format!("number {number} needs more than the {length:?} characters of {of}");
@@ -210,7 +210,7 @@ fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Er
 }
 
 fn refuse(reason: impl Into<String>) -> Error {
-    Error::invalid("GAEB/Award/BoQ", reason)
+    Error::invalid("bill_of_quantities", reason)
 }
 
 fn unknown(id: &str) -> Error {

@@ -6,11 +6,6 @@ use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description, Item,
     MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
-use crate::Error;
-use crate::fields::{Holds, Member, Read, Write, variant};
-use crate::parts::{Node, Part, Sealed, Slot};
-use crate::rules::{Clause, Cx};
-use crate::xml::Element;
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -228,11 +223,14 @@ pub enum QuantityMethod {
 
 /// The content of a bill or category: a list of categories, or of items;
 /// both with remarks and performance descriptions in between.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Content {
     /// Categories.
+    #[gaeb(path = "*")]
     Categories(Vec<Entry>),
-    /// Items.
+    /// Items. Entries besides them, which the schema does not know, are put in
+    /// front.
+    #[gaeb(path = "Itemlist/*", wrapper)]
     Items(Vec<Entry>),
 }
 
@@ -242,73 +240,6 @@ impl Default for Content {
     }
 }
 
-/// The element of the items within the content.
-const ITEMS: &str = "Itemlist";
-
-fn read_entries(element: &Element, cx: &Cx<'_>) -> Result<Vec<Entry>, Error> {
-    let cx = &cx.at(&element.name);
-    let known = |e: &&Element| variant(Entry::members(), e, cx).is_some();
-    let entries = element.elements().filter(known);
-    entries.map(|e| Entry::read(e, cx)).collect()
-}
-
-fn write_entries(entries: &[Entry], element: &mut Element, cx: &Cx<'_>) -> Result<(), Error> {
-    let name = element.name.clone();
-    let cx = &cx.at(&name);
-    entries.iter().try_for_each(|e| e.write(element, cx))
-}
-
-/// Read from the element `BoQBody`. Entries besides a list of items, which the
-/// schema does not know, are put in front of the items.
-impl Read for Content {
-    fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
-        let mut entries = read_entries(element, cx)?;
-        let mut lists = element.elements().filter(|e| e.name == ITEMS).peekable();
-        if lists.peek().is_none() {
-            return Ok(Self::Categories(entries));
-        }
-        for list in lists {
-            entries.extend(read_entries(list, cx)?);
-        }
-        Ok(Self::Items(entries))
-    }
-}
-
-impl Write for Content {
-    fn write(&self, element: &mut Element, cx: &Cx<'_>) -> Result<(), Error> {
-        match self {
-            Self::Categories(entries) => write_entries(entries, element, cx),
-            Self::Items(entries) => {
-                let mut list = Element::new(ITEMS);
-                write_entries(entries, &mut list, cx).map_err(|e| e.within(ITEMS))?;
-                element.children.push(list);
-                Ok(())
-            }
-        }
-    }
-}
-
-impl Node for Content {
-    fn parts(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
-        const MANY: Member = Member {
-            holds: Holds::Many,
-            ..Member::NEW
-        };
-        const LISTED: Member = Member {
-            path: &[(Clause::ALWAYS, &[ITEMS, "."])],
-            ..MANY
-        };
-        match self {
-            Self::Categories(entries) => vec![(&MANY, entries)],
-            Self::Items(entries) => vec![(&LISTED, entries)],
-        }
-    }
-}
-
-impl Sealed for Content {}
-
-impl Part for Content {}
-
 /// An entry of the content of a bill or category.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[allow(
@@ -317,13 +248,13 @@ impl Part for Content {}
 )]
 pub enum Entry {
     /// A category; not between items.
-    #[gaeb(path = "BoQCtgy", only = "!<Itemlist>")]
+    #[gaeb(path = "BoQCtgy", only = "!<Items>")]
     Category(Category),
     /// An item; only between items.
-    #[gaeb(path = "Item", only = "<Itemlist>")]
+    #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
     /// A markup item (Zuschlagsposition); only between items.
-    #[gaeb(path = "MarkupItem", only = "<Itemlist>")]
+    #[gaeb(path = "MarkupItem", only = "<Items>")]
     MarkupItem(MarkupItem),
     /// A remark (Hinweistext).
     #[gaeb(path = "Remark")]
@@ -375,10 +306,10 @@ pub struct Category {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Alternative {
     /// Number of the group (Zuordnungszahl).
-    #[gaeb(path = "<BoQCtgy>: ALNBGroupNo | ALNGroupNo", requires = "number")]
+    #[gaeb(path = "<Category>: ALNBGroupNo | ALNGroupNo", requires = "number")]
     pub group: Option<String>,
     /// Number within the group: 0 for the base, else the alternative.
-    #[gaeb(path = "<BoQCtgy>: ALNBSerNo | ALNSerNo", requires = "group")]
+    #[gaeb(path = "<Category>: ALNBSerNo | ALNSerNo", requires = "group")]
     pub number: Option<String>,
     /// Which of the base and its alternatives is awarded.
     #[gaeb(path = "Accepted", forbidden = "3.2.. 83 85", requires = "group")]

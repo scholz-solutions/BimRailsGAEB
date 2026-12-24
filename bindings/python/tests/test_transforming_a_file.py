@@ -2,11 +2,13 @@
 
 import re
 from collections.abc import Iterable
-from typing import Any
+from keyword import iskeyword
+from typing import Any, TypeAlias
 
 import pytest
 from bimrails_gaeb import (
     Address,
+    Document,
     Item,
     Loss,
     Price,
@@ -33,31 +35,35 @@ from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
 
-XML = "{http://www.w3.org/XML/1998/namespace}"
+Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
 
-def _without(document: etree._Element, losses: Iterable[Loss]) -> etree._Element:
-    """The file with the same changes that the library reports."""
-    document = etree.fromstring(canonical(document))
-    found = [(*_find(document, loss.path), loss.replacement) for loss in losses]
-    for node, attribute, replacement in found:
-        if attribute:
-            del node.attrib[attribute]
-        elif replacement is not None:
-            node.text = replacement
-        else:
-            parent = node.getparent()
-            assert parent is not None
-            parent.remove(node)
-    return document
+def _without(document: Document, losses: Iterable[Loss]) -> Document:
+    """The document with the same changes that the library reports."""
+    paths = {tuple(re.findall(r"\w+", loss.path)): loss for loss in losses}
+    return _changed(document, {path: it.replacement for path, it in paths.items()})
 
 
-def _find(root: etree._Element, path: str) -> tuple[etree._Element, str]:
-    """The element of a path, and the name of the attribute if it is one."""
-    path, _, attribute = path.partition("/@")
-    steps = re.sub(r"([^/\[\]]+)(\[\d+\])?", r"*[local-name()='\1']\2", path)
-    (node,) = root.xpath(f"/{steps}")
-    return node, attribute.replace("xml:", XML)
+def _changed(value: Any, changes: Changes) -> Any:
+    """The value after the changes, which are at paths of fields and numbers."""
+    if not changes:
+        return value
+    if () in changes:
+        return changes[()]
+    if hasattr(value, "_0"):
+        return type(value)(_changed(value._0, changes))
+    below: dict[str, Changes] = {}
+    for (step, *path), replacement in changes.items():
+        below.setdefault(step, {})[*path] = replacement
+    if isinstance(value, tuple):
+        values = [
+            (it, _changed(it, below.get(str(i), {}))) for i, it in enumerate(value)
+        ]
+        return [new for old, new in values if new is not None or old is None]
+    names = {step: f"{step}_" if iskeyword(step) else step for step in below}
+    return value.__replace__(
+        **{n: _changed(getattr(value, n), below[step]) for step, n in names.items()}
+    )
 
 
 @each_version_and_phase
@@ -68,20 +74,25 @@ def test_only_what_has_no_place_is_left_out(
     own = data.draw(st.sampled_from(CASES))
     source = data.draw(documents(schemas.load(*own).root, own[0].header(own[1])))
     version = getattr(Version, edition.name)
-    document, losses = convert(
-        read_str(canonical(source)), version=version, phase=phase
-    )
+    before = read_str(canonical(source))
+    document, losses = convert(before, version=version, phase=phase)
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
     # Bidders must not see the estimated prices, though version 3.1 allows them.
     if phase == "83":
         assert not find(document, Price)
 
+    def without(some: Iterable[Loss]) -> etree._Element:
+        file = etree.fromstring(write_string(_without(before, some)))
+        return as_other(file, own, (edition, phase))
+
     # The report is complete: with the same changes the file is the same.
     schema = schemas.load(edition, phase)
-    wanted = as_other(_without(source, losses), own, (edition, phase))
+    wanted = without(losses)
     written = write_string(document)
-    if schema.problem(canonical(wanted)) is None:
+    # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
+    no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
+    if schema.problem(canonical(wanted)) is None and not no_text:
         assert written == expected(wanted)
     else:
         # More is needed, or the versions write the same text in different ways.
@@ -92,8 +103,7 @@ def test_only_what_has_no_place_is_left_out(
     # 3.1 does not say which content belongs to a phase, so it cannot judge.
     if losses and edition.version != "3.1":
         kept = data.draw(st.sampled_from(losses))
-        others = [loss for loss in losses if loss != kept]
-        more = as_other(_without(source, others), own, (edition, phase))
+        more = without(loss for loss in losses if loss != kept)
         assert schema.problem(canonical(more)) is not None, kept
 
 

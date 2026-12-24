@@ -16,8 +16,8 @@ pub struct PyLoss(Loss);
 
 #[pymethods]
 impl PyLoss {
-    /// Path of the element or attribute in the document before, e.g.
-    /// `GAEB/PrjInfo/CtlgAssign[2]`.
+    /// The fields down to the value in the document before, e.g.
+    /// `project.catalogue_assignments[1]`; numbers start at 0.
     #[getter]
     fn path(&self) -> &str {
         &self.0.path

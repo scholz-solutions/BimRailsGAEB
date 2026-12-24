@@ -10,7 +10,6 @@ use crate::model::{
     PartyRole, Phase, SubDescription, TextComplement, WageChange, YesNo,
 };
 use crate::parts::edit;
-use crate::xml::trim;
 
 /// Puts the answers of a bid (84) into the tender it answers.
 ///
@@ -42,7 +41,7 @@ impl TakeOverBid {
             Ok(Self { bid })
         } else {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
-            Err(Error::invalid("GAEB/Award/DP", reason))
+            Err(Error::invalid("phase", reason))
         }
     }
 }
@@ -73,7 +72,7 @@ impl Transformation for TakeOverBid {
 /// Something in the bid that the tender does not have.
 fn unknown(what: &str) -> Error {
     Error::invalid(
-        "GAEB/Award/BoQ",
+        "bill_of_quantities",
         format!("{what} of the bid is not in the tender"),
     )
 }
@@ -100,7 +99,7 @@ fn take_award(ours: &mut AwardInfo, theirs: &AwardInfo) -> Result<(), Error> {
         && our != their
     {
         let reason = format!("the bid is for {their:?}, not for {our:?}");
-        return Err(Error::invalid("GAEB/Award/AwardInfo/BoQID", reason));
+        return Err(Error::invalid("award.bill_id", reason));
     }
     ours.bid_date.clone_from(&theirs.bid_date);
     ours.cash_discounts.clone_from(&theirs.cash_discounts);
@@ -157,7 +156,7 @@ fn key(entry: &Entry) -> (&'static str, &str, &str) {
 
 /// The text without white space around it, which does not count in a number.
 fn text(part: Option<&String>) -> &str {
-    part.map_or("", |text| trim(text))
+    part.map_or("", |text| text.trim_ascii())
 }
 
 /// Takes over the entries below the ordinal number `above`.

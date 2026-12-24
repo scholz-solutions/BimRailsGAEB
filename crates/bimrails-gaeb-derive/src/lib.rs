@@ -1,26 +1,33 @@
-//! `#[derive(Gaeb)]`: reads and writes a type of the model as GAEB XML, and
-//! gives access to the values in it (`crate::parts`).
+//! `#[derive(Gaeb)]`: connects a type of the model with GAEB XML by its
+//! `#[gaeb(...)]` annotations.
 //!
-//! The derive turns the `#[gaeb(...)]` annotations into a static table of
-//! rules (`crate::fields::Member`), which `crate::fields` interprets for the
-//! version and phase of a document. The annotations are described at the
-//! fields of `annotations::Field` and `annotations::Variant`, conditions
-//! in `condition`.
+//! The derive turns the annotations into two static tables, and the rest of the
+//! library interprets them for the version and phase of a document:
+//!
+//! - `crate::rules::Member`: what the annotations say about the meaning. With
+//!   `crate::parts` it gives access to the values of the model.
+//! - `crate::xml::binding::Binding`: where the values are in the XML. Reading and
+//!   writing use it.
+//!
+//! The annotations are described at the fields of `annotations::Container`,
+//! `annotations::Field` and `annotations::Variant`, conditions in `condition`.
 //!
 //! | Type | is |
 //! |---|---|
 //! | struct | an element, or a part of one |
 //! | enum with `path` | a choice of elements |
+//! | enum with `path` to `*` | a choice of contents of one element |
 //! | enum with `value` | a value list; `other` takes any other text |
+//! | enum with `texts` | a value list whose texts are in several `elements` |
 
 mod annotations;
 mod condition;
 
-use annotations::{Field, Variant};
-use darling::{FromField, FromVariant};
+use annotations::{Container, Entry, Field, Variant, words};
+use darling::{FromDeriveInput, FromField, FromVariant};
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Result};
+use syn::{Data, DeriveInput, Ident, Result};
 
 /// Implements reading, writing and changing by the `#[gaeb(...)]` annotations.
 #[proc_macro_derive(Gaeb, attributes(gaeb))]
@@ -33,18 +40,23 @@ pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
 
 fn expand(input: &DeriveInput) -> Result<TokenStream> {
     let name = &input.ident;
+    let container = Container::from_derive_input(input)?;
     let implementation = match &input.data {
         Data::Struct(data) => {
             let fields = data.fields.iter().map(Field::from_field);
-            structure(input, &fields.collect::<darling::Result<Vec<_>>>()?)
+            let fields = fields.collect::<darling::Result<Vec<_>>>()?;
+            let (structure, root) = (structure(input, &fields)?, root(input, &container)?);
+            Ok(quote!(#structure #root))
         }
         Data::Enum(data) => {
             let variants = data.variants.iter().map(Variant::from_variant);
             let variants = variants.collect::<darling::Result<Vec<_>>>()?;
-            if variants.iter().any(|v| v.path.is_some()) {
+            if variants.iter().all(|v| v.content().is_some()) {
+                contents(input, &variants)
+            } else if variants.iter().any(|v| v.path.is_some()) {
                 choice(input, &variants)
             } else {
-                value_list(input, &variants)
+                value_list(input, &variants, container.elements.as_deref())
             }
         }
         Data::Union(_) => Err(syn::Error::new_spanned(input, "unions are not supported")),
@@ -58,6 +70,45 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
     })
 }
 
+/// The root element of a type that is a whole document.
+fn root(input: &DeriveInput, container: &Container) -> Result<Option<TokenStream>> {
+    let (name, Some(root)) = (&input.ident, &container.root) else {
+        return Ok(None);
+    };
+    let namespace = container.namespace();
+    let namespace = namespace.map_err(|e| syn::Error::new_spanned(input, e))?;
+    Ok(Some(quote! {
+        impl crate::xml::binding::Root for #name {
+            const ELEMENT: &'static str = #root;
+            const NAMESPACE: crate::rules::Valued<&'static str> = #namespace;
+        }
+    }))
+}
+
+/// The tables of a type: `Members::MEMBERS`, and the body of `Read::bindings`.
+fn tables(name: &Ident, entries: &[Entry]) -> (TokenStream, TokenStream) {
+    let members = entries.iter().map(|entry| &entry.member);
+    let bindings = entries.iter().enumerate().map(|(i, entry)| {
+        let binding = &entry.binding;
+        quote!(crate::xml::binding::Binding {
+            member: &<#name as crate::parts::Members>::MEMBERS[#i],
+            #binding
+        })
+    });
+    let members = quote! {
+        impl crate::parts::Members for #name {
+            const MEMBERS: &'static [crate::rules::Member] = &[#(#members),*];
+        }
+    };
+    let bindings = quote! {
+        fn bindings() -> &'static [crate::xml::binding::Binding] {
+            const BINDINGS: &[crate::xml::binding::Binding] = &[#(#bindings),*];
+            BINDINGS
+        }
+    };
+    (members, bindings)
+}
+
 fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
     let name = &input.ident;
     let idents: Vec<_> = fields.iter().filter_map(|f| f.ident.as_ref()).collect();
@@ -65,42 +116,42 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
         return Err(syn::Error::new_spanned(input, "expected named fields"));
     }
     let names: Vec<String> = idents.iter().map(ToString::to_string).collect();
-    let members = fields.iter().map(|f| f.member(&names));
-    let members = members.collect::<Result<Vec<_>>>()?;
+    let entries = fields.iter().map(|f| f.entry(&names));
+    let (members, bindings) = tables(name, &entries.collect::<Result<Vec<_>>>()?);
     let index = 0..fields.len();
     Ok(quote! {
-        impl crate::fields::Read for #name {
-            fn members() -> &'static [crate::fields::Member] {
-                const MEMBERS: &[crate::fields::Member] = &[#(#members),*];
-                MEMBERS
-            }
+        #members
+
+        impl crate::xml::read::Read for #name {
+            #bindings
 
             fn read(
-                element: &crate::xml::Element,
+                element: &crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                let members = <Self as crate::fields::Read>::members();
-                let cx = &cx.at(&element.name);
+                let bindings = <Self as crate::xml::read::Read>::bindings();
                 Ok(Self {
-                    #(#idents: crate::fields::ReadField::read_field(&members[#index], element, cx)?,)*
+                    #(#idents: crate::xml::read::ReadField::read_field(
+                        &bindings[#index], element, cx,
+                    )?,)*
                 })
             }
         }
 
-        impl crate::fields::Write for #name {
+        impl crate::xml::write::Write for #name {
             fn write(
                 &self,
-                element: &mut crate::xml::Element,
+                element: &mut crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let members = <Self as crate::fields::Read>::members();
-                crate::fields::write_struct(members, &[#(&self.#idents),*], element, cx)
+                let bindings = <Self as crate::xml::read::Read>::bindings();
+                crate::xml::write::write_struct(bindings, &[#(&self.#idents),*], element, cx)
             }
         }
 
         impl crate::parts::Node for #name {
-            fn parts(&mut self) -> Vec<(&'static crate::fields::Member, &mut dyn crate::parts::Slot)> {
-                let members = <Self as crate::fields::Read>::members();
+            fn parts(&mut self) -> Vec<(&'static crate::rules::Member, &mut dyn crate::parts::Slot)> {
+                let members = <Self as crate::parts::Members>::MEMBERS;
                 let fields: Vec<&mut dyn crate::parts::Slot> = vec![#(&mut self.#idents),*];
                 members.iter().zip(fields).collect()
             }
@@ -108,149 +159,194 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
     })
 }
 
-fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
-    let name = &input.ident;
-    let members = variants.iter().map(Variant::member);
-    let members = members.collect::<Result<Vec<_>>>()?;
-    let (mut reads, mut writes) = (Vec::new(), Vec::new());
+/// The tables of a choice, and how its values are accessed: `Node`.
+fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<(TokenStream, TokenStream)> {
+    let entries = variants.iter().map(Variant::entry);
+    let (members, bindings) = tables(name, &entries.collect::<Result<Vec<_>>>()?);
     let (mut positions, mut parts) = (Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
         let ident = &variant.ident;
+        positions.push(quote!(Self::#ident { .. } => #i));
+        parts.push(if variant.ty().is_some() {
+            quote!(Self::#ident(value) => vec![(&members[#i], value)])
+        } else {
+            quote!(Self::#ident => Vec::new())
+        });
+    }
+    let node = quote! {
+        #members
+
+        impl crate::parts::Node for #name {
+            fn variant(&self) -> Option<&'static crate::rules::Member> {
+                let position: usize = match self {
+                    #(#positions,)*
+                };
+                <Self as crate::parts::Members>::MEMBERS.get(position)
+            }
+
+            fn parts(&mut self) -> Vec<(&'static crate::rules::Member, &mut dyn crate::parts::Slot)> {
+                let members = <Self as crate::parts::Members>::MEMBERS;
+                match self {
+                    #(#parts,)*
+                }
+            }
+        }
+    };
+    Ok((node, bindings))
+}
+
+fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
+    let name = &input.ident;
+    let (node, bindings) = choice_parts(name, variants)?;
+    let (mut reads, mut writes) = (Vec::new(), Vec::new());
+    for (i, variant) in variants.iter().enumerate() {
+        let ident = &variant.ident;
         let (read, pattern, value) = if variant.ty().is_some() {
+            let read = quote!(crate::xml::read::read_variant(&bindings[#i], element, cx));
             (
-                quote!(crate::fields::read_variant(&members[#i], element, cx).map(Self::#ident)),
+                quote!(#read.map(Self::#ident)),
                 quote!(Self::#ident(value)),
                 quote!(value),
             )
         } else {
             (quote!(Ok(Self::#ident)), quote!(Self::#ident), quote!(&()))
         };
-        let content = variant.ty().map(|_| quote!((&members[#i], value)));
-        positions.push(quote!(Self::#ident { .. } => #i));
-        parts.push(quote!(#pattern => vec![#content]));
         reads.push(quote!(Some(#i) => #read));
         writes.push(quote!(#pattern => {
-            crate::fields::write_variant(&members[#i], #value, element, cx)
+            crate::xml::write::write_variant(&bindings[#i], #value, element, cx)
         }));
     }
     Ok(quote! {
-        impl crate::fields::Read for #name {
-            fn members() -> &'static [crate::fields::Member] {
-                const MEMBERS: &[crate::fields::Member] = &[#(#members),*];
-                MEMBERS
-            }
+        #node
+
+        impl crate::xml::read::Read for #name {
+            #bindings
 
             fn read(
-                element: &crate::xml::Element,
+                element: &crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                let members = <Self as crate::fields::Read>::members();
-                match crate::fields::variant(members, element, cx) {
+                let bindings = <Self as crate::xml::read::Read>::bindings();
+                match crate::xml::binding::variant(bindings, element, cx) {
                     #(#reads,)*
                     _ => Err(crate::Error::InvalidValue(element.name.to_string())),
                 }
             }
         }
 
-        impl crate::fields::Write for #name {
+        impl crate::xml::write::Write for #name {
             fn write(
                 &self,
-                element: &mut crate::xml::Element,
+                element: &mut crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let members = <Self as crate::fields::Read>::members();
+                let bindings = <Self as crate::xml::read::Read>::bindings();
                 match self {
                     #(#writes)*
-                }
-            }
-        }
-
-        impl crate::parts::Node for #name {
-            fn variant(&self) -> Option<&'static crate::fields::Member> {
-                let position: usize = match self {
-                    #(#positions,)*
-                };
-                <Self as crate::fields::Read>::members().get(position)
-            }
-
-            fn parts(&mut self) -> Vec<(&'static crate::fields::Member, &mut dyn crate::parts::Slot)> {
-                let members = <Self as crate::fields::Read>::members();
-                match self {
-                    #(#parts,)*
                 }
             }
         }
     })
 }
 
-fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
+/// Each variant holds a list of the same type. The last one that is in the
+/// element gets the values of all, so that none is lost.
+fn contents(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let name = &input.ident;
-    let (mut reads, mut codes, mut conditions) = (Vec::new(), Vec::new(), Vec::new());
-    let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
+    let (node, bindings) = choice_parts(name, variants)?;
+    let idents: Vec<_> = variants.iter().map(|variant| &variant.ident).collect();
+    let index: Vec<_> = (0..variants.len()).collect();
+    Ok(quote! {
+        #node
+
+        impl crate::xml::read::Read for #name {
+            #bindings
+
+            fn read(
+                element: &crate::xml::tree::Element,
+                cx: &crate::rules::Cx<'_>,
+            ) -> Result<Self, crate::Error> {
+                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let mut values = Vec::new();
+                #(values.extend(<Vec<_> as crate::xml::read::ReadField>::read_field(
+                    &bindings[#index], element, cx,
+                )?);)*
+                match bindings.iter().rposition(|binding| binding.is_in(element, cx)) {
+                    #(Some(#index) => Ok(Self::#idents(values)),)*
+                    _ => Err(crate::Error::InvalidValue(element.name.to_string())),
+                }
+            }
+        }
+
+        impl crate::xml::write::Write for #name {
+            fn write(
+                &self,
+                element: &mut crate::xml::tree::Element,
+                cx: &crate::rules::Cx<'_>,
+            ) -> Result<(), crate::Error> {
+                let bindings = <Self as crate::xml::read::Read>::bindings();
+                match self {
+                    #(Self::#idents(values) => crate::xml::write::write_struct(
+                        &bindings[#index..=#index], &[values], element, cx,
+                    ),)*
+                }
+            }
+        }
+    })
+}
+
+fn value_list(
+    input: &DeriveInput,
+    variants: &[Variant],
+    elements: Option<&str>,
+) -> Result<TokenStream> {
+    let name = &input.ident;
+    let (mut codes, mut conditions) = (Vec::new(), Vec::new());
     for variant in variants {
         let ident = &variant.ident;
         let allowed = variant.allowed()?;
-        match (&variant.value, &variant.other) {
-            (Some(value), None) => {
-                reads.push(quote!(#value => Ok(Self::#ident)));
-                codes.push(quote!(Self::#ident => #value));
+        match (
+            variant.value.as_ref().or(variant.texts.as_ref()),
+            &variant.other,
+        ) {
+            (Some(text), None) => {
+                codes.push(quote!(Self::#ident => #text));
                 conditions.push(quote!(Self::#ident => #allowed));
             }
             (None, Some(_)) => {
-                other = quote!(Ok(Self::#ident(text.to_owned())));
                 codes.push(quote!(Self::#ident(text) => text));
                 conditions.push(quote!(Self::#ident(_) => #allowed));
             }
             _ => {
-                return Err(syn::Error::new(
-                    ident.span(),
-                    "expected `path`, `value` or `other`",
-                ));
+                let message = "expected `path`, `value`, `texts` or `other`";
+                return Err(syn::Error::new(ident.span(), message));
             }
         }
     }
+    // Only a text of the document itself does not live as long as the program.
+    let is_open = variants.iter().any(|variant| variant.other.is_some());
+    let text = if is_open {
+        quote!(&str)
+    } else {
+        quote!(&'static str)
+    };
     let substitute = substitute(variants)?;
+    let xml = match elements {
+        Some(elements) => several_texts(name, variants, elements),
+        None => one_text(name, variants),
+    };
     Ok(quote! {
         impl #name {
-            /// The text as in the XML.
+            /// The text that GAEB has for the value.
             #[must_use]
-            pub fn code(&self) -> &str {
+            pub fn code(&self) -> #text {
                 match self {
                     #(#codes,)*
                 }
             }
         }
 
-        impl crate::fields::Read for #name {
-            fn read(
-                element: &crate::xml::Element,
-                _: &crate::rules::Cx<'_>,
-            ) -> Result<Self, crate::Error> {
-                crate::xml::trim(&element.text).parse()
-            }
-        }
-
-        /// Reads the text as in the XML.
-        impl std::str::FromStr for #name {
-            type Err = crate::Error;
-
-            fn from_str(text: &str) -> Result<Self, crate::Error> {
-                match text {
-                    #(#reads,)*
-                    text => #other,
-                }
-            }
-        }
-
-        impl crate::fields::Write for #name {
-            fn write(
-                &self,
-                element: &mut crate::xml::Element,
-                _: &crate::rules::Cx<'_>,
-            ) -> Result<(), crate::Error> {
-                crate::fields::set_text(element, self.code())
-            }
-        }
+        #xml
 
         impl crate::parts::Node for #name {
             fn text(&self) -> Option<&str> {
@@ -266,6 +362,82 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
             #substitute
         }
     })
+}
+
+/// Reading and writing of a value list that is one text.
+fn one_text(name: &Ident, variants: &[Variant]) -> TokenStream {
+    let mut reads = Vec::new();
+    let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
+    for Variant { ident, value, .. } in variants {
+        match value {
+            Some(value) => reads.push(quote!(#value => Ok(Self::#ident))),
+            None => other = quote!(Ok(Self::#ident(text.to_owned()))),
+        }
+    }
+    quote! {
+        /// Reads the text that GAEB has for the value.
+        impl std::str::FromStr for #name {
+            type Err = crate::Error;
+
+            fn from_str(text: &str) -> Result<Self, crate::Error> {
+                match text {
+                    #(#reads,)*
+                    text => #other,
+                }
+            }
+        }
+
+        impl crate::xml::read::Read for #name {
+            fn read(
+                element: &crate::xml::tree::Element,
+                _: &crate::rules::Cx<'_>,
+            ) -> Result<Self, crate::Error> {
+                element.text.trim_ascii().parse()
+            }
+        }
+
+        impl crate::xml::write::Write for #name {
+            fn write(
+                &self,
+                element: &mut crate::xml::tree::Element,
+                _: &crate::rules::Cx<'_>,
+            ) -> Result<(), crate::Error> {
+                crate::xml::write::write_text(element, self.code())
+            }
+        }
+    }
+}
+
+/// Reading and writing of a value list whose texts are in several elements.
+fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> TokenStream {
+    let elements = words(elements);
+    let texts = variants.iter().map(|v| (&v.texts, &v.ident));
+    let aliases = variants.iter().map(|v| (&v.alias, &v.ident));
+    let values = texts.chain(aliases).filter_map(|(text, ident)| {
+        let text = text.as_ref()?;
+        Some(quote!((#text, Self::#ident)))
+    });
+    quote! {
+        impl crate::xml::read::Read for #name {
+            fn read(
+                element: &crate::xml::tree::Element,
+                _: &crate::rules::Cx<'_>,
+            ) -> Result<Self, crate::Error> {
+                crate::xml::read::read_texts(element, #elements, &[#(#values),*])
+            }
+        }
+
+        impl crate::xml::write::Write for #name {
+            fn write(
+                &self,
+                element: &mut crate::xml::tree::Element,
+                _: &crate::rules::Cx<'_>,
+            ) -> Result<(), crate::Error> {
+                crate::xml::write::write_texts(element, #elements, self.code());
+                Ok(())
+            }
+        }
+    }
 }
 
 /// `Node::substitute` of a value list, if a variant has the annotation

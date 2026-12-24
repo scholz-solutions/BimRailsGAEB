@@ -482,7 +482,7 @@ pub struct WageChange {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct WageChangeGroup {
     /// The parts.
-    #[gaeb(children)]
+    #[gaeb(path = "*")]
     pub parts: Vec<WageChangePart>,
     /// Factor of the wage change.
     #[gaeb(path = "WgChangeRate")]

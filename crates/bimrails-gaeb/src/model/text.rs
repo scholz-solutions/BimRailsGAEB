@@ -10,6 +10,7 @@
 //! | none | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
 //! | `formatted` | formatted text (`tgFText`) | also lists, tables, images, page breaks |
 //! | `detail` | long text of an item (`tgFTextTC`) | also text complements |
+//! | `cost` | description of a cost type | as without a role |
 //! | `parts` | short or long text of a description | texts, text complements, attachments |
 //!
 //! In phase 84 a `detail` text keeps no text of its own, only its structure,
@@ -36,40 +37,40 @@ pub struct Text {
     )]
     pub style_sheet_type: Option<String>,
     /// Paragraphs, lists, tables and so on, in order.
-    #[gaeb(children)]
+    #[gaeb(path = "*")]
     pub content: Vec<TextNode>,
     /// CSS class, only of parts.
     #[gaeb(
         path = "@class",
-        only = "3.2.. <p> <div> <ul> <ol> <li> <tr> <th> <td> <CostDescription>"
+        only = "3.2.. <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell> | 3.2.. @cost"
     )]
     pub class: Option<String>,
     /// CSS style.
     #[gaeb(
         path = "@style",
-        only = "3.2.. | <p> <div> <ul> <ol> <li> <tr> <th> <td>"
+        only = "3.2.. | <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell>"
     )]
     pub style: Option<String>,
     /// Width of a whole text.
     #[gaeb(
         path = "@textWidth",
-        only = "!@parts !<p> !<div> !<ul> !<ol> !<li> !<tr> !<th> !<td> !<CostDescription>"
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<ListItem> !<rows> !<HeaderCell> !<Cell> !@cost"
     )]
     pub width: Option<String>,
     /// First number of an ordered list.
-    #[gaeb(path = "@start", only = "3.2.. <ol>")]
+    #[gaeb(path = "@start", only = "3.2.. <OrderedList>")]
     pub start: Option<String>,
     /// Horizontal alignment of a row or cell.
-    #[gaeb(path = "@align", only = "<tr> <th> <td>")]
+    #[gaeb(path = "@align", only = "<rows> <HeaderCell> <Cell>")]
     pub align: Option<Align>,
     /// Vertical alignment of a row or cell.
-    #[gaeb(path = "@valign", only = "<tr> <th> <td>")]
+    #[gaeb(path = "@valign", only = "<rows> <HeaderCell> <Cell>")]
     pub vertical_align: Option<VerticalAlign>,
     /// Number of columns a cell spans.
-    #[gaeb(path = "@colspan", only = "<td>")]
+    #[gaeb(path = "@colspan", only = "<Cell>")]
     pub column_span: Option<String>,
     /// Number of rows a cell spans.
-    #[gaeb(path = "@rowspan", only = "<td>")]
+    #[gaeb(path = "@rowspan", only = "<Cell>")]
     pub row_span: Option<String>,
 }
 
@@ -82,22 +83,29 @@ pub struct Text {
 pub enum TextNode {
     /// Text of a description; in a short text only multiline text.
     #[gaeb(
-        path = "<OutlTxt>: TextOutlTxt | Text",
-        role = "<DetailTxt>: detail | multiline",
+        path = "<outline>: TextOutlTxt | Text",
+        role = "<detail>: detail | multiline",
         only = "@parts",
         forbidden = "..3.2 84"
     )]
     Text(Text),
     /// Paragraph.
-    #[gaeb(path = "p", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    #[gaeb(
+        path = "p",
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
+    )]
     Paragraph(Text),
     /// Division.
-    #[gaeb(path = "div", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    #[gaeb(
+        path = "div",
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
+    )]
     Division(Text),
     /// Text with one style.
     #[gaeb(
         path = "span",
-        only = "!@parts !<ul> !<ol> !<tr>",
+        bare,
+        only = "!@parts !<List> !<OrderedList> !<rows>",
         forbidden = "84 @detail"
     )]
     Span(Span),
@@ -105,64 +113,64 @@ pub enum TextNode {
     /// list items.
     #[gaeb(
         path = "ul",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
     )]
     List(Text),
     /// Ordered list.
     #[gaeb(
         path = "ol",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
     )]
     OrderedList(Text),
     /// Entry of a list.
-    #[gaeb(path = "li", only = "<ul> <ol>")]
+    #[gaeb(path = "li", only = "<List> <OrderedList>")]
     ListItem(Text),
     /// Table.
     #[gaeb(
         path = "table",
-        only = "@formatted @detail !<p> !<div> !<li> !<ul> !<ol> !<tr>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>"
     )]
     Table(Table),
     /// Header cell of a table row; without text complements.
     #[gaeb(
         path = "th",
         role = "formatted",
-        only = "<tr>",
+        only = "<rows>",
         forbidden = "84 @detail"
     )]
     HeaderCell(Text),
     /// Data cell of a table row.
-    #[gaeb(path = "td", only = "<tr>")]
+    #[gaeb(path = "td", only = "<rows>")]
     Cell(Text),
     /// Line break.
     #[gaeb(
         path = "br",
-        only = "!@parts !<ul> !<ol> !<tr>",
+        only = "!@parts !<List> !<OrderedList> !<rows>",
         forbidden = "84 @detail"
     )]
     LineBreak,
     /// Page break.
     #[gaeb(
         path = "page",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
         forbidden = "84 @detail"
     )]
     PageBreak,
     /// Image.
     #[gaeb(
-        path = "<p>: image | Image",
-        only = "@formatted @detail !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
+        path = "<Paragraph>: image | Image",
+        only = "@formatted @detail !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
         forbidden = "84 @detail"
     )]
     Image(Image),
     /// Text complement.
     #[gaeb(
         path = "TextComplement",
-        only = "@parts | 3.2.. @detail !<ul> !<ol> !<tr>"
+        only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>"
     )]
     Complement(TextComplement),
     /// Name of a file attached to a long text.
-    #[gaeb(path = "attachment", only = "<DetailTxt>", forbidden = "84")]
+    #[gaeb(path = "attachment", only = "<detail> @parts", forbidden = "84")]
     Attachment(String),
 }
 
@@ -362,14 +370,14 @@ pub struct Description {
     pub detail: Option<Text>,
     /// The short text is of the standard text library A.
     #[gaeb(
-        path = "+CompleteText: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
+        path = "+detail: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
         forbidden = "84",
         requires = "outline"
     )]
     pub outline_standard_text_a: Option<YesNo>,
     /// Short text.
     #[gaeb(
-        path = "+CompleteText: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
+        path = "+detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
         role = "parts",
         forbidden = "84"
     )]
@@ -393,7 +401,7 @@ pub struct TextComplement {
     #[gaeb(path = "ComplCaption", forbidden = "84")]
     pub caption: Option<Text>,
     /// The complement as a number.
-    #[gaeb(children)]
+    #[gaeb(path = "*")]
     pub value: Option<ComplementValue>,
     /// The complement.
     #[gaeb(path = "ComplBody")]

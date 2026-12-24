@@ -7,9 +7,11 @@
 //! |---|---|
 //! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.3` | in these versions |
 //! | `84`, `!84` | in this phase, not in this phase |
-//! | `<p>`, `!<p>` | directly in this element, not in it |
+//! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
-//! | `+CompleteText` | if the element has this child |
+//! | `+detail` | if this field of the same struct has a value |
+//!
+//! So a condition is about the model and not about the XML.
 //!
 //! Tokens of one kind are alternatives, tokens with `!` and `+` and tokens
 //! of different kinds all have to hold.
@@ -91,8 +93,8 @@ impl Clause {
                 add(|c| &mut c.within, e);
             } else if negated {
                 return Err(format!("unknown token `{token}`"));
-            } else if let Some(child) = name.strip_prefix('+') {
-                clause.present.push(child.to_owned());
+            } else if let Some(field) = name.strip_prefix('+') {
+                clause.present.push(field.to_owned());
             } else {
                 clause.versions.push(versions(name)?);
             }

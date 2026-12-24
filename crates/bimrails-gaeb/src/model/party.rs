@@ -20,10 +20,10 @@ pub struct ContractParty {
     /// Number of the account of the party at the other: accounts receivable
     /// of the client (Debitorennummer), accounts payable of the contractor
     /// (Kreditorennummer).
-    #[gaeb(path = "<OWN>: AcctRecNo | AcctsPayNo")]
+    #[gaeb(path = "<owner>: AcctRecNo | AcctsPayNo")]
     pub account_number: Option<String>,
     /// Number of the bidder.
-    #[gaeb(path = "BidderNo", only = "<CTR>", forbidden = "3.2.. 84")]
+    #[gaeb(path = "BidderNo", only = "<contractor>", forbidden = "3.2.. 84")]
     pub bidder_number: Option<String>,
     /// Kind of the country.
     #[gaeb(path = "CntryType")]
@@ -32,17 +32,17 @@ pub struct ContractParty {
     #[gaeb(path = "CntryName", requires = "country_kind")]
     pub country: Option<String>,
     /// Sector of the bidder.
-    #[gaeb(path = "SectorType", only = "<CTR>")]
+    #[gaeb(path = "SectorType", only = "<contractor>")]
     pub sector: Option<Sector>,
     /// Why the bidder is preferred.
-    #[gaeb(path = "PrefBidType", only = "<CTR>")]
+    #[gaeb(path = "PrefBidType", only = "<contractor>")]
     pub preference: Option<Preference>,
     /// Whether the work is done by the bidder or by subcontractors.
-    #[gaeb(path = "SCType", only = "<CTR>")]
+    #[gaeb(path = "SCType", only = "<contractor>")]
     pub subcontracting: Option<Subcontracting>,
     /// Membership of the bidder in the employers' liability insurance
     /// association (Berufsgenossenschaft).
-    #[gaeb(path = "InsAs", only = "<CTR>")]
+    #[gaeb(path = "InsAs", only = "<contractor>")]
     pub insurance: Option<Insurance>,
     /// Additional texts.
     #[gaeb(path = "AddText")]
@@ -180,10 +180,10 @@ pub struct NamedAddress {
     #[gaeb(path = "Address")]
     pub address: Option<Address>,
     /// Identifying number.
-    #[gaeb(path = "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo")]
+    #[gaeb(path = "<requesters>: RequestIDNo | <construction>: CnstSiteIDNo | NotifSiteIDNo")]
     pub number: Option<String>,
     /// Name, e.g. from the register of properties.
-    #[gaeb(path = "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName")]
+    #[gaeb(path = "<requesters>: RequestName | <construction>: CnstSiteName | NotifSiteName")]
     pub name: Option<String>,
     /// Additional texts.
     #[gaeb(path = "AddText")]

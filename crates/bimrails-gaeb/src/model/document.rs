@@ -6,14 +6,13 @@ use super::{
     AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
     Project, Site, WageChange,
 };
-use crate::Error;
-use crate::fields::{Read, Write};
-use crate::parts::Node;
-use crate::rules::Cx;
-use crate::xml::{Element, trim};
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    root = "GAEB",
+    namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}"
+)]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
     #[gaeb(path = "GAEBInfo/.")]
@@ -68,92 +67,43 @@ pub struct Document {
 }
 
 /// Version and edition of the GAEB DA XML standard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Gaeb)]
+#[gaeb(elements = "Version VersDate")]
 pub enum Version {
-    /// 3.1, edition 2007-11 (any `VersDate` other than 2009-12).
+    /// 3.1, edition 2007-11 (any other than 2009-12).
+    #[gaeb(texts = "3.1 2007-11")]
     V3_1_2007,
     /// 3.1, edition 2009-12; also read for version 3.0.
+    #[gaeb(texts = "3.1 2009-12", alias = "3.0")]
     V3_1_2009,
     /// 3.2, edition 2013-10.
+    #[gaeb(texts = "3.2 2013-10")]
     V3_2,
     /// 3.3, edition 2021-05.
+    #[gaeb(texts = "3.3 2021-05")]
     V3_3,
     /// 3.4, edition 2026-09.
+    #[gaeb(texts = "3.4 2026-09")]
     V3_4,
 }
 
 impl Version {
-    /// The version number as written, e.g. `3.1`.
+    /// The version number, e.g. `3.1`.
     #[must_use]
     pub fn number(self) -> &'static str {
-        match self {
-            Self::V3_1_2007 | Self::V3_1_2009 => "3.1",
-            Self::V3_2 => "3.2",
-            Self::V3_3 => "3.3",
-            Self::V3_4 => "3.4",
-        }
+        self.parts().0
     }
 
-    /// The edition written as `VersDate`.
+    /// The edition, e.g. `2009-12`.
     #[must_use]
     pub fn edition(self) -> &'static str {
-        match self {
-            Self::V3_1_2007 => "2007-11",
-            Self::V3_1_2009 => "2009-12",
-            Self::V3_2 => "2013-10",
-            Self::V3_3 => "2021-05",
-            Self::V3_4 => "2026-09",
-        }
+        self.parts().1
     }
 
-    /// The namespace of a document of this version and phase.
-    pub(crate) fn namespace(self, phase: &str) -> String {
-        match self {
-            Self::V3_1_2007 | Self::V3_1_2009 => "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned(),
-            _ => format!("http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{}", self.number()),
-        }
-    }
-
-    /// The version of the document with this root element. The edition of 3.1
-    /// follows from `Version` and `VersDate` together.
-    pub(crate) fn of(root: &Element) -> Result<Self, Error> {
-        let info = root.elements().find(|e| e.name == "GAEBInfo");
-        let text = |name| {
-            let found = info.and_then(|info| info.elements().find(|e| e.name == name));
-            found.map_or_else(String::new, |e| trim(&e.text).to_owned())
-        };
-        match (&*text("Version"), &*text("VersDate")) {
-            ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),
-            ("3.1", _) => Ok(Self::V3_1_2007),
-            ("3.2", _) => Ok(Self::V3_2),
-            ("3.3", _) => Ok(Self::V3_3),
-            ("3.4", _) => Ok(Self::V3_4),
-            ("", _) => Err(Error::Missing("GAEBInfo/Version".to_owned())),
-            (other, _) => Err(Error::InvalidValue(other.to_owned())),
-        }
+    fn parts(self) -> (&'static str, &'static str) {
+        self.code().split_once(' ').unwrap_or_default()
     }
 }
-
-/// The version is known before the fields are read, for they depend on it.
-impl Read for Version {
-    fn read(_: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
-        Ok(cx.version)
-    }
-}
-
-impl Write for Version {
-    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
-        for (name, text) in [("Version", self.number()), ("VersDate", self.edition())] {
-            let mut child = Element::new(name);
-            text.clone_into(&mut child.text);
-            element.children.push(child);
-        }
-        Ok(())
-    }
-}
-
-/// The version of a document may be any.
-impl Node for Version {}
 
 /// Exchange phase of a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]

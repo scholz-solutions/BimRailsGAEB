@@ -9,7 +9,6 @@ use super::{
     YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
-use crate::xml::trim;
 
 impl Document {
     /// Calculates all amounts of the bill of quantities anew:
@@ -271,7 +270,10 @@ impl Index {
 
     fn lots(&self, lots: &[String]) -> Known<Sums> {
         let mut sum = Ok(Sums::default());
-        for lot in lots.iter().filter_map(|id| self.categories.get(trim(id))) {
+        for lot in lots
+            .iter()
+            .filter_map(|id| self.categories.get(id.trim_ascii()))
+        {
             add(&mut sum, lot);
         }
         sum
@@ -281,7 +283,7 @@ impl Index {
     fn listed(&self, quantities: &[MarkedQuantity]) -> Known<Sums> {
         let mut sum = Sums::default();
         for it in quantities {
-            let id = it.item.as_deref().map_or("", trim);
+            let id = it.item.as_deref().map_or("", str::trim_ascii);
             if let Some(priced) = self.items.get(id) {
                 let priced = priced.as_ref().map_err(|unknown| *unknown)?;
                 let total = priced.total(number(it.quantity.as_ref())?)?;

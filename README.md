@@ -80,6 +80,19 @@ writes. In `asyncio`, call them in a thread to keep the event loop running:
 document = await asyncio.to_thread(gaeb.read_str, xml)
 ```
 
+## Layers
+
+| Layer | Where | Task |
+| --- | --- | --- |
+| Import | `xml/read.rs` | GAEB XML becomes a document of the model |
+| Model | `model`, `calc`, `transform` | Fields with annotations; editing, amounts and transformations |
+| Export | `xml/write.rs` | The document becomes GAEB XML |
+
+The model knows nothing of XML except the `gaeb` annotations of its fields. The
+derive macro makes tables from them, which import and export interpret. So neither
+has code for a certain field, and a new field needs only its annotations. The hook
+`layers` fails if code of the model uses XML.
+
 ## Amounts
 
 Whatever follows from other data is calculated: nobody can enter it, it is not read
@@ -164,7 +177,7 @@ bid = gaeb.edit(bid, Item, lambda i: i.__replace__(price=Price(unit=prices[i.id]
 # Client: the prices go into the tender, which becomes the order.
 order, losses = gaeb.convert(gaeb.take_over_bid(tender, bid), phase="86")
 for loss in losses:
-    print(loss)  # GAEB/Award/AwardInfo/OpenDate: left out
+    print(loss)  # award.open_date: left out
 ```
 
 In Rust, each `Fn(&mut Document)` is a `Transformation` too, and a slice of them
