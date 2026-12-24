@@ -4,6 +4,8 @@
 //! |---|---|
 //! | [`Convert`] | takes the document to another version or phase |
 //! | [`TakeOverBid`] | puts the answers of a bid into the tender |
+//! | [`Move`], [`Insert`], [`Remove`] | change the structure of the bill |
+//! | [`Renumber`] | numbers the entries by their order |
 //! | a closure | changes values, e.g. with [`Document::edit`] |
 //!
 //! All of them work on the model, never on the XML. So a version needs no
@@ -12,12 +14,14 @@
 
 mod bid;
 mod convert;
+mod structure;
 mod wording;
 
 use std::fmt;
 
 pub use bid::TakeOverBid;
 pub use convert::Convert;
+pub use structure::{Insert, Move, Place, Remove, Renumber};
 
 use crate::Error;
 use crate::model::Document;
@@ -71,6 +75,16 @@ pub struct Transformed {
     pub losses: Vec<Loss>,
 }
 
+impl From<Document> for Transformed {
+    /// Without any losses.
+    fn from(document: Document) -> Self {
+        Self {
+            document,
+            losses: Vec::new(),
+        }
+    }
+}
+
 /// Content that a [`Transformation`] left out or replaced.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -94,23 +108,17 @@ impl fmt::Display for Loss {
 impl<F: Fn(&mut Document)> Transformation for F {
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         self(&mut document);
-        Ok(Transformed {
-            document,
-            losses: Vec::new(),
-        })
+        Ok(document.into())
     }
 }
 
 impl Transformation for [&dyn Transformation] {
     fn apply(&self, document: Document) -> Result<Transformed, Error> {
-        let start = Transformed {
-            document,
-            losses: Vec::new(),
-        };
-        self.iter().try_fold(start, |mut done, step| {
-            let Transformed { document, losses } = step.apply(done.document)?;
-            done.losses.extend(losses);
-            Ok(Transformed { document, ..done })
-        })
+        self.iter()
+            .try_fold(document.into(), |mut done: Transformed, step| {
+                let Transformed { document, losses } = step.apply(done.document)?;
+                done.losses.extend(losses);
+                Ok(Transformed { document, ..done })
+            })
     }
 }

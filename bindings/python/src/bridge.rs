@@ -4,7 +4,7 @@ use bimrails_gaeb::{Document, Part};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyTuple};
+use pyo3::types::{PyDict, PyTuple, PyType};
 
 /// A type of the model and what stands for it in Python.
 pub trait Bridge: Sized {
@@ -158,6 +158,26 @@ where
         }
     });
     result
+}
+
+/// All values of a type in the document.
+pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bound<'py, PyTuple>>
+where
+    T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
+{
+    let found = document.find::<T>();
+    PyTuple::new(py, found.into_iter().map(T::to_python).collect::<Vec<_>>())
+}
+
+/// The function for a class of the model.
+pub fn of_class<F: Copy>(
+    functions: &[(Bound<'_, PyType>, F)],
+    kind: &Bound<'_, PyType>,
+) -> PyResult<F> {
+    let found = functions.iter().find(|(class, _)| kind.is(class));
+    found
+        .map(|(_, function)| *function)
+        .ok_or_else(|| PyTypeError::new_err(format!("{kind} is no class of the model")))
 }
 
 /// An error of the library, in Python a `ValueError`.

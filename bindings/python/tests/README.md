@@ -12,7 +12,9 @@ page says what they promise and why that matters.
 | --- | --- | --- |
 | [**It comes from a partner**](#a-file-comes-from-a-partner) | [Nothing in the file is lost](#nothing-in-the-file-is-lost) | An item, a price or a text could be missing, and nobody sees it |
 | | [A broken file is noticed](#a-broken-file-is-noticed) | Half a bill of quantities could pass as a complete one |
-| [**It goes to a partner**](#a-file-goes-to-a-partner) | [The partner gets a valid and complete file, or none](#the-partner-gets-a-valid-and-complete-file-or-none) | The partner's software rejects the file, e.g. on the day the bids are due |
+| [**It is worked on**](#a-file-is-worked-on) | [Each phase can be reached step by step](#each-phase-can-be-reached-step-by-step) | Work gets lost in between, or the file is never accepted |
+| | [A new structure keeps all the work](#a-new-structure-keeps-all-the-work) | An item disappears when it is moved to another section |
+| [**It goes to a partner**](#a-file-goes-to-a-partner) | [Everything in a document is in the file](#everything-in-a-document-is-in-the-file) | The partner gets less than the sender sees, or their software rejects the file |
 | [**It becomes the next one**](#a-file-becomes-the-next-one) | [Only what has no place is left out](#only-what-has-no-place-is-left-out) | A bidder sees the estimated prices, or a quantity disappears on the way to an older version |
 | | [The order has the work of the tender and the prices of the bid](#the-order-has-the-work-of-the-tender-and-the-prices-of-the-bid) | The contractor builds something else than was tendered, or for another price |
 | | [A change applies everywhere and to nothing else](#a-change-applies-everywhere-and-to-nothing-else) | A new price is missing in one lot, or changes a quantity |
@@ -48,20 +50,57 @@ characters that do not belong there.
 
 **Code:** [test_receiving_a_file.py](test_receiving_a_file.py)
 
+## A file is worked on
+
+A bidder gets a tender, makes it a bid at once and fills in the prices over some
+days. A planner moves items to other sections until the structure is right.
+
+### Each phase can be reached step by step
+
+**Promise:** Every phase can become every other one, in every version. The phase may
+be changed first, and what is missing added later, in any order. The work can be
+saved in between. When all is there, the official rules accept the file.
+
+**Why it matters:** Nobody fills in a bid in one go. Until it is complete it is no
+valid file, and still nothing of it may get lost.
+
+**What the test does:** It takes a file of any version and phase, changes the phase
+and adds one missing thing after the other. After each step it saves the file and
+opens it again. It also changes the phase at the end instead: the file is the same.
+
+**What it does not do:** Another version may allow only shorter texts. Then somebody
+has to shorten them; the library never cuts off a text.
+
+**Code:** [test_working_on_a_file.py](test_working_on_a_file.py)
+
+### A new structure keeps all the work
+
+**Promise:** Entries can be added, removed and moved, with everything in them, to any
+place that GAEB has for them. All others stay as they are and where they are. After
+that, new numbers make each entry unique again, in ascending order.
+
+**Why it matters:** The structure of a bill changes until it goes out. A section that
+loses an item on the way costs money later.
+
+**What the test does:** It makes several random changes to a tender and compares the
+bill with a simple list on which it does the same.
+
+**Code:** [test_working_on_a_file.py](test_working_on_a_file.py)
+
 ## A file goes to a partner
 
-### The partner gets a valid and complete file, or none
+### Everything in a document is in the file
 
-**Promise:** A file that is written follows the official GAEB rules and contains
-everything. If the content is not allowed in the chosen version and phase, no file
-is written.
+**Promise:** A file has everything that is in the document, also if the document is
+not complete yet. If the official rules allow the content in the chosen version and
+phase, the file follows them exactly.
 
-**Why it matters:** The sender has to learn about a mistake, not the partner. For
-example, a tender must not contain prices. And partners use programs of different
-ages, so a file often has to be saved in an older version.
+**Why it matters:** The sender must be able to save at any time and to rely on what
+they see. And partners use programs of different ages, so a file often has to be
+saved in an older version.
 
-**What the test does:** It takes the content of a file of any version and phase and
-saves it as another one.
+**What the test does:** It takes the content of a file of any version and phase,
+saves it as another one and reads it again.
 
 **Code:** [test_handing_over_a_file.py](test_handing_over_a_file.py)
 
@@ -87,8 +126,7 @@ entry that is left. It also puts one of the named entries back and checks that t
 official rules refuse the file then: so it was right to leave it out.
 
 **What it does not do:** The next file may need something that the first one does not
-have, such as the client of an order. The library does not make it up but refuses to
-write the file and says what is missing.
+have, such as the client of an order. The library does not make it up.
 
 **Code:** [test_transforming_a_file.py](test_transforming_a_file.py)
 
@@ -131,8 +169,8 @@ itself, and compares.
 
 ## What is not tested
 
-- **Wrong entries by a program**, such as a date that does not exist. The library
-  checks them, but only content that is valid in some version and phase is tested.
+- **Wrong entries**, such as a date that does not exist. The library does not validate
+  files. Only our tests use the official rules, to check the library itself.
 - **Files written in unusual ways**, such as with additions of a vendor.
 - **Whether we named an entry correctly.** The official rules say what is allowed,
   not what it means.

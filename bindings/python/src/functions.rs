@@ -25,9 +25,14 @@ pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {
 /// Writes a document as GAEB XML in its version and phase, following
 /// Canonical XML 1.0.
 ///
+/// The library does not validate: it writes what is in the document, also if
+/// something is still missing. So work can be saved at any time, and `read_str`
+/// reads all of it again. `convert` leaves out what the version and phase have
+/// no place for.
+///
 /// Raises:
-///     ValueError: The XML schema of the version and phase does not allow the
-///         content.
+///     ValueError: Content would get lost, because XML has no way to say it,
+///         e.g. a control character.
 #[pyfunction]
 pub fn write_string(py: Python<'_>, document: &PyDocument) -> PyResult<String> {
     let text = py.detach(|| bimrails_gaeb::write_string(&document.0));

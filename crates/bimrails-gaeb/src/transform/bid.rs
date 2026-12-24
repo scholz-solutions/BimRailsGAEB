@@ -66,10 +66,7 @@ impl Transformation for TakeOverBid {
             (None, Some(_)) => return Err(unknown("the bill of quantities")),
             (_, None) => {}
         }
-        Ok(Transformed {
-            document,
-            losses: Vec::new(),
-        })
+        Ok(document.into())
     }
 }
 

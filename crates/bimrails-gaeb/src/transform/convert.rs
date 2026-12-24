@@ -1,7 +1,6 @@
 //! Another version or phase: the document without what has no place there.
 //!
-//! The annotations of the model say what has a place, the same ones that
-//! writing checks. So a new field, version or phase needs no change here.
+//! The annotations of the model say what has a place. So a new field, version or phase needs no change here.
 
 use std::any::Any;
 use std::collections::HashSet;
@@ -11,7 +10,7 @@ use crate::Error;
 use crate::fields::{Holds, Member, numbered};
 use crate::model::{Document, Phase, TextNode, Version};
 use crate::parts::{Node, Slot};
-use crate::rules::{Cx, Ids, LinkKind, holds, value_not_allowed};
+use crate::rules::{Cx, LinkKind, holds, value_not_allowed};
 use crate::xml::Element;
 
 /// Takes a document to another version, phase or both.
@@ -23,8 +22,9 @@ use crate::xml::Element;
 /// answer, but no short texts.
 ///
 /// Version 3.1 allows nearly the same content in all phases, even prices in a
-/// tender. So a document of 3.1 that gets another phase keeps only what 3.2
-/// allows there.
+/// tender. So a document of 3.1 that is taken to a phase keeps only what 3.2
+/// allows there, also if it is in that phase already: while someone works on it,
+/// it may have more. Only [`Convert::to_version`] leaves the phase alone.
 ///
 /// What versions say in different ways is not lost and not reported: e.g.
 /// nested lists, or text complements within a paragraph. Formatting that an
@@ -32,8 +32,7 @@ use crate::xml::Element;
 ///
 /// Content is never made up or cut off. What the new version or phase requires
 /// in addition, such as the bidder of a bid, or limits more, such as the
-/// length of a name, is left to the caller;
-/// [`write_string`](crate::write_string) names it. The same goes for
+/// length of a name, is left to the caller. The same goes for
 /// [`Document::creation`], which says who wrote a file and when.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Convert {
@@ -51,7 +50,7 @@ impl Convert {
         }
     }
 
-    /// To a version, in the same phase.
+    /// To a version. The phase stays, with all that the version allows in it.
     #[must_use]
     pub fn to_version(version: Version) -> Self {
         Self {
@@ -75,11 +74,9 @@ impl Transformation for Convert {
     ///
     /// If the version does not have the phase.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let from = document.phase;
-        let phase = self.phase.unwrap_or(from);
+        let phase = self.phase.unwrap_or(document.phase);
         let version = self.version.unwrap_or(document.version);
-        let ids = Ids::default();
-        let cx = &Cx::new(version, phase.code(), &ids);
+        let cx = &Cx::new(version, phase.code());
         let mut root = Element::new("GAEB");
         if !holds(phase.allowed(), &root, cx) {
             let reason = value_not_allowed(phase.code());
@@ -90,7 +87,7 @@ impl Transformation for Convert {
         let mut fitting = Fitting {
             // The schema of 3.1 is the same for all phases but 84. So it does
             // not say what belongs to a phase, but that of 3.2 does.
-            phases_of_3_2: from != phase && version < Version::V3_2 && phase != Phase::Bid,
+            phases_of_3_2: self.phase.is_some() && version < Version::V3_2 && phase != Phase::Bid,
             losses: Vec::new(),
         };
         let place = Place {
@@ -137,7 +134,6 @@ fn conflict(fields: &[Field<'_>], lost: &[bool], place: &Place<'_>) -> Option<us
                 gone.then_some(own)
             }
             LinkKind::Excludes => link.others.iter().copied().find(present),
-            LinkKind::Either => None,
         })
     })
 }
@@ -317,7 +313,7 @@ impl Fitting {
             version: Version::V3_2,
             ..*place.cx
         };
-        rules.check_place(element, place.cx).is_ok()
+        rules.has_place(element, place.cx)
             && !(self.phases_of_3_2 && holds(rules.forbidden, element, cx_3_2))
     }
 }

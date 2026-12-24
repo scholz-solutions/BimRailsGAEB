@@ -1,7 +1,7 @@
 //! The central model. It follows the meaning of the data; the `gaeb`
-//! annotations say where each field lives in the XML of each version and what
-//! the XML schema of each version and phase allows when writing. Field order is
-//! the order in which elements are written.
+//! annotations say where each field lives in the XML of each version, and which
+//! versions and phases have a place for it. Field order is the order in which
+//! elements are written.
 //!
 //! One type stands for one meaning, in all versions, phases and places. Where
 //! places differ, e.g. an item and a markup item, the differences are rules of
@@ -46,7 +46,7 @@ pub enum YesNo {
     /// No.
     #[gaeb(value = "No")]
     No,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }

@@ -5,11 +5,12 @@
 //! model serves all versions and phases, and what differs is data. Reading and
 //! writing are together, because both follow the same paths.
 //!
-//! Reading takes elements by name in any order and checks no rule; writing
-//! follows the order of the fields and checks all of them.
+//! Reading takes elements by name in any order; writing follows the order of the
+//! fields. Neither of them validates: a document may be incomplete, or have more
+//! than its version and phase allow, while someone works on it.
 
 use crate::Error;
-use crate::rules::{Cond, Cx, Rules, Valued, holds, value, value_not_allowed};
+use crate::rules::{Cond, Cx, Rules, Valued, holds, value};
 use crate::xml::{Element, is_xml_char, trim};
 
 /// A type read from an element or attribute, or from a child if it is a
@@ -349,13 +350,6 @@ pub(crate) fn write_struct(
     let within = element.name.clone();
     let cx = &cx.at(&within);
     let values: Vec<_> = fields.iter().map(|f| f.values()).collect();
-    for (i, member) in members.iter().enumerate() {
-        let present = |i: usize| !values[i].is_empty();
-        let name = |i: usize| members[i].label(element, cx, None);
-        (member.rules)
-            .check_links(i, present, name, element, cx)
-            .map_err(|reason| Error::invalid(&name(i), reason))?;
-    }
     for (member, values) in members.iter().zip(&values) {
         write_member(member, values, element, cx)?;
     }
@@ -378,7 +372,7 @@ pub(crate) fn write_variant(
     })
 }
 
-/// Checks the rules of a member and writes its values into `element`. Errors
+/// Writes the values of a member into `element`. Errors
 /// of a variant are without its name, which only [`write_variant`] can number.
 fn write_member(
     member: &Member,
@@ -390,22 +384,6 @@ fn write_member(
         Holds::Variant => error,
         _ => error.within(&member.label(element, cx, number)),
     };
-    if let Err(reason) = member.rules.check_count(values.len(), element, cx) {
-        let mut error = Error::invalid("", reason);
-        let path = member.path(element, cx);
-        if let ([above @ .., "."], Some((_, group))) = (path, values.first()) {
-            // Fields of the same element: name the first that is present.
-            let within = above.last().map_or(element.name.clone(), |n| (*n).into());
-            let mut written = Element::new(within);
-            let result = group.write(&mut written, &member.cx(element, cx));
-            if let Some(first) = written.children.first() {
-                error = error.within(&first.name);
-            } else if let Err(Error::Invalid { path, .. }) = result {
-                error = error.within(path.split('/').next().unwrap_or_default());
-            }
-        }
-        return Err(named(error, element, None));
-    }
     if member.wrapper
         && member.holds == Holds::One
         && holds(member.rules.only, element, cx)
@@ -439,7 +417,6 @@ fn write_value(
     element: &mut Element,
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
-    let refuse = |reason| Error::invalid("", reason);
     let inner = member.cx(element, cx);
     let Some((last, wrappers)) = member.path(element, cx).split_last() else {
         return value.write(element, &inner);
@@ -453,8 +430,7 @@ fn write_value(
     }
     if *last == "." {
         let target = element.descend(wrappers);
-        value.write(target, &inner)?;
-        return member.rules.check_text(target, cx).map_err(refuse);
+        return value.write(target, &inner);
     }
     let mut child = Element::new(numbered(last, number));
     let plain = holds(member.plain, element, cx);
@@ -471,21 +447,19 @@ fn write_value(
         return Ok(());
     }
     if plain {
-        make_plain(&mut child).map_err(refuse)?;
+        make_plain(&mut child);
     }
-    member.rules.check_text(&child, cx).map_err(refuse)?;
     element.descend(wrappers).children.push(child);
     Ok(())
 }
 
-/// Turns an element of `span`s without attributes into its text.
-fn make_plain(element: &mut Element) -> Result<(), String> {
+/// Turns an element of `span`s without attributes into its text. Others keep
+/// their elements, or the formatting would be lost.
+fn make_plain(element: &mut Element) {
     let plain = |c: &Element| c.name == "span" && c.children.is_empty();
-    if !element.children.iter().all(plain) {
-        return Err("only plain text allowed in this version".to_owned());
+    if element.children.iter().all(plain) {
+        element.text = element.children.drain(..).map(|c| c.text).collect();
     }
-    element.text = element.children.drain(..).map(|c| c.text).collect();
-    Ok(())
 }
 
 impl Read for String {
@@ -517,21 +491,8 @@ impl Write for () {
     }
 }
 
-/// Writes a value of a value list, if `allowed` holds.
-pub(crate) fn write_code(
-    text: &str,
-    allowed: Cond,
-    element: &mut Element,
-    cx: &Cx<'_>,
-) -> Result<(), Error> {
-    if !holds(allowed, element, cx) {
-        return Err(Error::invalid("", value_not_allowed(text)));
-    }
-    set_text(element, text)
-}
-
 /// Sets the text; some control characters cannot be written in XML at all.
-fn set_text(element: &mut Element, text: &str) -> Result<(), Error> {
+pub(crate) fn set_text(element: &mut Element, text: &str) -> Result<(), Error> {
     if let Some(c) = text.chars().find(|c| !is_xml_char(*c)) {
         return Err(Error::invalid(
             "",

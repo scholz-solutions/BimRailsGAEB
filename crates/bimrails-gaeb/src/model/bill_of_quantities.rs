@@ -16,18 +16,13 @@ use crate::xml::Element;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct BillOfQuantities {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// Short name.
-    #[gaeb(path = "BoQInfo/Name", required, max_len = "20")]
+    #[gaeb(path = "BoQInfo/Name")]
     pub name: Option<String>,
     /// Title.
-    #[gaeb(
-        path = "BoQInfo/LblBoQ",
-        required = "!84",
-        forbidden = "84",
-        max_len = "60"
-    )]
+    #[gaeb(path = "BoQInfo/LblBoQ", forbidden = "84")]
     pub title: Option<String>,
     /// Codes of the Common Procurement Vocabulary.
     #[gaeb(path = "BoQInfo/CPVCode", forbidden = "84 | 3.2.. 85")]
@@ -36,13 +31,13 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/.", forbidden = "84 | 3.2.. 85")]
     pub change_order: Option<ChangeOrderMark>,
     /// Date.
-    #[gaeb(path = "BoQInfo/Date", forbidden = "84", format = "date")]
+    #[gaeb(path = "BoQInfo/Date", forbidden = "84")]
     pub date: Option<String>,
     /// Which texts the bill contains.
-    #[gaeb(path = "BoQInfo/OutlCompl", required = "!84", forbidden = "84")]
+    #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
     pub outline_completeness: Option<TextCompleteness>,
     /// Structure of the reference numbers, from the top level to the item.
-    #[gaeb(path = "BoQInfo/BoQBkdn", min = "1", max = "7")]
+    #[gaeb(path = "BoQInfo/BoQBkdn")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
     #[gaeb(path = "BoQInfo/NoUPComps", forbidden = "84", values = "0 2 3 4 5 6")]
@@ -55,13 +50,13 @@ pub struct BillOfQuantities {
     )]
     pub component_labels: [Option<ComponentLabel>; 6],
     /// Name of the time unit of the time quantities of the items.
-    #[gaeb(path = "BoQInfo/LblTime", forbidden = "84", max_len = "20")]
+    #[gaeb(path = "BoQInfo/LblTime", forbidden = "84")]
     pub time_unit: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "BoQInfo/CtlgAssign", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
-    #[gaeb(path = "BoQInfo/Totals", required = "3.1 84", forbidden = "3.2.. 83")]
+    #[gaeb(path = "BoQInfo/Totals", forbidden = "3.2.. 83")]
     pub totals: Option<Totals>,
     /// Catalogues the assignments refer to.
     #[gaeb(path = "BoQInfo/Ctlg", forbidden = "84")]
@@ -95,7 +90,7 @@ pub enum TextCompleteness {
     /// Long texts.
     #[gaeb(value = "DetailTxt")]
     Detail,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -104,16 +99,16 @@ pub enum TextCompleteness {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
-    #[gaeb(path = "Type", required)]
+    #[gaeb(path = "Type")]
     pub kind: Option<BreakdownKind>,
     /// Name of the level.
-    #[gaeb(path = "LblBoQBkdn", max_len = "40")]
+    #[gaeb(path = "LblBoQBkdn")]
     pub label: Option<String>,
     /// Number of characters.
-    #[gaeb(path = "Length", required, format = "integer", range = "1..14")]
+    #[gaeb(path = "Length")]
     pub length: Option<String>,
     /// Numeric only.
-    #[gaeb(path = "Num", required)]
+    #[gaeb(path = "Num")]
     pub numeric: Option<YesNo>,
     /// Alignment of alphanumeric parts.
     #[gaeb(path = "Alignment", values = "left right")]
@@ -135,7 +130,7 @@ pub enum BreakdownKind {
     /// Index.
     #[gaeb(value = "Index")]
     Index,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -144,10 +139,10 @@ pub enum BreakdownKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ComponentLabel {
     /// The name.
-    #[gaeb(path = ".", max_len = "20")]
+    #[gaeb(path = ".")]
     pub name: String,
     /// What the component holds.
-    #[gaeb(path = "@Type", since = "3.2", required = "3.2..")]
+    #[gaeb(path = "@Type", since = "3.2")]
     pub kind: Option<ComponentKind>,
 }
 
@@ -169,7 +164,7 @@ pub enum ComponentKind {
     /// Unknown.
     #[gaeb(value = "Unknown")]
     Unknown,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -178,10 +173,10 @@ pub enum ComponentKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CpvCode {
     /// The code.
-    #[gaeb(path = "CPVNo", required, max_len = "12")]
+    #[gaeb(path = "CPVNo")]
     pub code: Option<String>,
     /// Its text.
-    #[gaeb(path = "CPVText", required, max_len = "100")]
+    #[gaeb(path = "CPVText")]
     pub text: Option<String>,
 }
 
@@ -192,19 +187,19 @@ pub struct QuantityDeterminationInfo {
     #[gaeb(path = "@ID", since = "3.3")]
     pub id: Option<String>,
     /// Method of the quantity determination.
-    #[gaeb(path = "MethodDescription", required)]
+    #[gaeb(path = "MethodDescription")]
     pub method: Option<QuantityMethod>,
     /// Name of the order.
-    #[gaeb(path = "OrdDescr", max_len = "40")]
+    #[gaeb(path = "OrdDescr")]
     pub order: Option<String>,
     /// Name of the construction project or section.
-    #[gaeb(path = "ProjDescr", max_len = "80")]
+    #[gaeb(path = "ProjDescr")]
     pub project: Option<String>,
     /// Start of the work.
-    #[gaeb(path = "ServiceProvisionStartDate", format = "date")]
+    #[gaeb(path = "ServiceProvisionStartDate")]
     pub start: Option<String>,
     /// End of the work.
-    #[gaeb(path = "ServiceProvisionEndDate", format = "date")]
+    #[gaeb(path = "ServiceProvisionEndDate")]
     pub end: Option<String>,
     /// Address of the creator.
     #[gaeb(path = "Creator")]
@@ -226,7 +221,7 @@ pub enum QuantityMethod {
     /// REB procedure 23.003, 2009.
     #[gaeb(value = "REB23003-2009")]
     Reb23003_2009,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -342,13 +337,13 @@ pub enum Entry {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Category {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// This level's part of the reference number.
-    #[gaeb(path = "@RNoPart", required, format = "rno_part")]
+    #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
     /// Title.
-    #[gaeb(path = "LblTx", required = "!84", forbidden = "84")]
+    #[gaeb(path = "LblTx", forbidden = "84")]
     pub label: Option<Text>,
     /// Codes of the Common Procurement Vocabulary.
     #[gaeb(path = "CPVCode", forbidden = "84 | 3.2.. 85")]
@@ -369,7 +364,7 @@ pub struct Category {
     #[gaeb(path = "BoQBody")]
     pub content: Option<Content>,
     /// Totals.
-    #[gaeb(path = "Totals", required = "84 | 3.2.. 86 87", forbidden = "3.2.. 83")]
+    #[gaeb(path = "Totals", forbidden = "3.2.. 83")]
     pub totals: Option<Totals>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
@@ -380,20 +375,10 @@ pub struct Category {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Alternative {
     /// Number of the group (Zuordnungszahl).
-    #[gaeb(
-        path = "<BoQCtgy>: ALNBGroupNo | ALNGroupNo",
-        format = "integer",
-        range = "0..999",
-        requires = "number"
-    )]
+    #[gaeb(path = "<BoQCtgy>: ALNBGroupNo | ALNGroupNo", requires = "number")]
     pub group: Option<String>,
     /// Number within the group: 0 for the base, else the alternative.
-    #[gaeb(
-        path = "<BoQCtgy>: ALNBSerNo | ALNSerNo",
-        format = "integer",
-        range = "0..9",
-        requires = "group"
-    )]
+    #[gaeb(path = "<BoQCtgy>: ALNBSerNo | ALNSerNo", requires = "group")]
     pub number: Option<String>,
     /// Which of the base and its alternatives is awarded.
     #[gaeb(path = "Accepted", forbidden = "3.2.. 83 85", requires = "group")]
@@ -409,7 +394,7 @@ pub enum Acceptance {
     /// The base is not awarded.
     #[gaeb(value = "BasReject")]
     BaseRejected,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -429,7 +414,7 @@ pub enum AlternativeBidStatus {
     /// Dropped; only the reference number and this status are given.
     #[gaeb(value = "N/A")]
     NotApplicable,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -438,18 +423,13 @@ pub enum AlternativeBidStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Remark {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description", required = "!84")]
+    #[gaeb(path = "Description")]
     pub description: Option<Description>,
     /// Number of the change order (Nachtrag).
-    #[gaeb(
-        path = "CONo",
-        forbidden = "84 | 3.2.. 85",
-        format = "integer",
-        range = "0..999"
-    )]
+    #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85")]
     pub change_order_number: Option<String>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
@@ -464,24 +444,19 @@ pub struct Remark {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PerformanceDescription {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// Number.
-    #[gaeb(path = "PerfNo", required, format = "integer", range = "0..9999")]
+    #[gaeb(path = "PerfNo")]
     pub number: Option<String>,
     /// Title.
-    #[gaeb(path = "PerfLbl", required = "!84", forbidden = "84", max_len = "55")]
+    #[gaeb(path = "PerfLbl", forbidden = "84")]
     pub label: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description", role = "performance", required = "!84")]
+    #[gaeb(path = "Description", role = "performance")]
     pub descriptions: Vec<Description>,
     /// Number of the change order (Nachtrag).
-    #[gaeb(
-        path = "CONo",
-        forbidden = "84 | 3.2.. 85",
-        format = "integer",
-        range = "0..999"
-    )]
+    #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85")]
     pub change_order_number: Option<String>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
@@ -495,21 +470,16 @@ pub struct PerformanceDescription {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct LotGroup {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// Number.
-    #[gaeb(path = "LotGrNo", required)]
+    #[gaeb(path = "LotGrNo")]
     pub number: Option<String>,
     /// The lots.
-    #[gaeb(
-        path = "RefLotNo/@IDRef",
-        required = "3.1 | 83",
-        forbidden = "3.2.. 84",
-        format = "idref"
-    )]
+    #[gaeb(path = "RefLotNo/@IDRef", forbidden = "3.2.. 84")]
     pub lots: Vec<String>,
     /// Totals.
-    #[gaeb(path = "Totals", required = "3.2.. 84", forbidden = "3.2.. 83")]
+    #[gaeb(path = "Totals", forbidden = "3.2.. 83")]
     pub totals: Option<Totals>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]

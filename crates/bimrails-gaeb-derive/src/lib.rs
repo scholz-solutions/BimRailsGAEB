@@ -246,10 +246,9 @@ fn value_list(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> 
             fn write(
                 &self,
                 element: &mut crate::xml::Element,
-                cx: &crate::rules::Cx<'_>,
+                _: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let allowed = crate::parts::Node::allowed(self);
-                crate::fields::write_code(self.code(), allowed, element, cx)
+                crate::fields::set_text(element, self.code())
             }
         }
 

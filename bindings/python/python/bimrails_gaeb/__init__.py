@@ -32,3 +32,20 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
             something else.
     """
     return _core.edit(document, kind, change)
+
+
+def find(document: Document, kind: type[T]) -> tuple[T, ...]:
+    """Returns all values of one class, wherever they are in the document.
+
+    Example, the items that still need a price::
+
+        [item for item in find(document, Item) if item.price is None]
+
+    Args:
+        document: The document.
+        kind: A class of the model, e.g. `Item`.
+
+    Raises:
+        TypeError: `kind` is no class of the model.
+    """
+    return _core.find(document, kind)

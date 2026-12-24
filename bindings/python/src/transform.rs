@@ -4,7 +4,7 @@
 
 use bimrails_gaeb::{Convert, Document, Loss, Phase, TakeOverBid, Transformation, Version};
 use pyo3::prelude::*;
-use pyo3::types::PyType;
+use pyo3::types::{PyTuple, PyType};
 
 use crate::bridge::{Bridge, Tuple, error};
 use crate::model::{self, PyDocument, PyVersion};
@@ -41,9 +41,11 @@ impl PyLoss {
 /// Takes a document to another version, phase or both.
 ///
 /// Content that the version or phase has no place for is left out, e.g. the
-/// prices of a cost estimate (82) in a tender (83). What the new version or
+/// prices of a cost estimate (82) in a tender (83). This holds too if the
+/// document is in that phase already: while someone works on it, it may have
+/// more than is allowed. Without `phase`, only the version counts. What the new version or
 /// phase requires in addition, such as the bidder of a bid, is left to the
-/// caller; `write_string` names it.
+/// caller.
 ///
 /// Returns:
 ///     The new document, and what was left out or replaced.
@@ -60,8 +62,11 @@ pub fn convert(
 ) -> PyResult<(PyDocument, Tuple<PyLoss>)> {
     let document = &document.0;
     let version = Option::<Version>::from_python(version)?.unwrap_or(document.version);
-    let phase = Option::<Phase>::from_python(phase)?.unwrap_or(document.phase);
-    let result = py.detach(|| Convert::to(version, phase).apply(document.clone()));
+    let step = match Option::<Phase>::from_python(phase)? {
+        Some(phase) => Convert::to(version, phase),
+        None => Convert::to_version(version),
+    };
+    let result = py.detach(|| step.apply(document.clone()));
     let result = result.map_err(error)?;
     let losses = result.losses.into_iter().map(PyLoss).collect();
     Ok((PyDocument(result.document), losses))
@@ -97,4 +102,13 @@ pub fn edit(
     let mut document: Document = document.0.clone();
     model::edit(&mut document, kind, change)?;
     Ok(PyDocument(document))
+}
+
+/// All values of the class `kind`. The function of the package adds the types.
+#[pyfunction]
+pub fn find<'py>(
+    document: &PyDocument,
+    kind: &Bound<'py, PyType>,
+) -> PyResult<Bound<'py, PyTuple>> {
+    model::find(&document.0, kind)
 }

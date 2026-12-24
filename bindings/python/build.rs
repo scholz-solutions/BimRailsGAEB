@@ -227,9 +227,9 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// Changes the values of the type that a class stands for.
+/// Changes or finds the values of the type that a class stands for.
 fn edit(parts: &[Ident]) -> TokenStream {
-    let classes = parts.iter().map(|name| format_ident!("Py{name}"));
+    let classes: Vec<_> = parts.iter().map(|name| format_ident!("Py{name}")).collect();
     quote! {
         pub fn edit<'py>(
             document: &mut Document,
@@ -239,10 +239,17 @@ fn edit(parts: &[Ident]) -> TokenStream {
             type Edit<'py> = fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>;
             let py = kind.py();
             let edits = [#((py.get_type::<#classes>(), edit_values::<#parts> as Edit<'py>)),*];
-            if let Some((_, edit)) = edits.iter().find(|(class, _)| kind.is(class)) {
-                return edit(document, change);
-            }
-            Err(PyTypeError::new_err(format!("{kind} is no class of the model")))
+            of_class(&edits, kind)?(document, change)
+        }
+
+        pub fn find<'py>(
+            document: &Document,
+            kind: &Bound<'py, PyType>,
+        ) -> PyResult<Bound<'py, PyTuple>> {
+            type Find<'py> = fn(Python<'py>, &Document) -> PyResult<Bound<'py, PyTuple>>;
+            let py = kind.py();
+            let finds = [#((py.get_type::<#classes>(), find_values::<#parts> as Find<'py>)),*];
+            of_class(&finds, kind)?(py, document)
         }
     }
 }

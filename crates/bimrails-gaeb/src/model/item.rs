@@ -11,13 +11,13 @@ use super::{
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Item {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// The item's part of the reference number.
-    #[gaeb(path = "@RNoPart", required, format = "rno_part")]
+    #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
     /// Index of the reference number: one letter, digit or underscore.
-    #[gaeb(path = "@RNoIndex", format = "rno_part", max_len = "1")]
+    #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
@@ -43,7 +43,7 @@ pub struct Item {
     )]
     pub quantity_to_be_determined: Option<YesNo>,
     /// Quantity.
-    #[gaeb(path = "Qty", digits = "11,3")]
+    #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
     /// Parts of the quantity, e.g. per cost group.
     #[gaeb(path = "QtySplit", forbidden = "84", requires = "quantity")]
@@ -52,24 +52,14 @@ pub struct Item {
     #[gaeb(
         path = "PredQty",
         forbidden = "84 | 3.2.. 83 85",
-        digits = "11,3",
         excludes = "billed_quantity"
     )]
     pub predicted_quantity: Option<String>,
     /// Billed quantity.
-    #[gaeb(
-        path = "BillQty",
-        forbidden = "84 | 3.2.. 83 85 86 87",
-        digits = "11,3"
-    )]
+    #[gaeb(path = "BillQty", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub billed_quantity: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(
-        path = "QU",
-        required = "3.2.. 83 85",
-        forbidden = "3.2.. 84",
-        max_len = "4"
-    )]
+    #[gaeb(path = "QU", forbidden = "3.2.. 84")]
     pub unit: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", forbidden = "84")]
@@ -84,16 +74,16 @@ pub struct Item {
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub wage_range: Option<PriceRange>,
     /// Total, after the discount.
-    #[gaeb(path = "IT", forbidden = "3.2.. 83", digits = "13,2")]
+    #[gaeb(path = "IT", forbidden = "3.2.. 83")]
     pub total: Option<String>,
     /// VAT rate in percent, if not the one above.
-    #[gaeb(path = "VAT", digits = "5,2")]
+    #[gaeb(path = "VAT")]
     pub vat: Option<String>,
     /// How the price is meant, only for maintenance.
     #[gaeb(path = "PriceInfo", forbidden = "84 | 3.2.. 83 86 87")]
     pub price_info: Option<PriceInfo>,
     /// Time quantity, in the time unit of the bill.
-    #[gaeb(path = "TimeQu", forbidden = "3.2.. 83", digits = "3.4: 13,3 | 13,2")]
+    #[gaeb(path = "TimeQu", forbidden = "3.2.. 83")]
     pub time_quantity: Option<String>,
     /// Texts.
     #[gaeb(path = "Description")]
@@ -129,13 +119,13 @@ pub struct Item {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkupItem {
     /// Identifier within the file.
-    #[gaeb(path = "@ID", required, format = "id")]
+    #[gaeb(path = "@ID")]
     pub id: Option<String>,
     /// The item's part of the reference number.
-    #[gaeb(path = "@RNoPart", required, format = "rno_part")]
+    #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
     /// Index of the reference number: one letter, digit or underscore.
-    #[gaeb(path = "@RNoIndex", format = "rno_part", max_len = "1")]
+    #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
@@ -150,44 +140,25 @@ pub struct MarkupItem {
     #[gaeb(path = ".", forbidden = "84")]
     pub text_source: Option<TextSource>,
     /// Which items the markup applies to.
-    #[gaeb(path = "MarkupType", required = "!84", forbidden = "84")]
+    #[gaeb(path = "MarkupType", forbidden = "84")]
     pub kind: Option<MarkupKind>,
     /// The quantities of the items the markup applies to.
     #[gaeb(path = "MarkupSubQty", forbidden = "84")]
     pub marked_quantities: Vec<MarkedQuantity>,
     /// Sum of the totals of the items the markup applies to.
-    #[gaeb(
-        path = "ITMarkup",
-        required = "3.2.. 86",
-        forbidden = "3.2.. 83",
-        digits = "13,2"
-    )]
+    #[gaeb(path = "ITMarkup", forbidden = "3.2.. 83")]
     pub marked_total: Option<String>,
     /// Markup in percent.
-    #[gaeb(
-        path = "Markup",
-        required = "3.2.. 86",
-        forbidden = "3.2.. 83",
-        digits = "3.1: 5,2 | 9,6"
-    )]
+    #[gaeb(path = "Markup", forbidden = "3.2.. 83")]
     pub markup: Option<String>,
     /// Discount in percent.
-    #[gaeb(
-        path = "DiscountPcnt",
-        forbidden = "3.2.. 83",
-        digits = "3.1: 5,2 | 9,6"
-    )]
+    #[gaeb(path = "DiscountPcnt", forbidden = "3.2.. 83")]
     pub discount_percent: Option<String>,
     /// Total, after the discount.
-    #[gaeb(
-        path = "IT",
-        required = "3.2.. 87",
-        forbidden = "3.2.. 83",
-        digits = "13,2"
-    )]
+    #[gaeb(path = "IT", forbidden = "3.2.. 83")]
     pub total: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description", required = "!84")]
+    #[gaeb(path = "Description")]
     pub description: Option<Description>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", forbidden = "84")]
@@ -243,7 +214,7 @@ pub enum Provisional {
     /// Not counted in the total.
     #[gaeb(value = "WithoutTotal")]
     WithoutTotal,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -255,14 +226,10 @@ pub struct TextSource {
     #[gaeb(path = "RefDescr")]
     pub kind: Option<TextReference>,
     /// The item (Bezugsposition).
-    #[gaeb(
-        path = "RefRNo/@IDRef",
-        format = "idref",
-        excludes = "performance_description"
-    )]
+    #[gaeb(path = "RefRNo/@IDRef", excludes = "performance_description")]
     pub item: Option<String>,
     /// The performance description.
-    #[gaeb(path = "RefPerfNo/@IDRef", format = "idref")]
+    #[gaeb(path = "RefPerfNo/@IDRef")]
     pub performance_description: Option<String>,
 }
 
@@ -275,7 +242,7 @@ pub enum TextReference {
     /// Repeats it (Wiederholungsbeschreibung).
     #[gaeb(value = "Rep")]
     Repetition,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -287,13 +254,13 @@ pub struct Usage {
     #[gaeb(path = "HoldOutType", requires = "duration")]
     pub kind: Option<HoldOutKind>,
     /// Duration, in time units.
-    #[gaeb(path = "UseDur", digits = "13,2", requires = "duration_unit")]
+    #[gaeb(path = "UseDur", requires = "duration_unit")]
     pub duration: Option<String>,
     /// Time unit of the duration.
     #[gaeb(path = "UseDurLblTime", requires = "kind")]
     pub duration_unit: Option<TimeUnit>,
     /// The base items of an extension or dismantling item.
-    #[gaeb(path = "RefBaseItem/@IDRef", format = "idref", requires = "kind")]
+    #[gaeb(path = "RefBaseItem/@IDRef", requires = "kind")]
     pub base_items: Vec<String>,
 }
 
@@ -312,7 +279,7 @@ pub enum HoldOutKind {
     /// Dismantling (Abbau).
     #[gaeb(value = "DismantleUseItem", since = "3.4")]
     Dismantling,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -335,7 +302,7 @@ pub enum TimeUnit {
     /// Month.
     #[gaeb(value = "month")]
     Month,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -355,7 +322,7 @@ pub enum PriceInfo {
     /// Up to.
     #[gaeb(value = "to")]
     UpTo,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -372,7 +339,7 @@ pub enum MarkupKind {
     /// The items listed in the marked quantities.
     #[gaeb(value = "ListInSubQty")]
     Listed,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -381,18 +348,13 @@ pub enum MarkupKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantitySplit {
     /// The part in percent.
-    #[gaeb(
-        path = "QtyPcnt",
-        digits = "3.1: 5,2 | 9,6",
-        excludes = "quantity",
-        either = "quantity"
-    )]
+    #[gaeb(path = "QtyPcnt", excludes = "quantity")]
     pub percent: Option<String>,
     /// The part as quantity.
-    #[gaeb(path = "Qty", digits = "11,3")]
+    #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
     /// What the part is assigned to.
-    #[gaeb(path = "CtlgAssign", required = "..3.2")]
+    #[gaeb(path = "CtlgAssign")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
 }
 
@@ -400,10 +362,10 @@ pub struct QuantitySplit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkedQuantity {
     /// The item.
-    #[gaeb(path = "RefItem/@IDRef", required, format = "idref")]
+    #[gaeb(path = "RefItem/@IDRef")]
     pub item: Option<String>,
     /// Its quantity or part of it.
-    #[gaeb(path = "SubQty", digits = "11,3")]
+    #[gaeb(path = "SubQty")]
     pub quantity: Option<String>,
 }
 
@@ -411,10 +373,10 @@ pub struct MarkedQuantity {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SubDescription {
     /// Number.
-    #[gaeb(path = "SubDNo", required, format = "integer", range = "1..99")]
+    #[gaeb(path = "SubDNo")]
     pub number: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description", required = "!84")]
+    #[gaeb(path = "Description")]
     pub description: Option<Description>,
     /// The bidder has to give the quantity.
     #[gaeb(
@@ -436,17 +398,11 @@ pub struct SubDescription {
     /// Quantity.
     #[gaeb(
         path = "Qty",
-        digits = "11,3",
         requires = "3.1 !84: quantity_requested|quantity_to_be_determined"
     )]
     pub quantity: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(
-        path = "QU",
-        forbidden = "3.2.. 84",
-        max_len = "4",
-        requires = "!84: quantity"
-    )]
+    #[gaeb(path = "QU", forbidden = "3.2.. 84", requires = "!84: quantity")]
     pub unit: Option<String>,
     /// The bidder has to give the unit price.
     #[gaeb(path = "UPSpec", forbidden = "84")]
@@ -472,7 +428,7 @@ pub struct Product {
     #[gaeb(path = "AddText")]
     pub additional_texts: Vec<AdditionalText>,
     /// The articles.
-    #[gaeb(path = "Article", required)]
+    #[gaeb(path = "Article")]
     pub articles: Vec<Article>,
 }
 
@@ -480,19 +436,19 @@ pub struct Product {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Article {
     /// Brand or series.
-    #[gaeb(path = "Brand", max_len = "60")]
+    #[gaeb(path = "Brand")]
     pub brand: Option<String>,
     /// Article number.
-    #[gaeb(path = "ArtNo", max_len = "15")]
+    #[gaeb(path = "ArtNo")]
     pub number: Option<String>,
     /// Quantity.
-    #[gaeb(path = "Qty", digits = "11,3")]
+    #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
     /// Unit.
-    #[gaeb(path = "QU", max_len = "4")]
+    #[gaeb(path = "QU")]
     pub unit: Option<String>,
     /// Short description.
-    #[gaeb(path = "ArtOutline", required = "3.1")]
+    #[gaeb(path = "ArtOutline")]
     pub outline: Option<Text>,
     /// Additional texts.
     #[gaeb(path = "AddText")]
@@ -503,19 +459,19 @@ pub struct Article {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostApproach {
     /// Key of the cost type.
-    #[gaeb(path = "@Key", required)]
+    #[gaeb(path = "@Key")]
     pub cost_type: Option<String>,
     /// Quantity.
-    #[gaeb(path = "CostApproachQty", required, digits = "13,3")]
+    #[gaeb(path = "CostApproachQty")]
     pub quantity: Option<String>,
     /// Unit, if not the one of the cost type.
-    #[gaeb(path = "CostApproachQU", max_len = "4")]
+    #[gaeb(path = "CostApproachQU")]
     pub unit: Option<String>,
     /// Performance, a divisor of the value.
-    #[gaeb(path = "Performance", digits = "13,3")]
+    #[gaeb(path = "Performance")]
     pub performance: Option<String>,
     /// Value in the currency of the bill.
-    #[gaeb(path = "Value", required, digits = "13,3")]
+    #[gaeb(path = "Value")]
     pub value: Option<String>,
 }
 
@@ -523,7 +479,7 @@ pub struct CostApproach {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDetermination {
     /// The determined quantity.
-    #[gaeb(path = "Qty", digits = "11,3")]
+    #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
     /// The lines of the determination.
     #[gaeb(path = "QDetermItem")]
@@ -535,7 +491,7 @@ pub struct QuantityDetermination {
 pub struct QuantityDeterminationLine {
     /// Row of the quantity takeoff (Aufmaßzeile) in the fixed format of REB
     /// 23.003: 80 characters, the first eleven blank.
-    #[gaeb(path = "QTakeoff/@Row", raw, required, format = "takeoff_row")]
+    #[gaeb(path = "QTakeoff/@Row", raw)]
     pub takeoff: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign")]
@@ -546,16 +502,16 @@ pub struct QuantityDeterminationLine {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicator {
     /// Key of the indicator in the bill.
-    #[gaeb(path = "@Key", required, max_len = "50")]
+    #[gaeb(path = "@Key")]
     pub key: Option<String>,
     /// Value.
-    #[gaeb(path = "@Value", required = "84", format = "float")]
+    #[gaeb(path = "@Value")]
     pub value: Option<String>,
     /// Unit of measure.
-    #[gaeb(path = "@UoM", required = "84")]
+    #[gaeb(path = "@UoM")]
     pub unit: Option<String>,
     /// Conversion factor.
-    #[gaeb(path = "@ConversionFactor", format = "positive_float")]
+    #[gaeb(path = "@ConversionFactor")]
     pub conversion_factor: Option<String>,
     /// Source, e.g. a URL.
     #[gaeb(path = "Source")]
@@ -572,9 +528,9 @@ pub struct SustainabilityIndicator {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct LifeCycleStage {
     /// Key of the stage, e.g. `A1-A3`.
-    #[gaeb(path = "@Key", required, max_len = "20")]
+    #[gaeb(path = "@Key")]
     pub key: Option<String>,
     /// Value.
-    #[gaeb(path = "@Value", required = "84", format = "float")]
+    #[gaeb(path = "@Value")]
     pub value: Option<String>,
 }

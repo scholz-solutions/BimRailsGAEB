@@ -90,12 +90,33 @@ versions and phases, so there is no converter for each pair of them:
 | Another version or phase | `Convert` | `convert(document, version=…, phase=…)` |
 | The answers of a bid (84) in the tender (83) | `TakeOverBid` | `take_over_bid(tender, bid)` |
 | Change all values of a class | `Document::edit` | `edit(document, Price, change)` |
+| Move, add or remove an entry of the bill | `Move`, `Insert`, `Remove` | `move_entry`, `insert_entry`, `remove_entry` |
+| New numbers for all entries | `Renumber` | `renumber(document, step=10)` |
 
-`Convert` uses the `gaeb` annotations of the model, the same ones that are checked
-when a file is written. It leaves out what has no place in the version or phase and
-returns a `Loss` for each such entry. It makes nothing up: if the new phase requires
-more, such as the client of an order, `write_string` names it. Creation date and
-program are up to the caller too, and no totals are calculated.
+`Convert` leaves out what has no place in the version or phase and returns a `Loss`
+for each such entry. The `gaeb` annotations of the model say what that is. It makes
+nothing up: what the new phase requires in addition, such as the client of an order,
+is up to the caller, and so are creation date and program.
+
+The library reads, changes and writes, but it does not validate. So a document may be
+incomplete while someone works on it, and can be saved and read again at any time.
+`find` lists what is still open:
+
+```python
+# The bidder makes the tender a bid at once and still sees all descriptions.
+work = gaeb.read_str(tender).__replace__(phase="84")
+work = gaeb.edit(work, Item, add_price)
+save(gaeb.write_string(work))  # and go on tomorrow
+
+open_items = [
+    item
+    for item in gaeb.find(work, Item)
+    if item.price is None and item.flags.not_offered is None
+]
+
+# At the end: what a bid has no place for, such as the descriptions, goes.
+bid, losses = gaeb.convert(work, phase="84")
+```
 
 From the tender to the order:
 

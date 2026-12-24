@@ -139,4 +139,24 @@ impl Document {
     pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
         edit(self, &mut change);
     }
+
+    /// Copies of all values of one type, wherever they are in the document.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bimrails_gaeb::{Document, Item};
+    ///
+    /// fn items_without_price(document: &Document) -> usize {
+    ///     let items = document.find::<Item>();
+    ///     items.iter().filter(|item| item.price.is_none()).count()
+    /// }
+    /// ```
+    #[must_use]
+    pub fn find<T: Part + Clone>(&self) -> Vec<T> {
+        let mut found = Vec::new();
+        // Values are accessible only in what can be changed.
+        self.clone().edit(|value: &mut T| found.push(value.clone()));
+        found
+    }
 }

@@ -6,7 +6,7 @@ from _typeshed import SupportsGetItem
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ComponentTotals", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "read_str", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ComponentTotals", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -3450,9 +3450,11 @@ def convert(document: Document, *, version: Version | None = None, phase: str | 
     Takes a document to another version, phase or both.
 
     Content that the version or phase has no place for is left out, e.g. the
-    prices of a cost estimate (82) in a tender (83). What the new version or
+    prices of a cost estimate (82) in a tender (83). This holds too if the
+    document is in that phase already: while someone works on it, it may have
+    more than is allowed. Without `phase`, only the version counts. What the new version or
     phase requires in addition, such as the bidder of a bid, is left to the
-    caller; `write_string` names it.
+    caller.
 
     Returns:
         The new document, and what was left out or replaced.
@@ -3467,6 +3469,49 @@ def edit(document: Document, kind: type, change: Any) -> Document:
     The function of the package adds the types.
     """
 
+def find(document: Document, kind: type) -> tuple:
+    """
+    All values of the class `kind`. The function of the package adds the types.
+    """
+
+def insert_entry(document: Document, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
+    """
+    Adds an entry to the bill of quantities.
+
+    Args:
+        document: The document; it stays as it is.
+        entry: The new entry.
+        before: The identifier of the entry that comes next.
+        into: The identifier of the category at whose end it goes. Without
+            `before` and `into`, it goes to the end of the top level.
+
+    Raises:
+        TypeError: Both `before` and `into` are given.
+        ValueError: The place does not exist, or items and categories would be
+            next to each other.
+    """
+
+def move_entry(document: Document, id: str, *, before: str | None = None, into: str | None = None) -> Document:
+    """
+    Moves an entry with everything in it to another place in the bill, or to
+    another position in the same category.
+
+    The numbers stay, so two entries may have the same one afterwards;
+    `renumber` gives new ones.
+
+    Args:
+        document: The document; it stays as it is.
+        id: The identifier of the entry.
+        before: The identifier of the entry that comes next.
+        into: The identifier of the category at whose end it goes. Without
+            `before` and `into`, it goes to the end of the top level.
+
+    Raises:
+        TypeError: Both `before` and `into` are given.
+        ValueError: The entry or the place does not exist, the place is in the
+            entry itself, or items and categories would be next to each other.
+    """
+
 def read_str(text: str) -> Document:
     """
     Reads a GAEB XML document of any version.
@@ -3477,6 +3522,33 @@ def read_str(text: str) -> Document:
     Raises:
         ValueError: The text is not well-formed XML or nested too deeply, or
             its version or phase is missing or unknown.
+    """
+
+def remove_entry(document: Document, id: str) -> Document:
+    """
+    Removes the entry with the identifier `id` and everything in it.
+
+    Raises:
+        ValueError: The entry does not exist.
+    """
+
+def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
+    """
+    Numbers categories, items and markup items by their order, with as many
+    digits as the breakdown of the bill says. An index is dropped.
+
+    Only for bills that nobody else has yet: GAEB demands that the numbers of a
+    tender (83) stay the same in the bid (84), and those of an order (86) up to
+    the invoice.
+
+    Args:
+        document: The document; it stays as it is.
+        step: Items are numbered in steps of this, so that others fit in between
+            later; categories always in steps of 1.
+
+    Raises:
+        ValueError: The step is 0, or the breakdown has no level for an entry or
+            one that is too short for its number.
     """
 
 def take_over_bid(tender: Document, bid: Document) -> Document:
@@ -3500,7 +3572,12 @@ def write_string(document: Document) -> str:
     Writes a document as GAEB XML in its version and phase, following
     Canonical XML 1.0.
 
+    The library does not validate: it writes what is in the document, also if
+    something is still missing. So work can be saved at any time, and `read_str`
+    reads all of it again. `convert` leaves out what the version and phase have
+    no place for.
+
     Raises:
-        ValueError: The XML schema of the version and phase does not allow the
-            content.
+        ValueError: Content would get lost, because XML has no way to say it,
+            e.g. a control character.
     """

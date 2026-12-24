@@ -38,21 +38,13 @@ pub struct Document {
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
-    #[gaeb(
-        path = "Award/OWN",
-        required = "3.2.. 86 87",
-        forbidden = "84 | 3.2.. 85"
-    )]
+    #[gaeb(path = "Award/OWN", forbidden = "84 | 3.2.. 85")]
     pub owner: Option<ContractParty>,
     /// The parties that need the work (Bedarfsträger).
     #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
     pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
-    #[gaeb(
-        path = "Award/CTR",
-        required = "3.2.. 84 86 87",
-        forbidden = "3.2.. 83"
-    )]
+    #[gaeb(path = "Award/CTR", forbidden = "3.2.. 83")]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
     #[gaeb(path = "Award/.", forbidden = "84 | 3.2.. 85")]
@@ -61,7 +53,7 @@ pub struct Document {
     #[gaeb(path = "Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
     /// The bill of quantities.
-    #[gaeb(path = "Award/BoQ", required = "3.1 | 84")]
+    #[gaeb(path = "Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
     /// A change of the wages and the prices it applies to.
     #[gaeb(path = "Award/WgChange")]
@@ -196,16 +188,16 @@ pub enum Phase {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
     /// Date, e.g. `2009-01-05`.
-    #[gaeb(path = "Date", required, format = "date")]
+    #[gaeb(path = "Date")]
     pub date: Option<String>,
     /// Time, e.g. `14:00:00`.
-    #[gaeb(path = "Time", format = "time")]
+    #[gaeb(path = "Time")]
     pub time: Option<String>,
     /// Programmsystem.
-    #[gaeb(path = "ProgSystem", max_len = "60")]
+    #[gaeb(path = "ProgSystem")]
     pub software: Option<String>,
     /// Umsetzprogramm.
-    #[gaeb(path = "ProgName", max_len = "60")]
+    #[gaeb(path = "ProgName")]
     pub converter: Option<String>,
     /// `Available` if there is a certificate for the used GAEB version.
     #[gaeb(path = "Certific", values = "Available")]

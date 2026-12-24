@@ -11,10 +11,8 @@
 // - `transform`: what turns one document into another: a phase, a version, the
 //   answers of a bid.
 // - `rules`: which conditions and rules an annotation can state.
-// - `datatypes`: which texts are dates, numbers, IBANs and so on.
 // - `xml`: XML itself; knows nothing of GAEB.
 
-mod datatypes;
 mod fields;
 mod model;
 mod parts;
@@ -27,8 +25,10 @@ use std::fmt;
 use fields::{Read, Write};
 pub use model::*;
 pub use parts::Part;
-use rules::{Cx, Ids};
-pub use transform::{Convert, Loss, TakeOverBid, Transformation, Transformed};
+use rules::Cx;
+pub use transform::{
+    Convert, Insert, Loss, Move, Place, Remove, Renumber, TakeOverBid, Transformation, Transformed,
+};
 use xml::Element;
 
 /// Returns the version of this crate.
@@ -52,11 +52,16 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = xml::parse(text)?;
     // Where fields are found depends on the version.
     let version = Version::of(&root)?;
-    Document::read(&root, &Cx::new(version, "", &Ids::default()))
+    Document::read(&root, &Cx::new(version, ""))
 }
 
 /// Writes a document as GAEB XML in its version and phase, following
 /// Canonical XML 1.0.
+///
+/// The library does not validate: it writes what is in the document, also if
+/// something is still missing. So work can be saved at any time, and
+/// [`read_str`] reads all of it again. [`Convert`] leaves out what the version
+/// and phase have no place for.
 ///
 /// The output has no XML declaration and is UTF-8. Empty elements are
 /// written as start and end tag. The namespace declaration comes first, and
@@ -66,15 +71,14 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
 ///
 /// # Errors
 ///
-/// [`Error::Invalid`] at the first content that the XML schema of the version
-/// and phase does not allow.
+/// [`Error::Invalid`] if content would get lost, because XML has no way to say
+/// it: a control character, or a part of a repeated group without its last
+/// field.
 pub fn write_string(document: &Document) -> Result<String, Error> {
     let phase = document.phase.code();
-    let ids = Ids::default();
     let mut root = Element::new("GAEB");
     document
-        .write(&mut root, &Cx::new(document.version, phase, &ids))
-        .and_then(|()| ids.check(&root))
+        .write(&mut root, &Cx::new(document.version, phase))
         .map_err(|error| error.within("GAEB"))?;
     Ok(xml::write(&root, &document.version.namespace(phase)))
 }
@@ -89,11 +93,11 @@ pub enum Error {
     Missing(String),
     /// A value cannot be read.
     InvalidValue(String),
-    /// The content cannot be written as valid XML of the version and phase.
+    /// The content cannot be written, or a transformation is not possible.
     Invalid {
         /// Path of the element or attribute, e.g. `GAEB/PrjInfo/NamePrj`.
         path: String,
-        /// What the XML schema does not allow.
+        /// Why.
         reason: String,
     },
 }

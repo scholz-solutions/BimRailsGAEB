@@ -9,32 +9,27 @@ use super::{AdditionalText, CatalogueAssignment};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ContractParty {
     /// Address.
-    #[gaeb(path = "Address", required = "3.1 | 84 86 87")]
+    #[gaeb(path = "Address")]
     pub address: Option<Address>,
     /// Number for data processing (DV-Nummer).
-    #[gaeb(path = "DPNo", max_len = "3.1-2007: 8 | 60")]
+    #[gaeb(path = "DPNo")]
     pub data_processing_number: Option<String>,
     /// Number of the award (Vergabenummer).
-    #[gaeb(path = "AwardNo", max_len = "3.1-2007: 15 | 60")]
+    #[gaeb(path = "AwardNo")]
     pub award_number: Option<String>,
     /// Number of the account of the party at the other: accounts receivable
     /// of the client (Debitorennummer), accounts payable of the contractor
     /// (Kreditorennummer).
-    #[gaeb(path = "<OWN>: AcctRecNo | AcctsPayNo", max_len = "20")]
+    #[gaeb(path = "<OWN>: AcctRecNo | AcctsPayNo")]
     pub account_number: Option<String>,
     /// Number of the bidder.
-    #[gaeb(
-        path = "BidderNo",
-        only = "<CTR>",
-        forbidden = "3.2.. 84",
-        max_len = "8"
-    )]
+    #[gaeb(path = "BidderNo", only = "<CTR>", forbidden = "3.2.. 84")]
     pub bidder_number: Option<String>,
     /// Kind of the country.
     #[gaeb(path = "CntryType")]
     pub country_kind: Option<CountryKind>,
     /// Country, as international vehicle registration code.
-    #[gaeb(path = "CntryName", max_len = "3", requires = "country_kind")]
+    #[gaeb(path = "CntryName", requires = "country_kind")]
     pub country: Option<String>,
     /// Sector of the bidder.
     #[gaeb(path = "SectorType", only = "<CTR>")]
@@ -66,7 +61,7 @@ pub enum PartyRole {
     /// The contractor.
     #[gaeb(value = "Contractor")]
     Contractor,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -80,7 +75,7 @@ pub enum CountryKind {
     /// Another state.
     #[gaeb(value = "Other")]
     OtherState,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -103,7 +98,7 @@ pub enum Sector {
     /// Other sector.
     #[gaeb(value = "Other")]
     OtherSector,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -129,7 +124,7 @@ pub enum Preference {
     /// Other reason.
     #[gaeb(value = "Other")]
     OtherReason,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -146,7 +141,7 @@ pub enum Subcontracting {
     /// By subcontractors, despite own capacity.
     #[gaeb(value = "DespInHouseCap")]
     DespiteCapacity,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -155,13 +150,13 @@ pub enum Subcontracting {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Insurance {
     /// Name of the association.
-    #[gaeb(path = "InsAsName", required, max_len = "60")]
+    #[gaeb(path = "InsAsName")]
     pub name: Option<String>,
     /// Member since.
-    #[gaeb(path = "InsAsDate", required, format = "date")]
+    #[gaeb(path = "InsAsDate")]
     pub since: Option<String>,
     /// Number of the membership.
-    #[gaeb(path = "InsAsNo", required, max_len = "20")]
+    #[gaeb(path = "InsAsNo")]
     pub number: Option<String>,
 }
 
@@ -182,19 +177,13 @@ pub struct Site {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct NamedAddress {
     /// Address.
-    #[gaeb(path = "Address", required = "3.1 | 86 87 <CnstSite>")]
+    #[gaeb(path = "Address")]
     pub address: Option<Address>,
     /// Identifying number.
-    #[gaeb(
-        path = "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo",
-        max_len = "20"
-    )]
+    #[gaeb(path = "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo")]
     pub number: Option<String>,
     /// Name, e.g. from the register of properties.
-    #[gaeb(
-        path = "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName",
-        max_len = "60"
-    )]
+    #[gaeb(path = "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName")]
     pub name: Option<String>,
     /// Additional texts.
     #[gaeb(path = "AddText")]
@@ -205,49 +194,49 @@ pub struct NamedAddress {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Address {
     /// Name, line 1.
-    #[gaeb(path = "Name1", required, max_len = "40")]
+    #[gaeb(path = "Name1")]
     pub name: Option<String>,
     /// Name, line 2.
-    #[gaeb(path = "Name2", max_len = "40")]
+    #[gaeb(path = "Name2")]
     pub name2: Option<String>,
     /// Name, line 3.
-    #[gaeb(path = "Name3", max_len = "40")]
+    #[gaeb(path = "Name3")]
     pub name3: Option<String>,
     /// Name, line 4.
-    #[gaeb(path = "Name4", max_len = "40")]
+    #[gaeb(path = "Name4")]
     pub name4: Option<String>,
     /// Street and number, or post office box.
-    #[gaeb(path = "Street", required = "3.2..", max_len = "40")]
+    #[gaeb(path = "Street")]
     pub street: Option<String>,
     /// Postal code.
-    #[gaeb(path = "PCode", required, max_len = "20")]
+    #[gaeb(path = "PCode")]
     pub postal_code: Option<String>,
     /// City.
-    #[gaeb(path = "City", required = "3.2..", max_len = "40")]
+    #[gaeb(path = "City")]
     pub city: Option<String>,
     /// Country.
-    #[gaeb(path = "Country", max_len = "40")]
+    #[gaeb(path = "Country")]
     pub country: Option<String>,
     /// International location number (ILN, GLN).
-    #[gaeb(path = "ILN", max_len = "20", excludes = "catalogue_assignments")]
+    #[gaeb(path = "ILN", excludes = "catalogue_assignments")]
     pub location_number: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Contact person.
-    #[gaeb(path = "Contact", max_len = "40")]
+    #[gaeb(path = "Contact")]
     pub contact: Option<String>,
     /// Phone number.
-    #[gaeb(path = "Phone", max_len = "20")]
+    #[gaeb(path = "Phone")]
     pub phone: Option<String>,
     /// Fax number.
-    #[gaeb(path = "Fax", max_len = "20")]
+    #[gaeb(path = "Fax")]
     pub fax: Option<String>,
     /// E-mail address.
-    #[gaeb(path = "Email", max_len = "256")]
+    #[gaeb(path = "Email")]
     pub email: Option<String>,
     /// VAT identification number.
-    #[gaeb(path = "VATID", max_len = "80")]
+    #[gaeb(path = "VATID")]
     pub vat_id: Option<String>,
     /// Bank accounts.
     #[gaeb(path = "Bank")]
@@ -258,38 +247,18 @@ pub struct Address {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Bank {
     /// Name of the bank.
-    #[gaeb(path = "LblBank", required, max_len = "80")]
+    #[gaeb(path = "LblBank")]
     pub name: Option<String>,
     /// National bank code (Bankleitzahl).
-    #[gaeb(
-        path = "BRNo",
-        required = "..3.3",
-        max_len = "30",
-        requires = "account_number"
-    )]
+    #[gaeb(path = "BRNo", requires = "account_number")]
     pub bank_code: Option<String>,
     /// National account number.
-    #[gaeb(
-        path = "AcctNo",
-        required = "..3.3",
-        max_len = "20",
-        requires = "bank_code"
-    )]
+    #[gaeb(path = "AcctNo", requires = "bank_code")]
     pub account_number: Option<String>,
     /// BIC.
-    #[gaeb(
-        path = "BIC",
-        since = "3.2",
-        max_len = "12",
-        requires = "bank_code|iban"
-    )]
+    #[gaeb(path = "BIC", since = "3.2", requires = "bank_code|iban")]
     pub bic: Option<String>,
     /// IBAN.
-    #[gaeb(
-        path = "IBAN",
-        since = "3.2",
-        max_len = "34",
-        format = "3.4: iban | alphanumeric"
-    )]
+    #[gaeb(path = "IBAN", since = "3.2")]
     pub iban: Option<String>,
 }

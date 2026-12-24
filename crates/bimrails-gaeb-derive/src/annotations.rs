@@ -46,17 +46,9 @@ pub(crate) struct Field {
     plain: Option<String>,
     #[darling(flatten)]
     place: Place,
-    required: Option<Override<String>>,
     forbidden: Option<String>,
-    min: Option<String>,
-    max: Option<String>,
-    max_len: Option<String>,
-    format: Option<String>,
-    digits: Option<String>,
-    range: Option<String>,
     values: Option<String>,
     requires: Option<String>,
-    either: Option<String>,
     excludes: Option<String>,
 }
 
@@ -71,7 +63,6 @@ pub(crate) struct Variant {
     role: Option<String>,
     #[darling(default)]
     wrapper: Flag,
-    format: Option<String>,
     /// Text of a variant of a value list.
     pub(crate) value: Option<String>,
     /// The variant takes all other texts; they are written where the
@@ -90,47 +81,6 @@ type Tokens = std::result::Result<TokenStream, String>;
 fn path(text: &str) -> TokenStream {
     let names = text.split('/');
     quote!(&[#(#names),*])
-}
-
-fn number(text: &str) -> Tokens {
-    let n: usize = text
-        .parse()
-        .map_err(|_| format!("`{text}` is not a number"))?;
-    Ok(quote!(#n))
-}
-
-/// The variant of `crate::datatypes::Format` in snake case.
-fn format(text: &str) -> Tokens {
-    let mut name = String::new();
-    for word in text.split('_') {
-        let mut chars = word.chars();
-        name.extend(chars.next().map(|c| c.to_ascii_uppercase()));
-        name.extend(chars);
-    }
-    let name: syn::Ident =
-        syn::parse_str(&name).map_err(|_| format!("`{text}` is not a format"))?;
-    Ok(quote!(crate::datatypes::Format::#name))
-}
-
-/// Total and fraction digits `a,b`.
-fn digits(text: &str) -> Tokens {
-    let (total, fraction) = text
-        .split_once(',')
-        .ok_or_else(|| format!("expected two numbers `a,b`, got `{text}`"))?;
-    let (total, fraction) = (number(total)?, number(fraction)?);
-    Ok(quote!((#total, #fraction)))
-}
-
-/// A range `a..b`, or `a..` without upper end.
-fn range(text: &str) -> Tokens {
-    let error = || format!("expected a range `a..b` or `a..`, got `{text}`");
-    let (from, to) = text.split_once("..").ok_or_else(error)?;
-    let from: i64 = from.parse().map_err(|_| error())?;
-    if to.is_empty() {
-        return Ok(quote!((#from, None)));
-    }
-    let to: i64 = to.parse().map_err(|_| error())?;
-    Ok(quote!((#from, Some(#to))))
 }
 
 /// Allowed texts, separated by spaces.
@@ -159,18 +109,7 @@ impl Field {
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
         let plain = cond(self.plain.as_deref())?;
         let only = self.place.cond()?;
-        let required = match &self.required {
-            Some(Override::Inherit) => Cond::always(),
-            Some(Override::Explicit(text)) => Cond::parse(text)?,
-            None => Cond::default(),
-        };
         let forbidden = cond(self.forbidden.as_deref())?;
-        let min = valued(self.min.as_deref(), number)?;
-        let max = valued(self.max.as_deref(), number)?;
-        let max_len = valued(self.max_len.as_deref(), number)?;
-        let format = valued(self.format.as_deref(), format)?;
-        let digits = valued(self.digits.as_deref(), digits)?;
-        let range = valued(self.range.as_deref(), range)?;
         let values = valued(self.values.as_deref(), |t| Ok(words(t)))?;
         let links = self.links(names)?;
         let ty = &self.ty;
@@ -186,14 +125,7 @@ impl Field {
             holds: #value::HOLDS,
             rules: crate::rules::Rules {
                 only: #only,
-                required: #required,
                 forbidden: #forbidden,
-                min: #min,
-                max: #max,
-                max_len: #max_len,
-                format: #format,
-                digits: #digits,
-                range: #range,
                 values: #values,
                 links: &[#(#links),*],
             },
@@ -207,7 +139,6 @@ impl Field {
         let mut links = Vec::new();
         for (kind, text) in [
             (quote!(Requires), &self.requires),
-            (quote!(Either), &self.either),
             (quote!(Excludes), &self.excludes),
         ] {
             for part in text.iter().flat_map(|t| t.split(';')) {
@@ -253,7 +184,6 @@ impl Variant {
         let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let wrapper = self.wrapper.is_present();
-        let format = valued(self.format.as_deref(), format)?;
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
         Ok(quote!(crate::fields::Member {
@@ -262,7 +192,6 @@ impl Variant {
             wrapper: #wrapper,
             holds: crate::fields::Holds::Variant,
             rules: crate::rules::Rules {
-                format: #format,
                 only: #only,
                 forbidden: #forbidden,
                 ..crate::rules::Rules::NONE
