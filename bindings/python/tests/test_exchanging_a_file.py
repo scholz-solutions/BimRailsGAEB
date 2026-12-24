@@ -31,23 +31,16 @@ def test_nothing_in_the_file_is_lost(
 
 @each_version_and_phase
 @given(data=st.data())
-def test_a_broken_file_is_noticed(
+def test_a_truncated_file_is_noticed(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)
     xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
-    # The root tag stays intact, because libxml2 is stricter with namespaces than XML.
-    position = st.integers(xml.index(">") + 1, len(xml))
-    start, end = sorted([data.draw(position), data.draw(position)])
-    added = data.draw(st.text(st.sampled_from("<>/&;!-[]=\"'aB1 \x01"), max_size=5))
-    damaged = xml[:start] + added + xml[end:]
-    note(damaged)
+    truncated = xml[: data.draw(st.integers(0, len(xml) - 1))]
+    note(truncated)
 
-    try:
-        etree.fromstring(damaged)
-    except etree.XMLSyntaxError:
-        with pytest.raises(ValueError, match="^(XML error|missing|invalid value): "):
-            bimrails_gaeb.read_str(damaged)
+    with pytest.raises(ValueError, match="^(XML error|missing|invalid value): "):
+        bimrails_gaeb.read_str(truncated)
 
 
 @each_version_and_phase

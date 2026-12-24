@@ -43,11 +43,14 @@ A valid file has the same content after it is read and written again. Only the a
 are recalculated. The test compares every element and attribute, for files that range
 from almost empty to deeply nested ones with lots, long texts and tables.
 
-### A broken file is noticed
+### A truncated file is noticed
 
-A damaged file causes an error. Otherwise, half of an interrupted download could pass
-for a complete bill of quantities. The test cuts a piece out of a valid file and inserts
-characters that do not belong there.
+A file that ends too early causes an error. Otherwise, half of an interrupted download
+could pass for a complete bill of quantities. The test cuts off a valid file at a random
+position.
+
+Other errors in the XML are not tested, because the library deliberately
+[reads as much as possible](../../../docs/architecture.md#modules-of-the-library).
 
 ### Everything in a document is in the file
 
