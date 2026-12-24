@@ -6,6 +6,7 @@ use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
+use crate::calc::{Amount, Computed};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -73,9 +74,9 @@ pub struct Item {
     /// Range of the wage part of the unit price in a catalogue.
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub wage_range: Option<PriceRange>,
-    /// Total, after the discount.
+    /// Total, after the discount; none if the item does not count.
     #[gaeb(path = "IT", forbidden = "3.2.. 83")]
-    pub total: Option<String>,
+    pub total: Computed<Option<Amount>>,
     /// VAT rate in percent, if not the one above.
     #[gaeb(path = "VAT")]
     pub vat: Option<String>,
@@ -147,7 +148,7 @@ pub struct MarkupItem {
     pub marked_quantities: Vec<MarkedQuantity>,
     /// Sum of the totals of the items the markup applies to.
     #[gaeb(path = "ITMarkup", forbidden = "3.2.. 83")]
-    pub marked_total: Option<String>,
+    pub marked_total: Computed<Option<Amount>>,
     /// Markup in percent.
     #[gaeb(path = "Markup", forbidden = "3.2.. 83")]
     pub markup: Option<String>,
@@ -156,7 +157,7 @@ pub struct MarkupItem {
     pub discount_percent: Option<String>,
     /// Total, after the discount.
     #[gaeb(path = "IT", forbidden = "3.2.. 83")]
-    pub total: Option<String>,
+    pub total: Computed<Option<Amount>>,
     /// Texts.
     #[gaeb(path = "Description")]
     pub description: Option<Description>,

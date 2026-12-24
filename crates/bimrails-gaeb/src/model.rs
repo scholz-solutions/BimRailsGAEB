@@ -12,11 +12,14 @@
 //! only their content distinguishes. `docs/model` shows all of them in a
 //! diagram.
 //!
+//! Fields of the type `Computed` follow from others; `calculation` says how.
+//!
 //! Values the schema restricts are kept as read: required data is `Option`,
 //! numbers and dates are `String` and value lists have an `Other` variant.
 
 mod award;
 mod bill_of_quantities;
+mod calculation;
 mod catalogue;
 mod document;
 mod item;

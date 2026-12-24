@@ -56,7 +56,7 @@ def _every(kind: type, /, **missing: Any) -> Step:
 
 
 ADDRESS = Address(name="Bau GmbH", street="Weg 1", postal_code="1", city="Ulm")
-TOTALS = Totals(total="1.00", vat="19")
+TOTALS = Totals(vat="19")
 LABEL = Text(
     content=[TextNode.Paragraph(Text(content=[TextNode.Span(Span(text="Mauerwerk"))]))]
 )
@@ -65,9 +65,11 @@ DESCRIPTION = Description(outline=TEXTS, detail=TEXTS)
 
 
 def _add_quantity(sub: SubDescription) -> SubDescription:
-    if sub.quantity_to_be_determined:
-        return sub
-    return sub.__replace__(quantity=sub.quantity or "1", quantity_requested="Yes")
+    requested = None if sub.quantity_to_be_determined else "Yes"
+    return sub.__replace__(
+        quantity=sub.quantity or "1",
+        quantity_requested=sub.quantity_requested or requested,
+    )
 
 
 def _add_duration(agreement: MasterAgreement) -> MasterAgreement:
@@ -95,12 +97,13 @@ def _add_texts(description: Description) -> Description:
 def steps_to_a_valid_file(phase: str) -> list[Step]:
     """All that a file may lack in a phase; what is there already stays."""
     party = ContractParty(address=ADDRESS)
+    breakdown = [Breakdown(kind="Item", length="4", numeric="Yes")]
     bill = BillOfQuantities(
         id="new",
         name="LV",
         title="LV",
         outline_completeness="AllTxt",
-        breakdown=[Breakdown(kind="Item", length="4", numeric="Yes")],
+        breakdown=breakdown,
         content=Content.Items([]),
         totals=TOTALS,
     )
@@ -116,12 +119,11 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(MasterAgreement, label=LABEL, start="2026-12-24"),
         _every(Project, name="Neubau"),
         _every(BillOfQuantities, title="LV", outline_completeness="AllTxt"),
+        _every(BillOfQuantities, breakdown=breakdown),
         _every(Category, label=LABEL),
         _every(Item, unit="m2"),
         _every(QuantitySplit, catalogue_assignments=[assignment]),
-        _every(
-            MarkupItem, kind="AllInCat", markup="1", marked_total="1.00", total="1.00"
-        ),
+        _every(MarkupItem, kind="AllInCat", markup="1"),
         _every(PerformanceDescription, label="Mauern", descriptions=[DESCRIPTION]),
         _every(Article, outline=Text()),
         _every(WageChangeGroup, factor="1"),
@@ -130,10 +132,6 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         *[
             _every(kind, description=DESCRIPTION)
             for kind in (SubDescription, MarkupItem, Remark)
-        ],
-        *[
-            _every(kind, totals=TOTALS)
-            for kind in (BillOfQuantities, Category, LotGroup)
         ],
         lambda it: edit(it, SubDescription, _add_quantity),
         lambda it: edit(it, MasterAgreement, _add_duration),
@@ -184,10 +182,6 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
         # A bid needs the name of the project, which the tender may lack.
         _every(Project, name="Neubau"),
         _every(WageChangeGroup, factor="1"),
-        *[
-            _every(kind, totals=TOTALS)
-            for kind in (BillOfQuantities, Category, LotGroup)
-        ],
     ]
     return data.draw(st.permutations(steps))
 
@@ -216,7 +210,7 @@ def without_answers(document: Document) -> Document:
         return item.__replace__(price=None, product=None, sustainability=(), vat=None)
 
     for kind in (BillOfQuantities, Category, LotGroup):
-        document = edit(document, kind, lambda part: part.__replace__(totals=None))
+        document = edit(document, kind, lambda part: part.__replace__(totals=Totals()))
     document = edit(document, WageChangeGroup, lambda it: it.__replace__(factor=None))
     document = edit(document, Item, clear_item)
     document = edit(document, TextComplement, clear)

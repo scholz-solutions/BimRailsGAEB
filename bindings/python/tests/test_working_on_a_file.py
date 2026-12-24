@@ -21,6 +21,7 @@ from bimrails_gaeb import (
     Span,
     Text,
     TextNode,
+    Totals,
     Version,
     convert,
     edit,
@@ -71,9 +72,13 @@ def test_each_phase_can_be_reached_step_by_step(
         work = read_str(write_string(step(work)))
     document, _ = convert(work, version=version, phase=phase)
     problem = schemas.load(edition, phase).problem(write_string(document))
-    # Another version may allow only shorter texts, or other values.
+    # Another version may allow only shorter texts, or other values. And with a
+    # price of billions, a total has more digits than any version allows.
     is_limit = re.search(r"\[facet|is not a valid value", problem or "")
-    assert problem is None or (is_limit and own_edition != edition)
+    is_too_large = any(it.total is None for it in find(document, Totals))
+    assert problem is None or is_too_large or (is_limit and own_edition != edition), (
+        problem
+    )
 
     # It does not matter whether the phase is changed first or last.
     other, _ = convert(source, version=version, phase=phase)

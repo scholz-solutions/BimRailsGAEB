@@ -28,7 +28,10 @@ pub(super) fn moves(node: &TextNode) -> bool {
 pub(super) fn simplify(document: &mut Document) {
     if document.version < Version::V3_2 {
         document.edit(remove_formatting);
-        document.edit(free_quantity_only);
+        if document.phase != Phase::Bid {
+            // A bid has neither of both.
+            document.edit(free_quantity_only);
+        }
     }
 }
 

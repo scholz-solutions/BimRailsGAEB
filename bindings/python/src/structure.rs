@@ -6,7 +6,7 @@ use bimrails_gaeb::{Entry, Insert, Move, Place, Remove, Renumber, Transformation
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 
-use crate::bridge::{Bridge, error};
+use crate::bridge::{Bridge, calculated, error};
 use crate::model::{PyDocument, PyEntry};
 
 /// Moves an entry with everything in it to another place in the bill, or to
@@ -103,5 +103,5 @@ fn place(before: Option<String>, into: Option<String>) -> PyResult<Place> {
 
 fn apply(document: &PyDocument, step: &dyn Transformation) -> PyResult<PyDocument> {
     let result = step.apply(document.0.clone()).map_err(error)?;
-    Ok(PyDocument(result.document))
+    Ok(calculated(result.document))
 }

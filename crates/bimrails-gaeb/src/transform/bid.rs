@@ -15,7 +15,7 @@ use crate::xml::trim;
 /// Puts the answers of a bid (84) into the tender it answers.
 ///
 /// The answers are the bidder with the cash discounts and the date of the bid,
-/// prices, totals and factors of wage changes, text complements of the bidder,
+/// prices, discounts and factors of wage changes, text complements of the bidder,
 /// comments, products, sustainability indicators and the quantities the bidder
 /// had to determine. All else stays as in the tender, for the bidder must not
 /// change it.
@@ -203,7 +203,6 @@ fn take_category(ours: &mut Category, theirs: &Category, above: &str) -> Result<
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
     ours.flags.not_offered.clone_from(&theirs.flags.not_offered);
     ours.price.clone_from(&theirs.price);
-    ours.total.clone_from(&theirs.total);
     ours.time_quantity.clone_from(&theirs.time_quantity);
     ours.bidder_comments.clone_from(&theirs.bidder_comments);
     if theirs.vat.is_some() {
@@ -244,10 +243,8 @@ fn sub_name(item: &str, sub: &SubDescription) -> String {
 }
 
 fn take_markup_item(ours: &mut MarkupItem, theirs: &MarkupItem, name: &str) -> Result<(), Error> {
-    ours.marked_total.clone_from(&theirs.marked_total);
     ours.markup.clone_from(&theirs.markup);
     ours.discount_percent.clone_from(&theirs.discount_percent);
-    ours.total.clone_from(&theirs.total);
     take_texts(&mut ours.description, &theirs.description, name)
 }
 

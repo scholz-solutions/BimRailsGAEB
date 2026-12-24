@@ -80,6 +80,39 @@ writes. In `asyncio`, call them in a thread to keep the event loop running:
 document = await asyncio.to_thread(gaeb.read_str, xml)
 ```
 
+## Amounts
+
+Whatever follows from other data is calculated: nobody can enter it, it is not read
+from a file, and writing puts it into the file.
+
+| Calculation | Fields |
+| --- | --- |
+| Quantity times unit price | total of an item |
+| Percentage | markup items, VAT |
+| Reduction by a percentage or an amount | discount on an item or a sum |
+| Sum | categories, lot groups, bill, items that a markup applies to |
+| Share | net total of each VAT rate and of each component of the unit prices |
+
+```python
+document = gaeb.edit(document, Price, change)
+totals = document.bill_of_quantities.totals
+print(totals.total_net, totals.vat_amount, totals.total_gross)  # Decimal
+```
+
+All results are rounded to the cent, a half cent away from zero. VAT is rounded
+once for each rate, on the net total of all items with that rate, and not for each
+item. Items that do not count, such as alternatives, have no total.
+
+In Python every change of the document calculates anew; in Rust
+`Document::calculate` does, and so do reading and writing. `calc` has the
+calculations as building blocks that know nothing of GAEB. In the model, a field of
+the type `Computed` is calculated, and `model/calculation.rs` says from what.
+
+The amounts depend on nothing but the content of the document. A bid (84) has no
+place for some of it: it does not say which items are alternatives and to which
+items a markup applies. So the amounts of such a tender are right in the tender, also
+after `take_over_bid`, but not in the bid alone.
+
 ## Transformations
 
 A transformation makes a new document out of an old one. The model covers all

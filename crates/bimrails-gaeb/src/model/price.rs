@@ -1,6 +1,8 @@
-//! Prices and totals, as given; nothing is calculated.
+//! Prices and totals.
 
 use bimrails_gaeb_derive::Gaeb;
+
+use crate::calc::{Amount, Computed};
 
 /// A currency.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -44,71 +46,56 @@ pub struct PriceRange {
     pub to: Option<String>,
 }
 
-/// Totals of a bill, a category or a lot group, as given; nothing is
-/// calculated.
+/// The total of a bill, a category or a lot group, and what is agreed about it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Totals {
-    /// Total.
+    /// Sum of what is in it.
     #[gaeb(path = "Total")]
-    pub total: Option<String>,
+    pub total: Computed<Option<Amount>>,
     /// Discount in percent.
-    #[gaeb(
-        path = "DiscountPcnt",
-        requires = "total_after_discount",
-        excludes = "discount_amount total_lump_sum"
-    )]
+    #[gaeb(path = "DiscountPcnt", excludes = "discount_amount lump_sum")]
     pub discount_percent: Option<String>,
-    /// Discount amount.
-    #[gaeb(
-        path = "DiscountAmt",
-        requires = "total_after_discount",
-        excludes = "total_lump_sum"
-    )]
+    /// Discount as an amount.
+    #[gaeb(path = "DiscountAmt", excludes = "lump_sum")]
     pub discount_amount: Option<String>,
-    /// Total after discount.
-    #[gaeb(path = "TotAfterDisc", requires = "discount_percent|discount_amount")]
-    pub total_after_discount: Option<String>,
-    /// Lump sum.
-    #[gaeb(path = "TotalLSUM", excludes = "total_after_discount")]
-    pub total_lump_sum: Option<String>,
-    /// VAT rate in percent.
+    /// Total after the discount, if there is one.
+    #[gaeb(path = "TotAfterDisc")]
+    pub total_after_discount: Computed<Option<Amount>>,
+    /// Lump sum, which replaces the total.
+    #[gaeb(path = "TotalLSUM")]
+    pub lump_sum: Option<String>,
+    /// VAT rate in percent, for all that has none of its own.
     #[gaeb(path = "VAT")]
     pub vat: Option<String>,
-    /// Net total.
+    /// Net total: after the discount, or the lump sum.
     #[gaeb(path = "TotalNet", since = "3.2")]
-    pub total_net: Option<String>,
-    /// Net totals of the unit price components.
-    #[gaeb(path = "TotalNetUpComp", since = "3.2")]
-    pub total_net_components: Option<ComponentTotals>,
-    /// Totals per VAT rate.
+    pub total_net: Computed<Option<Amount>>,
+    /// The parts of the net total that belong to the components of the unit
+    /// prices.
+    #[gaeb(path = "TotalNetUpComp/UpComp#", since = "3.2")]
+    pub total_net_components: Computed<[Option<Amount>; 6]>,
+    /// Net total and VAT of each VAT rate; empty if the rate of something is
+    /// not known.
     #[gaeb(path = "VATPart", since = "3.2")]
-    pub vat_parts: Vec<VatPart>,
-    /// VAT amount.
+    pub vat_parts: Computed<Vec<VatPart>>,
+    /// VAT of all rates.
     #[gaeb(path = "VATAmount", since = "3.2")]
-    pub vat_amount: Option<String>,
-    /// Gross total.
+    pub vat_amount: Computed<Option<Amount>>,
+    /// Net total and VAT.
     #[gaeb(path = "TotalGross")]
-    pub total_gross: Option<String>,
+    pub total_gross: Computed<Option<Amount>>,
 }
 
-/// Net totals of the unit price components.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct ComponentTotals {
-    /// The totals, one per component.
-    #[gaeb(path = "UpComp#")]
-    pub components: [Option<String>; 6],
-}
-
-/// Net total and VAT amount of one VAT rate.
+/// Net total and VAT of one VAT rate.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct VatPart {
     /// Net total.
     #[gaeb(path = "TotalNetPart")]
-    pub total_net: Option<String>,
-    /// VAT amount.
+    pub total_net: Computed<Option<Amount>>,
+    /// VAT, rounded once: on the net total of the rate and not for each item.
     #[gaeb(path = "VATAmount")]
-    pub vat_amount: Option<String>,
+    pub vat_amount: Computed<Option<Amount>>,
     /// VAT rate in percent.
     #[gaeb(path = "@VATPcnt")]
-    pub vat_percent: Option<String>,
+    pub vat_percent: Computed<Option<String>>,
 }

@@ -6,7 +6,7 @@ use bimrails_gaeb::{Convert, Document, Loss, Phase, TakeOverBid, Transformation,
 use pyo3::prelude::*;
 use pyo3::types::{PyTuple, PyType};
 
-use crate::bridge::{Bridge, Tuple, error};
+use crate::bridge::{Bridge, Tuple, calculated, error};
 use crate::model::{self, PyDocument, PyVersion};
 
 /// Content that `convert` left out or replaced.
@@ -69,7 +69,7 @@ pub fn convert(
     let result = py.detach(|| step.apply(document.clone()));
     let result = result.map_err(error)?;
     let losses = result.losses.into_iter().map(PyLoss).collect();
-    Ok((PyDocument(result.document), losses))
+    Ok((calculated(result.document), losses))
 }
 
 /// Puts the answers of a bid (84) into the tender it answers: the bidder,
@@ -87,7 +87,7 @@ pub fn take_over_bid(
 ) -> PyResult<PyDocument> {
     let result = py.detach(|| TakeOverBid::new(bid.0.clone())?.apply(tender.0.clone()));
     result
-        .map(|result| PyDocument(result.document))
+        .map(|result| calculated(result.document))
         .map_err(error)
 }
 
@@ -101,7 +101,7 @@ pub fn edit(
 ) -> PyResult<PyDocument> {
     let mut document: Document = document.0.clone();
     model::edit(&mut document, kind, change)?;
-    Ok(PyDocument(document))
+    Ok(calculated(document))
 }
 
 /// All values of the class `kind`. The function of the package adds the types.

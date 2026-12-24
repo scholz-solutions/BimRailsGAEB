@@ -14,6 +14,7 @@ page says what they promise and why that matters.
 | | [A broken file is noticed](#a-broken-file-is-noticed) | Half a bill of quantities could pass as a complete one |
 | [**It is worked on**](#a-file-is-worked-on) | [Each phase can be reached step by step](#each-phase-can-be-reached-step-by-step) | Work gets lost in between, or the file is never accepted |
 | | [A new structure keeps all the work](#a-new-structure-keeps-all-the-work) | An item disappears when it is moved to another section |
+| | [All amounts are right to the cent](#all-amounts-are-right-to-the-cent) | A bidder offers a wrong total, or the tax office refuses the VAT |
 | [**It goes to a partner**](#a-file-goes-to-a-partner) | [Everything in a document is in the file](#everything-in-a-document-is-in-the-file) | The partner gets less than the sender sees, or their software rejects the file |
 | [**It becomes the next one**](#a-file-becomes-the-next-one) | [Only what has no place is left out](#only-what-has-no-place-is-left-out) | A bidder sees the estimated prices, or a quantity disappears on the way to an older version |
 | | [The order has the work of the tender and the prices of the bid](#the-order-has-the-work-of-the-tender-and-the-prices-of-the-bid) | The contractor builds something else than was tendered, or for another price |
@@ -26,7 +27,7 @@ All of them hold for tender and award, phases 80 to 87, in the versions 3.1 to 3
 ### Nothing in the file is lost
 
 **Promise:** Everything that is in a valid file is still there, unchanged, when the
-file is saved again.
+file is saved again. Only the amounts are calculated anew.
 
 **Why it matters:** This is what the library is for. A lost quantity or a price at
 the wrong item is worse than an error message, because it goes unnoticed until the
@@ -86,6 +87,22 @@ loses an item on the way costs money later.
 bill with a simple list on which it does the same.
 
 **Code:** [test_working_on_a_file.py](test_working_on_a_file.py)
+
+### All amounts are right to the cent
+
+**Promise:** Totals, discounts, markups, VAT and gross totals always follow from the
+quantities, prices and rates in the document, with commercial rounding. What the
+user sees is what the partner gets.
+
+**Why it matters:** Nobody checks the sum of a thousand items by hand. And VAT is
+easily a cent off if each item is rounded instead of the sum.
+
+**What the test does:** It makes up bills with lots, titles, alternatives, markups,
+discounts and several VAT rates, with prices that lead to half cents. A second
+calculation in the test, written on its own and with exact fractions, has to come to
+the same amounts.
+
+**Code:** [test_calculating_a_bill.py](test_calculating_a_bill.py)
 
 ## A file goes to a partner
 
@@ -174,7 +191,6 @@ itself, and compares.
 - **Files written in unusual ways**, such as with additions of a vendor.
 - **Whether we named an entry correctly.** The official rules say what is allowed,
   not what it means.
-- **Arithmetic.** The library copies prices and totals but calculates nothing.
 - **Speed**, because such tests fail by chance on slow machines.
 - **Other processes**, such as invoice or quantity determination, and digital
   signatures. The library does not support them.

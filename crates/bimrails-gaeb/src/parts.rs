@@ -6,6 +6,7 @@
 
 use std::any::Any;
 
+use crate::calc::Computed;
 use crate::fields::Member;
 use crate::model::Document;
 use crate::rules::{Clause, Cond};
@@ -106,6 +107,15 @@ impl<T: Node, const N: usize> Slot for [Option<T>; N] {
             value.take_if(|value| !keep(number, value));
         }
     }
+}
+
+/// Nothing to change: it follows from the other fields.
+impl<T> Slot for Computed<T> {
+    fn is_empty(&self) -> bool {
+        true
+    }
+
+    fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
 }
 
 /// Calls `change` for every value of type `T` in `node` and for `node` itself,

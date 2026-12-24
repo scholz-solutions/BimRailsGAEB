@@ -1,5 +1,6 @@
 """Canonical XML by libxml2, independent of the library."""
 
+from gaeb_amounts import calculated
 from gaeb_schemas import XML_SPACE, Edition
 from lxml import etree
 
@@ -18,9 +19,9 @@ def expected(document: etree._Element) -> str:
     """The XML the library has to write for a document.
 
     This is Canonical XML 1.0 without the white space that the documentation of
-    `bimrails_gaeb::read_str` says is dropped.
+    `bimrails_gaeb::read_str` says is dropped, and with the right amounts.
     """
-    document = etree.fromstring(canonical(document))
+    document = etree.fromstring(canonical(calculated(document)))
     for node in document.iter():
         name = etree.QName(node).localname
         if name not in RAW_TEXT:

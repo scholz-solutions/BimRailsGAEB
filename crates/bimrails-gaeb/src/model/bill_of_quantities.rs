@@ -56,8 +56,8 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/CtlgAssign", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
-    #[gaeb(path = "BoQInfo/Totals", forbidden = "3.2.. 83")]
-    pub totals: Option<Totals>,
+    #[gaeb(path = "BoQInfo/Totals/.", forbidden = "3.2.. 83")]
+    pub totals: Totals,
     /// Catalogues the assignments refer to.
     #[gaeb(path = "BoQInfo/Ctlg", forbidden = "84")]
     pub catalogues: Vec<Catalogue>,
@@ -364,8 +364,8 @@ pub struct Category {
     #[gaeb(path = "BoQBody")]
     pub content: Option<Content>,
     /// Totals.
-    #[gaeb(path = "Totals", forbidden = "3.2.. 83")]
-    pub totals: Option<Totals>,
+    #[gaeb(path = "Totals/.", forbidden = "3.2.. 83")]
+    pub totals: Totals,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
@@ -479,8 +479,8 @@ pub struct LotGroup {
     #[gaeb(path = "RefLotNo/@IDRef", forbidden = "3.2.. 84")]
     pub lots: Vec<String>,
     /// Totals.
-    #[gaeb(path = "Totals", forbidden = "3.2.. 83")]
-    pub totals: Option<Totals>,
+    #[gaeb(path = "Totals/.", forbidden = "3.2.. 83")]
+    pub totals: Totals,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,

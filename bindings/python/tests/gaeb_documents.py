@@ -36,6 +36,11 @@ MAX_DEPTH = 40
 # How much of the optional content an element has, in tenths.
 FILL = st.sampled_from([1, 1, 1, 8])
 
+# Large enough for quantities and prices.
+EVERYDAY = 250
+# What references are meant for; the schema allows any identifier.
+TARGETS = {"RefLotNo": "BoQCtgy", "RefItem": "Item"}
+
 SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}Signature"
 
 # All characters of XML 1.0; often those with a special meaning in XML.
@@ -64,7 +69,12 @@ def _decimals(simple: Component) -> st.SearchStrategy[str]:
     limit = 10 ** ((total.value if total is not None else 12) - places) - 1
     low = -limit if simple.min_value is None else simple.min_value
     high = limit if simple.max_value is None else simple.max_value
-    numbers = st.integers(0, places).flatmap(lambda n: st.decimals(low, high, places=n))
+    # Mostly those of everyday life, whose products and sums have a place too.
+    usual = st.just((max(low, min(0, high)), min(high, EVERYDAY)))
+    ranges = st.one_of(usual, usual, usual, st.just((low, high)))
+    numbers = st.tuples(ranges, st.integers(0, places)).flatmap(
+        lambda drawn: st.decimals(*drawn[0], places=drawn[1])
+    )
     # Plain, with a plus sign, and with leading zeros.
     return st.builds(format, numbers, st.sampled_from(["f", "+f", "09f"]))
 
@@ -155,7 +165,7 @@ class _Builder:
         self.wanted: set[Component] = set()
         self.count = 0
         self.depth = 0
-        self.ids: list[str] = []
+        self.ids: dict[str, str] = {}
         self.keys: set[tuple[str, str]] = set()
         self.references: list[tuple[etree._Element, str]] = []
 
@@ -170,7 +180,11 @@ class _Builder:
         for node, name in self.references:
             if not self.ids:
                 reject()
-            node.set(name, self.draw(st.sampled_from(self.ids)))
+            kind = TARGETS.get(etree.QName(node).localname)
+            ids = [id for id, own in self.ids.items() if own == kind]
+            if not ids or self.draw(st.integers(0, 9)) == 0:
+                ids = list(self.ids)
+            node.set(name, self.draw(st.sampled_from(ids)))
         return document
 
     def is_full(self) -> bool:
@@ -216,7 +230,7 @@ class _Builder:
     def attribute(self, node: etree._Element, name: str, simple: Component) -> None:
         if _is(simple, XSD_ID):
             value = f"id{len(self.ids)}"
-            self.ids.append(value)
+            self.ids[value] = etree.QName(node).localname
         elif _is(simple, XSD_IDREF):
             self.references.append((node, name))
             return

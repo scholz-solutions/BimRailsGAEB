@@ -1,10 +1,13 @@
 //! Conversion of the values of the model to Python and back.
 
-use bimrails_gaeb::{Document, Part};
+use bimrails_gaeb::{Amount, Document, Part};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyTuple, PyType};
+
+use crate::model::PyDocument;
 
 /// A type of the model and what stands for it in Python.
 pub trait Bridge: Sized {
@@ -23,6 +26,36 @@ impl Bridge for String {
 
     fn from_python(value: Self) -> PyResult<Self> {
         Ok(value)
+    }
+}
+
+/// An amount, in Python a `decimal.Decimal`.
+pub struct Money(Amount);
+
+impl Bridge for Amount {
+    type Object = Money;
+
+    fn to_python(self) -> Money {
+        Money(self)
+    }
+
+    fn from_python(value: Money) -> PyResult<Self> {
+        Ok(value.0)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for Money {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const OUTPUT_TYPE: pyo3::inspect::PyStaticExpr =
+        pyo3::type_hint_identifier!("decimal", "Decimal");
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        static DECIMAL: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+        let decimal = DECIMAL.import(py, "decimal", "Decimal")?;
+        decimal.call1((self.0.to_string(),))
     }
 }
 
@@ -184,4 +217,10 @@ pub fn of_class<F: Copy>(
 #[allow(clippy::needless_pass_by_value, reason = "used with `map_err`")]
 pub fn error(error: bimrails_gaeb::Error) -> PyErr {
     PyValueError::new_err(error.to_string())
+}
+
+/// The document in Python, with the amounts that belong to its content now.
+pub fn calculated(mut document: Document) -> PyDocument {
+    document.calculate();
+    PyDocument(document)
 }

@@ -14,6 +14,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) within: &'a str,
     /// Role of the element, from the annotation `role`.
     pub(crate) role: &'static str,
+    /// Whether the version and phase have a place for the element.
+    pub(crate) has_place: bool,
     /// Whether white space around a text is kept when reading.
     pub(crate) raw: bool,
 }
@@ -26,6 +28,7 @@ impl<'a> Cx<'a> {
             phase,
             within: "",
             role: "",
+            has_place: true,
             raw: false,
         }
     }

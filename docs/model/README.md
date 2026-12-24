@@ -11,6 +11,8 @@ versions (3.1 to 3.4) and phases (80 to 87) of GAEB DA XML.
 - The **root** (green) is the document. All others are part of it and are read and
   written with it: the document is the aggregate.
 
+Values of the type `Amount` are calculated from the others.
+
 Solid lines are composition: the upper object holds the lower one. Dashed lines
 are references: a foreign key (`FK`) holds the key of an entity.
 
@@ -269,9 +271,6 @@ erDiagram
         String name "."
         ComponentKind kind "@Type"
     }
-    ComponentTotals:::value {
-        String[] components "UpComp#"
-    }
     ContractParty:::value {
         String data_processing_number "DPNo"
         String award_number "AwardNo"
@@ -363,7 +362,7 @@ erDiagram
         String predicted_quantity "PredQty"
         String billed_quantity "BillQty"
         String unit "QU"
-        String total "IT"
+        Amount total "IT"
         String vat "VAT"
         PriceInfo price_info "PriceInfo"
         String time_quantity "TimeQu"
@@ -410,10 +409,10 @@ erDiagram
         String number "@RNoPart"
         String index "@RNoIndex"
         MarkupKind kind "MarkupType"
-        String marked_total "ITMarkup"
+        Amount marked_total "ITMarkup"
         String markup "Markup"
         String discount_percent "DiscountPcnt"
-        String total "IT"
+        Amount total "IT"
         AlternativeBidStatus alternative_bid_status "AlterBidStatus"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
@@ -596,15 +595,16 @@ erDiagram
         String performance_description FK "RefPerfNo/@IDRef"
     }
     Totals:::value {
-        String total "Total"
+        Amount total "Total"
         String discount_percent "DiscountPcnt"
         String discount_amount "DiscountAmt"
-        String total_after_discount "TotAfterDisc"
-        String total_lump_sum "TotalLSUM"
+        Amount total_after_discount "TotAfterDisc"
+        String lump_sum "TotalLSUM"
         String vat "VAT"
-        String total_net "TotalNet"
-        String vat_amount "VATAmount"
-        String total_gross "TotalGross"
+        Amount total_net "TotalNet"
+        Amount[] total_net_components "TotalNetUpComp/UpComp#"
+        Amount vat_amount "VATAmount"
+        Amount total_gross "TotalGross"
     }
     Usage:::value {
         HoldOutKind kind "HoldOutType"
@@ -613,8 +613,8 @@ erDiagram
         String[] base_items FK "RefBaseItem/@IDRef"
     }
     VatPart:::value {
-        String total_net "TotalNetPart"
-        String vat_amount "VATAmount"
+        Amount total_net "TotalNetPart"
+        Amount vat_amount "VATAmount"
         String vat_percent "@VATPcnt"
     }
     WageChange:::value {
@@ -648,7 +648,7 @@ erDiagram
     BillOfQuantities ||--o| QuantityDeterminationInfo : quantity_determination
     BillOfQuantities ||--o{ Remark : content
     BillOfQuantities ||--o{ SustainabilityIndicatorInfo : sustainability_indicators
-    BillOfQuantities ||--o| Totals : totals
+    BillOfQuantities ||--|| Totals : totals
     CashDiscount ||--o| PaymentDays : days
     CatalogueAssignment }o..o| Catalogue : catalogue_id
     Category ||--o| Alternative : alternative
@@ -659,7 +659,7 @@ erDiagram
     Category ||--o{ MarkupItem : content
     Category ||--o{ PerformanceDescription : content
     Category ||--o{ Remark : content
-    Category ||--o| Totals : totals
+    Category ||--|| Totals : totals
     ChangeOrderMark }o..o| ChangeOrder : number
     ContractParty ||--o| Insurance : insurance
     CostApproach }o..o| CostType : cost_type
@@ -690,7 +690,7 @@ erDiagram
     Item ||--o| TextSource : text_source
     Item ||--o| Usage : usage
     LotGroup }o..o{ Category : lots
-    LotGroup ||--o| Totals : totals
+    LotGroup ||--|| Totals : totals
     MarkedQuantity }o..o| Item : item
     MarkupItem ||--o| Alternative : alternative
     MarkupItem ||--o| ChangeOrderMark : change_order
@@ -720,7 +720,6 @@ erDiagram
     TextSource }o..o| Item : item
     TextSource }o..o| MarkupItem : item
     TextSource }o..o| PerformanceDescription : performance_description
-    Totals ||--o| ComponentTotals : total_net_components
     Totals ||--o{ VatPart : vat_parts
     Usage }o..o{ Item : base_items
     WageChange ||--|{ WageChangeGroup : groups
@@ -746,7 +745,6 @@ erDiagram
 | `ChangeOrderMark` | `BillOfQuantities`, `Category`, `Item`, `MarkupItem` | The change order (Nachtrag) a part of a bill belongs to. |
 | `Communication` | `Project` | A question of one party and the answer of the other. |
 | `ComponentLabel` | `BillOfQuantities` | Name and kind of a unit price component. |
-| `ComponentTotals` | `Totals` | Net totals of the unit price components. |
 | `ContractParty` | `Document` | A party of the contract: the client (Auftraggeber), or the bidder or contractor (Bieter, Auftragnehmer). |
 | `CostApproach` | `Item` | A cost approach (Kostenansatz) of a catalogue item. |
 | `CpvCode` | `BillOfQuantities`, `Category` | A code of the Common Procurement Vocabulary. |
@@ -777,9 +775,9 @@ erDiagram
 | `Table` | `Text` | A table. |
 | `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `Project`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
 | `TextSource` | `Item`, `MarkupItem` | The item or performance description that the text of an item refers to. |
-| `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | Totals of a bill, a category or a lot group, as given; nothing is calculated. |
+| `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | The total of a bill, a category or a lot group, and what is agreed about it. |
 | `Usage` | `Item` | Use of provided plant (Vorhalteleistung). |
-| `VatPart` | `Totals` | Net total and VAT amount of one VAT rate. |
+| `VatPart` | `Totals` | Net total and VAT of one VAT rate. |
 | `WageChange` | `Document` | A change of the wages (Lohnänderung) and the prices it applies to. |
 | `WageChangeGroup` | `WageChange` | Parts of a bill and the factor of the wage change for them. |
 

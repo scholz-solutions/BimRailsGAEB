@@ -26,6 +26,9 @@ use crate::xml::Element;
 /// allows there, also if it is in that phase already: while someone works on it,
 /// it may have more. Only [`Convert::to_version`] leaves the phase alone.
 ///
+/// The amounts depend only on what is in the document. Without the marks of an
+/// alternative, for one, an item counts like any other.
+///
 /// What versions say in different ways is not lost and not reported: e.g.
 /// nested lists, or text complements within a paragraph. Formatting that an
 /// older version lacks becomes simpler there; the text stays.

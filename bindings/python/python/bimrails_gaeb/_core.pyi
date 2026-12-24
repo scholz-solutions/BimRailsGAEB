@@ -3,10 +3,11 @@ Native extension module `bimrails_gaeb._core`.
 """
 
 from _typeshed import SupportsGetItem
+from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ComponentTotals", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -384,7 +385,7 @@ class BillOfQuantities:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -476,7 +477,7 @@ class BillOfQuantities:
         Title.
         """
     @property
-    def totals(self, /) -> Totals | None:
+    def totals(self, /) -> Totals:
         """
         Totals.
         """
@@ -629,7 +630,7 @@ class Category:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals | None = None, alternative_bid_status: str | None = None) -> Category: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None) -> Category: ...
     def __replace__(self, /, **changes) -> Category:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -686,7 +687,7 @@ class Category:
         This level's part of the reference number.
         """
     @property
-    def totals(self, /) -> Totals | None:
+    def totals(self, /) -> Totals:
         """
         Totals.
         """
@@ -841,25 +842,6 @@ class ComponentLabel:
     def name(self, /) -> str:
         """
         The name.
-        """
-
-@final
-class ComponentTotals:
-    """
-    Net totals of the unit price components.
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, components: SupportsGetItem[int, str | None] = ...) -> ComponentTotals: ...
-    def __replace__(self, /, **changes) -> ComponentTotals:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def components(self, /) -> tuple[str | None, ...]:
-        """
-        The totals, one per component.
         """
 
 @disjoint_base
@@ -1214,7 +1196,7 @@ class Document:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: Version, creation: Creation, project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
     def __replace__(self, /, **changes) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1486,7 +1468,7 @@ class Item:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags, change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, total: str | None = None, vat: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ...) -> Item: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ...) -> Item: ...
     def __replace__(self, /, **changes) -> Item:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1624,9 +1606,9 @@ class Item:
         Time quantity, in the time unit of the bill.
         """
     @property
-    def total(self, /) -> str | None:
+    def total(self, /) -> Decimal | None:
         """
-        Total, after the discount.
+        Total, after the discount; none if the item does not count.
         """
     @property
     def unit(self, /) -> str | None:
@@ -1760,7 +1742,7 @@ class LotGroup:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, lots: SupportsGetItem[int, str] = ..., totals: Totals | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> LotGroup: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, lots: SupportsGetItem[int, str] = ..., totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> LotGroup: ...
     def __replace__(self, /, **changes) -> LotGroup:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1787,7 +1769,7 @@ class LotGroup:
         Number.
         """
     @property
-    def totals(self, /) -> Totals | None:
+    def totals(self, /) -> Totals:
         """
         Totals.
         """
@@ -1867,7 +1849,7 @@ class MarkupItem:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags, change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., marked_total: str | None = None, markup: str | None = None, discount_percent: str | None = None, total: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
     def __replace__(self, /, **changes) -> MarkupItem:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1929,7 +1911,7 @@ class MarkupItem:
         The quantities of the items the markup applies to.
         """
     @property
-    def marked_total(self, /) -> str | None:
+    def marked_total(self, /) -> Decimal | None:
         """
         Sum of the totals of the items the markup applies to.
         """
@@ -1949,7 +1931,7 @@ class MarkupItem:
         The item or performance description the text refers to.
         """
     @property
-    def total(self, /) -> str | None:
+    def total(self, /) -> Decimal | None:
         """
         Total, after the discount.
         """
@@ -2508,7 +2490,7 @@ class Site:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, construction: NamedAddress, notification: NamedAddress | None = None) -> Site: ...
+    def __new__(cls, /, *, construction: NamedAddress = ..., notification: NamedAddress | None = None) -> Site: ...
     def __replace__(self, /, **changes) -> Site:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3170,12 +3152,11 @@ class TextSource:
 @final
 class Totals:
     """
-    Totals of a bill, a category or a lot group, as given; nothing is
-    calculated.
+    The total of a bill, a category or a lot group, and what is agreed about it.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, total: str | None = None, discount_percent: str | None = None, discount_amount: str | None = None, total_after_discount: str | None = None, total_lump_sum: str | None = None, vat: str | None = None, total_net: str | None = None, total_net_components: ComponentTotals | None = None, vat_parts: SupportsGetItem[int, VatPart] = ..., vat_amount: str | None = None, total_gross: str | None = None) -> Totals: ...
+    def __new__(cls, /, *, discount_percent: str | None = None, discount_amount: str | None = None, lump_sum: str | None = None, vat: str | None = None) -> Totals: ...
     def __replace__(self, /, **changes) -> Totals:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3184,7 +3165,7 @@ class Totals:
     @property
     def discount_amount(self, /) -> str | None:
         """
-        Discount amount.
+        Discount as an amount.
         """
     @property
     def discount_percent(self, /) -> str | None:
@@ -3192,49 +3173,51 @@ class Totals:
         Discount in percent.
         """
     @property
-    def total(self, /) -> str | None:
+    def lump_sum(self, /) -> str | None:
         """
-        Total.
-        """
-    @property
-    def total_after_discount(self, /) -> str | None:
-        """
-        Total after discount.
+        Lump sum, which replaces the total.
         """
     @property
-    def total_gross(self, /) -> str | None:
+    def total(self, /) -> Decimal | None:
         """
-        Gross total.
-        """
-    @property
-    def total_lump_sum(self, /) -> str | None:
-        """
-        Lump sum.
+        Sum of what is in it.
         """
     @property
-    def total_net(self, /) -> str | None:
+    def total_after_discount(self, /) -> Decimal | None:
         """
-        Net total.
+        Total after the discount, if there is one.
         """
     @property
-    def total_net_components(self, /) -> ComponentTotals | None:
+    def total_gross(self, /) -> Decimal | None:
         """
-        Net totals of the unit price components.
+        Net total and VAT.
+        """
+    @property
+    def total_net(self, /) -> Decimal | None:
+        """
+        Net total: after the discount, or the lump sum.
+        """
+    @property
+    def total_net_components(self, /) -> tuple[Decimal | None, ...]:
+        """
+        The parts of the net total that belong to the components of the unit
+        prices.
         """
     @property
     def vat(self, /) -> str | None:
         """
-        VAT rate in percent.
+        VAT rate in percent, for all that has none of its own.
         """
     @property
-    def vat_amount(self, /) -> str | None:
+    def vat_amount(self, /) -> Decimal | None:
         """
-        VAT amount.
+        VAT of all rates.
         """
     @property
     def vat_parts(self, /) -> tuple[VatPart, ...]:
         """
-        Totals per VAT rate.
+        Net total and VAT of each VAT rate; empty if the rate of something is
+        not known.
         """
 
 @final
@@ -3274,25 +3257,20 @@ class Usage:
 @final
 class VatPart:
     """
-    Net total and VAT amount of one VAT rate.
+    Net total and VAT of one VAT rate.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, total_net: str | None = None, vat_amount: str | None = None, vat_percent: str | None = None) -> VatPart: ...
-    def __replace__(self, /, **changes) -> VatPart:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
     def __repr__(self, /) -> str: ...
     @property
-    def total_net(self, /) -> str | None:
+    def total_net(self, /) -> Decimal | None:
         """
         Net total.
         """
     @property
-    def vat_amount(self, /) -> str | None:
+    def vat_amount(self, /) -> Decimal | None:
         """
-        VAT amount.
+        VAT, rounded once: on the net total of the rate and not for each item.
         """
     @property
     def vat_percent(self, /) -> str | None:
@@ -3515,6 +3493,10 @@ def move_entry(document: Document, id: str, *, before: str | None = None, into: 
 def read_str(text: str) -> Document:
     """
     Reads a GAEB XML document of any version.
+
+    Totals, VAT and all other amounts that follow from quantities, prices and
+    rates are not read but calculated, here and after every change of the
+    document.
 
     White space around texts is dropped, except in formatted text, images,
     style sheets and rows of quantity takeoffs.

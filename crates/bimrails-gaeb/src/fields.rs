@@ -10,6 +10,7 @@
 //! than its version and phase allow, while someone works on it.
 
 use crate::Error;
+use crate::calc::{Amount, Computed};
 use crate::rules::{Cond, Cx, Rules, Valued, holds, value};
 use crate::xml::{Element, is_xml_char, trim};
 
@@ -29,6 +30,7 @@ pub(crate) trait Read: Sized {
         members.is_empty()
             || members
                 .iter()
+                .filter(|m| m.holds != Holds::Computed)
                 .any(|m| !m.find(element, None, cx).is_empty())
     }
 }
@@ -69,6 +71,9 @@ pub(crate) enum Holds {
     Many,
     /// A variant of a choice.
     Variant,
+    /// A field that is calculated: it is not read, and only written where it has
+    /// a place.
+    Computed,
 }
 
 impl Member {
@@ -117,6 +122,7 @@ impl Member {
         let inherited = if inherits { cx.role } else { "" };
         Cx {
             role: value(self.role, element, cx).unwrap_or(inherited),
+            has_place: cx.has_place && self.rules.has_place(element, cx),
             raw: self.raw,
             ..*cx
         }
@@ -282,6 +288,14 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
     }
 }
 
+impl<T: Default> ReadField for Computed<T> {
+    type Value = ();
+    const HOLDS: Holds = Holds::Computed;
+    fn read_field(_: &Member, _: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+        Ok(Self::default())
+    }
+}
+
 /// Splits the children of `element` into repeated groups of `members`. A new
 /// group starts where an element comes before the previous one in the
 /// struct, or repeats though it is single.
@@ -340,6 +354,12 @@ impl<T: Write, const N: usize> WriteField for [Option<T>; N] {
     }
 }
 
+impl<T: WriteField> WriteField for Computed<T> {
+    fn values(&self) -> Vec<(usize, &dyn Write)> {
+        (**self).values()
+    }
+}
+
 /// Writes the fields of a struct into `element`.
 pub(crate) fn write_struct(
     members: &[Member],
@@ -380,6 +400,9 @@ fn write_member(
     element: &mut Element,
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
+    if member.holds == Holds::Computed && !(cx.has_place && member.rules.has_place(element, cx)) {
+        return Ok(());
+    }
     let named = |error: Error, element: &Element, number| match member.holds {
         Holds::Variant => error,
         _ => error.within(&member.label(element, cx, number)),
@@ -430,7 +453,11 @@ fn write_value(
     }
     if *last == "." {
         let target = element.descend(wrappers);
-        return value.write(target, &inner);
+        value.write(target, &inner)?;
+        if !member.wrapper {
+            prune(element, wrappers);
+        }
+        return Ok(());
     }
     let mut child = Element::new(numbered(last, number));
     let plain = holds(member.plain, element, cx);
@@ -451,6 +478,19 @@ fn write_value(
     }
     element.descend(wrappers).children.push(child);
     Ok(())
+}
+
+/// Removes the last ones of these elements, one in the other, if they are empty.
+fn prune(element: &mut Element, names: &[&'static str]) {
+    let Some((name, below)) = names.split_first() else {
+        return;
+    };
+    if let Some(last) = element.children.last_mut().filter(|c| c.name == *name) {
+        prune(last, below);
+        if last.children.is_empty() && last.text.is_empty() {
+            element.children.pop();
+        }
+    }
 }
 
 /// Turns an element of `span`s without attributes into its text. Others keep
@@ -475,6 +515,12 @@ impl Read for String {
 impl Write for String {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         set_text(element, self)
+    }
+}
+
+impl Write for Amount {
+    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
+        set_text(element, &self.to_string())
     }
 }
 
