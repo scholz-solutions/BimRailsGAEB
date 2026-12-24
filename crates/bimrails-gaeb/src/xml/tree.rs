@@ -1,4 +1,4 @@
-//! XML as a tree of elements: parsing, and writing as Canonical XML 1.0.
+//! XML as a tree of elements: parsing it, and writing it as Canonical XML 1.0.
 
 use std::borrow::Cow;
 
@@ -8,11 +8,11 @@ use quick_xml::events::{BytesRef, BytesStart, Event};
 
 use crate::Error;
 
-/// Elements of a file may be nested this deep, far more than a bill needs, so
-/// that a broken file is an error and not a stack overflow.
+/// How deep elements may be nested. Real files stay far below this. The limit
+/// turns a broken file into an error instead of a stack overflow.
 const MAX_DEPTH: usize = 64;
 
-/// Whether XML can contain the character at all, escaped or not.
+/// Whether XML allows the character at all, even escaped.
 pub(crate) fn is_xml_char(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..)
 }
@@ -34,18 +34,19 @@ fn is_name_char(c: char) -> bool {
             '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
-/// An element, or an attribute: a child whose name starts with `@`. Names
-/// have no namespace prefix, except those that vendors add to GAEB files, e.g.
-/// `MWM:OZ`, and `xml:`; so they never match a name of GAEB.
+/// An element, or an attribute, which is stored as a child whose name starts
+/// with `@`. Names have no namespace prefix, except those of other namespaces,
+/// e.g. `MWM:OZ` from a vendor, and `xml:`. These therefore never match a GAEB
+/// name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Element {
     pub(crate) name: Cow<'static, str>,
     /// All text directly in the element.
     pub(crate) text: String,
-    /// Attributes and child elements. Text next to child elements is a child
-    /// without a name too, if it is more than white space.
+    /// Attributes and child elements. Text next to child elements is also
+    /// stored as a child without a name, unless it is only white space.
     pub(crate) children: Vec<Element>,
-    /// The text means the same without the element around it.
+    /// The text keeps its meaning without the element around it.
     pub(crate) bare: bool,
 }
 
@@ -66,8 +67,9 @@ impl Element {
         self.children.iter().filter(|c| !c.is_attribute())
     }
 
-    /// The element below these elements, one in the other. The last child
-    /// element is used if it has the name, else a new one is added.
+    /// Follows `names` downwards and returns the last element. On each level
+    /// the last child element is used if it has the name; otherwise a new one
+    /// is added.
     pub(crate) fn descend(&mut self, names: &[&'static str]) -> &mut Self {
         names.iter().fold(self, |element, name| {
             let last = element.children.iter().rposition(|c| !c.is_attribute());
@@ -82,16 +84,16 @@ impl Element {
     }
 }
 
-/// An element whose end tag is not read yet.
+/// An element whose end tag has not been read yet.
 #[derive(Default)]
 struct Open {
     element: Element,
-    /// How much of its text is before the last child element.
+    /// Length of its text up to the last child element.
     before: usize,
 }
 
 impl Open {
-    /// Makes the text since the last child element a child.
+    /// Stores the text since the last child element as a child.
     fn keep_text(&mut self) {
         let text = &self.element.text[self.before..];
         if !text.trim_ascii().is_empty() {
@@ -111,7 +113,7 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     let config = reader.config_mut();
     config.expand_empty_elements = true;
     config.check_comments = true;
-    // The open elements below a holder of the root.
+    // The first entry is an artificial parent of the root element.
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
@@ -184,8 +186,9 @@ fn check_chars(text: &str) -> Result<(), Error> {
     }
 }
 
-/// Checks the name of an element or attribute, with or without a prefix. The
-/// characters above U+FFFF, which not every validator accepts, are refused.
+/// Checks the name of an element or attribute, with or without a prefix.
+/// Characters above U+FFFF are refused, because not every validator accepts
+/// them.
 fn check_name(name: &str) -> Result<(), Error> {
     let is_name = |part: &str| {
         let mut chars = part.chars();
@@ -224,7 +227,7 @@ fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
     Ok(element)
 }
 
-/// Adds the character of `&amp;`, `&#x41;` and so on.
+/// Adds the character that a reference such as `&amp;` or `&#x41;` stands for.
 fn push_entity(text: &mut String, entity: &BytesRef<'_>) -> Result<(), Error> {
     if let Some(c) = entity.resolve_char_ref().map_err(malformed)? {
         check_chars(&c.to_string())?;

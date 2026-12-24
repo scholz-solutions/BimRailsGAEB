@@ -1,24 +1,27 @@
-//! `#[derive(Gaeb)]`: connects a type of the model with GAEB XML by its
-//! `#[gaeb(...)]` annotations.
+//! `#[derive(Gaeb)]`, which connects a type of the model with GAEB XML through
+//! its `#[gaeb(...)]` annotations.
 //!
-//! The derive turns the annotations into two static tables, and the rest of the
-//! library interprets them for the version and phase of a document:
+//! The derive turns the annotations into two static tables. The library
+//! interprets them for the version and phase of a document:
 //!
-//! - `crate::rules::Member`: what the annotations say about the meaning. With
-//!   `crate::node` it gives access to the values of the model.
-//! - `crate::xml::binding::Binding`: where the values are in the XML. Reading and
-//!   writing use it.
+//! - `crate::rules::Member` holds what the annotations say about the meaning.
+//!   Together with `crate::node` it gives access to the values of the model.
+//! - `crate::xml::binding::Binding` holds where the values are located in the
+//!   XML. Reading and writing use it.
 //!
-//! The annotations are described at the fields of `annotations::Container`,
-//! `annotations::Field` and `annotations::Variant`, conditions in `condition`.
+//! The annotations are documented at the fields of `annotations::Container`,
+//! `annotations::Field` and `annotations::Variant`, and the syntax of
+//! conditions in `condition`.
 //!
-//! | Type | is |
+//! What a type stands for depends on its annotations:
+//!
+//! | Type | Meaning |
 //! |---|---|
 //! | struct | an element, or a part of one |
 //! | enum with `path` | a choice of elements |
-//! | enum with `path` to `*` | a choice of contents of one element |
+//! | enum with `path` ending in `*` | a choice of contents of one element |
 //! | enum with `value` | a value list; `other` takes any other text |
-//! | enum with `texts` | a value list whose texts are in several `elements` |
+//! | enum with `texts` | a value list whose texts are spread over several `elements` |
 
 mod annotations;
 mod condition;
@@ -29,7 +32,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{Data, DeriveInput, Ident, Result};
 
-/// Implements reading, writing and changing by the `#[gaeb(...)]` annotations.
+/// Implements reading, writing and editing based on the `#[gaeb(...)]`
+/// annotations.
 #[proc_macro_derive(Gaeb, attributes(gaeb))]
 pub fn derive_gaeb(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = syn::parse_macro_input!(input as DeriveInput);
@@ -70,7 +74,7 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
     })
 }
 
-/// The root element of a type that is a whole document.
+/// The root element and namespace of a type that is a whole document.
 fn root(input: &DeriveInput, container: &Container) -> Result<Option<TokenStream>> {
     let (name, Some(root)) = (&input.ident, &container.root) else {
         return Ok(None);
@@ -81,7 +85,7 @@ fn root(input: &DeriveInput, container: &Container) -> Result<Option<TokenStream
         impl #name {
             /// The name of the root element.
             pub(crate) const ELEMENT: &'static str = #root;
-            /// The namespace, with `{version}` and `{phase}` in place of their
+            /// The namespace. `{version}` and `{phase}` stand for their
             /// numbers.
             pub(crate) const NAMESPACE: crate::rules::Valued<&'static str> = #namespace;
         }
@@ -167,7 +171,7 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
     })
 }
 
-/// The tables of a choice, and how its values are accessed: `Node`.
+/// The tables of a choice and its implementation of `Node`.
 fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
     let entries = variants.iter().map(Variant::entry);
     let tables = tables(name, &entries.collect::<Result<Vec<_>>>()?);
@@ -176,7 +180,7 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
         let ident = &variant.ident;
         positions.push(quote!(Self::#ident { .. } => #i));
         if variant.ty().is_some() {
-            // The model consists of the value in a box, not of the box.
+            // `Node` is about the value in the box, not the box.
             let inner = variant.is_boxed().then(|| quote!(&mut **));
             let value = variant.is_boxed().then(|| quote!(&**));
             parts.push(quote!(Self::#ident(value) => vec![#value value]));
@@ -267,8 +271,9 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     })
 }
 
-/// Each variant holds a list of the same type. The last one that is in the
-/// element gets the values of all, so that none is lost.
+/// Implements reading and writing for an enum whose variants all hold a list of
+/// the same type. When reading, the last variant found in the element gets the
+/// values of all variants, so that none is lost.
 fn contents(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let name = &input.ident;
     let node = choice_parts(name, variants)?;
@@ -339,7 +344,7 @@ fn value_list(
             }
         }
     }
-    // Only a text of the document itself does not live as long as the program.
+    // The text of `Other` comes from the document, so it is not `'static`.
     let is_open = variants.iter().any(|variant| variant.other.is_some());
     let text = if is_open {
         quote!(&str)
@@ -382,7 +387,7 @@ fn value_list(
     })
 }
 
-/// Reading and writing of a value list that is one text.
+/// Reading and writing for a value list with one text.
 fn one_text(name: &Ident, variants: &[Variant]) -> TokenStream {
     let mut reads = Vec::new();
     let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
@@ -426,7 +431,8 @@ fn one_text(name: &Ident, variants: &[Variant]) -> TokenStream {
     }
 }
 
-/// Reading and writing of a value list whose texts are in several elements.
+/// Reading and writing for a value list whose texts are spread over several
+/// elements.
 fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> TokenStream {
     let elements = words(elements);
     let texts = variants.iter().map(|v| (&v.texts, &v.ident));
@@ -458,7 +464,7 @@ fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> TokenStr
     }
 }
 
-/// `Node::substitute` of a value list, if a variant has the annotation
+/// `Node::substitute` for a value list, if any variant has the annotation
 /// `instead`.
 fn substitute(variants: &[Variant]) -> Result<Option<TokenStream>> {
     let mut arms = Vec::new();

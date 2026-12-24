@@ -1,21 +1,22 @@
-//! The central model. It follows the meaning of the data; the `gaeb`
-//! annotations say where each field lives in the XML of each version, and which
-//! versions and phases have a place for it. Field order is the order in which
-//! elements are written.
+//! The central model: one set of types for all versions and phases.
 //!
-//! One type stands for one meaning, in all versions, phases and places. Where
-//! places differ, e.g. an item and a markup item, the differences are rules of
-//! the fields, not further types.
+//! The types follow the meaning of the data, not the structure of the XML. The
+//! `gaeb` annotations say where a field is located in the XML of each version,
+//! and which versions and phases allow it. Elements are written in the order of
+//! the fields.
 //!
-//! Types with a key are entities: the key identifies them in the document and
-//! in the documents of the next phases. All others are value objects, which
-//! only their content distinguishes. `docs/model` shows all of them in a
-//! diagram.
+//! Each meaning has one type. If its rules differ between places, for example
+//! between a text in an item and one in an address, the fields carry
+//! conditions; there is no second type.
 //!
-//! Fields of the type `Computed` follow from others; `calculation` says how.
+//! `docs/model` shows all types in a diagram and explains which of them are
+//! entities and which are value objects.
 //!
-//! Values the schema restricts are kept as read: required data is `Option`,
-//! numbers and dates are `String` and value lists have an `Other` variant.
+//! Fields of the type `Computed` are calculated; see `calculation`.
+//!
+//! Values are kept as they were read, even if the schema does not allow them.
+//! That is why required data is `Option`, numbers and dates are `String`, and
+//! value lists have a variant `Other`.
 
 mod award;
 mod bill_of_quantities;
@@ -38,7 +39,7 @@ pub use party::*;
 pub use price::*;
 pub use text::*;
 
-/// Yes or no; some flags know only yes, or are absent.
+/// Yes or no. Some flags allow only `Yes` and are absent otherwise.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum YesNo {
     /// Yes.

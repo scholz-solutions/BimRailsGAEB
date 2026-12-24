@@ -1,4 +1,4 @@
-//! What can go wrong when a document is read, written or transformed.
+//! The error type of the library.
 
 use std::fmt;
 
@@ -6,7 +6,7 @@ use std::fmt;
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum Error {
-    /// The document is not well-formed XML; the source says why.
+    /// The document is not well-formed XML.
     Read(Box<dyn std::error::Error + Send + Sync>),
     /// A required element or attribute is missing while reading.
     Missing(String),
@@ -14,10 +14,11 @@ pub enum Error {
     InvalidValue(String),
     /// The content cannot be written, or a transformation is not possible.
     Invalid {
-        /// Where: when writing the path of the element or attribute, e.g.
-        /// `GAEB/PrjInfo/NamePrj`, else that of the field, e.g. `project.name`.
+        /// Where the problem is: the path of the element or attribute when
+        /// writing, e.g. `GAEB/PrjInfo/NamePrj`, or of the field in a
+        /// transformation, e.g. `award.bill_id`.
         path: String,
-        /// Why.
+        /// What is wrong.
         reason: String,
     },
 }

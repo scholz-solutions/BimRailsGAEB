@@ -1,4 +1,8 @@
-"""Reading, writing and transforming GAEB DA XML through a central model."""
+"""Reads, edits and writes GAEB DA XML.
+
+`read_str` turns a file into a `Document`, `write_string` turns it back into XML.
+All objects are immutable: a change returns a new document.
+"""
 
 from collections.abc import Callable
 from typing import TypeVar
@@ -10,9 +14,10 @@ T = TypeVar("T")
 
 
 def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Document:
-    """Changes every value of one class, wherever it is in the document.
+    """Changes every value of one class in the document, at any depth.
 
-    Values within others come first. Example, a price increase of 3 %::
+    Inner values are changed before the values that contain them. For example,
+    to raise all prices by 3 %::
 
         def increase(price: Price) -> Price:
             if price.unit is None:
@@ -23,21 +28,21 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
         document = edit(document, Price, increase)
 
     Args:
-        document: The document; it stays as it is.
+        document: The document. It is not changed.
         kind: A class of the model, e.g. `Item`.
-        change: Returns the new value for an old one.
+        change: Takes a value and returns the new one.
 
     Raises:
-        TypeError: `kind` is no class of the model, or `change` returns
-            something else.
+        TypeError: `kind` is not a class of the model, or `change` returns a
+            value of another class.
     """
     return _core.edit(document, kind, change)
 
 
 def find(document: Document, kind: type[T]) -> tuple[T, ...]:
-    """Returns all values of one class, wherever they are in the document.
+    """Returns all values of one class in the document, at any depth.
 
-    Example, the items that still need a price::
+    For example, the items that still need a price::
 
         [item for item in find(document, Item) if item.price is None]
 
@@ -46,6 +51,6 @@ def find(document: Document, kind: type[T]) -> tuple[T, ...]:
         kind: A class of the model, e.g. `Item`.
 
     Raises:
-        TypeError: `kind` is no class of the model.
+        TypeError: `kind` is not a class of the model.
     """
     return _core.find(document, kind)

@@ -1,4 +1,4 @@
-//! Items, markup items and their quantities and further data.
+//! Items and markup items, with their quantities and other details.
 
 use bimrails_gaeb_derive::Gaeb;
 
@@ -14,10 +14,10 @@ pub struct Item {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
     pub id: Option<String>,
-    /// The item's part of the reference number.
+    /// The part of the ordinal number for this item.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
-    /// Index of the reference number: one letter, digit or underscore.
+    /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
     /// Position among a base and its alternatives.
@@ -74,10 +74,10 @@ pub struct Item {
     /// Range of the wage part of the unit price in a catalogue.
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub wage_range: Option<PriceRange>,
-    /// Total, after the discount; none if the item does not count.
+    /// Total after the discount; `None` if the item does not count.
     #[gaeb(path = "IT", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
-    /// VAT rate in percent, if not the one above.
+    /// VAT rate in percent, if it differs from that of the category or bill.
     #[gaeb(path = "VAT")]
     pub vat: Option<String>,
     /// How the price is meant, only for maintenance.
@@ -122,10 +122,10 @@ pub struct MarkupItem {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
     pub id: Option<String>,
-    /// The item's part of the reference number.
+    /// The part of the ordinal number for this item.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
-    /// Index of the reference number: one letter, digit or underscore.
+    /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
     /// Position among a base and its alternatives.
@@ -155,7 +155,7 @@ pub struct MarkupItem {
     /// Discount in percent.
     #[gaeb(path = "DiscountPcnt", forbidden = "3.2.. 83")]
     pub discount_percent: Option<String>,
-    /// Total, after the discount.
+    /// Total after the discount.
     #[gaeb(path = "IT", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
     /// Texts.
@@ -169,7 +169,7 @@ pub struct MarkupItem {
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
-/// What kind of item an item or markup item is.
+/// Flags that say what kind of item it is. Several can apply.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ItemFlags {
     /// Provisional item (Bedarfsposition).
@@ -223,7 +223,7 @@ pub enum Provisional {
 /// The item or performance description that the text of an item refers to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct TextSource {
-    /// The text refers to or repeats the other text.
+    /// Whether the text refers to the other text or repeats it.
     #[gaeb(path = "RefDescr")]
     pub kind: Option<TextReference>,
     /// The item (Bezugsposition).
@@ -468,7 +468,7 @@ pub struct CostApproach {
     /// Unit, if not the one of the cost type.
     #[gaeb(path = "CostApproachQU")]
     pub unit: Option<String>,
-    /// Performance, a divisor of the value.
+    /// Output, e.g. in m² per hour, by which the costs are divided.
     #[gaeb(path = "Performance")]
     pub performance: Option<String>,
     /// Value in the currency of the bill.

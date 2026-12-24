@@ -316,7 +316,7 @@ class AwardInfo:
     @property
     def submission_place(self, /) -> str | None:
         """
-        Place to hand in the bids.
+        Place to submit the bids.
         """
     @property
     def warranty_bond(self, /) -> str | None:
@@ -394,7 +394,7 @@ class BillOfQuantities:
     @property
     def breakdown(self, /) -> tuple[Breakdown, ...]:
         """
-        Structure of the reference numbers, from the top level to the item.
+        Structure of the ordinal numbers, from the top level to the item.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -469,7 +469,7 @@ class BillOfQuantities:
     @property
     def time_unit(self, /) -> str | None:
         """
-        Name of the time unit of the time quantities of the items.
+        Time unit of the time quantities of the items.
         """
     @property
     def title(self, /) -> str | None:
@@ -490,7 +490,7 @@ class BillOfQuantities:
 @final
 class Breakdown:
     """
-    One level of the reference number.
+    One level of the ordinal number (Ordnungszahl).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -523,7 +523,7 @@ class Breakdown:
     @property
     def numeric(self, /) -> str | None:
         """
-        Numeric only.
+        Whether only digits are allowed.
         """
 
 @final
@@ -684,7 +684,7 @@ class Category:
     @property
     def number(self, /) -> str | None:
         """
-        This level's part of the reference number.
+        The part of the ordinal number for this level.
         """
     @property
     def totals(self, /) -> Totals:
@@ -847,8 +847,8 @@ class ComponentLabel:
 @disjoint_base
 class Content:
     """
-    The content of a bill or category: a list of categories, or of items;
-    both with remarks and performance descriptions in between.
+    The content of a bill or category: either categories or items. Remarks and
+    performance descriptions can appear in both.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -867,8 +867,8 @@ class Content:
     @final
     class Items(Content):
         """
-        Items. Entries besides them, which the schema does not know, are put in
-        front.
+        Items. If a file has other entries next to the list of items, which the
+        schema does not allow, they are read as if they came first in it.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -894,9 +894,9 @@ class ContractParty:
     @property
     def account_number(self, /) -> str | None:
         """
-        Number of the account of the party at the other: accounts receivable
-        of the client (Debitorennummer), accounts payable of the contractor
-        (Kreditorennummer).
+        Account number of the party in the books of the other one: the debtor
+        number of the client (Debitorennummer) or the creditor number of the
+        contractor (Kreditorennummer).
         """
     @property
     def additional_texts(self, /) -> tuple[AdditionalText, ...]:
@@ -921,7 +921,7 @@ class ContractParty:
     @property
     def country(self, /) -> str | None:
         """
-        Country, as international vehicle registration code.
+        Country, as its international vehicle registration code.
         """
     @property
     def country_kind(self, /) -> str | None:
@@ -976,7 +976,7 @@ class CostApproach:
     @property
     def performance(self, /) -> str | None:
         """
-        Performance, a divisor of the value.
+        Output, e.g. in m² per hour, by which the costs are divided.
         """
     @property
     def quantity(self, /) -> str | None:
@@ -1068,12 +1068,12 @@ class Creation:
     @property
     def certificate(self, /) -> str | None:
         """
-        `Available` if there is a certificate for the used GAEB version.
+        `Available` if the program has a certificate for this GAEB version.
         """
     @property
     def converter(self, /) -> str | None:
         """
-        Umsetzprogramm.
+        The program that converted it to GAEB (Umsetzprogramm).
         """
     @property
     def date(self, /) -> str | None:
@@ -1083,7 +1083,7 @@ class Creation:
     @property
     def software(self, /) -> str | None:
         """
-        Programmsystem.
+        The program that created the document (Programmsystem).
         """
     @property
     def time(self, /) -> str | None:
@@ -1147,7 +1147,7 @@ class Description:
     @property
     def id(self, /) -> str | None:
         """
-        Identifier; kept from phase 83 to 84.
+        Identifier. It is the same in tender (83) and bid (84).
         """
     @property
     def outline(self, /) -> Text | None:
@@ -1193,7 +1193,7 @@ class Description:
 @final
 class Document:
     """
-    A GAEB DA XML document of an exchange phase of a bill of quantities.
+    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -1256,7 +1256,7 @@ class Document:
     @property
     def requesters(self, /) -> tuple[NamedAddress, ...]:
         """
-        The parties that need the work (Bedarfsträger).
+        The parties for whom the work is done (Bedarfsträger).
         """
     @property
     def sites(self, /) -> tuple[Site, ...]:
@@ -1276,8 +1276,9 @@ class Document:
     @property
     def white_space(self, /) -> str | None:
         """
-        Whether white space in the document's texts is kept (`preserve`) or
-        not (`default`); without it, it is kept in 3.1.
+        Whether white space in the texts is kept (`preserve`) or not
+        (`default`). Exists only in 3.1, where white space is kept if this is
+        missing.
         """
 
 @disjoint_base
@@ -1291,7 +1292,7 @@ class Entry:
     @final
     class Category(Entry):
         """
-        A category; not between items.
+        A category; only in `Content::Categories`.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -1302,7 +1303,7 @@ class Entry:
     @final
     class Item(Entry):
         """
-        An item; only between items.
+        An item; only in `Content::Items`.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -1313,7 +1314,7 @@ class Entry:
     @final
     class MarkupItem(Entry):
         """
-        A markup item (Zuschlagsposition); only between items.
+        A markup item (Zuschlagsposition); only in `Content::Items`.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -1370,7 +1371,7 @@ class Image:
     @property
     def data(self, /) -> str:
         """
-        The encoded image data, white space kept.
+        The encoded image data, including white space.
         """
     @property
     def encoding(self, /) -> str | None:
@@ -1425,7 +1426,7 @@ class IndividualOrder:
     @property
     def contact(self, /) -> str | None:
         """
-        Who gives information.
+        Contact person.
         """
     @property
     def location(self, /) -> Text | None:
@@ -1528,7 +1529,7 @@ class Item:
     @property
     def index(self, /) -> str | None:
         """
-        Index of the reference number: one letter, digit or underscore.
+        Index of the ordinal number: one letter, digit or underscore.
         """
     @property
     def leading_description(self, /) -> str | None:
@@ -1539,7 +1540,7 @@ class Item:
     @property
     def number(self, /) -> str | None:
         """
-        The item's part of the reference number.
+        The part of the ordinal number for this item.
         """
     @property
     def predicted_quantity(self, /) -> str | None:
@@ -1609,7 +1610,7 @@ class Item:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Total, after the discount; none if the item does not count.
+        Total after the discount; `None` if the item does not count.
         """
     @property
     def unit(self, /) -> str | None:
@@ -1624,7 +1625,7 @@ class Item:
     @property
     def vat(self, /) -> str | None:
         """
-        VAT rate in percent, if not the one above.
+        VAT rate in percent, if it differs from that of the category or bill.
         """
     @property
     def wage_range(self, /) -> PriceRange | None:
@@ -1635,7 +1636,7 @@ class Item:
 @final
 class ItemFlags:
     """
-    What kind of item an item or markup item is.
+    Flags that say what kind of item it is. Several can apply.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -1727,13 +1728,13 @@ class Loss:
     @property
     def path(self, /) -> str:
         """
-        The fields down to the value in the document before, e.g.
-        `project.catalogue_assignments[1]`; numbers start at 0.
+        The path of the value in the old document, e.g.
+        `project.catalogue_assignments[1]`. Indices start at 0.
         """
     @property
     def replacement(self, /) -> str | None:
         """
-        The value that is there instead; none if there is nothing.
+        The value it was replaced by, or `None` if it was left out.
         """
 
 @final
@@ -1762,7 +1763,7 @@ class LotGroup:
     @property
     def lots(self, /) -> tuple[str, ...]:
         """
-        The lots.
+        Identifiers of the lots.
         """
     @property
     def number(self, /) -> str | None:
@@ -1899,7 +1900,7 @@ class MarkupItem:
     @property
     def index(self, /) -> str | None:
         """
-        Index of the reference number: one letter, digit or underscore.
+        Index of the ordinal number: one letter, digit or underscore.
         """
     @property
     def kind(self, /) -> str | None:
@@ -1924,7 +1925,7 @@ class MarkupItem:
     @property
     def number(self, /) -> str | None:
         """
-        The item's part of the reference number.
+        The part of the ordinal number for this item.
         """
     @property
     def text_source(self, /) -> TextSource | None:
@@ -1934,7 +1935,7 @@ class MarkupItem:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Total, after the discount.
+        Total after the discount.
         """
 
 @final
@@ -1963,7 +1964,7 @@ class MasterAgreement:
     @property
     def bidding_up_down(self, /) -> str | None:
         """
-        Bids above or below the prices are asked for (Auf- und
+        Bidders offer a markup or markdown on given prices (Auf- und
         Abgebotsverfahren).
         """
     @property
@@ -1994,7 +1995,7 @@ class MasterAgreement:
     @property
     def maximum_value(self, /) -> str | None:
         """
-        Greatest value of an order.
+        Maximum value of an order.
         """
     @property
     def minimum_markup(self, /) -> str | None:
@@ -2004,7 +2005,7 @@ class MasterAgreement:
     @property
     def minimum_value(self, /) -> str | None:
         """
-        Least value of an order, the limit for very small orders.
+        Minimum value of an order. Smaller orders are charged `minimum_markup`.
         """
     @property
     def number(self, /) -> str | None:
@@ -2019,7 +2020,7 @@ class MasterAgreement:
     @property
     def requester(self, /) -> Text | None:
         """
-        The party that needs the work (Bedarfsträger).
+        The party for whom the work is done (Bedarfsträger).
         """
     @property
     def start(self, /) -> str | None:
@@ -2041,8 +2042,8 @@ class MasterAgreement:
 class NamedAddress:
     """
     A named place or party with its address: a construction site
-    (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that
-    needs the work (Bedarfsträger).
+    (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for
+    whom the work is done (Bedarfsträger).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -2163,12 +2164,12 @@ class Price:
     @property
     def above_110(self, /) -> str | None:
         """
-        Unit price for quantities above 110 %.
+        Unit price for quantities above 110 % of the tendered quantity.
         """
     @property
     def components(self, /) -> tuple[str | None, ...]:
         """
-        The components of the unit price; the bill has their names.
+        Components of the unit price. Their names are in the bill.
         """
     @property
     def discount_percent(self, /) -> str | None:
@@ -2305,7 +2306,7 @@ class Project:
     @property
     def unit_price_decimals(self, /) -> str | None:
         """
-        Unit prices are given with 2 or 3 decimals.
+        Number of decimals of the unit prices, 2 or 3.
         """
 
 @final
@@ -2534,7 +2535,7 @@ class Span:
     @property
     def text(self, /) -> str:
         """
-        The text, white space kept.
+        The text, including its white space.
         """
 
 @final
@@ -2927,12 +2928,12 @@ class TextComplement:
     @property
     def empty(self, /) -> str | None:
         """
-        Not completed.
+        Marks a complement that has not been filled in.
         """
     @property
     def id(self, /) -> str | None:
         """
-        Identifier; kept from phase 83 to 84.
+        Identifier. It is the same in tender (83) and bid (84).
         """
     @property
     def mark(self, /) -> str | None:
@@ -2953,7 +2954,7 @@ class TextComplement:
 @disjoint_base
 class TextNode:
     """
-    Part of a text; the rules say which part may contain which.
+    A part of a text. Which parts are allowed depends on the text around them.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -3005,7 +3006,7 @@ class TextNode:
     @final
     class HeaderCell(TextNode):
         """
-        Header cell of a table row; without text complements.
+        Header cell of a table row; cannot contain text complements.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -3036,8 +3037,8 @@ class TextNode:
     @final
     class List(TextNode):
         """
-        Unordered list; in 3.1 lists are nested directly, since 3.2 in
-        list items.
+        Unordered list. A nested list is a child of the outer list in 3.1, and
+        of a list item since 3.2.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -3112,7 +3113,8 @@ class TextNode:
     @final
     class Text(TextNode):
         """
-        Text of a description; in a short text only multiline text.
+        Text of a description. In a short text, only paragraphs, divisions and
+        line breaks are allowed in it.
         """
         __match_args__: Final = ("_0",)
         @property
@@ -3142,7 +3144,7 @@ class TextSource:
     @property
     def kind(self, /) -> str | None:
         """
-        The text refers to or repeats the other text.
+        Whether the text refers to the other text or repeats it.
         """
     @property
     def performance_description(self, /) -> str | None:
@@ -3153,7 +3155,7 @@ class TextSource:
 @final
 class Totals:
     """
-    The total of a bill, a category or a lot group, and what is agreed about it.
+    The totals of a bill, a category or a lot group, and the agreed discounts.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -3181,7 +3183,7 @@ class Totals:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Sum of what is in it.
+        Sum of the content, before any discount.
         """
     @property
     def total_after_discount(self, /) -> Decimal | None:
@@ -3191,23 +3193,22 @@ class Totals:
     @property
     def total_gross(self, /) -> Decimal | None:
         """
-        Net total and VAT.
+        Net total plus VAT.
         """
     @property
     def total_net(self, /) -> Decimal | None:
         """
-        Net total: after the discount, or the lump sum.
+        Net total: the total after the discount, or the lump sum.
         """
     @property
     def total_net_components(self, /) -> tuple[Decimal | None, ...]:
         """
-        The parts of the net total that belong to the components of the unit
-        prices.
+        Share of each unit price component in the net total.
         """
     @property
     def vat(self, /) -> str | None:
         """
-        VAT rate in percent, for all that has none of its own.
+        VAT rate in percent, for entries that have no rate of their own.
         """
     @property
     def vat_amount(self, /) -> Decimal | None:
@@ -3217,8 +3218,8 @@ class Totals:
     @property
     def vat_parts(self, /) -> tuple[VatPart, ...]:
         """
-        Net total and VAT of each VAT rate; empty if the rate of something is
-        not known.
+        Net total and VAT for each VAT rate. Empty if the rate of any part is
+        unknown.
         """
 
 @final
@@ -3271,7 +3272,7 @@ class VatPart:
     @property
     def vat_amount(self, /) -> Decimal | None:
         """
-        VAT, rounded once: on the net total of the rate and not for each item.
+        VAT, rounded once for the net total of the rate and not per item.
         """
     @property
     def vat_percent(self, /) -> str | None:
@@ -3311,11 +3312,11 @@ class Version:
     def __repr__(self, /) -> str: ...
     def edition(self, /) -> str:
         """
-        The edition written as `VersDate`.
+        The date of the edition, e.g. `2009-12`.
         """
     def number(self, /) -> str:
         """
-        The version number as written, e.g. `3.1`.
+        The version number, e.g. `3.1`.
         """
 
 @final
@@ -3426,14 +3427,19 @@ class WageChangePart:
 
 def convert(document: Document, *, version: Version | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
     """
-    Takes a document to another version, phase or both.
+    Converts a document to another version, phase or both.
 
-    Content that the version or phase has no place for is left out, e.g. the
-    prices of a cost estimate (82) in a tender (83). This holds too if the
-    document is in that phase already: while someone works on it, it may have
-    more than is allowed. Without `phase`, only the version counts. What the new version or
-    phase requires in addition, such as the bidder of a bid, is left to the
-    caller.
+    Content that the target does not allow is left out, e.g. the prices of a
+    cost estimate (82) in a tender (83). Converting to the current phase removes
+    everything that the phase does not allow. Without `phase`, only the version
+    decides.
+
+    Content is never added. If the target requires more, such as the bidder of a
+    bid, the caller has to add it.
+
+    Amounts are calculated from what the new document contains. A bid (84), for
+    example, does not say which items are alternatives, so they count like any
+    other item.
 
     Returns:
         The new document, and what was left out or replaced.
@@ -3444,13 +3450,14 @@ def convert(document: Document, *, version: Version | None = None, phase: str | 
 
 def edit(document: Document, kind: type, change: Any) -> Document:
     """
-    Replaces every value of the class `kind` by what `change` returns for it.
-    The function of the package adds the types.
+    Replaces every value of the class `kind` by the result of `change`. The
+    Python package wraps this function to add the types.
     """
 
 def find(document: Document, kind: type) -> tuple:
     """
-    All values of the class `kind`. The function of the package adds the types.
+    Returns all values of the class `kind`. The Python package wraps this function
+    to add the types.
     """
 
 def insert_entry(document: Document, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
@@ -3458,11 +3465,11 @@ def insert_entry(document: Document, entry: Entry, *, before: str | None = None,
     Adds an entry to the bill of quantities.
 
     Args:
-        document: The document; it stays as it is.
+        document: The document. It is not changed.
         entry: The new entry.
-        before: The identifier of the entry that comes next.
-        into: The identifier of the category at whose end it goes. Without
-            `before` and `into`, it goes to the end of the top level.
+        before: The identifier of the entry to insert it in front of.
+        into: The identifier of the category to append it to. Without `before`
+            and `into`, the entry goes to the end of the top level.
 
     Raises:
         TypeError: Both `before` and `into` are given.
@@ -3472,32 +3479,31 @@ def insert_entry(document: Document, entry: Entry, *, before: str | None = None,
 
 def move_entry(document: Document, id: str, *, before: str | None = None, into: str | None = None) -> Document:
     """
-    Moves an entry with everything in it to another place in the bill, or to
-    another position in the same category.
+    Moves an entry and everything in it to another place in the bill.
 
-    The numbers stay, so two entries may have the same one afterwards;
-    `renumber` gives new ones.
+    The numbers do not change, so two entries may have the same number
+    afterwards. Use `renumber` to assign new ones.
 
     Args:
-        document: The document; it stays as it is.
+        document: The document. It is not changed.
         id: The identifier of the entry.
-        before: The identifier of the entry that comes next.
-        into: The identifier of the category at whose end it goes. Without
-            `before` and `into`, it goes to the end of the top level.
+        before: The identifier of the entry to move it in front of.
+        into: The identifier of the category to append it to. Without `before`
+            and `into`, the entry goes to the end of the top level.
 
     Raises:
         TypeError: Both `before` and `into` are given.
-        ValueError: The entry or the place does not exist, the place is in the
-            entry itself, or items and categories would be next to each other.
+        ValueError: The entry or the place does not exist, the place is inside
+            the entry, or items and categories would be next to each other.
     """
 
 def read_str(text: str) -> Document:
     """
     Reads a GAEB XML document of any version.
 
-    Totals, VAT and all other amounts that follow from quantities, prices and
-    rates are not read but calculated, here and after every change of the
-    document.
+    Totals, VAT and other amounts that follow from quantities, prices and rates
+    are not taken from the file. They are calculated here and after every change
+    of the document.
 
     White space around texts is dropped, except in formatted text, images,
     style sheets and rows of quantity takeoffs.
@@ -3517,32 +3523,35 @@ def remove_entry(document: Document, id: str) -> Document:
 
 def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
     """
-    Numbers categories, items and markup items by their order, with as many
-    digits as the breakdown of the bill says. An index is dropped.
+    Renumbers categories, items and markup items in their current order, with as
+    many digits as the breakdown of the bill defines. Indices are removed.
 
-    Only for bills that nobody else has yet: GAEB demands that the numbers of a
-    tender (83) stay the same in the bid (84), and those of an order (86) up to
-    the invoice.
+    Use it only before the bill is sent to anyone. GAEB requires the numbers of a
+    tender (83) to stay the same in the bid (84), and those of an order (86) up
+    to the invoice.
 
     Args:
-        document: The document; it stays as it is.
-        step: Items are numbered in steps of this, so that others fit in between
-            later; categories always in steps of 1.
+        document: The document. It is not changed.
+        step: The distance between the numbers of two items, e.g. 10 to leave
+            room for later additions. Categories are always numbered in steps
+            of 1.
 
     Raises:
-        ValueError: The step is 0, or the breakdown has no level for an entry or
-            one that is too short for its number.
+        ValueError: The step is 0, the breakdown has no level for an entry, or a
+            number does not fit into its level.
     """
 
 def take_over_bid(tender: Document, bid: Document) -> Document:
     """
-    Puts the answers of a bid (84) into the tender it answers: the bidder,
-    prices, text complements and so on. All else stays as in the tender.
+    Copies the answers of a bid (84) into the tender it answers: the bidder, the
+    prices, the text complements and so on. Everything else stays as in the
+    tender.
 
-    The result keeps the phase of the tender; `convert` makes the order (86).
+    The result keeps the phase of the tender. Use `convert` to turn it into an
+    order (86).
 
     Raises:
-        ValueError: The bid is of another phase or answers another tender.
+        ValueError: The document is not a bid, or it answers another tender.
     """
 
 def version() -> str:
@@ -3555,12 +3564,10 @@ def write_string(document: Document) -> str:
     Writes a document as GAEB XML in its version and phase, following
     Canonical XML 1.0.
 
-    The library does not validate: it writes what is in the document, also if
-    something is still missing. So work can be saved at any time, and `read_str`
-    reads all of it again. `convert` leaves out what the version and phase have
-    no place for.
+    The document is not validated. It can be saved while it is still incomplete,
+    and `read_str` reads all of it again. Use `convert` to leave out what the
+    version and phase do not allow.
 
     Raises:
-        ValueError: Content would get lost, because XML has no way to say it,
-            e.g. a control character.
+        ValueError: XML cannot represent the content, e.g. a control character.
     """

@@ -31,7 +31,7 @@ pub struct BillOfQuantities {
     /// Which texts the bill contains.
     #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
     pub outline_completeness: Option<TextCompleteness>,
-    /// Structure of the reference numbers, from the top level to the item.
+    /// Structure of the ordinal numbers, from the top level to the item.
     #[gaeb(path = "BoQInfo/BoQBkdn")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
@@ -44,7 +44,7 @@ pub struct BillOfQuantities {
         requires = "unit_price_components"
     )]
     pub component_labels: [Option<ComponentLabel>; 6],
-    /// Name of the time unit of the time quantities of the items.
+    /// Time unit of the time quantities of the items.
     #[gaeb(path = "BoQInfo/LblTime", forbidden = "84")]
     pub time_unit: Option<String>,
     /// Assignments to catalogues.
@@ -90,7 +90,7 @@ pub enum TextCompleteness {
     Other(String),
 }
 
-/// One level of the reference number.
+/// One level of the ordinal number (Ordnungszahl).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
@@ -102,7 +102,7 @@ pub struct Breakdown {
     /// Number of characters.
     #[gaeb(path = "Length")]
     pub length: Option<String>,
-    /// Numeric only.
+    /// Whether only digits are allowed.
     #[gaeb(path = "Num")]
     pub numeric: Option<YesNo>,
     /// Alignment of alphanumeric parts.
@@ -110,7 +110,7 @@ pub struct Breakdown {
     pub alignment: Option<Align>,
 }
 
-/// Kind of a level of the reference number.
+/// Kind of a level of the ordinal number.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.
@@ -221,15 +221,15 @@ pub enum QuantityMethod {
     Other(String),
 }
 
-/// The content of a bill or category: a list of categories, or of items;
-/// both with remarks and performance descriptions in between.
+/// The content of a bill or category: either categories or items. Remarks and
+/// performance descriptions can appear in both.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Content {
     /// Categories.
     #[gaeb(path = "*")]
     Categories(Vec<Entry>),
-    /// Items. Entries besides them, which the schema does not know, are put in
-    /// front.
+    /// Items. If a file has other entries next to the list of items, which the
+    /// schema does not allow, they are read as if they came first in it.
     #[gaeb(path = "Itemlist/*", wrapper)]
     Items(Vec<Entry>),
 }
@@ -241,7 +241,7 @@ impl Default for Content {
 }
 
 impl Content {
-    /// The entries, of whatever kind.
+    /// Returns the entries, whichever kind they are.
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         match self {
@@ -249,7 +249,7 @@ impl Content {
         }
     }
 
-    /// The entries, to change them.
+    /// Returns the entries for changing them.
     pub fn entries_mut(&mut self) -> &mut Vec<Entry> {
         match self {
             Self::Categories(entries) | Self::Items(entries) => entries,
@@ -264,13 +264,13 @@ impl Content {
     reason = "nearly all entries are items, which are the largest"
 )]
 pub enum Entry {
-    /// A category; not between items.
+    /// A category; only in `Content::Categories`.
     #[gaeb(path = "BoQCtgy", only = "!<Items>")]
     Category(Category),
-    /// An item; only between items.
+    /// An item; only in `Content::Items`.
     #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
-    /// A markup item (Zuschlagsposition); only between items.
+    /// A markup item (Zuschlagsposition); only in `Content::Items`.
     #[gaeb(path = "MarkupItem", only = "<Items>")]
     MarkupItem(MarkupItem),
     /// A remark (Hinweistext).
@@ -302,7 +302,7 @@ pub struct Category {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
     pub id: Option<String>,
-    /// This level's part of the reference number.
+    /// The part of the ordinal number for this level.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
     /// Title.
@@ -374,7 +374,7 @@ pub enum AlternativeBidStatus {
     /// New; the whole part is given.
     #[gaeb(value = "New")]
     New,
-    /// Dropped; only the reference number and this status are given.
+    /// Dropped; only the ordinal number and this status are given.
     #[gaeb(value = "N/A")]
     NotApplicable,
     /// A value outside the schema.
@@ -438,7 +438,7 @@ pub struct LotGroup {
     /// Number.
     #[gaeb(path = "LotGrNo")]
     pub number: Option<String>,
-    /// The lots.
+    /// Identifiers of the lots.
     #[gaeb(path = "RefLotNo/@IDRef", forbidden = "3.2.. 84")]
     pub lots: Vec<String>,
     /// Totals.

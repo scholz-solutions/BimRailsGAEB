@@ -94,7 +94,7 @@ pub enum CatalogueKind {
     /// Miscellaneous.
     #[gaeb(value = "miscellaneous")]
     Miscellaneous,
-    /// Any other kind; written from 3.3.
+    /// Any other kind; allowed since 3.3.
     #[gaeb(other = "3.3..", instead = "Miscellaneous")]
     Other(String),
 }

@@ -1,4 +1,4 @@
-//! Import: reads GAEB XML into the model.
+//! Reads GAEB XML into the model.
 
 use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
@@ -7,15 +7,17 @@ use crate::calc::Computed;
 use crate::model::{Document, Version};
 use crate::rules::{Cx, Holds};
 
-/// Reads a GAEB XML document of any version. Nothing but the version and the
-/// phase is required; limits and element order do not matter. Unknown elements
-/// are ignored, and of an element that may occur once the first counts.
+/// Reads a GAEB XML document of any version.
 ///
-/// Totals, VAT and all other amounts that can be calculated are not read:
-/// [`Document::calculate`] does it here.
+/// Only the version and the phase are required. Length limits and the order of
+/// elements are not checked, and unknown elements are ignored. If an element
+/// that may occur once is repeated, the first one counts.
 ///
-/// White space around texts is dropped, except in formatted text, images,
-/// style sheets and rows of quantity takeoffs.
+/// Totals, VAT and other calculated amounts are not taken from the file but
+/// calculated, as by [`Document::calculate`].
+///
+/// White space around texts is dropped, except in formatted text, images, style
+/// sheets and rows of quantity takeoffs.
 ///
 /// # Errors
 ///
@@ -29,8 +31,9 @@ pub fn read_str(text: &str) -> Result<Document, Error> {
     Ok(document)
 }
 
-/// The version of a document, read before all else: where the other fields are
-/// depends on it. It is in the same place in all versions.
+/// Reads the version before everything else, because the location of other
+/// fields depends on it. The version itself is in the same place in all
+/// versions.
 fn version(root: &Element) -> Result<Version, Error> {
     let mut bindings = Document::bindings().iter();
     let binding = bindings.find(|binding| binding.member.name == "version");
@@ -38,12 +41,12 @@ fn version(root: &Element) -> Result<Version, Error> {
     Version::read_field(binding, root, &Cx::new(Version::V3_4, ""))
 }
 
-/// A type read from an element or attribute, or from a child if it is a
-/// choice of elements.
+/// A type that can be read from an element or attribute. A choice of elements
+/// is read from a child.
 pub(crate) trait Read: Bindings + Sized {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error>;
 
-    /// Whether the type has any content in the element.
+    /// Whether the element has any content of this type.
     fn present(element: &Element, cx: &Cx<'_>) -> bool {
         let bindings = Self::bindings();
         let mut read = bindings
@@ -52,7 +55,7 @@ pub(crate) trait Read: Bindings + Sized {
         bindings.is_empty() || read.any(|b| !b.find(element, None, cx).is_empty())
     }
 
-    /// The value without white space around it, if it is a text.
+    /// The value without the white space around it, if it is a text.
     fn trimmed(self) -> Self {
         self
     }
@@ -78,9 +81,9 @@ pub(crate) fn read_variant<T: Read>(
     binding.read(found.unwrap_or(&Element::default()), &binding.member.cx(cx))
 }
 
-/// Reads a value that is written as the texts of several elements, from a list
-/// of these texts, separated by spaces, and their values. If not all of them are
-/// known, the first text decides.
+/// Reads a value that is spread over the texts of several elements. `values`
+/// lists the known combinations of texts, separated by spaces. For an unknown
+/// combination the first text decides.
 pub(crate) fn read_texts<T: Copy>(
     element: &Element,
     names: &[&str],
@@ -163,7 +166,7 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
     }
 }
 
-/// It follows from the other fields, so it is not read.
+/// Calculated fields are not read.
 impl<T: Default> ReadField for Computed<T> {
     type Value = ();
     fn read_field(_: &Binding, _: &Element, _: &Cx<'_>) -> Result<Self, Error> {
@@ -191,7 +194,7 @@ impl<T: Read> Read for Box<T> {
     }
 }
 
-/// The content of an empty element, e.g. a line break.
+/// An empty element, e.g. a line break.
 impl Read for () {
     fn read(_: &Element, _: &Cx<'_>) -> Result<Self, Error> {
         Ok(())

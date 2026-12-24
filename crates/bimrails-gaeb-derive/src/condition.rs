@@ -1,7 +1,7 @@
-//! The syntax of conditions and of rules with conditions.
+//! The syntax of the conditions in `#[gaeb(...)]` annotations.
 //!
-//! A condition holds clauses separated by `|`, of which one has to hold. A
-//! clause is a list of tokens:
+//! A condition is a list of clauses separated by `|` and holds if one of them
+//! does. A clause is a list of tokens separated by spaces:
 //!
 //! | Token | holds |
 //! |---|---|
@@ -11,13 +11,15 @@
 //! | `@detail`, `!@detail` | in this role, not in it |
 //! | `+detail` | if this field of the same struct has a value |
 //!
-//! So a condition is about the model and not about the XML.
+//! Tokens of the same kind are alternatives, so `3.2.. 83 85` means version 3.2
+//! or later, in phase 83 or 85. Tokens of different kinds must all hold, and so
+//! must every token with `!` or `+`.
 //!
-//! Tokens of one kind are alternatives, tokens with `!` and `+` and tokens
-//! of different kinds all have to hold.
+//! Names in conditions are those of the model, not of the XML.
 //!
-//! A rule with a value holds `condition: value` parts separated by `|`; the
-//! first whose clause holds applies. A part without condition always holds.
+//! Annotations with a value can depend on conditions. They are a list of parts
+//! `condition: value` separated by `|`, and the first part whose condition
+//! holds applies. A part without a condition always holds.
 
 use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
@@ -34,18 +36,18 @@ pub(crate) struct Clause {
     present: Vec<String>,
 }
 
-/// Names one of which has to match, and names that must not match.
+/// A name must be one of `any`, unless that is empty, and none of `none`.
 #[derive(Clone, Default)]
 struct Names {
     any: Vec<String>,
     none: Vec<String>,
 }
 
-/// The alternatives of a condition; without any it never holds.
+/// The clauses of a condition. Without any, the condition never holds.
 #[derive(Clone, Default)]
 pub(crate) struct Cond(Vec<Clause>);
 
-/// The first and last version a name stands for: `3.1` for both editions.
+/// The first and last version that a name covers: `3.1` covers both editions.
 fn version(name: &str) -> Result<(usize, usize), String> {
     let covered = |v: &str| v == name || v.split('-').next() == Some(name);
     let first = VERSIONS.iter().position(|v| covered(v));
@@ -116,7 +118,7 @@ impl Cond {
         Ok(Self(clauses.collect::<Result<_, _>>()?))
     }
 
-    /// The condition within the versions `since` to `until`.
+    /// Limits the condition to the versions from `since` to `until`.
     pub(crate) fn during(
         mut self,
         since: Option<&str>,
@@ -140,8 +142,8 @@ impl Cond {
     }
 }
 
-/// The tokens of a rule with values: `&[(clause, value), …]`; `value` parses
-/// one value into its tokens.
+/// Generates `&[(clause, value), …]` for an annotation with conditions. `value`
+/// parses a single value.
 pub(crate) fn valued(
     text: Option<&str>,
     value: impl Fn(&str) -> Result<TokenStream, String>,

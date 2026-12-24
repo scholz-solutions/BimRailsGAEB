@@ -1,26 +1,27 @@
-//! Building blocks for amounts of money. They know nothing of bills, versions or
-//! phases; the model says what is calculated from what.
+//! Arithmetic for amounts of money. Nothing here depends on GAEB;
+//! `model::calculation` defines which field is calculated from what.
 //!
-//! | Calculation | Building block |
+//! | Calculation | Function |
 //! |---|---|
 //! | quantity times price | [`Number::times`] |
 //! | percentage, e.g. a markup or a tax | [`Amount::percent`] |
-//! | reduction by a percentage or an amount | [`Reduction`] |
-//! | sum, separate for each tax rate | [`Parts::add`] |
-//! | the same reduction for all tax rates | [`Parts::split`] |
+//! | discount as a percentage or an amount | [`Reduction`] |
+//! | sum, kept separate for each tax rate | [`Parts::add`] |
+//! | the same discount for all tax rates | [`Parts::split`] |
 //! | taxes of a sum | [`Parts::taxes`] |
 //!
-//! Each result is rounded to the cent, and later ones build on rounded ones: so
-//! everyone can check them with what is on the paper.
+//! Every step rounds to the cent, and the next one continues with the rounded
+//! value. This way the result can be checked against the printed figures.
 
 use std::fmt;
 use std::ops::Deref;
 
-/// A field that follows from others. Nobody can enter it, and it is not read
-/// from a file: [`Document::calculate`](crate::Document::calculate) fills it.
+/// A calculated field. It cannot be set, and its value in a file is ignored.
+/// [`Document::calculate`](crate::Document::calculate) fills it.
 ///
-/// It is no information of its own. So two values that differ only in it are
-/// equal, for example before and after the calculation.
+/// Two `Computed` values always compare equal, because they add nothing to the
+/// fields they are calculated from. A document therefore equals itself before
+/// and after the calculation.
 #[derive(Debug, Clone, Default)]
 pub struct Computed<T>(T);
 
@@ -29,7 +30,7 @@ impl<T> Computed<T> {
         Self(value)
     }
 
-    /// The value.
+    /// Returns the calculated value.
     #[must_use]
     pub fn into_inner(self) -> T {
         self.0
@@ -52,18 +53,18 @@ impl<T> PartialEq for Computed<T> {
 
 impl<T> Eq for Computed<T> {}
 
-/// What is taken off an amount.
+/// A discount, or an agreed amount instead of the calculated one.
 #[derive(Clone, Copy)]
 pub(crate) enum Reduction {
     None,
     Percent(Number),
     Amount(Amount),
-    /// Another amount is agreed.
+    /// Replaces the amount, e.g. by a lump sum.
     To(Amount),
 }
 
 impl Reduction {
-    /// A reduction by a percentage, if there is one.
+    /// A reduction by a percentage, or none if there is no percentage.
     pub(crate) fn percent(percent: Option<Number>) -> Self {
         percent.map_or(Self::None, Self::Percent)
     }
@@ -78,11 +79,11 @@ impl Reduction {
     }
 }
 
-/// An amount of money in the currency of the bill, exact to the cent.
+/// An amount of money in the currency of the bill, stored in cents.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Amount(i64);
 
-/// As in the XML, e.g. `-1234.50`.
+/// Formats the amount as in the XML, e.g. `-1234.50`.
 impl fmt::Display for Amount {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sign = if self.0 < 0 { "-" } else { "" };
@@ -91,14 +92,14 @@ impl fmt::Display for Amount {
     }
 }
 
-/// Something is no number, or an amount has more digits than GAEB allows. No
-/// amount that depends on it is known.
+/// The amount cannot be calculated: an input is not a number, or a result has
+/// more digits than GAEB allows. Everything calculated from it is unknown too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unknown;
 
 pub(crate) type Known<T> = Result<T, Unknown>;
 
-/// An amount has at most 13 digits (`tgDecimal_13_2`).
+/// GAEB allows 13 digits, including the two decimals (`tgDecimal_13_2`).
 const LIMIT: i128 = 10_i128.pow(13);
 
 impl Amount {
@@ -124,21 +125,21 @@ impl Amount {
         Self::from_cents(i128::from(self.0) - i128::from(other.0))
     }
 
-    /// This many percent of the amount.
+    /// Returns `percent` percent of the amount.
     pub(crate) fn percent(self, percent: Number) -> Known<Self> {
         let product = i128::from(self.0) * percent.digits;
         Self::from_cents(divide(product, 100 * percent.unit()))
     }
 
-    /// The amount less this many percent.
+    /// Returns the amount reduced by `percent` percent.
     pub(crate) fn less_percent(self, percent: Number) -> Known<Self> {
         let whole = 100 * percent.unit();
         let product = i128::from(self.0) * (whole - percent.digits);
         Self::from_cents(divide(product, whole))
     }
 
-    /// The amount after its total has become `net`. A total of zero says nothing
-    /// about its parts.
+    /// Scales the amount by `net / total`. A `total` of zero gives no ratio, so
+    /// the amount stays as it is.
     pub(crate) fn in_proportion(self, net: Self, total: Self) -> Known<Self> {
         if total == Self::ZERO {
             return Ok(self);
@@ -148,8 +149,8 @@ impl Amount {
         Self::from_cents(divide(product, total.abs()))
     }
 
-    /// The part of this amount that `part` is of `total`, which is not zero:
-    /// the whole cents below it, and what remains.
+    /// Returns the share `part / total` of this amount as whole cents, rounded
+    /// down, and the remainder of the division. `total` must not be zero.
     pub(crate) fn share(self, part: Self, total: Self) -> (i128, i128) {
         let total = i128::from(total.0);
         let product = i128::from(self.0) * i128::from(part.0) * total.signum();
@@ -158,21 +159,21 @@ impl Amount {
     }
 }
 
-/// Commercial rounding, which GAEB and the tax law demand: a half is rounded
-/// away from zero. The divisor is positive.
+/// Divides with commercial rounding, as GAEB and German tax law require: a half
+/// is rounded away from zero. The divisor must be positive.
 fn divide(dividend: i128, divisor: i128) -> i128 {
     dividend.signum() * ((2 * dividend.abs() + divisor) / (2 * divisor))
 }
 
-/// A decimal number: digits, of which `scale` are after the point.
+/// The decimal number `digits / 10^scale`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Number {
     digits: i128,
     scale: u32,
 }
 
-/// So the product of two numbers and a hundred fits into an `i128`; GAEB allows
-/// at most 16 digits.
+/// Keeps the product of two numbers and 100 within an `i128`. GAEB allows at
+/// most 16 digits.
 const MAX_DIGITS: usize = 17;
 
 impl Number {
@@ -186,7 +187,7 @@ impl Number {
         scale: 0,
     };
 
-    /// Reads an `xs:decimal`. Zeros at the end do not count, so equal numbers
+    /// Parses an `xs:decimal`. Trailing zeros are dropped, so `19` and `19.00`
     /// are equal.
     pub(crate) fn parse(text: &str) -> Known<Self> {
         let text = text.trim_ascii();
@@ -219,14 +220,14 @@ impl Number {
         10_i128.pow(self.scale)
     }
 
-    /// The product as an amount.
+    /// Returns the product, rounded to the cent.
     pub(crate) fn times(self, other: Self) -> Known<Amount> {
         let product = self.digits * other.digits * 100;
         Amount::from_cents(divide(product, self.unit() * other.unit()))
     }
 }
 
-/// The shortest text, e.g. `19` for `19.00`.
+/// Formats the number without trailing zeros, e.g. `19` for `19.00`.
 impl fmt::Display for Number {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sign = if self.digits < 0 { "-" } else { "" };
@@ -239,8 +240,8 @@ impl fmt::Display for Number {
     }
 }
 
-/// The parts of an amount, each with its tax rate if that is known, in the
-/// order in which the rates occur.
+/// An amount split by tax rate, in the order in which the rates occur. The rate
+/// is `None` where it is unknown.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Parts(Vec<(Option<Number>, Amount)>);
 
@@ -264,9 +265,9 @@ impl Parts {
         amounts.try_fold(Amount::ZERO, Amount::plus)
     }
 
-    /// The parts of another amount in the same proportions, to the cent: the
-    /// cents that rounding leaves over go to the parts with the largest
-    /// remainders. If there is nothing to split by, all is of this `rate`.
+    /// Splits `amount` in the same proportions. The cents left over by rounding
+    /// down go to the parts with the largest remainders. If the sum is zero
+    /// there are no proportions, and the whole amount gets `rate`.
     pub(crate) fn split(&self, amount: Amount, rate: Option<Number>) -> Known<Self> {
         let total = self.sum()?;
         if total == amount && !self.0.is_empty() {
@@ -291,8 +292,8 @@ impl Parts {
         Ok(Self(parts))
     }
 
-    /// The taxes, unless the rate of something is unknown. Each is rounded once,
-    /// for the sum of its rate.
+    /// Returns the tax for each rate, rounded once per rate. The result is
+    /// unknown if a part other than zero has no rate.
     pub(crate) fn taxes(&self) -> Known<Vec<Tax>> {
         let counts =
             |(rate, net): &&(Option<Number>, Amount)| rate.is_some() || *net != Amount::ZERO;

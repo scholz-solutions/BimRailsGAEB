@@ -1,27 +1,30 @@
-//! Where the values of the model are in the XML.
+//! Where the values of the model are located in the XML.
 
 use std::borrow::Cow;
 
 use super::tree::Element;
 use crate::rules::{Cond, Cx, Holds, Member, Valued, value};
 
-/// Where the values of a field, or of a variant of a choice, are.
+/// Where the values of a field, or of a variant of a choice, are located.
 pub(crate) struct Binding {
     pub(crate) member: &'static Member,
-    /// Names of the elements down to the value. The last is a name, `@` and
-    /// the name of an attribute, `.` for the element itself, or `*` for its
-    /// children by the names of the variants; `#` at the end of a name is the
-    /// number of the value.
+    /// Names of the elements that lead to the value. The last one can also be:
+    ///
+    /// - `@` and the name of an attribute
+    /// - `.` for the element itself
+    /// - `*` for its children, named by the variants
+    ///
+    /// A `#` at the end of a name stands for the number of the value.
     pub(crate) path: Valued<&'static [&'static str]>,
     /// White space around the text is kept.
     pub(crate) raw: bool,
-    /// Whether the elements above the value are written without it too; a
-    /// variant has no value if its text is empty.
+    /// The elements above the value are written even without a value. For a
+    /// variant, an empty text counts as no value.
     pub(crate) wrapper: bool,
-    /// Where a text is written without elements.
+    /// Where the text is written without elements inside it.
     pub(crate) plain: Cond,
-    /// The element of the variant may be left out: a text without an element
-    /// is read as this one.
+    /// The element of the variant is optional: a text without an element is
+    /// read as this variant.
     pub(crate) bare: bool,
     /// [`Read::present`](super::read::Read::present) of the type of the value.
     pub(crate) present: fn(&Element, &Cx<'_>) -> bool,
@@ -29,7 +32,7 @@ pub(crate) struct Binding {
     pub(crate) variants: fn() -> &'static [Self],
 }
 
-/// The places of the parts of a type, for reading and writing.
+/// The locations of the parts of a type, for reading and writing.
 pub(crate) trait Bindings {
     /// The fields of a struct or the variants of a choice.
     fn bindings() -> &'static [Binding] {
@@ -39,7 +42,7 @@ pub(crate) trait Bindings {
 
 impl Bindings for String {}
 
-/// The content of an empty element, e.g. a line break.
+/// An empty element, e.g. a line break.
 impl Bindings for () {}
 
 impl<T: Bindings> Bindings for Box<T> {
@@ -53,18 +56,19 @@ impl Binding {
         value(self.path, cx).unwrap_or_default()
     }
 
-    /// The path as in the XML, for errors; with the number of one of several
-    /// values. Elements with numbered names are named after the first one.
+    /// The path as in the XML, for error messages. `number` is the index of the
+    /// value if there can be several. An element with a numbered name is named
+    /// after the first one if `number` is missing.
     pub(crate) fn label(&self, cx: &Cx<'_>, number: Option<usize>) -> String {
         let path = self.path(cx).join("/");
-        // The children have names of their own.
+        // The children add their own names.
         if let Some(path) = path.strip_suffix(['.', '*']) {
             return path.trim_end_matches('/').to_owned();
         }
         match (path.strip_suffix('#'), number) {
             (Some(path), number) => format!("{path}{}", number.unwrap_or_default() + 1),
             (None, None) => path,
-            // Each of several attributes is in an element of its own.
+            // Each attribute has an element of its own, which gets the number.
             (None, Some(number)) => match path.rsplit_once("/@") {
                 Some((own, attribute)) => format!("{own}[{}]/@{attribute}", number + 1),
                 None => format!("{path}[{}]", number + 1),
@@ -72,7 +76,7 @@ impl Binding {
         }
     }
 
-    /// Whether the element has the elements around the values.
+    /// Whether the elements around the values exist.
     pub(crate) fn is_in(&self, element: &Element, cx: &Cx<'_>) -> bool {
         let wrappers = self
             .path(cx)
@@ -81,8 +85,8 @@ impl Binding {
         !below(element, wrappers).is_empty()
     }
 
-    /// The elements with the values in `element`, or with the one of this
-    /// number of an array.
+    /// The elements that hold the values in `element`, or only the one with
+    /// this index in an array.
     pub(crate) fn find<'e>(
         &self,
         element: &'e Element,
@@ -91,8 +95,9 @@ impl Binding {
     ) -> Vec<&'e Element> {
         for (clause, path) in self.path.iter().filter(|(c, _)| c.can_hold(cx)) {
             let found = self.find_at(path, element, number, cx);
-            // Where a value is may depend on what else is there; without
-            // the right order it may be in the other place too.
+            // `can_hold` takes for granted that the fields in `present` have a
+            // value. If nothing is found here, that may be wrong, so the next
+            // place is tried.
             if !found.is_empty() || clause.present.is_empty() {
                 return found;
             }
@@ -129,7 +134,7 @@ impl Binding {
     }
 }
 
-/// The elements down these names.
+/// The elements reached by following `names` down from `element`.
 fn below<'e>(element: &'e Element, names: &[&'static str]) -> Vec<&'e Element> {
     names.iter().fold(vec![element], |found, name| {
         let children = found.iter().flat_map(|e| e.elements());
@@ -137,7 +142,8 @@ fn below<'e>(element: &'e Element, names: &[&'static str]) -> Vec<&'e Element> {
     })
 }
 
-/// The name with the number of an array element, e.g. `UPComp1`.
+/// Replaces the `#` in the name of an array element by its number, e.g.
+/// `UPComp1`.
 pub(crate) fn numbered(name: &'static str, number: usize) -> Cow<'static, str> {
     match name.strip_suffix('#') {
         Some(name) => format!("{name}{}", number + 1).into(),
@@ -145,7 +151,7 @@ pub(crate) fn numbered(name: &'static str, number: usize) -> Cow<'static, str> {
     }
 }
 
-/// The variant of a choice that the element `child` is.
+/// The index of the variant that the element `child` stands for.
 pub(crate) fn variant(variants: &[Binding], child: &Element, cx: &Cx<'_>) -> Option<usize> {
     if child.is_attribute() {
         return None;
@@ -160,8 +166,8 @@ pub(crate) fn variant(variants: &[Binding], child: &Element, cx: &Cx<'_>) -> Opt
 }
 
 /// Splits the children of `element` into repeated groups of `bindings`. A new
-/// group starts where an element comes before the previous one in the
-/// struct, or repeats though it is single.
+/// group starts when an element belongs to an earlier field than the one before
+/// it, or when a field with a single value repeats.
 pub(crate) fn groups(bindings: &[Binding], element: &Element, cx: &Cx<'_>) -> Vec<Element> {
     let mut groups: Vec<Element> = Vec::new();
     let mut last = None;

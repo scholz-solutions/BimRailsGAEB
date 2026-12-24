@@ -1,13 +1,16 @@
 # GAEB DA XML – domain structure
 
-This documentation describes **what** GAEB DA XML represents in domain terms: which
-processes, which parties, which subjects and which recurring domain patterns. It does not
-describe how the XML is structured.
+This documentation explains what GAEB DA XML is about: its processes, the parties
+involved, the content they exchange and the patterns that recur. It does not describe the
+structure of the XML.
 
-It is based on the official schemas from gaeb.de (version 3.4, as of 2026-09). A
-comparison of the invitation to tender (83) with versions 3.2 and 3.3 shows only added
-individual fields, relaxed mandatory fields and a stricter format check of the IBAN, no
-changed domain structure.
+It covers the whole standard. The library supports only the
+[bill of quantities](processes/bill-of-quantities.md) in the phases 80 to 87.
+
+The source is version 3.4 of the official schemas from gaeb.de (2026-09). For the
+invitation to tender (83), versions 3.2 and 3.3 have the same domain structure. They only
+lack some fields, have more mandatory fields and check the format of the IBAN less
+strictly.
 
 ## The basic idea
 
@@ -35,6 +38,25 @@ This gives three questions that a GAEB file answers:
 | [2.6 Invoice](processes/invoice.md) | Billing (89, 89B) |
 | [2.7 Trade](processes/trade.md) | Trade business and wholesaler (93–99) |
 | [3. Cross-cutting domain patterns](03-cross-cutting-patterns.md) | Parties, classification, change orders, alternatives, references, totals |
+
+## Terms in the library
+
+Some terms in this documentation differ from the names in the library:
+
+| German | This documentation | Library |
+|---|---|---|
+| Angebotsaufforderung | invitation to tender | `Phase::RequestForBids` |
+| Kostenanschlag | pre-tender estimate | `Phase::CostEstimate` |
+| Zuschlagsposition | surcharge item | `MarkupItem` |
+| Bedarfsposition | contingency item | `ItemFlags::provisional` |
+| Hinweistext | note text | `Remark` |
+| Ausführungsbeschreibung | execution description | `PerformanceDescription` |
+| Rahmenvertrag | framework contract | `MasterAgreement` |
+| Einzelauftrag | call-off order | `IndividualOrder` |
+| Bedarfsträger | requiring body | `Document::requesters` |
+| Vorhalteleistung | provision of equipment | `Usage` |
+| Kostenansatz | cost rate | `CostApproach` |
+| freie Menge | free quantity | `quantity_to_be_determined` |
 
 ## Domain patterns at a glance
 

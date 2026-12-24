@@ -1,11 +1,10 @@
-"""Canonical XML by libxml2, independent of the library."""
+"""Canonical XML from libxml2, to compare with the output of the library."""
 
 from gaeb_amounts import calculated
 from gaeb_schemas import XML_SPACE, Edition
 from lxml import etree
 
-# Text and attributes that `read_str` keeps unchanged; it drops the white space
-# around all others.
+# `read_str` drops the white space around all texts and attributes but these.
 RAW_TEXT = {"span", "Image", "image", "Style"}
 RAW_ATTRIBUTES = {("QTakeoff", "Row")}
 
@@ -16,10 +15,10 @@ def canonical(document: etree._Element) -> str:
 
 
 def expected(document: etree._Element) -> str:
-    """The XML the library has to write for a document.
+    """The XML that the library has to write for a document.
 
-    This is Canonical XML 1.0 without the white space that the documentation of
-    `bimrails_gaeb::read_str` says is dropped, and with the right amounts.
+    This is Canonical XML 1.0 with the correct amounts, and without the white space
+    that `read_str` drops according to its documentation.
     """
     document = etree.fromstring(canonical(calculated(document)))
     for node in document.iter():
@@ -48,8 +47,8 @@ def as_other(
 def text(xml: str) -> str:
     """All texts, without what the versions write in different ways.
 
-    That is white space, elements within a text, and the request for a quantity
-    (`QtySpec`), which goes without saying for a free one in version 3.1.
+    That is white space, the elements within a text, and the request for a quantity
+    (`QtySpec`), which version 3.1 leaves out if the quantity is free.
     """
     root = etree.fromstring(xml)
     for free in root.iterfind(".//{*}SubDescr[{*}QtyTBD]/{*}QtySpec"):

@@ -1,6 +1,6 @@
 //! The `#[gaeb(...)]` annotations of types, fields and variants, and the table
-//! entries made from them: a `crate::rules::Member` for what they say about the
-//! meaning, and a `crate::xml::binding::Binding` for the place in the XML.
+//! entries made from them: a `crate::rules::Member` for the meaning and a
+//! `crate::xml::binding::Binding` for the location in the XML.
 
 use darling::util::{Flag, Override};
 use darling::{FromDeriveInput, FromField, FromMeta, FromVariant};
@@ -11,7 +11,8 @@ use syn::{Error, Result};
 
 use crate::condition::{Cond, valued};
 
-/// Where a field or variant exists.
+/// Where a field or variant exists: the condition `only`, optionally limited to
+/// the versions from `since` to `until`.
 #[derive(FromMeta)]
 struct Place {
     only: Option<String>,
@@ -31,12 +32,12 @@ impl Place {
 #[derive(FromDeriveInput)]
 #[darling(attributes(gaeb))]
 pub(crate) struct Container {
-    /// The type is a whole document with this root element.
+    /// Root element, if the type is a whole document.
     pub(crate) root: Option<String>,
-    /// The namespace of the document, with conditions.
+    /// Namespace of the document; can have conditions.
     namespace: Option<String>,
-    /// The type is a value list whose texts are in these elements, separated by
-    /// spaces.
+    /// The elements that hold the texts of a value list with `texts`, separated
+    /// by spaces.
     pub(crate) elements: Option<String>,
 }
 
@@ -52,22 +53,31 @@ impl Container {
 pub(crate) struct Field {
     pub(crate) ident: Option<syn::Ident>,
     pub(crate) ty: syn::Type,
-    /// Elements down to the value, e.g. `Award/DP`, `RefItem/@IDRef`, `@ID`,
-    /// or `.` for the element itself: its text, or the fields of a struct.
-    /// With `*` the values are the children by the names of their variants.
+    /// Elements that lead to the value, e.g. `Award/DP`, `RefItem/@IDRef` or
+    /// `@ID`. `.` stands for the element itself: its text, or the fields of a
+    /// struct. With `*`, the values are the children, named by their variants.
     path: String,
+    /// Name for the use of the value here, e.g. `formatted`. Conditions inside
+    /// the value test it with `@formatted`.
     role: Option<String>,
     /// White space around the text is kept.
     raw: Flag,
-    /// The elements above the value are written without a value too.
+    /// The elements above the value are written even without a value.
     wrapper: Flag,
-    /// Where a text is written without elements.
+    /// Condition under which the text is written without elements inside it.
     plain: Option<String>,
     #[darling(flatten)]
     place: Place,
+    /// Condition under which the field is not allowed, although the version has
+    /// it. `Convert` checks it for documents of 3.1 with the rules of 3.2 too,
+    /// see `Cx::phases_of` in the module `rules` of the library.
     forbidden: Option<String>,
+    /// The allowed texts, separated by spaces.
     values: Option<String>,
+    /// Fields of which one must have a value if this one has; for the syntax see
+    /// [`links`](Self::links).
     requires: Option<String>,
+    /// Fields that must not have a value if this one has; same syntax.
     excludes: Option<String>,
 }
 
@@ -77,27 +87,30 @@ pub(crate) struct Field {
 pub(crate) struct Variant {
     pub(crate) ident: syn::Ident,
     pub(crate) fields: darling::ast::Fields<syn::Type>,
-    /// Element of a variant of a choice, like the path of a field.
+    /// Element of a variant of a choice; same syntax as the path of a field.
     pub(crate) path: Option<String>,
+    /// Same as the role of a field.
     role: Option<String>,
     #[darling(default)]
     wrapper: Flag,
-    /// A text without an element is this variant.
+    /// A text without an element is read as this variant.
     #[darling(default)]
     bare: Flag,
     /// Text of a variant of a value list.
     pub(crate) value: Option<String>,
-    /// The same for a list whose texts are in several `elements`.
+    /// Texts of the variant if the list is spread over several `elements`.
     pub(crate) texts: Option<String>,
-    /// Another first text that is read as this variant.
+    /// Another text of the first element that is read as this variant.
     pub(crate) alias: Option<String>,
-    /// The variant takes all other texts; they are written where the
-    /// condition holds.
+    /// The variant takes every text that no other variant has. The text may be
+    /// written where the condition holds.
     pub(crate) other: Option<Override<String>>,
-    /// The variant that stands for this one where it may not be written.
+    /// The variant to use instead where this one is not allowed.
     pub(crate) instead: Option<String>,
     #[darling(flatten)]
     place: Place,
+    /// Condition under which the variant of a choice is not allowed, as for a
+    /// field.
     forbidden: Option<String>,
 }
 
@@ -119,14 +132,14 @@ fn cond(text: Option<&str>) -> std::result::Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
 }
 
-/// The two table entries of a field or variant.
+/// The table entries of a field or variant.
 pub(crate) struct Entry {
     pub(crate) member: TokenStream,
     pub(crate) binding: TokenStream,
 }
 
 impl Field {
-    /// The table entries; `names` are the names of all fields.
+    /// Makes the table entries. `names` are the names of all fields.
     pub(crate) fn entry(&self, names: &[String]) -> Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
         let member = self.member(names).map_err(|e| Error::new(span, e))?;
@@ -171,9 +184,10 @@ impl Field {
         })
     }
 
-    /// The links to other fields: parts separated by `;` with an optional
-    /// condition in front, and field names separated by `|` of which one is
-    /// enough. `excludes` names fields separated by spaces.
+    /// The dependencies on other fields. Parts are separated by `;` and can
+    /// start with a condition. In each part, field names are separated by `|`
+    /// or spaces. For `requires` one of them is enough; `excludes` applies to
+    /// all.
     fn links(&self, names: &[String]) -> std::result::Result<Vec<TokenStream>, String> {
         let mut links = Vec::new();
         for (kind, text) in [
@@ -210,7 +224,7 @@ impl Variant {
         self.fields.fields.first()
     }
 
-    /// Whether the value is in a box, so that a small one needs less space.
+    /// Whether the value is in a `Box`.
     pub(crate) fn is_boxed(&self) -> bool {
         let Some(syn::Type::Path(ty)) = self.ty() else {
             return false;
@@ -218,8 +232,8 @@ impl Variant {
         ty.path.segments.last().is_some_and(|it| it.ident == "Box")
     }
 
-    /// The type of a variant that holds all values of an element, and is no
-    /// element of its own.
+    /// The type of a variant whose value is the whole content of an element.
+    /// Such a variant has no element of its own.
     pub(crate) fn content(&self) -> Option<&syn::Type> {
         let path = self.path.as_deref().unwrap_or_default();
         self.ty().filter(|_| path.ends_with('*'))
@@ -278,7 +292,7 @@ impl Variant {
         })
     }
 
-    /// The variant of the annotation `instead`.
+    /// The variant named in the annotation `instead`.
     pub(crate) fn substitute(&self) -> Result<Option<syn::Ident>> {
         let name = self.instead.as_deref();
         name.map(|name| {

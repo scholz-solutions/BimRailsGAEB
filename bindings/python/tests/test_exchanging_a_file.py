@@ -1,4 +1,4 @@
-"""A file comes from a partner or goes to one. README.md says what each test is for."""
+"""A file comes from a partner or goes to one. README.md explains each test."""
 
 import bimrails_gaeb
 import pytest
@@ -36,7 +36,7 @@ def test_a_broken_file_is_noticed(
 ):
     schema = schemas.load(edition, phase)
     xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
-    # The root tag stays, because libxml2 is stricter with namespaces than XML.
+    # The root tag stays intact, because libxml2 is stricter with namespaces than XML.
     position = st.integers(xml.index(">") + 1, len(xml))
     start, end = sorted([data.draw(position), data.draw(position)])
     added = data.draw(st.text(st.sampled_from("<>/&;!-[]=\"'aB1 \x01"), max_size=5))
@@ -55,7 +55,7 @@ def test_a_broken_file_is_noticed(
 def test_everything_in_a_document_is_in_the_file(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    # What has a place in one version and phase may not have one in another.
+    # Content from any version and phase; the target may not allow all of it.
     own_edition, own_phase = data.draw(st.sampled_from(CASES))
     own = schemas.load(own_edition, own_phase)
     source = data.draw(documents(own.root, own_edition.header(own_phase)))
@@ -65,7 +65,7 @@ def test_everything_in_a_document_is_in_the_file(
     written = bimrails_gaeb.write_string(document)
     assert bimrails_gaeb.read_str(written) == document
 
-    # The same change in the XML, which the schema judges.
+    # If the schema of the target allows the content, the file has to be exact.
     wanted = as_other(source, (own_edition, own_phase), (edition, phase))
     if schemas.load(edition, phase).problem(canonical(wanted)) is None:
         assert written == expected(wanted)

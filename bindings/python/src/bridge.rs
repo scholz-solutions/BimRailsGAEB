@@ -1,4 +1,4 @@
-//! Conversion of the values of the model to Python and back.
+//! Converts the values of the model to Python and back.
 
 use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
 use pyo3::conversion::FromPyObjectOwned;
@@ -9,7 +9,7 @@ use pyo3::types::{PyDict, PyTuple, PyType};
 
 use crate::model::PyDocument;
 
-/// A type of the model and what stands for it in Python.
+/// A type of the model with its counterpart in Python.
 pub trait Bridge: Sized {
     type Object;
 
@@ -102,7 +102,7 @@ impl<T: Bridge + Default, const N: usize> Bridge for [T; N] {
         Vec::from(self).to_python()
     }
 
-    /// What is missing at the end is empty.
+    /// Missing values at the end are filled with the default.
     fn from_python(value: Self::Object) -> PyResult<Self> {
         let mut values = Vec::from_python(value)?;
         if values.len() > N {
@@ -114,8 +114,8 @@ impl<T: Bridge + Default, const N: usize> Bridge for [T; N] {
     }
 }
 
-/// A list of the model, in Python a `tuple`: a `list` would be a copy that can
-/// be changed without an effect on the document.
+/// A list of the model, which is a `tuple` in Python. A `list` would be a copy,
+/// and changing it would have no effect on the document.
 #[derive(Clone, PartialEq)]
 pub struct Tuple<T>(Vec<T>);
 
@@ -163,7 +163,7 @@ impl<'py, T: FromPyObjectOwned<'py>> FromPyObject<'_, 'py> for Tuple<T> {
 pub struct Changes<'py>(pub Option<Bound<'py, PyDict>>);
 
 impl<'py> Changes<'py> {
-    /// Changes a field if there is a new value for it.
+    /// Sets the field if there is a new value for it.
     pub fn apply<T>(&self, name: &str, field: &mut T) -> PyResult<()>
     where
         T: Bridge<Object: FromPyObjectOwned<'py>>,
@@ -178,7 +178,7 @@ impl<'py> Changes<'py> {
         Ok(())
     }
 
-    /// Refuses names that are no fields.
+    /// Fails if a name is left that is not a field.
     pub fn finish(&self) -> PyResult<()> {
         match self.0.iter().flat_map(PyDictMethods::keys).next() {
             Some(name) => Err(PyTypeError::new_err(format!("no field {name}"))),
@@ -187,8 +187,8 @@ impl<'py> Changes<'py> {
     }
 }
 
-/// Replaces every value of a type in the document by what `change` makes of it,
-/// up to the first exception.
+/// Replaces every value of type `T` in the document by the result of `change`.
+/// Stops calling `change` after the first exception.
 pub fn edit_values<'py, T>(document: &mut Document, change: &Bound<'py, PyAny>) -> PyResult<()>
 where
     T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
@@ -205,7 +205,7 @@ where
     result
 }
 
-/// All values of a type in the document.
+/// Returns all values of type `T` in the document.
 pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bound<'py, PyTuple>>
 where
     T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
@@ -219,7 +219,7 @@ where
     )
 }
 
-/// The function for a class of the model.
+/// Selects the function that belongs to a class of the model.
 pub fn of_class<F: Copy>(
     functions: &[(Bound<'_, PyType>, F)],
     kind: &Bound<'_, PyType>,
@@ -230,13 +230,13 @@ pub fn of_class<F: Copy>(
         .ok_or_else(|| PyTypeError::new_err(format!("{kind} is no class of the model")))
 }
 
-/// An error of the library, in Python a `ValueError`.
+/// Converts an error of the library to a `ValueError`.
 #[expect(clippy::needless_pass_by_value, reason = "used with `map_err`")]
 pub fn error(error: bimrails_gaeb::Error) -> PyErr {
     PyValueError::new_err(error.to_string())
 }
 
-/// Applies a transformation to a copy of the document, without the GIL.
+/// Applies a transformation to a copy of the document. Releases the GIL.
 pub fn apply(
     py: Python<'_>,
     document: &PyDocument,
@@ -249,7 +249,7 @@ pub fn apply(
     result.map_err(error)
 }
 
-/// The document in Python, with the amounts that belong to its content now.
+/// Calculates the amounts and wraps the document for Python.
 pub fn calculated(mut document: Document) -> PyDocument {
     document.calculate();
     PyDocument(document)

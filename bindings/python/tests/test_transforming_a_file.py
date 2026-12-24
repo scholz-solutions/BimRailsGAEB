@@ -1,4 +1,4 @@
-"""A file becomes the next one. README.md says what each test is for."""
+"""A file becomes the next one. README.md explains each test."""
 
 import re
 from collections.abc import Iterable
@@ -39,13 +39,13 @@ Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
 
 def _without(document: Document, losses: Iterable[Loss]) -> Document:
-    """The document with the same changes that the library reports."""
+    """The document after making the changes that the library reports."""
     paths = {tuple(re.findall(r"\w+", loss.path)): loss for loss in losses}
     return _changed(document, {path: it.replacement for path, it in paths.items()})
 
 
 def _changed(value: Any, changes: Changes) -> Any:
-    """The value after the changes, which are at paths of fields and numbers."""
+    """The value after the changes. Their keys are paths of field names and indices."""
     if not changes:
         return value
     if () in changes:
@@ -86,7 +86,7 @@ def test_only_what_has_no_place_is_left_out(
         file = etree.fromstring(write_string(_without(before, some)))
         return as_other(file, own, (edition, phase))
 
-    # The report is complete: with the same changes the file is the same.
+    # The report is complete: making these changes by hand gives the same file.
     schema = schemas.load(edition, phase)
     wanted = without(losses)
     written = write_string(document)
@@ -95,12 +95,12 @@ def test_only_what_has_no_place_is_left_out(
     if schema.problem(canonical(wanted)) is None and not no_text:
         assert written == expected(wanted)
     else:
-        # More is needed, or the versions write the same text in different ways.
+        # The file is incomplete, or the versions write the same text differently.
         assert text(written) == text(expected(wanted))
         return
 
-    # Nothing is left out without need: with it, the file is not valid. Version
-    # 3.1 does not say which content belongs to a phase, so it cannot judge.
+    # Nothing is left out needlessly: with a loss put back, the file is invalid.
+    # The schemas of 3.1 do not say what belongs to a phase, so they cannot tell.
     if losses and edition.version != "3.1":
         kept = data.draw(st.sampled_from(losses))
         more = without(loss for loss in losses if loss != kept)
@@ -118,7 +118,7 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     tender = read_str(canonical(source))
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
-    # The bidder may use a program of another age.
+    # The bidder's program may use another version.
     theirs = data.draw(st.sampled_from(EDITIONS))
     bid, _ = convert(tender, version=getattr(Version, theirs.name), phase="84")
     for step in steps_to_a_bid(bid, data):

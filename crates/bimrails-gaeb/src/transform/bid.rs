@@ -1,7 +1,7 @@
-//! The answers of a bidder in the tender.
+//! Copies the answers of a bidder into the tender.
 //!
-//! Who knows something supplies it: the client the work, the bidder the
-//! prices. A bid has only the bidder's part, so an order needs both files.
+//! A bid contains only what the bidder supplies, such as the prices. The work
+//! itself is described in the tender, so an order needs both files.
 
 use super::{Transformation, Transformed};
 use crate::Error;
@@ -11,31 +11,36 @@ use crate::model::{
 };
 use crate::node::{edit, find};
 
-/// Puts the answers of a bid (84) into the tender it answers.
+/// Copies the answers of a bid (84) into the tender it answers.
 ///
-/// The answers are the bidder with the cash discounts and the date of the bid,
-/// prices, discounts and factors of wage changes, text complements of the bidder,
-/// comments, products, sustainability indicators and the quantities the bidder
-/// had to determine. All else stays as in the tender, for the bidder must not
-/// change it.
+/// These are taken from the bid:
 ///
-/// The entries of both bills are matched by their ordinal numbers, and text
-/// complements by their numbers, as GAEB demands. What the bid does not mention
-/// stays without a price.
+/// - the bidder, the date of the bid, the currency and the cash discounts
+/// - prices, discounts, VAT rates, time quantities and the factors of wage
+///   changes
+/// - text complements of the bidder, comments, products and sustainability
+///   indicators
+/// - quantities that the bidder had to determine
 ///
-/// The document keeps its phase: with the prices it is the complete bid, from
-/// which [`Convert`](crate::Convert) makes the order.
+/// Everything else stays as in the tender, because the bidder must not change
+/// it. Entries that the bid does not contain stay as they are.
+///
+/// As GAEB requires, entries are matched by their ordinal numbers and text
+/// complements by their marks.
+///
+/// The document keeps its phase. Use [`Convert`](crate::Convert) to turn the
+/// result into an order (86).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TakeOverBid {
     bid: Document,
 }
 
 impl TakeOverBid {
-    /// From a bid.
+    /// Creates the transformation from a bid.
     ///
     /// # Errors
     ///
-    /// If the document is of another phase than [`Phase::Bid`].
+    /// If the phase of the document is not [`Phase::Bid`].
     pub fn new(bid: Document) -> Result<Self, Error> {
         if bid.phase == Phase::Bid {
             Ok(Self { bid })
@@ -49,8 +54,9 @@ impl TakeOverBid {
 impl Transformation for TakeOverBid {
     /// # Errors
     ///
-    /// If the bid answers another tender: its bill has another identifier, or
-    /// it has an entry or text complement that the tender does not have.
+    /// If the bid answers another tender: the identifiers of the bills differ,
+    /// or the bid has an entry or text complement that the tender does not
+    /// have.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
         let bid = &self.bid;
         document.contractor.clone_from(&bid.contractor);
@@ -72,7 +78,7 @@ impl Transformation for TakeOverBid {
     }
 }
 
-/// Something in the bid that the tender does not have.
+/// The error for something in the bid that the tender does not have.
 fn unknown(what: &str) -> Error {
     Error::invalid(
         "bill_of_quantities",
@@ -80,8 +86,8 @@ fn unknown(what: &str) -> Error {
     )
 }
 
-/// Pairs each entry of the bid with the first one of the tender that has the
-/// same key and no partner yet.
+/// Pairs each entry of the bid with the first entry of the tender that has the
+/// same key and is not paired yet.
 fn pair<'a, T, K: PartialEq>(
     ours: &'a mut [T],
     theirs: &'a [T],
@@ -126,7 +132,8 @@ fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(
     take_entries(ours.content.entries_mut(), theirs.content.entries(), "")
 }
 
-/// Kind, number and index. Remarks have no number, so their order counts.
+/// Kind, number and index. Remarks have no number and are therefore paired in
+/// their order.
 fn key(entry: &Entry) -> (&'static str, &str, &str) {
     let (kind, number, index) = match entry {
         Entry::Category(it) => ("category", &it.number, &None),
@@ -138,12 +145,13 @@ fn key(entry: &Entry) -> (&'static str, &str, &str) {
     (kind, text(number.as_ref()), text(index.as_ref()))
 }
 
-/// The text without white space around it, which does not count in a number.
+/// The text without the white space around it, which is not part of a number.
 fn text(part: Option<&String>) -> &str {
     part.map_or("", |text| text.trim_ascii())
 }
 
-/// Takes over the entries below the ordinal number `above`.
+/// Takes over entries. `above` is the ordinal number of the category that holds
+/// them, with a dot at the end; it is only used in error messages.
 fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(), Error> {
     let number = |entry: &Entry| {
         let (_, number, index) = key(entry);
@@ -224,7 +232,8 @@ fn sub_name(item: &str, sub: &SubDescription) -> String {
     format!("sub-description {number} of {item}")
 }
 
-/// Takes over what the bidder filled into the texts of the entry `name`.
+/// Takes over the text complements of the bidder. `name` is the entry they
+/// belong to, for error messages.
 fn take_texts<'a>(
     ours: impl IntoIterator<Item = &'a mut Description>,
     theirs: impl IntoIterator<Item = &'a Description>,

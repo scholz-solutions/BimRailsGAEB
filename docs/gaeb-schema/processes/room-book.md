@@ -10,9 +10,9 @@ The room book breaks a building down **spatially** instead of by work or costs.
 |---|---|
 | 61 Room book *(beta)* | Spatial breakdown of a building with building elements and furnishings |
 
-61 is not in the shared phase list of the lib; the room book schema has its own phase
-field. It is labelled "Nachtrag" (change order) there, which does not match the content.
-The name "room book" comes from the annotation of the content.
+61 is not in the list of phases that the other GAEB schemas share; the room book schema
+has its own phase field. It is labelled "Nachtrag" (change order) there, which does not
+match the content. The name "room book" comes from the annotation of the content.
 
 ## Phase transitions
 

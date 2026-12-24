@@ -1,4 +1,4 @@
-"""Options and fixtures of all tests."""
+"""Options and fixtures shared by all tests."""
 
 import pytest
 from gaeb_schemas import Schemas
@@ -15,8 +15,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    # Hypothesis draws the same documents in every CI run by default. New ones
-    # find more over time; the blob reproduces a failure elsewhere.
+    # By default, Hypothesis repeats the same documents in every CI run. New ones
+    # find more errors over time. The printed blob reproduces a failure elsewhere.
     settings.register_profile(
         "gaeb",
         max_examples=config.getoption("examples"),

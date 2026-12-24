@@ -1,23 +1,25 @@
-//! The rules of the `gaeb` annotations: where a version and phase have a place
-//! for a value of the model, and the conditions under which a rule holds.
+//! The rules in the `gaeb` annotations: which fields and values a version and
+//! phase allow, and the conditions under which a rule applies.
 
 use crate::Version;
 
-/// Where a value of the model is; conditions depend on it.
+/// What conditions are checked against: the place of a value in the document.
 #[derive(Clone, Copy)]
 pub(crate) struct Cx<'a> {
     pub(crate) version: Version,
-    /// The version that says what belongs to a phase.
+    /// The version whose rules decide what the phase may contain. `Convert`
+    /// sets it to 3.2 for documents of 3.1, which hardly distinguishes the
+    /// phases.
     pub(crate) phases_of: Version,
-    /// Code of the phase; empty while it is not known.
+    /// Code of the phase, e.g. `83`; empty while the phase is still unknown.
     pub(crate) phase: &'static str,
-    /// Name of the field or variant the value belongs to.
+    /// Name of the field or variant that holds the value.
     pub(crate) within: &'static str,
     /// Role of the value, from the annotation `role`.
     pub(crate) role: &'static str,
-    /// Whether the version and phase have a place for the value.
+    /// Whether the version and phase allow the value.
     pub(crate) has_place: bool,
-    /// The fields of the struct that have a value.
+    /// Names of the fields of the struct that have a value.
     pub(crate) fields: &'a [&'static str],
 }
 
@@ -36,21 +38,22 @@ impl Cx<'_> {
     }
 }
 
-/// The alternatives of a condition; it holds if one of them does.
+/// A condition. It holds if one of its clauses does.
 pub(crate) type Cond = &'static [Clause];
 
-/// Tests that all have to hold; an empty list tests nothing.
+/// Tests that must all pass. An empty list always passes.
 pub(crate) struct Clause {
-    /// Ranges of versions, both ends included.
+    /// Ranges of versions, including both ends.
     pub(crate) versions: &'static [(Version, Version)],
     pub(crate) phases: Names,
     pub(crate) within: Names,
     pub(crate) roles: Names,
-    /// Fields of the same struct that have a value.
+    /// Fields of the same struct that must have a value.
     pub(crate) present: &'static [&'static str],
 }
 
-/// Names of which one has to match, and names of which none may match.
+/// A test of a name: it must be one of `any`, unless that is empty, and none of
+/// `none`.
 pub(crate) struct Names {
     pub(crate) any: &'static [&'static str],
     pub(crate) none: &'static [&'static str],
@@ -80,7 +83,8 @@ impl Clause {
         self.can_hold(cx) && self.present.iter().all(|field| cx.fields.contains(field))
     }
 
-    /// Whether the clause holds if the fields it needs have a value.
+    /// Like [`holds`](Self::holds), but takes for granted that the fields in
+    /// `present` have a value.
     pub(crate) fn can_hold(&self, cx: &Cx<'_>) -> bool {
         let version = |(from, to): &(Version, Version)| (*from..=*to).contains(&cx.version);
         (self.versions.is_empty() || self.versions.iter().any(version))
@@ -90,12 +94,11 @@ impl Clause {
     }
 }
 
-/// Whether the condition holds.
 pub(crate) fn holds(cond: Cond, cx: &Cx<'_>) -> bool {
     cond.iter().any(|clause| clause.holds(cx))
 }
 
-/// Values with their conditions; the first that holds applies.
+/// Values with conditions. The first one whose condition holds applies.
 pub(crate) type Valued<T> = &'static [(Clause, T)];
 
 /// The value that applies, if any.
@@ -104,11 +107,11 @@ pub(crate) fn value<T: Copy>(rule: Valued<T>, cx: &Cx<'_>) -> Option<T> {
     rule.find(|(clause, _)| clause.holds(cx)).map(|(_, v)| *v)
 }
 
-/// What the model says about a field, or about a variant of a choice.
+/// What the annotations say about a field, or about a variant of a choice.
 pub(crate) struct Member {
     pub(crate) name: &'static str,
-    /// The value is a part of what the field belongs to: conditions see its
-    /// fields as if they were there.
+    /// The value has no element of its own. Its fields keep the `within` and
+    /// `role` of the struct that holds it.
     pub(crate) inline: bool,
     pub(crate) role: Valued<&'static str>,
     pub(crate) holds: Holds,
@@ -119,7 +122,7 @@ pub(crate) struct Member {
     pub(crate) links: &'static [Link],
 }
 
-/// What a member stands for.
+/// How many values a member holds, or that it is calculated.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Holds {
     /// A field that always has a value.
@@ -135,8 +138,8 @@ pub(crate) enum Holds {
 }
 
 impl Member {
-    /// The context of the values of this field or variant. The role stays
-    /// within parts and variants; other values lose it.
+    /// The context for the values of this field or variant. Inline values and
+    /// variants inherit the role; all others start without one.
     pub(crate) fn cx(&self, cx: &Cx<'_>) -> Cx<'static> {
         let inherits = self.inline || self.holds == Holds::Variant;
         let inherited = if inherits { cx.role } else { "" };
@@ -151,7 +154,7 @@ impl Member {
         }
     }
 
-    /// Whether the version and phase have the field.
+    /// Whether the version and phase allow the field.
     fn has_place(&self, cx: &Cx<'_>) -> bool {
         let phases = &Cx {
             version: cx.phases_of,
@@ -160,14 +163,14 @@ impl Member {
         holds(self.only, cx) && !holds(self.forbidden, cx) && !holds(self.forbidden, phases)
     }
 
-    /// Whether a text is one of the `values`, if there are any. Like all texts
-    /// it keeps the white space around it.
+    /// Whether the field accepts the text: if the annotation lists `values`, it
+    /// must be one of them, including any white space around it.
     pub(crate) fn lists(&self, text: &str, cx: &Cx<'_>) -> bool {
         value(self.values, cx).is_none_or(|values| values.contains(&text))
     }
 }
 
-/// How a field depends on other fields of its struct.
+/// A dependency on other fields of the same struct.
 pub(crate) struct Link {
     pub(crate) kind: LinkKind,
     pub(crate) when: Cond,
@@ -176,8 +179,8 @@ pub(crate) struct Link {
 
 #[derive(PartialEq, Eq)]
 pub(crate) enum LinkKind {
-    /// One of the others is present too.
+    /// At least one of the others must be present.
     Requires,
-    /// None of the others is present too.
+    /// None of the others may be present.
     Excludes,
 }

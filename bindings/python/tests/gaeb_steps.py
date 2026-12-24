@@ -1,4 +1,4 @@
-"""What people add to a file, so that it becomes the next one."""
+"""The steps in which people turn a file into the next one."""
 
 from collections.abc import Callable
 from typing import Any, TypeAlias
@@ -45,7 +45,7 @@ Step: TypeAlias = Callable[[Document], Document]
 
 
 def _every(kind: type, /, **missing: Any) -> Step:
-    """Adds values to all of a class that do not have them."""
+    """Fills in missing fields in every value of a class."""
 
     def change(it: Any) -> Any:
         return it.__replace__(
@@ -83,7 +83,7 @@ def _add_leading_description(item: Item) -> Item:
 
 
 def _add_first_lot(document: Document) -> Document:
-    # Lots are named by their identifiers.
+    # A lot group refers to its lots by their identifiers.
     entries = [*find(document, Category), *find(document, BillOfQuantities)]
     return _every(LotGroup, lots=[entry.id for entry in entries][:1])(document)
 
@@ -95,7 +95,7 @@ def _add_texts(description: Description) -> Description:
 
 
 def steps_to_a_valid_file(phase: str) -> list[Step]:
-    """All that a file may lack in a phase; what is there already stays."""
+    """Adds everything that a file may lack in a phase; existing values stay."""
     party = ContractParty(address=ADDRESS)
     breakdown = [Breakdown(kind="Item", length="4", numeric="Yes")]
     bill = BillOfQuantities(
@@ -139,19 +139,19 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _add_first_lot,
     ]
     if phase != "84":
-        # A bid has no texts but the answers of the bidder.
+        # The only texts in a bid are the answers of the bidder.
         steps.append(lambda it: edit(it, Description, _add_texts))
     return steps
 
 
 def can_be_answered(tender: etree._Element) -> bool:
-    """Whether the bidder has to complete long texts only, as GAEB demands."""
+    """Whether the bidder only has to complete long texts, as GAEB requires."""
     in_short_text = "{*}Award//{*}OutlTxt//{*}TextComplement[@Kind='Bidder']"
     return tender.find(in_short_text) is None
 
 
 def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
-    """All that a bidder has to fill in, in any order: each item on its own."""
+    """Everything a bidder fills in, item by item and in random order."""
     amounts = st.decimals(0, 9999, places=2).map(str)
     words = st.text("abcäß", min_size=1, max_size=9)
 
@@ -198,7 +198,7 @@ def answers(document: Document) -> list[str | None]:
 
 
 def without_answers(document: Document) -> Document:
-    """What the client has written."""
+    """The document without the answers of the bidder."""
 
     def clear(complement: TextComplement) -> TextComplement:
         if complement.completed_by != "Bidder":
@@ -206,7 +206,7 @@ def without_answers(document: Document) -> Document:
         return complement.__replace__(body=None, value=None, empty=None)
 
     def clear_item(item: Item) -> Item:
-        # Both sides may name a product and so on; what the bidder says counts.
+        # Both sides can fill in these fields; the bidder's value replaces the client's.
         return item.__replace__(price=None, product=None, sustainability=(), vat=None)
 
     for kind in (BillOfQuantities, Category, LotGroup):

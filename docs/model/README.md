@@ -1,24 +1,30 @@
 # Model
 
-The types of the crate `bimrails-gaeb` and how they relate. One model serves all
-versions (3.1 to 3.4) and phases (80 to 87) of GAEB DA XML.
+This page shows the types of the crate `bimrails-gaeb` and how they relate. The same types
+serve all versions (3.1 to 3.4) and phases (80 to 87) of GAEB DA XML.
 
-- An **entity** (blue) has an identity of its own: a key (`PK`) by which other
-  parts of the document, or the document of the next phase, refer to it. Two
-  entities with equal content are still two things.
-- A **value object** (grey) has none. It belongs to the object that holds it, and
-  two value objects with equal content are the same.
-- The **root** (green) is the document. All others are part of it and are read and
-  written with it: the document is the aggregate.
+- [Entities](#entities): the most important types and their relations
+- [Whole model](#whole-model): all types with their fields and their place in the XML
+- [Value objects](#value-objects), [choices](#choices) and [value lists](#value-lists):
+  what each type means
 
-Values of the type `Amount` are calculated from the others.
+The colours in the diagrams stand for the kind of a type:
 
-Solid lines are composition: the upper object holds the lower one. Dashed lines
-are references: a foreign key (`FK`) holds the key of an entity.
+- An **entity** (blue) has a key (`PK`). Other parts of the document, or the document of
+  the next phase, use the key to refer to it.
+- A **value object** (grey) has no key. It belongs to the object that contains it.
+- The **root** (green) is the document, which contains everything else.
+
+A solid line means that the upper object contains the lower one. A dashed line is a
+reference: a foreign key (`FK`) contains the key of an entity.
+
+Fields of the type `Amount` are calculated from other fields.
+
+This page is written by hand. Please update it when you change the model.
 
 ## Entities
 
-How the entities contain (solid) and refer to (dashed) each other, directly or through value objects.
+The diagram includes relations that go through value objects.
 
 ```mermaid
 erDiagram
@@ -113,7 +119,7 @@ erDiagram
     SubDescription ||--o| Description : has
 ```
 
-Without lines, for there would be too many:
+To keep the diagram readable, references to these two types are listed here instead:
 
 - `Catalogue` is referred to by `BillOfQuantities`, `Category`, `Description`, `Document`, `Item`, `LotGroup`, `MarkupItem`, `PerformanceDescription`, `Project`, `Remark`, `SubDescription`, `TextComplement`.
 - `ChangeOrder` is referred to by `BillOfQuantities`, `Category`, `Item`, `MarkupItem`, `PerformanceDescription`, `Remark`.
@@ -138,7 +144,12 @@ Without lines, for there would be too many:
 
 ## Whole model
 
-1 root, 15 entities and 48 value objects with all their fields. The text behind a field is its place in the XML; `condition: path` parts give different places. Choices are not shown: what they hold is attached to the object that has the choice. `AdditionalText`, `Address`, `CatalogueAssignment`, `Text` have no lines from the objects that hold them, for there would be too many: the objects have them as fields.
+The text behind a field is its place in the XML. If the place depends on a condition, it
+is written as `condition: path`.
+
+Two things are simplified. Choices do not appear; their content is connected directly to
+the object that has the choice. `AdditionalText`, `Address`, `CatalogueAssignment` and
+`Text` are used in so many places that they appear as fields instead of lines.
 
 ```mermaid
 erDiagram
@@ -739,7 +750,7 @@ erDiagram
 | `Article` | `Product` | An article of a product. |
 | `AwardInfo` | `Document` | Information about the award. |
 | `Bank` | `Address` | A bank account. |
-| `Breakdown` | `BillOfQuantities` | One level of the reference number. |
+| `Breakdown` | `BillOfQuantities` | One level of the ordinal number (Ordnungszahl). |
 | `CashDiscount` | `AwardInfo` | A cash discount (Skonto). |
 | `CatalogueAssignment` | `Address`, `AwardInfo`, `BillOfQuantities`, `Category`, `Description`, `Item`, `LotGroup`, `MarkupItem`, `PerformanceDescription`, `Project`, `QuantityDeterminationInfo`, `QuantityDeterminationLine`, `QuantitySplit`, `Remark`, `SubDescription`, `TextComplement` | Assignment to an entry of a catalogue. |
 | `ChangeOrderMark` | `BillOfQuantities`, `Category`, `Item`, `MarkupItem` | The change order (Nachtrag) a part of a bill belongs to. |
@@ -753,12 +764,12 @@ erDiagram
 | `Image` | `Text` | An embedded image. |
 | `IndividualOrder` | `Document` | Information about an individual order of a master agreement (Einzelauftrag). |
 | `Insurance` | `ContractParty` | Membership in the employers' liability insurance association. |
-| `ItemFlags` | `Item`, `MarkupItem` | What kind of item an item or markup item is. |
+| `ItemFlags` | `Item`, `MarkupItem` | Flags that say what kind of item it is. |
 | `LifeCycleStage` | `SustainabilityIndicator` | The value of an indicator in one stage of the life cycle. |
 | `Maintenance` | `AwardInfo` | Information about a maintenance award. |
 | `MarkedQuantity` | `MarkupItem` | The quantity of an item that a markup applies to. |
 | `MasterAgreement` | `AwardInfo` | A master agreement (Rahmenvertrag). |
-| `NamedAddress` | `Document`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort) or a party that needs the work (Bedarfsträger). |
+| `NamedAddress` | `Document`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for whom the work is done (Bedarfsträger). |
 | `PaymentDays` | `CashDiscount` | A period of payment in days. |
 | `Price` | `Item`, `SubDescription` | The unit price of an item or a sub-description. |
 | `PriceRange` | `Item` | The range of the unit price or of its wage part in a catalogue. |
@@ -775,7 +786,7 @@ erDiagram
 | `Table` | `Text` | A table. |
 | `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `Project`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
 | `TextSource` | `Item`, `MarkupItem` | The item or performance description that the text of an item refers to. |
-| `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | The total of a bill, a category or a lot group, and what is agreed about it. |
+| `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | The totals of a bill, a category or a lot group, and the agreed discounts. |
 | `Usage` | `Item` | Use of provided plant (Vorhalteleistung). |
 | `VatPart` | `Totals` | Net total and VAT of one VAT rate. |
 | `WageChange` | `Document` | A change of the wages (Lohnänderung) and the prices it applies to. |
@@ -783,27 +794,27 @@ erDiagram
 
 ## Choices
 
-One of several elements.
+A choice contains one of several types.
 
 | Type | Meaning | Variants |
 |---|---|---|
 | `ComplementValue` | The value of a text complement as a number; empty if not completed yet. | `Decimal`, `Integer` |
-| `Content` | The content of a bill or category: a list of categories, or of items. | `Categories`, `Items` |
+| `Content` | The content of a bill or category: either categories or items. | `Categories`, `Items` |
 | `Entry` | An entry of the content of a bill or category. | `Category`, `Item`, `MarkupItem`, `Remark`, `PerformanceDescription` |
-| `TextNode` | Part of a text; the rules say which part may contain which. | `Text`, `Paragraph`, `Division`, `Span`, `List`, `OrderedList`, `ListItem`, `Table`, `HeaderCell`, `Cell`, `LineBreak`, `PageBreak`, `Image`, `Complement`, `Attachment` |
+| `TextNode` | A part of a text. | `Text`, `Paragraph`, `Division`, `Span`, `List`, `OrderedList`, `ListItem`, `Table`, `HeaderCell`, `Cell`, `LineBreak`, `PageBreak`, `Image`, `Complement`, `Attachment` |
 | `WageChangePart` | A part of a bill a wage change applies to. | `BillOfQuantities`, `Lot`, `LotGroup`, `Item` |
 
 ## Value lists
 
-One of several texts.
+A value list contains one of several fixed texts.
 
 | Type | Meaning | Variants |
 |---|---|---|
 | `Acceptance` | Which of a base and its alternatives is awarded (Beauftragt). | `AlternativeAccepted`, `BaseRejected` |
-| `Align` | Horizontal alignment; not every place knows all of them. | `Left`, `Center`, `Right`, `Justify` |
+| `Align` | Horizontal alignment. | `Left`, `Center`, `Right`, `Justify` |
 | `AlternativeBidStatus` | Status of a part of an alternative bid (Nebenangebot). | `Identical`, `Modified`, `New`, `NotApplicable` |
 | `AssignmentKind` | How the entries of a catalogue are assigned. | `Unique`, `Multi`, `Percentaged`, `Absolute`, `PercentagedOrAbsolute` |
-| `BreakdownKind` | Kind of a level of the reference number. | `Lot`, `Level`, `Item`, `Index` |
+| `BreakdownKind` | Kind of a level of the ordinal number. | `Lot`, `Level`, `Item`, `Index` |
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
 | `ChangeOrderStatus` | Status of a change order. | `Filed`, `Offered`, `FormallyAcknowledged`, `Recognised`, `ObjectionToRejection`, `Approved`, `Rejected`, `Withdrawn` |
@@ -813,11 +824,11 @@ One of several texts.
 | `Frame` | Sides of a table frame. | `Box`, `HorizontalSides`, `Void`, `VerticalSides` |
 | `HoldOutKind` | Kind of the provision of plant. | `Base`, `Extension`, `Rent`, `Dismantling` |
 | `ImageType` | Media type of an image. | `Jpeg`, `Gif`, `Png` |
-| `MaintenanceKind` | Kind of a maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
+| `MaintenanceKind` | Kind of maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
-| `PartyRole` | The part someone plays in an award. | `Owner`, `Bidder`, `Contractor` |
+| `PartyRole` | The role of a party in an award. | `Owner`, `Bidder`, `Contractor` |
 | `Phase` | Exchange phase of a bill of quantities. | `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
@@ -835,4 +846,4 @@ One of several texts.
 | `Urgency` | Urgency of a maintenance order. | `Immediately`, `Rush`, `AsArranged` |
 | `VerticalAlign` | Vertical alignment of a row or cell. | `Bottom`, `Middle`, `Top` |
 | `WarrantyUnit` | Unit of the duration of a warranty. | `Months`, `Years` |
-| `YesNo` | Yes or no; some flags know only yes, or are absent. | `Yes`, `No` |
+| `YesNo` | Yes or no. | `Yes`, `No` |

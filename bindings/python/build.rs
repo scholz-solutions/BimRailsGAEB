@@ -1,18 +1,19 @@
-//! Generates the Python classes from the source of the Rust model, so that
-//! nobody has to write and update a wrapper for each type.
+//! Generates the Python classes from the source of the Rust model, so that no
+//! wrappers have to be written by hand.
 //!
 //! | Rust | Python |
 //! |---|---|
 //! | struct | immutable class with keyword arguments and `__replace__` |
 //! | enum with content | class with a subclass for each variant |
-//! | enum with `#[gaeb(value)]` | `str`, the text of the XML |
+//! | enum with `#[gaeb(value)]` | `str`, the text in the XML |
 //! | other enum | enum class |
 //!
-//! The function `edit` finds the type of the model for a class.
+//! It also generates `edit` and `find`, which select the type of the model that
+//! belongs to a Python class.
 //!
-//! The class of `Item` is `PyItem` in Rust and `Item` in Python. Its fields
-//! are of the types that `Bridge` in `src/bridge.rs` names for those of the
-//! model; `Bridge` also converts the values.
+//! The wrapper of `Item` is called `PyItem` in Rust and `Item` in Python. The
+//! trait `Bridge` in `src/bridge.rs` defines the Python type of each field and
+//! converts the values.
 
 #![expect(
     clippy::cognitive_complexity,
@@ -82,8 +83,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-/// A class around a struct of the model. Fields that are calculated can only be
-/// read; the document calculates them whenever a new one is made.
+/// Generates a class that wraps a struct of the model. Calculated fields are
+/// read-only; the constructor and `__replace__` of the document calculate them.
 fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
@@ -96,7 +97,7 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
     let names: Vec<_> = given.iter().map(|f| python_name(f)).collect();
     let defaults = given.iter().map(|f| default(f, with_default));
     let calculate = (name == "Document").then(|| quote!(value.calculate();));
-    // Without fields to give there is nothing to make.
+    // A struct with only calculated fields gets no constructor.
     let new = (!given.is_empty()).then(|| {
         quote! {
             #[new]
@@ -155,7 +156,8 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
     }
 }
 
-/// The name of a field in Python: a keyword gets an underscore, as PEP 8 says.
+/// The name of a field in Python. Keywords get a trailing underscore, as in PEP
+/// 8.
 fn python_name(field: &Field) -> Option<Ident> {
     let name = field.ident.as_ref()?;
     Some(match name.to_string().as_str() {
@@ -194,7 +196,7 @@ fn computed(ty: &Type) -> Option<&Type> {
     }
 }
 
-/// The default of a parameter of the constructor, for what may be missing.
+/// The default value of a constructor parameter, if the field may be missing.
 fn default(field: &Field, with_default: &HashSet<Ident>) -> Option<TokenStream> {
     match &field.ty {
         Type::Array(_) => Some(quote!(= Tuple::default())),
@@ -210,7 +212,7 @@ fn default(field: &Field, with_default: &HashSet<Ident>) -> Option<TokenStream> 
     }
 }
 
-/// Whether the type has the annotation `derive(Default)`.
+/// Whether the struct derives `Default`.
 fn has_default(item: &ItemStruct) -> syn::Result<bool> {
     for attribute in item.attrs.iter().filter(|a| a.path().is_ident("derive")) {
         let derives =
@@ -222,7 +224,7 @@ fn has_default(item: &ItemStruct) -> syn::Result<bool> {
     Ok(false)
 }
 
-/// A value list has no class: it is a `str` in Python.
+/// Converts a value list, which is a `str` in Python and has no class.
 fn value_list(item: &ItemEnum) -> TokenStream {
     let name = &item.ident;
     quote! {
@@ -240,7 +242,7 @@ fn value_list(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// An enum of its own with the same variants.
+/// Generates an enum with the same variants.
 fn enumeration(item: &ItemEnum) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
@@ -255,7 +257,7 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
                 Self::#ident(Bridge::from_python(value)?)
             }));
         } else {
-            // PyO3 allows no unit variants besides variants with content.
+            // PyO3 does not allow unit variants next to variants with content.
             let empty = (!is_plain).then(|| quote!(()));
             variants.push(quote!(#(#docs)* #ident #empty));
             to_python.push(quote!(#name::#ident => Self::Object::#ident #empty));
@@ -297,7 +299,8 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// Changes or finds the values of the type that a class stands for.
+/// Generates `edit` and `find`, which take a Python class and work on the
+/// values of the matching type.
 fn edit(parts: &[Ident]) -> TokenStream {
     let classes: Vec<_> = parts.iter().map(|name| format_ident!("Py{name}")).collect();
     quote! {
