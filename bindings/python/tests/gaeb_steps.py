@@ -106,6 +106,11 @@ def _add_number(value: Any) -> Any:
     return value.__replace__(number="1")
 
 
+def with_missing_numbers(document: Document) -> Document:
+    """Gives a number to the sections and elements that have none."""
+    return edit(edit(document, CostSection, _add_number), CostElement, _add_number)
+
+
 def _add_costs(costs: CostDetermination) -> Step:
     return lambda it: it.__replace__(cost_determination=it.cost_determination or costs)
 
@@ -233,8 +238,6 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         ],
         lambda it: edit(it, SubDescription, _add_quantity),
         lambda it: edit(it, MasterAgreement, _add_duration),
-        lambda it: edit(it, CostSection, _add_number),
-        lambda it: edit(it, CostElement, _add_number),
         lambda it: edit(it, Item, _add_leading_description),
         lambda it: edit(it, BillOfQuantities, _add_first_lot),
     ]

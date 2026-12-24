@@ -40,6 +40,9 @@ use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 /// has to change the document. The same applies to [`Document::creation`],
 /// which says who wrote a file and when.
 ///
+/// A reference to an entry that was left out stays as well. This can happen to
+/// items for master agreements, which only the phases 50 to 52 have.
+///
 /// # Amounts
 ///
 /// Amounts are calculated from what the new document contains. If the target

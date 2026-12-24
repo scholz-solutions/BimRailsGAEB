@@ -157,12 +157,12 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
 ):
     schema = schemas.load(edition, phase)
     source = data.draw(documents(schema.root, edition.header(phase)))
-    kind, field, path = data.draw(
+    kind, field, places = data.draw(
         st.sampled_from(
             [
-                (Address, "city", "City"),
-                (Item, "quantity", "Item/Qty"),
-                (Price, "unit", "UP"),
+                (Address, "city", ["City"]),
+                (Item, "quantity", ["Item/Qty", "HourItem/Qty", "AddItem/Qty"]),
+                (Price, "unit", ["UP"]),
             ]
         )
     )
@@ -172,6 +172,7 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
         return value.__replace__(**{field: new}) if getattr(value, field) else value
 
     changed = edit(read_str(canonical(source)), kind, change)
-    for node in source.iterfind(".//{*}" + path.replace("/", "/{*}")):
-        node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
+    for place in places:
+        for node in source.iterfind(".//{*}" + place.replace("/", "/{*}")):
+            node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
     assert write_string(changed) == expected(source)

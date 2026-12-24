@@ -15,6 +15,7 @@ from typing import Any, NamedTuple
 import pytest
 import xmlschema
 from lxml import etree
+from xmlschema.validators import XsdFacet
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
@@ -178,7 +179,11 @@ class Schema(NamedTuple):
                 node.text = node.text.strip(XML_SPACE)
         if self.validator is None:
             error = next(self.root.iter_errors(document), None)
-            return None if error is None else f"{error.path}: {error.reason}"
+            if error is None:
+                return None
+            # libxml2 marks the limits of a value, such as its length, in this way.
+            is_limit = isinstance(error.validator, XsdFacet)
+            return f"{error.path}: {'[facet] ' if is_limit else ''}{error.reason}"
         if self.validator.validate(document):
             return None
         why = str(self.validator.error_log[0])

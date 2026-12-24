@@ -180,6 +180,13 @@ struct Calculation {
     address: Option<Address>,
 }
 
+impl Calculation {
+    /// Whether the result is part of sums.
+    fn counts(&self) -> bool {
+        self.mark != 'H'
+    }
+}
+
 /// Puts the rows of an item in order and combines them to calculations.
 fn calculations(rows: &[String]) -> Vec<Calculation> {
     let rows = rows.iter().map(|text| Row::parse(text));
@@ -282,7 +289,12 @@ impl<'a> Results<'a> {
             match self.values[number] {
                 State::New => {
                     self.values[number] = State::Open;
-                    let others = needed().filter_map(|address| meaning(&address)).flatten();
+                    let all = self.calculations;
+                    let others = needed().filter_map(|address| meaning(&address));
+                    let others = others.flat_map(|range| {
+                        let is_single = range.len() == 1;
+                        range.filter(move |i| is_single || all[*i].counts())
+                    });
                     waiting.extend(others.filter(|i| matches!(self.values[*i], State::New)));
                 }
                 State::Open => {
@@ -320,7 +332,7 @@ impl<'a> Results<'a> {
     }
 
     fn sum(&self, range: Range<usize>) -> Value {
-        let summands = range.filter(|i| self.calculations[*i].mark != 'H');
+        let summands = range.filter(|i| self.calculations[*i].counts());
         summands.fold(Value::ZERO, |sum, i| sum + self.value(i))
     }
 }
