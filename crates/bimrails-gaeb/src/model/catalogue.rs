@@ -9,13 +9,13 @@ use super::Text;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CatalogueAssignment {
     /// Identifier of the catalogue.
-    #[gaeb(path = "CtlgID", required, max_len = "100")]
+    #[gaeb(path = "CtlgID")]
     pub catalogue_id: Option<String>,
     /// Key of the entry.
-    #[gaeb(path = "CtlgCode", required, max_len = "100")]
+    #[gaeb(path = "CtlgCode")]
     pub code: Option<String>,
     /// Quantity assigned to the entry.
-    #[gaeb(path = "Quantity", since = "3.3", digits = "16,6")]
+    #[gaeb(path = "Quantity", since = "3.3")]
     pub quantity: Option<String>,
     /// Whether the quantity is absolute or a percentage.
     #[gaeb(path = "Quantity/@Type", since = "3.3", requires = "quantity")]
@@ -31,7 +31,7 @@ pub enum QuantityKind {
     /// Percentage.
     #[gaeb(value = "Pct")]
     Percent,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -40,13 +40,13 @@ pub enum QuantityKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Catalogue {
     /// Identifier, used by the assignments.
-    #[gaeb(path = "CtlgID", required, max_len = "3.1: 20 | 100")]
+    #[gaeb(path = "CtlgID")]
     pub id: Option<String>,
     /// Kind of the catalogue.
-    #[gaeb(path = "CtlgType", required)]
+    #[gaeb(path = "CtlgType")]
     pub kind: Option<CatalogueKind>,
     /// Name.
-    #[gaeb(path = "CtlgName", required, max_len = "80")]
+    #[gaeb(path = "CtlgName")]
     pub name: Option<String>,
     /// How entries are assigned.
     #[gaeb(path = "CtlgAssignType", since = "3.3")]
@@ -66,10 +66,18 @@ pub enum CatalogueKind {
     #[gaeb(value = "cost group DIN 276-06")]
     CostGroupDin276_2006,
     /// Cost groups of DIN 276-1, 2008-12.
-    #[gaeb(value = "cost group DIN 276-1 2008-12", since = "3.1-2009")]
+    #[gaeb(
+        value = "cost group DIN 276-1 2008-12",
+        since = "3.1-2009",
+        instead = "Miscellaneous"
+    )]
     CostGroupDin276_2008,
     /// Cost groups of DIN 276, 2018-12.
-    #[gaeb(value = "cost group DIN 276 2018-12", since = "3.3")]
+    #[gaeb(
+        value = "cost group DIN 276 2018-12",
+        since = "3.3",
+        instead = "Miscellaneous"
+    )]
     CostGroupDin276_2018,
     /// Locality.
     #[gaeb(value = "locality")]
@@ -81,13 +89,13 @@ pub enum CatalogueKind {
     #[gaeb(value = "cost unit")]
     CostUnit,
     /// Building information model.
-    #[gaeb(value = "BIM", since = "3.3")]
+    #[gaeb(value = "BIM", since = "3.3", instead = "Miscellaneous")]
     Bim,
     /// Miscellaneous.
     #[gaeb(value = "miscellaneous")]
     Miscellaneous,
     /// Any other kind; written from 3.3.
-    #[gaeb(other = "3.3..")]
+    #[gaeb(other = "3.3..", instead = "Miscellaneous")]
     Other(String),
 }
 
@@ -109,7 +117,7 @@ pub enum AssignmentKind {
     /// Entries with percentages or absolute quantities.
     #[gaeb(value = "PctAbs")]
     PercentagedOrAbsolute,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -118,16 +126,16 @@ pub enum AssignmentKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
-    #[gaeb(path = "@Key", required)]
+    #[gaeb(path = "@Key")]
     pub key: Option<String>,
     /// Description.
-    #[gaeb(path = "CostDescription")]
+    #[gaeb(path = "CostDescription", role = "cost")]
     pub description: Option<Text>,
     /// Unit.
-    #[gaeb(path = "CostTypeUnit", max_len = "4")]
+    #[gaeb(path = "CostTypeUnit")]
     pub unit: Option<String>,
     /// Markup in percent.
-    #[gaeb(path = "Markup", digits = "9,6")]
+    #[gaeb(path = "Markup")]
     pub markup: Option<String>,
 }
 
@@ -135,9 +143,9 @@ pub struct CostType {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicatorInfo {
     /// Key, used by the indicators of the items.
-    #[gaeb(path = "@Key", required, max_len = "50")]
+    #[gaeb(path = "@Key")]
     pub key: Option<String>,
     /// Description.
-    #[gaeb(path = "IndicatorInfo/Desc", wrapper, max_len = "256")]
+    #[gaeb(path = "IndicatorInfo/Desc", wrapper)]
     pub description: Option<String>,
 }

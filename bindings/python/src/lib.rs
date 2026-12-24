@@ -16,9 +16,9 @@ mod functions;
 mod model {
     use bimrails_gaeb::*;
     use pyo3::prelude::*;
-    use pyo3::types::PyDict;
+    use pyo3::types::{PyDict, PyTuple, PyType};
 
-    use crate::bridge::{Bridge, Changes, Tuple, error};
+    use crate::bridge::{Bridge, Changes, Tuple, edit_values, error, find_values, of_class};
 
     include!(concat!(env!("OUT_DIR"), "/model.rs"));
 }
@@ -27,17 +27,20 @@ mod model {
 #[pyo3::pymodule]
 mod _core {
     #[pymodule_export]
-    use crate::functions::{read_str, version, write_string};
+    use crate::functions::{
+        PyLoss, convert, edit, find, insert_entry, move_entry, read_str, remove_entry, renumber,
+        take_over_bid, version, write_string,
+    };
     #[pymodule_export]
     use crate::model::{
         PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAwardInfo, PyBank,
         PyBillOfQuantities, PyBreakdown, PyCashDiscount, PyCatalogue, PyCatalogueAssignment,
         PyCategory, PyChangeOrder, PyChangeOrderMark, PyCommunication, PyComplementValue,
-        PyComponentLabel, PyComponentTotals, PyContent, PyContractParty, PyCostApproach,
-        PyCostType, PyCpvCode, PyCreation, PyCurrency, PyDescription, PyDocument, PyEntry, PyImage,
-        PyIndividualOrder, PyInsurance, PyItem, PyItemFlags, PyLifeCycleStage, PyLotGroup,
-        PyMaintenance, PyMarkedQuantity, PyMarkupItem, PyMasterAgreement, PyNamedAddress,
-        PyPaymentDays, PyPerformanceDescription, PyPrice, PyPriceRange, PyProduct, PyProject,
+        PyComponentLabel, PyContent, PyContractParty, PyCostApproach, PyCostType, PyCpvCode,
+        PyCreation, PyCurrency, PyDescription, PyDocument, PyEntry, PyImage, PyIndividualOrder,
+        PyInsurance, PyItem, PyItemFlags, PyLifeCycleStage, PyLotGroup, PyMaintenance,
+        PyMarkedQuantity, PyMarkupItem, PyMasterAgreement, PyNamedAddress, PyPaymentDays,
+        PyPerformanceDescription, PyPrice, PyPriceRange, PyProduct, PyProject,
         PyQuantityDetermination, PyQuantityDeterminationInfo, PyQuantityDeterminationLine,
         PyQuantitySplit, PyRemark, PySite, PySpan, PyStlbBau, PyStlbCharacteristic,
         PySubDescription, PySustainabilityIndicator, PySustainabilityIndicatorInfo, PyTable,

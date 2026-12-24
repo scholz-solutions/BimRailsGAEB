@@ -1,18 +1,19 @@
-//! The document: exchange information and the award frame.
+//! The document: exchange information, the project and the award frame.
 
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
-    Project, Site, WageChange,
+    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty, Currency,
+    IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
 };
-use crate::Error;
-use crate::fields::{Read, Write};
-use crate::rules::Cx;
-use crate::xml::{Element, trim};
+use crate::node::{self, Part};
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    root = "GAEB",
+    namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}"
+)]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
     #[gaeb(path = "GAEBInfo/.")]
@@ -37,21 +38,13 @@ pub struct Document {
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
-    #[gaeb(
-        path = "Award/OWN",
-        required = "3.2.. 86 87",
-        forbidden = "84 | 3.2.. 85"
-    )]
+    #[gaeb(path = "Award/OWN", forbidden = "84 | 3.2.. 85")]
     pub owner: Option<ContractParty>,
     /// The parties that need the work (Bedarfsträger).
     #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
     pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
-    #[gaeb(
-        path = "Award/CTR",
-        required = "3.2.. 84 86 87",
-        forbidden = "3.2.. 83"
-    )]
+    #[gaeb(path = "Award/CTR", forbidden = "3.2.. 83")]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
     #[gaeb(path = "Award/.", forbidden = "84 | 3.2.. 85")]
@@ -60,7 +53,7 @@ pub struct Document {
     #[gaeb(path = "Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
     /// The bill of quantities.
-    #[gaeb(path = "Award/BoQ", required = "3.1 | 84")]
+    #[gaeb(path = "Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
     /// A change of the wages and the prices it applies to.
     #[gaeb(path = "Award/WgChange")]
@@ -74,88 +67,77 @@ pub struct Document {
     pub white_space: Option<String>,
 }
 
+impl Document {
+    /// Changes every value of one type, wherever it is in the document: the
+    /// type of the parameter says which. Values within others come first.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bimrails_gaeb::{Document, Item};
+    ///
+    /// fn remove_prices(document: &mut Document) {
+    ///     document.edit(|item: &mut Item| item.price = None);
+    /// }
+    /// ```
+    pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
+        node::edit(self, &mut change);
+    }
+
+    /// All values of one type, wherever they are in the document.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bimrails_gaeb::{Document, Item};
+    ///
+    /// fn items_without_price(document: &Document) -> usize {
+    ///     let items = document.find::<Item>().into_iter();
+    ///     items.filter(|item| item.price.is_none()).count()
+    /// }
+    /// ```
+    #[must_use]
+    pub fn find<T: Part>(&self) -> Vec<&T> {
+        node::find(self)
+    }
+}
+
 /// Version and edition of the GAEB DA XML standard.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Gaeb)]
+#[gaeb(elements = "Version VersDate")]
 pub enum Version {
-    /// 3.1, edition 2007-11 (any `VersDate` other than 2009-12).
+    /// 3.1, edition 2007-11 (any other than 2009-12).
+    #[gaeb(texts = "3.1 2007-11")]
     V3_1_2007,
     /// 3.1, edition 2009-12; also read for version 3.0.
+    #[gaeb(texts = "3.1 2009-12", alias = "3.0")]
     V3_1_2009,
     /// 3.2, edition 2013-10.
+    #[gaeb(texts = "3.2 2013-10")]
     V3_2,
     /// 3.3, edition 2021-05.
+    #[gaeb(texts = "3.3 2021-05")]
     V3_3,
     /// 3.4, edition 2026-09.
+    #[gaeb(texts = "3.4 2026-09")]
     V3_4,
 }
 
 impl Version {
-    /// The version number as written, e.g. `3.1`.
+    /// The version number, e.g. `3.1`.
     #[must_use]
     pub fn number(self) -> &'static str {
-        match self {
-            Self::V3_1_2007 | Self::V3_1_2009 => "3.1",
-            Self::V3_2 => "3.2",
-            Self::V3_3 => "3.3",
-            Self::V3_4 => "3.4",
-        }
+        self.parts().0
     }
 
-    /// The edition written as `VersDate`.
+    /// The edition, e.g. `2009-12`.
     #[must_use]
     pub fn edition(self) -> &'static str {
-        match self {
-            Self::V3_1_2007 => "2007-11",
-            Self::V3_1_2009 => "2009-12",
-            Self::V3_2 => "2013-10",
-            Self::V3_3 => "2021-05",
-            Self::V3_4 => "2026-09",
-        }
+        self.parts().1
     }
 
-    /// The namespace of a document of this version and phase.
-    pub(crate) fn namespace(self, phase: &str) -> String {
-        match self {
-            Self::V3_1_2007 | Self::V3_1_2009 => "http://www.gaeb.de/GAEB_DA_XML/200407".to_owned(),
-            _ => format!("http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{}", self.number()),
-        }
-    }
-
-    /// The version of the document with this root element. The edition of 3.1
-    /// follows from `Version` and `VersDate` together.
-    pub(crate) fn of(root: &Element) -> Result<Self, Error> {
-        let info = root.elements().find(|e| e.name == "GAEBInfo");
-        let text = |name| {
-            let found = info.and_then(|info| info.elements().find(|e| e.name == name));
-            found.map_or_else(String::new, |e| trim(&e.text).to_owned())
-        };
-        match (&*text("Version"), &*text("VersDate")) {
-            ("3.0", _) | ("3.1", "2009-12") => Ok(Self::V3_1_2009),
-            ("3.1", _) => Ok(Self::V3_1_2007),
-            ("3.2", _) => Ok(Self::V3_2),
-            ("3.3", _) => Ok(Self::V3_3),
-            ("3.4", _) => Ok(Self::V3_4),
-            ("", _) => Err(Error::Missing("GAEBInfo/Version".to_owned())),
-            (other, _) => Err(Error::InvalidValue(other.to_owned())),
-        }
-    }
-}
-
-/// The version is known before the fields are read, for they depend on it.
-impl Read for Version {
-    fn read(_: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
-        Ok(cx.version)
-    }
-}
-
-impl Write for Version {
-    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
-        for (name, text) in [("Version", self.number()), ("VersDate", self.edition())] {
-            let mut child = Element::new(name);
-            text.clone_into(&mut child.text);
-            element.children.push(child);
-        }
-        Ok(())
+    fn parts(self) -> (&'static str, &'static str) {
+        self.code().split_once(' ').unwrap_or_default()
     }
 }
 
@@ -188,20 +170,69 @@ pub enum Phase {
     OrderConfirmation,
 }
 
+/// A project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Project {
+    /// Short name.
+    #[gaeb(path = "NamePrj")]
+    pub name: Option<String>,
+    /// Identifier.
+    #[gaeb(path = "PrjID", since = "3.3")]
+    pub id: Option<String>,
+    /// Title.
+    #[gaeb(path = "LblPrj")]
+    pub title: Option<String>,
+    /// Short description.
+    #[gaeb(path = "Descrip", forbidden = "84", role = "formatted")]
+    pub description: Option<Text>,
+    /// Currency.
+    #[gaeb(path = ".", forbidden = "84")]
+    pub currency: Option<Currency>,
+    /// Bidders may comment.
+    #[gaeb(path = "BidCommPerm", forbidden = "84")]
+    pub bid_comments_allowed: Option<YesNo>,
+    /// Alternative bids are allowed.
+    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85", values = "Yes")]
+    pub alternative_bids_allowed: Option<YesNo>,
+    /// Questions and answers of the parties.
+    #[gaeb(path = "Communication", until = "3.1")]
+    pub communication: Vec<Communication>,
+    /// Additional texts.
+    #[gaeb(path = "AddText", forbidden = "84")]
+    pub additional_texts: Vec<AdditionalText>,
+    /// Unit prices are given with 2 or 3 decimals.
+    #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85")]
+    pub unit_price_decimals: Option<String>,
+    /// Assignments to catalogues.
+    #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
+    pub catalogue_assignments: Vec<CatalogueAssignment>,
+}
+
+/// A question of one party and the answer of the other.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Communication {
+    /// The question.
+    #[gaeb(path = "Question")]
+    pub question: Option<String>,
+    /// The answer.
+    #[gaeb(path = "Response")]
+    pub response: Option<String>,
+}
+
 /// When and with which software a document was created.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
     /// Date, e.g. `2009-01-05`.
-    #[gaeb(path = "Date", required, format = "date")]
+    #[gaeb(path = "Date")]
     pub date: Option<String>,
     /// Time, e.g. `14:00:00`.
-    #[gaeb(path = "Time", format = "time")]
+    #[gaeb(path = "Time")]
     pub time: Option<String>,
     /// Programmsystem.
-    #[gaeb(path = "ProgSystem", max_len = "60")]
+    #[gaeb(path = "ProgSystem")]
     pub software: Option<String>,
     /// Umsetzprogramm.
-    #[gaeb(path = "ProgName", max_len = "60")]
+    #[gaeb(path = "ProgName")]
     pub converter: Option<String>,
     /// `Available` if there is a certificate for the used GAEB version.
     #[gaeb(path = "Certific", values = "Available")]

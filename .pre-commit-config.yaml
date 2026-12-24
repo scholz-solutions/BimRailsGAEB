@@ -78,6 +78,13 @@ repos:
         language: system
         files: (\.rs|Cargo\.toml|Cargo\.lock|clippy\.toml)$
         pass_filenames: false
+      # Import -> model -> export: what works on the model knows nothing of XML.
+      # Only the code that `#[derive(Gaeb)]` makes connects both.
+      - id: layers
+        name: the model does not use XML
+        entry: \b(xml::|quick_xml|Element\b)
+        language: pygrep
+        files: ^crates/bimrails-gaeb/src/(model|calc|transform|node|rules|error)(/.+)?\.rs$
       # Fails if the stubs do not show what the Rust library exports.
       - id: stubs
         name: Python stubs

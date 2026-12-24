@@ -8,15 +8,18 @@
 //! | enum with `#[gaeb(value)]` | `str`, the text of the XML |
 //! | other enum | enum class |
 //!
+//! The function `edit` finds the type of the model for a class.
+//!
 //! The class of `Item` is `PyItem` in Rust and `Item` in Python. Its fields
 //! are of the types that `Bridge` in `src/bridge.rs` names for those of the
 //! model; `Bridge` also converts the values.
 
-#![allow(
+#![expect(
     clippy::cognitive_complexity,
     reason = "counts the code that `quote!` expands to, not the templates"
 )]
 
+use std::collections::HashSet;
 use std::error::Error;
 use std::path::Path;
 use std::{env, fs};
@@ -24,7 +27,10 @@ use std::{env, fs};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use syn::punctuated::Punctuated;
-use syn::{Attribute, Field, Fields, Item, ItemEnum, ItemStruct, Meta, Token, Type, Visibility};
+use syn::{
+    Attribute, Field, Fields, GenericArgument, Ident, Item, ItemEnum, ItemStruct, Meta,
+    PathArguments, Token, Type, Visibility,
+};
 
 const MODEL: &str = "../../crates/bimrails-gaeb/src/model";
 
@@ -36,42 +42,88 @@ fn main() -> Result<(), Box<dyn Error>> {
         paths.push(entry?.path());
     }
     paths.sort();
-    let mut code = String::new();
+    let mut items = Vec::new();
     for path in paths {
-        for item in syn::parse_file(&fs::read_to_string(path)?)?.items {
-            let class = match &item {
-                Item::Struct(ItemStruct { vis, .. }) | Item::Enum(ItemEnum { vis, .. })
-                    if !matches!(vis, Visibility::Public(_)) =>
-                {
-                    continue;
-                }
-                Item::Struct(item) => structure(item),
-                Item::Enum(item) if is_value_list(item)? => value_list(item),
-                Item::Enum(item) => enumeration(item),
-                _ => continue,
-            };
-            code += &class.to_string();
+        items.extend(syn::parse_file(&fs::read_to_string(path)?)?.items);
+    }
+    let mut with_default = HashSet::new();
+    for item in &items {
+        if let Item::Struct(item) = item
+            && has_default(item)?
+        {
+            with_default.insert(item.ident.clone());
         }
     }
+    let (mut code, mut parts) = (String::new(), Vec::new());
+    for item in items {
+        let class = match &item {
+            Item::Struct(ItemStruct { vis, .. }) | Item::Enum(ItemEnum { vis, .. })
+                if !matches!(vis, Visibility::Public(_)) =>
+            {
+                continue;
+            }
+            Item::Struct(item) => {
+                parts.push(item.ident.clone());
+                structure(item, &with_default)
+            }
+            Item::Enum(item) if is_value_list(item)? => value_list(item),
+            Item::Enum(item) => {
+                if !is_plain(item) {
+                    parts.push(item.ident.clone());
+                }
+                enumeration(item)
+            }
+            _ => continue,
+        };
+        code += &class.to_string();
+    }
+    code += &edit(&parts).to_string();
     fs::write(Path::new(&env::var("OUT_DIR")?).join("model.rs"), code)?;
     Ok(())
 }
 
-/// A class around a struct of the model.
-fn structure(item: &ItemStruct) -> TokenStream {
+/// A class around a struct of the model. Fields that are calculated can only be
+/// read; the document calculates them whenever a new one is made.
+fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
-    let fields: Vec<_> = item.fields.iter().map(|f| &f.ident).collect();
-    let types: Vec<_> = item.fields.iter().map(|f| &f.ty).collect();
-    let field_docs = item.fields.iter().map(|f| self::docs(&f.attrs));
-    // A keyword of Python gets an underscore, as PEP 8 says.
-    let names: Vec<_> = (fields.iter().copied().flatten())
-        .map(|field| match field.to_string().as_str() {
-            keyword @ ("class" | "from") => format_ident!("{keyword}_"),
-            _ => field.clone(),
-        })
-        .collect();
-    let defaults = item.fields.iter().map(default);
+    let getters = item.fields.iter().map(getter);
+    let (computed, given): (Vec<_>, Vec<_>) =
+        item.fields.iter().partition(|f| computed(&f.ty).is_some());
+    let computed = computed.iter().map(|f| &f.ident);
+    let fields: Vec<_> = given.iter().map(|f| &f.ident).collect();
+    let types: Vec<_> = given.iter().map(|f| &f.ty).collect();
+    let names: Vec<_> = given.iter().map(|f| python_name(f)).collect();
+    let defaults = given.iter().map(|f| default(f, with_default));
+    let calculate = (name == "Document").then(|| quote!(value.calculate();));
+    // Without fields to give there is nothing to make.
+    let new = (!given.is_empty()).then(|| {
+        quote! {
+            #[new]
+            #[pyo3(signature = (*, #(#names #defaults),*))]
+            #[allow(clippy::too_many_arguments, reason = "keywords in Python")]
+            fn new(#(#names: <#types as Bridge>::Object),*) -> PyResult<Self> {
+                #[allow(unused_mut, reason = "not all are calculated")]
+                let mut value = #name {
+                    #(#fields: Bridge::from_python(#names)?,)*
+                    #(#computed: bimrails_gaeb::Computed::default(),)*
+                };
+                #calculate
+                Ok(Self(value))
+            }
+
+            /// Returns a copy with changed fields, as `copy.replace` does.
+            #[pyo3(signature = (**changes))]
+            fn __replace__(&self, changes: Option<Bound<'_, PyDict>>) -> PyResult<Self> {
+                let changes = Changes(changes);
+                let mut value = self.0.clone();
+                #(changes.apply(stringify!(#names), &mut value.#fields)?;)*
+                changes.finish()?;
+                #calculate
+                Ok(Self(value))
+            }
+        }
+    });
     quote! {
         #(#docs)*
         #[pyclass(frozen, eq, from_py_object, name = #python, module = "bimrails_gaeb")]
@@ -80,32 +132,9 @@ fn structure(item: &ItemStruct) -> TokenStream {
 
         #[pymethods]
         impl #class {
-            #(
-                #(#field_docs)*
-                #[getter]
-                fn #names(&self) -> <#types as Bridge>::Object {
-                    self.0.#fields.clone().to_python()
-                }
-            )*
+            #(#getters)*
 
-            #[new]
-            #[pyo3(signature = (*, #(#names #defaults),*))]
-            #[allow(clippy::too_many_arguments, reason = "keywords in Python")]
-            fn new(#(#names: <#types as Bridge>::Object),*) -> PyResult<Self> {
-                Ok(Self(#name {
-                    #(#fields: Bridge::from_python(#names)?),*
-                }))
-            }
-
-            /// Returns a copy with changed fields, as `copy.replace` does.
-            #[pyo3(signature = (**changes))]
-            fn __replace__(&self, changes: Option<Bound<'_, PyDict>>) -> PyResult<Self> {
-                let changes = Changes(changes);
-                let mut copy = self.0.clone();
-                #(changes.apply(stringify!(#names), &mut copy.#fields)?;)*
-                changes.finish()?;
-                Ok(Self(copy))
-            }
+            #new
 
             fn __repr__(&self) -> String {
                 format!("{:?}", self.0)
@@ -126,17 +155,71 @@ fn structure(item: &ItemStruct) -> TokenStream {
     }
 }
 
+/// The name of a field in Python: a keyword gets an underscore, as PEP 8 says.
+fn python_name(field: &Field) -> Option<Ident> {
+    let name = field.ident.as_ref()?;
+    Some(match name.to_string().as_str() {
+        keyword @ ("class" | "from") => format_ident!("{keyword}_"),
+        _ => name.clone(),
+    })
+}
+
+fn getter(field: &Field) -> TokenStream {
+    let (name, python, docs) = (&field.ident, python_name(field), docs(&field.attrs));
+    let (ty, value) = match computed(&field.ty) {
+        Some(inner) => (inner, quote!(self.0.#name.clone().into_inner())),
+        None => (&field.ty, quote!(self.0.#name.clone())),
+    };
+    quote! {
+        #(#docs)*
+        #[getter]
+        fn #python(&self) -> <#ty as Bridge>::Object {
+            #value.to_python()
+        }
+    }
+}
+
+/// The type in `Computed<…>`.
+fn computed(ty: &Type) -> Option<&Type> {
+    let Type::Path(ty) = ty else { return None };
+    let last = ty.path.segments.last()?;
+    match &last.arguments {
+        PathArguments::AngleBracketed(arguments) if last.ident == "Computed" => {
+            arguments.args.iter().find_map(|argument| match argument {
+                GenericArgument::Type(ty) => Some(ty),
+                _ => None,
+            })
+        }
+        _ => None,
+    }
+}
+
 /// The default of a parameter of the constructor, for what may be missing.
-fn default(field: &Field) -> Option<TokenStream> {
+fn default(field: &Field, with_default: &HashSet<Ident>) -> Option<TokenStream> {
     match &field.ty {
         Type::Array(_) => Some(quote!(= Tuple::default())),
-        Type::Path(ty) => match ty.path.segments.last()?.ident.to_string().as_str() {
-            "Option" => Some(quote!(= None)),
-            "Vec" => Some(quote!(= Tuple::default())),
+        Type::Path(ty) => match &ty.path.segments.last()?.ident {
+            name if name == "Option" => Some(quote!(= None)),
+            name if name == "Vec" => Some(quote!(= Tuple::default())),
+            name if with_default.contains(name) => {
+                Some(quote!(= <#name as Default>::default().to_python()))
+            }
             _ => None,
         },
         _ => None,
     }
+}
+
+/// Whether the type has the annotation `derive(Default)`.
+fn has_default(item: &ItemStruct) -> syn::Result<bool> {
+    for attribute in item.attrs.iter().filter(|a| a.path().is_ident("derive")) {
+        let derives =
+            attribute.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)?;
+        if derives.iter().any(|derive| derive.is_ident("Default")) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// A value list has no class: it is a `str` in Python.
@@ -161,7 +244,7 @@ fn value_list(item: &ItemEnum) -> TokenStream {
 fn enumeration(item: &ItemEnum) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
-    let is_plain = item.variants.iter().all(|v| v.fields == Fields::Unit);
+    let is_plain = is_plain(item);
     let (mut variants, mut to_python, mut from_python) = (Vec::new(), Vec::new(), Vec::new());
     for variant in &item.variants {
         let (ident, docs) = (&variant.ident, self::docs(&variant.attrs));
@@ -212,6 +295,38 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
             }
         }
     }
+}
+
+/// Changes or finds the values of the type that a class stands for.
+fn edit(parts: &[Ident]) -> TokenStream {
+    let classes: Vec<_> = parts.iter().map(|name| format_ident!("Py{name}")).collect();
+    quote! {
+        pub fn edit<'py>(
+            document: &mut Document,
+            kind: &Bound<'py, PyType>,
+            change: &Bound<'py, PyAny>,
+        ) -> PyResult<()> {
+            type Edit<'py> = fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>;
+            let py = kind.py();
+            let edits = [#((py.get_type::<#classes>(), edit_values::<#parts> as Edit<'py>)),*];
+            of_class(&edits, kind)?(document, change)
+        }
+
+        pub fn find<'py>(
+            document: &Document,
+            kind: &Bound<'py, PyType>,
+        ) -> PyResult<Bound<'py, PyTuple>> {
+            type Find<'py> = fn(Python<'py>, &Document) -> PyResult<Bound<'py, PyTuple>>;
+            let py = kind.py();
+            let finds = [#((py.get_type::<#classes>(), find_values::<#parts> as Find<'py>)),*];
+            of_class(&finds, kind)?(py, document)
+        }
+    }
+}
+
+/// Whether no variant has content.
+fn is_plain(item: &ItemEnum) -> bool {
+    item.variants.iter().all(|v| v.fields == Fields::Unit)
 }
 
 /// Whether the variants stand for texts of the XML: `#[gaeb(value = "…")]`.

@@ -10,6 +10,7 @@
 //! | none | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
 //! | `formatted` | formatted text (`tgFText`) | also lists, tables, images, page breaks |
 //! | `detail` | long text of an item (`tgFTextTC`) | also text complements |
+//! | `cost` | description of a cost type | as without a role |
 //! | `parts` | short or long text of a description | texts, text complements, attachments |
 //!
 //! In phase 84 a `detail` text keeps no text of its own, only its structure,
@@ -36,68 +37,71 @@ pub struct Text {
     )]
     pub style_sheet_type: Option<String>,
     /// Paragraphs, lists, tables and so on, in order.
-    #[gaeb(children, min = "3.2.. <ul> <ol>: 1")]
+    #[gaeb(path = "*")]
     pub content: Vec<TextNode>,
     /// CSS class, only of parts.
     #[gaeb(
         path = "@class",
-        only = "3.2.. <p> <div> <ul> <ol> <li> <tr> <th> <td> <CostDescription>"
+        only = "3.2.. <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell> | 3.2.. @cost"
     )]
     pub class: Option<String>,
     /// CSS style.
     #[gaeb(
         path = "@style",
-        only = "3.2.. | <p> <div> <ul> <ol> <li> <tr> <th> <td>"
+        only = "3.2.. | <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell>"
     )]
     pub style: Option<String>,
     /// Width of a whole text.
     #[gaeb(
         path = "@textWidth",
-        only = "!@parts !<p> !<div> !<ul> !<ol> !<li> !<tr> !<th> !<td> !<CostDescription>"
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<ListItem> !<rows> !<HeaderCell> !<Cell> !@cost"
     )]
     pub width: Option<String>,
     /// First number of an ordered list.
-    #[gaeb(path = "@start", only = "3.2.. <ol>")]
+    #[gaeb(path = "@start", only = "3.2.. <OrderedList>")]
     pub start: Option<String>,
     /// Horizontal alignment of a row or cell.
-    #[gaeb(path = "@align", only = "<tr> <th> <td>")]
+    #[gaeb(path = "@align", only = "<rows> <HeaderCell> <Cell>")]
     pub align: Option<Align>,
     /// Vertical alignment of a row or cell.
-    #[gaeb(path = "@valign", only = "<tr> <th> <td>")]
+    #[gaeb(path = "@valign", only = "<rows> <HeaderCell> <Cell>")]
     pub vertical_align: Option<VerticalAlign>,
     /// Number of columns a cell spans.
-    #[gaeb(path = "@colspan", only = "<td>", format = "integer")]
+    #[gaeb(path = "@colspan", only = "<Cell>")]
     pub column_span: Option<String>,
     /// Number of rows a cell spans.
-    #[gaeb(path = "@rowspan", only = "<td>", format = "integer")]
+    #[gaeb(path = "@rowspan", only = "<Cell>")]
     pub row_span: Option<String>,
 }
 
 /// Part of a text; the rules say which part may contain which.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[allow(
-    clippy::large_enum_variant,
-    reason = "variants mirror the XML elements"
-)]
 pub enum TextNode {
     /// Text of a description; in a short text only multiline text.
     #[gaeb(
-        path = "<OutlTxt>: TextOutlTxt | Text",
-        role = "<DetailTxt>: detail | multiline",
+        path = "<outline>: TextOutlTxt | Text",
+        role = "<detail>: detail | multiline",
         only = "@parts",
         forbidden = "..3.2 84"
     )]
     Text(Text),
     /// Paragraph.
-    #[gaeb(path = "p", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    #[gaeb(
+        path = "p",
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
+    )]
     Paragraph(Text),
     /// Division.
-    #[gaeb(path = "div", only = "!@parts !<p> !<div> !<ul> !<ol> !<tr>")]
+    #[gaeb(
+        path = "div",
+        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
+    )]
     Division(Text),
     /// Text with one style.
     #[gaeb(
         path = "span",
-        only = "!@parts !<ul> !<ol> !<tr>",
+        bare,
+        only = "!@parts !<List> !<OrderedList> !<rows>",
         forbidden = "84 @detail"
     )]
     Span(Span),
@@ -105,64 +109,64 @@ pub enum TextNode {
     /// list items.
     #[gaeb(
         path = "ul",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
     )]
     List(Text),
     /// Ordered list.
     #[gaeb(
         path = "ol",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol> | 3.2.. <li> <td> <th> | 3.1 <ul> <ol>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
     )]
     OrderedList(Text),
     /// Entry of a list.
-    #[gaeb(path = "li", only = "<ul> <ol>")]
+    #[gaeb(path = "li", only = "<List> <OrderedList>")]
     ListItem(Text),
     /// Table.
     #[gaeb(
         path = "table",
-        only = "@formatted @detail !<p> !<div> !<li> !<ul> !<ol> !<tr>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>"
     )]
     Table(Table),
     /// Header cell of a table row; without text complements.
     #[gaeb(
         path = "th",
         role = "formatted",
-        only = "<tr>",
+        only = "<rows>",
         forbidden = "84 @detail"
     )]
     HeaderCell(Text),
     /// Data cell of a table row.
-    #[gaeb(path = "td", only = "<tr>")]
+    #[gaeb(path = "td", only = "<rows>")]
     Cell(Text),
     /// Line break.
     #[gaeb(
         path = "br",
-        only = "!@parts !<ul> !<ol> !<tr>",
+        only = "!@parts !<List> !<OrderedList> !<rows>",
         forbidden = "84 @detail"
     )]
     LineBreak,
     /// Page break.
     #[gaeb(
         path = "page",
-        only = "@formatted @detail !<p> !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
         forbidden = "84 @detail"
     )]
     PageBreak,
     /// Image.
     #[gaeb(
-        path = "<p>: image | Image",
-        only = "@formatted @detail !<div> !<li> !<tr> !<td> !<th> !<ul> !<ol>",
+        path = "<Paragraph>: image | Image",
+        only = "@formatted @detail !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
         forbidden = "84 @detail"
     )]
     Image(Image),
     /// Text complement.
     #[gaeb(
         path = "TextComplement",
-        only = "@parts | 3.2.. @detail !<ul> !<ol> !<tr>"
+        only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>"
     )]
-    Complement(TextComplement),
+    Complement(Box<TextComplement>),
     /// Name of a file attached to a long text.
-    #[gaeb(path = "attachment", only = "<DetailTxt>", forbidden = "84")]
+    #[gaeb(path = "attachment", only = "<detail> @parts", forbidden = "84")]
     Attachment(String),
 }
 
@@ -184,11 +188,7 @@ pub struct Span {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Table {
     /// Rows.
-    #[gaeb(
-        path = "tr",
-        role = "@formatted: formatted | @detail: detail",
-        min = "1"
-    )]
+    #[gaeb(path = "tr", role = "@formatted: formatted | @detail: detail")]
     pub rows: Vec<Text>,
     /// CSS class.
     #[gaeb(path = "@class", since = "3.2")]
@@ -200,7 +200,7 @@ pub struct Table {
     #[gaeb(path = "@align", values = "left center right")]
     pub align: Option<Align>,
     /// Border width.
-    #[gaeb(path = "@border", format = "integer")]
+    #[gaeb(path = "@border")]
     pub border: Option<String>,
     /// Cell padding.
     #[gaeb(path = "@cellpadding")]
@@ -229,7 +229,7 @@ pub struct Image {
     #[gaeb(path = "@align")]
     pub align: Option<Align>,
     /// Border width.
-    #[gaeb(path = "@border", format = "integer")]
+    #[gaeb(path = "@border")]
     pub border: Option<String>,
     /// Horizontal space.
     #[gaeb(path = "@hspace")]
@@ -241,7 +241,7 @@ pub struct Image {
     #[gaeb(path = "@width")]
     pub width: Option<String>,
     /// Media type.
-    #[gaeb(path = "@Type", required)]
+    #[gaeb(path = "@Type")]
     pub kind: Option<ImageType>,
     /// File name.
     #[gaeb(path = "@Name")]
@@ -266,7 +266,7 @@ pub enum Align {
     /// Justified.
     #[gaeb(value = "justify")]
     Justify,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -283,7 +283,7 @@ pub enum VerticalAlign {
     /// Top.
     #[gaeb(value = "top")]
     Top,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -303,7 +303,7 @@ pub enum Frame {
     /// Left and right.
     #[gaeb(value = "vsides")]
     VerticalSides,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -320,7 +320,7 @@ pub enum ImageType {
     /// PNG.
     #[gaeb(value = "image/png")]
     Png,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }
@@ -332,7 +332,7 @@ pub struct AdditionalText {
     #[gaeb(path = "OutlineAddText")]
     pub outline: Option<Text>,
     /// Long text.
-    #[gaeb(path = "DetailAddText", role = "formatted", required)]
+    #[gaeb(path = "DetailAddText", role = "formatted")]
     pub detail: Option<Text>,
 }
 
@@ -341,19 +341,19 @@ pub struct AdditionalText {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Description {
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2")]
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
     #[gaeb(path = "STLBBau", forbidden = "84", excludes = "standard_number")]
     pub stlb_bau: Option<StlbBau>,
     /// Number of the standard text (Standardleistungsnummer).
-    #[gaeb(path = "StLNo", forbidden = "84", format = "numeric", max_len = "17")]
+    #[gaeb(path = "StLNo", forbidden = "84")]
     pub standard_number: Option<String>,
     /// The library of the standard text.
     #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
     pub standard_library: Option<StandardLibrary>,
     /// Number in the catalogue the text comes from.
-    #[gaeb(path = "WICNo", forbidden = "84", max_len = "40")]
+    #[gaeb(path = "WICNo", forbidden = "84")]
     pub catalogue_number: Option<String>,
     /// The long text is of the standard text library A.
     #[gaeb(path = "CompleteText/ComplTSA", forbidden = "84", requires = "detail")]
@@ -362,23 +362,18 @@ pub struct Description {
     #[gaeb(path = "CompleteText/ComplTSB", forbidden = "84", requires = "detail")]
     pub standard_text_b: Option<YesNo>,
     /// Long text.
-    #[gaeb(
-        path = "CompleteText/DetailTxt",
-        role = "parts",
-        required = "84",
-        either = "3.1 | 83 85 86 87: outline"
-    )]
+    #[gaeb(path = "CompleteText/DetailTxt", role = "parts")]
     pub detail: Option<Text>,
     /// The short text is of the standard text library A.
     #[gaeb(
-        path = "+CompleteText: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
+        path = "+detail: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
         forbidden = "84",
         requires = "outline"
     )]
     pub outline_standard_text_a: Option<YesNo>,
     /// Short text.
     #[gaeb(
-        path = "+CompleteText: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
+        path = "+detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
         role = "parts",
         forbidden = "84"
     )]
@@ -399,34 +394,34 @@ pub struct Description {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct TextComplement {
     /// Text before the complement.
-    #[gaeb(path = "ComplCaption", required = "3.1 !84", forbidden = "84")]
+    #[gaeb(path = "ComplCaption", forbidden = "84")]
     pub caption: Option<Text>,
     /// The complement as a number.
-    #[gaeb(children)]
+    #[gaeb(path = "*")]
     pub value: Option<ComplementValue>,
     /// The complement.
-    #[gaeb(path = "ComplBody", required)]
+    #[gaeb(path = "ComplBody")]
     pub body: Option<Text>,
     /// Text after the complement.
-    #[gaeb(path = "ComplTail", required = "3.1 !84", forbidden = "84")]
+    #[gaeb(path = "ComplTail", forbidden = "84")]
     pub tail: Option<Text>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Identifier; kept from phase 83 to 84.
-    #[gaeb(path = "@ID", since = "3.2", max_len = "3.2: 36")]
+    #[gaeb(path = "@ID", since = "3.2")]
     pub id: Option<String>,
     /// Number of the mark in the text.
-    #[gaeb(path = "@MarkLbl", required, format = "integer")]
+    #[gaeb(path = "@MarkLbl")]
     pub mark: Option<String>,
     /// Who completes it.
-    #[gaeb(path = "@Kind", required, values = "Bidder Owner")]
+    #[gaeb(path = "@Kind", values = "Bidder Owner")]
     pub completed_by: Option<PartyRole>,
     /// Not completed.
     #[gaeb(path = "@Empty", values = "Yes")]
     pub empty: Option<YesNo>,
     /// Identifier of the STLB-Bau characteristic.
-    #[gaeb(path = "@ArtChrIdent", format = "integer")]
+    #[gaeb(path = "@ArtChrIdent")]
     pub characteristic: Option<String>,
 }
 
@@ -434,10 +429,10 @@ pub struct TextComplement {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ComplementValue {
     /// A decimal number.
-    #[gaeb(path = "ComplBodyDec/@Value", wrapper, format = "decimal")]
+    #[gaeb(path = "ComplBodyDec/@Value", wrapper)]
     Decimal(String),
     /// An integer.
-    #[gaeb(path = "ComplBodyInt/@Value", wrapper, format = "integer")]
+    #[gaeb(path = "ComplBodyInt/@Value", wrapper)]
     Integer(String),
 }
 
@@ -445,19 +440,19 @@ pub enum ComplementValue {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct StlbBau {
     /// Name of the catalogue.
-    #[gaeb(path = "STLBBauCtlg/CtlgName", required, max_len = "10")]
+    #[gaeb(path = "STLBBauCtlg/CtlgName")]
     pub catalogue: Option<String>,
     /// Version of the catalogue, e.g. `2024-04`.
-    #[gaeb(path = "STLBBauCtlg/VersDate", format = "year_month")]
+    #[gaeb(path = "STLBBauCtlg/VersDate")]
     pub version: Option<String>,
     /// Work category (Leistungsbereich).
-    #[gaeb(path = "STLBBauCtlg/WCtg", max_len = "3")]
+    #[gaeb(path = "STLBBauCtlg/WCtg")]
     pub work_category: Option<String>,
     /// Identifier of the group.
-    #[gaeb(path = "STLBBauCtlg/Group", required, format = "integer")]
+    #[gaeb(path = "STLBBauCtlg/Group")]
     pub group: Option<String>,
     /// Cost group.
-    #[gaeb(path = "STLBBauCtlg/CostGrp", max_len = "20")]
+    #[gaeb(path = "STLBBauCtlg/CostGrp")]
     pub cost_group: Option<String>,
     /// The chosen characteristics.
     #[gaeb(path = "STLBBauID")]
@@ -468,13 +463,13 @@ pub struct StlbBau {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct StlbCharacteristic {
     /// Identifier of the characteristic.
-    #[gaeb(path = "ArtChrIdent", required, format = "integer")]
+    #[gaeb(path = "ArtChrIdent")]
     pub characteristic: Option<String>,
     /// Index of the characteristic; not for text complements.
-    #[gaeb(path = "ArtChIdx", format = "integer")]
+    #[gaeb(path = "ArtChIdx")]
     pub index: Option<String>,
     /// Identifier of the value; not for text complements.
-    #[gaeb(path = "ChVIdent", format = "integer")]
+    #[gaeb(path = "ChVIdent")]
     pub value: Option<String>,
     /// The characteristic is part of the short text.
     #[gaeb(path = "OutlTextPart", values = "Yes")]
@@ -493,7 +488,7 @@ pub enum StandardLibrary {
     /// STLB-Bau for time contracts.
     #[gaeb(value = "STLB-BauZ")]
     StlbBauZ,
-    /// A value outside the schema; not written.
+    /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
 }

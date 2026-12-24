@@ -1,0 +1,164 @@
+"""A file becomes the next one. README.md says what each test is for."""
+
+import re
+from collections.abc import Iterable
+from keyword import iskeyword
+from typing import Any, TypeAlias
+
+import pytest
+from bimrails_gaeb import (
+    Address,
+    Document,
+    Item,
+    Loss,
+    Price,
+    Version,
+    convert,
+    edit,
+    find,
+    read_str,
+    take_over_bid,
+    write_string,
+)
+from gaeb_documents import documents
+from gaeb_schemas import (
+    CASES,
+    EDITIONS,
+    XML_SPACE,
+    Edition,
+    Schemas,
+    each_version_and_phase,
+)
+from gaeb_steps import answers, can_be_answered, steps_to_a_bid, without_answers
+from gaeb_xml import as_other, canonical, expected, text
+from hypothesis import assume, given, note
+from hypothesis import strategies as st
+from lxml import etree
+
+Changes: TypeAlias = dict[tuple[str, ...], str | None]
+
+
+def _without(document: Document, losses: Iterable[Loss]) -> Document:
+    """The document with the same changes that the library reports."""
+    paths = {tuple(re.findall(r"\w+", loss.path)): loss for loss in losses}
+    return _changed(document, {path: it.replacement for path, it in paths.items()})
+
+
+def _changed(value: Any, changes: Changes) -> Any:
+    """The value after the changes, which are at paths of fields and numbers."""
+    if not changes:
+        return value
+    if () in changes:
+        return changes[()]
+    if hasattr(value, "_0"):
+        return type(value)(_changed(value._0, changes))
+    below: dict[str, Changes] = {}
+    for (step, *path), replacement in changes.items():
+        below.setdefault(step, {})[*path] = replacement
+    if isinstance(value, tuple):
+        values = [
+            (it, _changed(it, below.get(str(i), {}))) for i, it in enumerate(value)
+        ]
+        return [new for old, new in values if new is not None or old is None]
+    names = {step: f"{step}_" if iskeyword(step) else step for step in below}
+    return value.__replace__(
+        **{n: _changed(getattr(value, n), below[step]) for step, n in names.items()}
+    )
+
+
+@each_version_and_phase
+@given(data=st.data())
+def test_only_what_has_no_place_is_left_out(
+    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
+):
+    own = data.draw(st.sampled_from(CASES))
+    source = data.draw(documents(schemas.load(*own).root, own[0].header(own[1])))
+    version = getattr(Version, edition.name)
+    before = read_str(canonical(source))
+    document, losses = convert(before, version=version, phase=phase)
+    note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
+
+    # Bidders must not see the estimated prices, though version 3.1 allows them.
+    if phase == "83":
+        assert not find(document, Price)
+
+    def without(some: Iterable[Loss]) -> etree._Element:
+        file = etree.fromstring(write_string(_without(before, some)))
+        return as_other(file, own, (edition, phase))
+
+    # The report is complete: with the same changes the file is the same.
+    schema = schemas.load(edition, phase)
+    wanted = without(losses)
+    written = write_string(document)
+    # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
+    no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
+    if schema.problem(canonical(wanted)) is None and not no_text:
+        assert written == expected(wanted)
+    else:
+        # More is needed, or the versions write the same text in different ways.
+        assert text(written) == text(expected(wanted))
+        return
+
+    # Nothing is left out without need: with it, the file is not valid. Version
+    # 3.1 does not say which content belongs to a phase, so it cannot judge.
+    if losses and edition.version != "3.1":
+        kept = data.draw(st.sampled_from(losses))
+        more = without(loss for loss in losses if loss != kept)
+        assert schema.problem(canonical(more)) is not None, kept
+
+
+@pytest.mark.parametrize("edition", EDITIONS, ids=lambda e: f"{e.version}-{e.date}")
+@given(data=st.data())
+def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
+    schemas: Schemas, edition: Edition, data: st.DataObject
+):
+    source = data.draw(
+        documents(schemas.load(edition, "83").root, edition.header("83"))
+    )
+    tender = read_str(canonical(source))
+    assume(tender.bill_of_quantities is not None)
+    assume(can_be_answered(source))
+    # The bidder may use a program of another age.
+    theirs = data.draw(st.sampled_from(EDITIONS))
+    bid, _ = convert(tender, version=getattr(Version, theirs.name), phase="84")
+    for step in steps_to_a_bid(bid, data):
+        bid = step(bid)
+    sent = write_string(bid)
+    if theirs == edition:
+        assert schemas.load(theirs, "84").problem(sent) is None
+    note(sent)
+
+    offer = take_over_bid(tender, read_str(sent))
+    assert answers(offer) == answers(bid)
+    assert without_answers(offer) == without_answers(tender)
+
+    order, losses = convert(offer, phase="86")
+    note(str([str(l) for l in losses]))
+    assert answers(order) == answers(bid)
+
+
+@each_version_and_phase
+@given(data=st.data())
+def test_a_change_applies_everywhere_and_to_nothing_else(
+    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
+):
+    schema = schemas.load(edition, phase)
+    source = data.draw(documents(schema.root, edition.header(phase)))
+    kind, field, path = data.draw(
+        st.sampled_from(
+            [
+                (Address, "city", "City"),
+                (Item, "quantity", "Item/Qty"),
+                (Price, "unit", "UP"),
+            ]
+        )
+    )
+    new = str(data.draw(st.integers(0, 999)))
+
+    def change(value: Any) -> Any:
+        return value.__replace__(**{field: new}) if getattr(value, field) else value
+
+    changed = edit(read_str(canonical(source)), kind, change)
+    for node in source.iterfind(".//{*}" + path.replace("/", "/{*}")):
+        node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
+    assert write_string(changed) == expected(source)

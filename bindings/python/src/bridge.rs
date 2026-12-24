@@ -1,9 +1,13 @@
 //! Conversion of the values of the model to Python and back.
 
+use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyTuple};
+use pyo3::sync::PyOnceLock;
+use pyo3::types::{PyDict, PyTuple, PyType};
+
+use crate::model::PyDocument;
 
 /// A type of the model and what stands for it in Python.
 pub trait Bridge: Sized {
@@ -25,6 +29,36 @@ impl Bridge for String {
     }
 }
 
+/// An amount, in Python a `decimal.Decimal`.
+pub struct Money(Amount);
+
+impl Bridge for Amount {
+    type Object = Money;
+
+    fn to_python(self) -> Money {
+        Money(self)
+    }
+
+    fn from_python(value: Money) -> PyResult<Self> {
+        Ok(value.0)
+    }
+}
+
+impl<'py> IntoPyObject<'py> for Money {
+    type Target = PyAny;
+    type Output = Bound<'py, PyAny>;
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const OUTPUT_TYPE: pyo3::inspect::PyStaticExpr =
+        pyo3::type_hint_identifier!("decimal", "Decimal");
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        static DECIMAL: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+        let decimal = DECIMAL.import(py, "decimal", "Decimal")?;
+        decimal.call1((self.0.to_string(),))
+    }
+}
+
 impl<T: Bridge> Bridge for Option<T> {
     type Object = Option<T::Object>;
 
@@ -34,6 +68,18 @@ impl<T: Bridge> Bridge for Option<T> {
 
     fn from_python(value: Self::Object) -> PyResult<Self> {
         value.map(T::from_python).transpose()
+    }
+}
+
+impl<T: Bridge> Bridge for Box<T> {
+    type Object = T::Object;
+
+    fn to_python(self) -> Self::Object {
+        (*self).to_python()
+    }
+
+    fn from_python(value: Self::Object) -> PyResult<Self> {
+        T::from_python(value).map(Self::new)
     }
 }
 
@@ -76,6 +122,12 @@ pub struct Tuple<T>(Vec<T>);
 impl<T> Default for Tuple<T> {
     fn default() -> Self {
         Self(Vec::new())
+    }
+}
+
+impl<T> FromIterator<T> for Tuple<T> {
+    fn from_iter<I: IntoIterator<Item = T>>(values: I) -> Self {
+        Self(values.into_iter().collect())
     }
 }
 
@@ -135,8 +187,70 @@ impl<'py> Changes<'py> {
     }
 }
 
+/// Replaces every value of a type in the document by what `change` makes of it,
+/// up to the first exception.
+pub fn edit_values<'py, T>(document: &mut Document, change: &Bound<'py, PyAny>) -> PyResult<()>
+where
+    T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
+{
+    let mut result = Ok(());
+    document.edit(|value: &mut T| {
+        if result.is_ok() {
+            result = change
+                .call1((value.clone().to_python(),))
+                .and_then(|new| T::from_python(new.extract().map_err(Into::into)?))
+                .map(|new| *value = new);
+        }
+    });
+    result
+}
+
+/// All values of a type in the document.
+pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bound<'py, PyTuple>>
+where
+    T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
+{
+    let found = document.find::<T>().into_iter();
+    PyTuple::new(
+        py,
+        found
+            .map(|value| value.clone().to_python())
+            .collect::<Vec<_>>(),
+    )
+}
+
+/// The function for a class of the model.
+pub fn of_class<F: Copy>(
+    functions: &[(Bound<'_, PyType>, F)],
+    kind: &Bound<'_, PyType>,
+) -> PyResult<F> {
+    let found = functions.iter().find(|(class, _)| kind.is(class));
+    found
+        .map(|(_, function)| *function)
+        .ok_or_else(|| PyTypeError::new_err(format!("{kind} is no class of the model")))
+}
+
 /// An error of the library, in Python a `ValueError`.
-#[allow(clippy::needless_pass_by_value, reason = "used with `map_err`")]
+#[expect(clippy::needless_pass_by_value, reason = "used with `map_err`")]
 pub fn error(error: bimrails_gaeb::Error) -> PyErr {
     PyValueError::new_err(error.to_string())
+}
+
+/// Applies a transformation to a copy of the document, without the GIL.
+pub fn apply(
+    py: Python<'_>,
+    document: &PyDocument,
+    step: &(impl Transformation + Sync),
+) -> PyResult<(PyDocument, Vec<Loss>)> {
+    let result = py.detach(|| {
+        let result = step.apply(document.0.clone())?;
+        Ok((calculated(result.document), result.losses))
+    });
+    result.map_err(error)
+}
+
+/// The document in Python, with the amounts that belong to its content now.
+pub fn calculated(mut document: Document) -> PyDocument {
+    document.calculate();
+    PyDocument(document)
 }
