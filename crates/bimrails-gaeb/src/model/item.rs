@@ -6,10 +6,11 @@ use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Quantity};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "31: id number index catalogue_assignments quantity_determination")]
 pub struct Item {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
@@ -63,7 +64,7 @@ pub struct Item {
     #[gaeb(path = "QU", forbidden = "3.2.. 84")]
     pub unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84")]
+    #[gaeb(path = "CtlgAssign", forbidden = "84 | 3.2 31")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Unit price.
     #[gaeb(path = ".", forbidden = "3.2.. 83")]
@@ -109,7 +110,7 @@ pub struct Item {
     #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).
-    #[gaeb(path = "QtyDeterm", since = "3.2")]
+    #[gaeb(path = "QtyDeterm", before = "31: CtlgAssign", since = "3.2")]
     pub quantity_determination: Option<QuantityDetermination>,
     /// Sustainability indicators.
     #[gaeb(path = "Sustainability/Indicator", since = "3.4")]
@@ -479,9 +480,13 @@ pub struct CostApproach {
 /// The quantity determination of an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDetermination {
-    /// The determined quantity.
+    /// The quantity, if there are no lines to calculate it from. If there are,
+    /// [`Document::calculate`](crate::Document::calculate) removes it.
     #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
+    /// The quantity calculated from the lines; `None` if they do not give one.
+    #[gaeb(path = "Qty")]
+    pub total: Computed<Option<Quantity>>,
     /// The lines of the determination.
     #[gaeb(path = "QDetermItem")]
     pub lines: Vec<QuantityDeterminationLine>,

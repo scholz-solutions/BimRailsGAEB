@@ -36,19 +36,15 @@ from bimrails_gaeb import (
 from gaeb_documents import documents
 from gaeb_schemas import (
     CASES,
-    EDITIONS,
     Edition,
     Schemas,
+    each_edition,
     each_version_and_phase,
 )
 from gaeb_steps import steps_to_a_valid_file
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
-
-each_edition = pytest.mark.parametrize(
-    "edition", EDITIONS, ids=lambda e: f"{e.version}-{e.date}"
-)
 
 
 @each_version_and_phase

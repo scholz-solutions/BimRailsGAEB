@@ -2,9 +2,9 @@
 
 A client sends a tender, a bidder returns prices, and both rely on what is in the file.
 These tests check that they can: nothing gets lost, the amounts are right, and other
-programs accept the result. They cover the phases 80 to 87 in versions 3.1 to 3.4. The
-[domain documentation](../../../docs/gaeb-schema/processes/bill-of-quantities.md)
-explains the process behind them.
+programs accept the result. They cover the phases 31 and 80 to 87 in versions 3.1 to 3.4.
+The [domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains
+the processes behind them.
 
 ## Running the tests
 
@@ -40,8 +40,9 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 ### Nothing in the file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
-are recalculated. The test compares every element and attribute, for files that range
-from almost empty to deeply nested ones with lots, long texts and tables.
+and measured quantities are recalculated. The test compares every element and attribute,
+for files that range from almost empty to deeply nested ones with lots, long texts and
+tables.
 
 ### A truncated file is noticed
 
@@ -89,6 +90,15 @@ document. The test draws bills with lots, titles, alternatives, markups, discoun
 several VAT rates, and uses prices that lead to half cents. It compares the amounts with
 a second calculation in [gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions
 and shares no code with the library.
+
+### All quantities follow from the takeoff
+
+The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
+the file says. The schemas only require 80 characters per row, so
+[gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
+REB 23.003, and with references, subtotals and errors.
+[gaeb_quantities.py](gaeb_quantities.py) calculates them a second time with 50 digits,
+independently of the library.
 
 ## Transforming a file
 

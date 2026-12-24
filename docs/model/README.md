@@ -1,7 +1,7 @@
 # Model
 
 This page shows the types of the crate `bimrails-gaeb` and how they relate. The same types
-serve all versions (3.1 to 3.4) and phases (80 to 87) of GAEB DA XML.
+serve all versions (3.1 to 3.4) and phases (31 and 80 to 87) of GAEB DA XML.
 
 - [Entities](#entities): the most important types and their relations
 - [Whole model](#whole-model): all types with their fields and their place in the XML
@@ -18,7 +18,8 @@ The colours in the diagrams stand for the kind of a type:
 A solid line means that the upper object contains the lower one. A dashed line is a
 reference: a foreign key (`FK`) contains the key of an entity.
 
-Fields of the type `Amount` are calculated from other fields.
+Fields of the types `Amount` and `Quantity` are calculated from other fields. Phase 31 has
+some elements in other places; the diagrams show those of the phases 80 to 87.
 
 This page is written by hand. Please update it when you change the model.
 
@@ -212,6 +213,13 @@ erDiagram
         String performance_bond "PerformPcnt"
         String warranty_bond "WarrantPcnt"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+    }
+    Attachment:::value {
+        String name "Name"
+        String text "Text"
+        String description "Descrip"
+        AttachmentFormat format "Type"
+        String data "Data"
     }
     Bank:::value {
         String name "LblBank"
@@ -492,6 +500,7 @@ erDiagram
     }
     QuantityDetermination:::value {
         String quantity "Qty"
+        Quantity total "Qty"
     }
     QuantityDeterminationInfo:::value {
         String id "@ID"
@@ -645,6 +654,7 @@ erDiagram
     AwardInfo ||--o| Currency : currency
     AwardInfo ||--o| Maintenance : maintenance
     AwardInfo ||--o| MasterAgreement : master_agreement
+    BillOfQuantities ||--o{ Attachment : attachments
     BillOfQuantities ||--o{ Breakdown : breakdown
     BillOfQuantities ||--o{ Catalogue : catalogues
     BillOfQuantities ||--o{ Category : content
@@ -748,6 +758,7 @@ erDiagram
 | `Address` | `ContractParty`, `MasterAgreement`, `NamedAddress`, `Product`, `QuantityDeterminationInfo` | A postal address with contact data. |
 | `Alternative` | `Category`, `Item`, `MarkupItem` | Position of a category or item in a group of a base and its alternatives. |
 | `Article` | `Product` | An article of a product. |
+| `Attachment` | `BillOfQuantities` | A file that belongs to a quantity takeoff, e.g. a photo or a drawing. |
 | `AwardInfo` | `Document` | Information about the award. |
 | `Bank` | `Address` | A bank account. |
 | `Breakdown` | `BillOfQuantities` | One level of the ordinal number (Ordnungszahl). |
@@ -814,6 +825,7 @@ A value list contains one of several fixed texts.
 | `Align` | Horizontal alignment. | `Left`, `Center`, `Right`, `Justify` |
 | `AlternativeBidStatus` | Status of a part of an alternative bid (Nebenangebot). | `Identical`, `Modified`, `New`, `NotApplicable` |
 | `AssignmentKind` | How the entries of a catalogue are assigned. | `Unique`, `Multi`, `Percentaged`, `Absolute`, `PercentagedOrAbsolute` |
+| `AttachmentFormat` | Format of an attached file. | `Jpeg`, `Jpg`, `Gif`, `Png`, `Bmp`, `Pdf` |
 | `BreakdownKind` | Kind of a level of the ordinal number. | `Lot`, `Level`, `Item`, `Index` |
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
@@ -829,7 +841,7 @@ A value list contains one of several fixed texts.
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
 | `PartyRole` | The role of a party in an award. | `Owner`, `Bidder`, `Contractor` |
-| `Phase` | Exchange phase of a bill of quantities. | `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
+| `Phase` | Exchange phase of a bill of quantities. | `QuantityDetermination`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
 | `Procedure` | Kind of the award procedure (Vergabeart). | `OpenProcedure`, `ClosedProcedure`, `NegotiatedProcedure`, `NegotiatedProcedureOpen`, `CompetitiveDialogue`, `InnovationPartnership`, `OpenCall`, `SelectiveCall`, `SelectiveCallAfterCompetition`, `NegotiatedContract`, `InternationalNato` |

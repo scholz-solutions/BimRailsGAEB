@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "Content", "ContractParty", "CostApproach", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -201,6 +201,45 @@ class Article:
         """
 
 @final
+class Attachment:
+    """
+    A file that belongs to a quantity takeoff, e.g. a photo or a drawing.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, name: str | None = None, text: str | None = None, description: str | None = None, format: str | None = None, data: str | None = None) -> Attachment: ...
+    def __replace__(self, /, **changes) -> Attachment:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def data(self, /) -> str | None:
+        """
+        The content of the file, in Base64.
+        """
+    @property
+    def description(self, /) -> str | None:
+        """
+        Description.
+        """
+    @property
+    def format(self, /) -> str | None:
+        """
+        Format of the file.
+        """
+    @property
+    def name(self, /) -> str | None:
+        """
+        Name of the file.
+        """
+    @property
+    def text(self, /) -> str | None:
+        """
+        Text.
+        """
+
+@final
 class AwardInfo:
     """
     Information about the award.
@@ -385,12 +424,18 @@ class BillOfQuantities:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
+    @property
+    def attachments(self, /) -> tuple[Attachment, ...]:
+        """
+        Files that the quantity takeoffs refer to. A text line of a takeoff
+        names one with `#Bild` and its name.
+        """
     @property
     def breakdown(self, /) -> tuple[Breakdown, ...]:
         """
@@ -1193,7 +1238,8 @@ class Description:
 @final
 class Document:
     """
-    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87.
+    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
+    or the quantity determination for one (phase 31).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -2330,7 +2376,13 @@ class QuantityDetermination:
     @property
     def quantity(self, /) -> str | None:
         """
-        The determined quantity.
+        The quantity, if there are no lines to calculate it from. If there are,
+        [`Document::calculate`](crate::Document::calculate) removes it.
+        """
+    @property
+    def total(self, /) -> Decimal | None:
+        """
+        The quantity calculated from the lines; `None` if they do not give one.
         """
 
 @final
@@ -3297,9 +3349,13 @@ class Version:
     """
     3.2, edition 2013-10.
     """
-    V3_3: Final[Version]
+    V3_3_2021: Final[Version]
     """
-    3.3, edition 2021-05.
+    3.3, edition 2021-05 (any other than 2023-01).
+    """
+    V3_3_2023: Final[Version]
+    """
+    3.3, edition 2023-01, which has only phase 31.
     """
     V3_4: Final[Version]
     """

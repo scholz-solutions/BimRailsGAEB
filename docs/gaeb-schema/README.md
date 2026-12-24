@@ -5,7 +5,8 @@ involved, the content they exchange and the patterns that recur. It does not des
 structure of the XML.
 
 It covers the whole standard. The library supports only the
-[bill of quantities](processes/bill-of-quantities.md) in the phases 80 to 87.
+[bill of quantities](processes/bill-of-quantities.md) in the phases 80 to 87 and the
+[quantity determination](processes/quantity-determination.md) (31).
 
 The source is version 3.4 of the official schemas from gaeb.de (2026-09). For the
 invitation to tender (83), versions 3.2 and 3.3 have the same domain structure. They only

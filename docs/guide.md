@@ -6,6 +6,7 @@ described [at the end](#rust).
 - [Read, change and write a file](#read-change-and-write-a-file)
 - [Find and edit values](#find-and-edit-values)
 - [Amounts](#amounts)
+- [Measured quantities](#measured-quantities)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
@@ -85,6 +86,31 @@ Alternatives and provisional items without total count only if they are awarded.
 > provisional items or markup items. A bid does not say which items these are, so the
 > library cannot take it into account. Combine the bid with its tender first, using
 > [`take_over_bid`](#from-the-tender-to-the-order).
+
+## Measured quantities
+
+A quantity determination (Mengenermittlung) shows how much of each item was built and how
+this was measured. It is a file of its own (phase 31) or part of a bill of quantities.
+Each item has rows that contain a small calculation, for example length × width of a wall.
+
+GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the
+rules REB 23.003 for electronic construction billing (Regelungen für die elektronische
+Bauabrechnung). The library calculates the quantity from them and never takes it from
+the file:
+
+```python
+for item in gaeb.find(document, gaeb.Item):
+    if item.quantity_determination is not None:
+        print(item.number, item.quantity_determination.total)
+```
+
+`total` is a `Decimal` with three decimals. It is `None` if a row does not follow the
+rules, for example because it refers to a row that does not exist. A written file then
+contains no quantity for this item. Only if there is nothing to calculate, because there
+are no rows or only text, does the quantity of the sender remain in `quantity`.
+
+The rows can refer to rows of other items. Attached files, such as photos and drawings,
+are in `document.bill_of_quantities.attachments`.
 
 ## Change the structure of a bill
 
@@ -174,7 +200,7 @@ bid, losses = gaeb.convert(work, phase="84")
 | enum with content, e.g. `Entry` | one class per variant, e.g. `Entry.Item(item)` |
 | value list, e.g. `YesNo`, `Phase` | `str` with the text used in the XML, e.g. `"Yes"`, `"83"` |
 | `Vec`, array | `tuple` |
-| `Amount` | `Decimal` |
+| `Amount`, `Quantity` | `Decimal` |
 | `Error` | `ValueError` |
 
 The fields `class` and `from` are called `class_` and `from_`, because both names are
@@ -202,7 +228,7 @@ document = await asyncio.to_thread(gaeb.read_str, xml)
 | `move_entry`, `insert_entry`, `remove_entry` | `Move`, `Insert`, `Remove` |
 | `renumber` | `Renumber` |
 
-In Rust, documents are mutable. Reading and writing calculate the amounts; after any
+In Rust, documents are mutable. Reading and writing calculate the amounts and quantities; after any
 other change, call `Document::calculate` if you need them.
 
 Conversions and structural changes implement the trait `Transformation`. So do closures

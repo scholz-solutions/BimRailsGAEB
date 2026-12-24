@@ -5,7 +5,6 @@ from collections.abc import Iterable
 from keyword import iskeyword
 from typing import Any, TypeAlias
 
-import pytest
 from bimrails_gaeb import (
     Address,
     Document,
@@ -22,11 +21,12 @@ from bimrails_gaeb import (
 )
 from gaeb_documents import documents
 from gaeb_schemas import (
+    BILLS,
     CASES,
-    EDITIONS,
     XML_SPACE,
     Edition,
     Schemas,
+    each_edition,
     each_version_and_phase,
 )
 from gaeb_steps import answers, can_be_answered, steps_to_a_bid, without_answers
@@ -107,7 +107,7 @@ def test_only_what_has_no_place_is_left_out(
         assert schema.problem(canonical(more)) is not None, kept
 
 
-@pytest.mark.parametrize("edition", EDITIONS, ids=lambda e: f"{e.version}-{e.date}")
+@each_edition
 @given(data=st.data())
 def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     schemas: Schemas, edition: Edition, data: st.DataObject
@@ -119,7 +119,7 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
     # The bidder's program may use another version.
-    theirs = data.draw(st.sampled_from(EDITIONS))
+    theirs = data.draw(st.sampled_from(BILLS))
     bid, _ = convert(tender, version=getattr(Version, theirs.name), phase="84")
     for step in steps_to_a_bid(bid, data):
         bid = step(bid)

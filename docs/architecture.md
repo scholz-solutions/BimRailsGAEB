@@ -8,7 +8,7 @@
 
 ## One model for all versions
 
-GAEB has five editions of versions 3.1 to 3.4 with up to eight phases each, and they
+GAEB has six editions of versions 3.1 to 3.4 with up to nine phases each, and they
 differ in many details. The library has a single set of types for all of them. Each
 field carries annotations that say where it is located in the XML and which versions
 and phases allow it:
@@ -22,6 +22,10 @@ pub currency: Option<Currency>,
 pub id: Option<String>,
 ```
 
+Phase 31 has a different structure: it allows only a few fields, and some of them are
+in another place. The annotations `fields` and `before` and a `path` with a condition
+describe this, so that the types stay the same.
+
 The derive macro turns the annotations into tables, which the code for reading, writing
 and converting interprets. For a new field, you therefore only add the field with its
 annotations. All annotations are documented in
@@ -33,7 +37,8 @@ annotations. All annotations are documented in
 | Module | Content |
 | --- | --- |
 | `model` | the types with their annotations; `model::calculation` defines which amount is calculated from what |
-| `calc` | arithmetic and rounding for amounts of money |
+| `calc` | arithmetic and rounding for amounts of money and quantities |
+| `takeoff` | calculates quantities from the rows of a quantity determination |
 | `rules` | evaluates the conditions of the annotations |
 | `node` | finds and changes values at any depth |
 | `transform` | conversions, taking over a bid, structural changes |
@@ -52,8 +57,9 @@ well-formed Canonical XML, or an error if XML cannot represent the content.
 Neither checks whether a document is complete or fits its phase, so that people can save
 unfinished work. Only the tests use the official schemas, to check the library itself.
 
-Calculated amounts have the type `Computed`. They are never read from a file, so they
-cannot contradict the rest of the document.
+Everything that can be calculated has the type `Computed`, such as amounts and measured
+quantities. These values are never read from a file, so they cannot contradict the rest
+of the document.
 
 ## Python bindings
 

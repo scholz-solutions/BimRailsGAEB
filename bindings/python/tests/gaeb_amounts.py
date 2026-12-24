@@ -11,6 +11,7 @@ from fractions import Fraction
 from math import floor
 from typing import NamedTuple
 
+from gaeb_quantities import determine
 from lxml import etree
 
 Node = etree._Element
@@ -95,14 +96,19 @@ def add(parts: Parts, others: Parts) -> None:
         parts[rate] = rounded(parts.get(rate, Fraction(0)) + amount)
 
 
+# The places of the bill of quantities. Phase 31 has another one.
+BILL, TAKEOFF = "{*}Award/{*}BoQ", "{*}QtyDeterm/{*}BoQ"
+
+
 class Bill:
     """The amounts of the bill of quantities of a file."""
 
     def __init__(self, document: Node) -> None:
-        self.root = document.find("{*}Award/{*}BoQ")
+        phase = text(document, "Award/DP") or "31"
+        self.root = document.find(BILL if phase != "31" else TAKEOFF)
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
-        # Only version 3.1 allows amounts in a tender.
-        self.has_amounts = self.is_3_1 or text(document, "Award/DP") != "83"
+        # Only version 3.1 allows amounts in a tender. A quantity takeoff has none.
+        self.has_amounts = self.is_3_1 or phase not in {"83", "31"}
         nodes = [] if self.root is None else self.root.iter("{*}Item", "{*}BoQCtgy")
         self.by_id = {node.get("ID"): node for node in nodes}
 
@@ -248,13 +254,17 @@ class Bill:
 
 
 def calculated(document: Node) -> Node:
-    """Returns a copy of the document with the correct amounts."""
+    """Returns a copy of the document with the correct quantities and amounts."""
     old, new = Bill(document), deepcopy(document)
+    determine(new)
     if old.root is None:
         return new
     # The amounts are calculated from the original, which is not changed.
-    copy = next(new.iterfind("{*}Award/{*}BoQ"))
-    nodes = [*zip(old.root.iter("*"), copy.iter("*"), strict=True)]
+    # Both have the same entries in the same order.
+    copy = next(new.iterfind(BILL if new.find(BILL) is not None else TAKEOFF))
+    kinds = [f"{{*}}{kind}" for kind in ("Item", "MarkupItem", "BoQCtgy", "LotGrp")]
+    nodes = [(old.root, copy)]
+    nodes += zip(old.root.iter(kinds), copy.iter(kinds), strict=True)
     for before, node in nodes:
         if name(node) in {"Item", "MarkupItem"}:
             _fill_position(old, before, node)
@@ -304,7 +314,7 @@ def _fill_position(bill: Bill, before: Node, node: Node) -> None:
 
 def _fill_totals(bill: Bill, before: Node, node: Node) -> None:
     if name(node) == "BoQ":
-        node = next(node.iterfind("{*}BoQInfo"))
+        node = next(node.iterfind("{*}BoQInfo"), node)
     totals = _element(node, "Totals")
     old = node.find("{*}Totals")
     agreed = {} if old is None else {name(it): it for it in old if name(it) in AGREED}

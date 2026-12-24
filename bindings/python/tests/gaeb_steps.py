@@ -25,6 +25,7 @@ from bimrails_gaeb import (
     Price,
     Product,
     Project,
+    QuantityDeterminationInfo,
     QuantitySplit,
     Remark,
     Span,
@@ -98,6 +99,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
     """Adds everything that a file may lack in a phase; existing values stay."""
     party = ContractParty(address=ADDRESS)
     breakdown = [Breakdown(kind="Item", length="4", numeric="Yes")]
+    takeoffs = QuantityDeterminationInfo(method="REB23003-2009")
     bill = BillOfQuantities(
         id="new",
         name="LV",
@@ -106,6 +108,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         breakdown=breakdown,
         content=Content.Items([]),
         totals=TOTALS,
+        quantity_determination=takeoffs,
     )
     assignment = CatalogueAssignment(catalogue_id="1", code="1")
     steps: list[Step] = [
@@ -120,6 +123,9 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(Project, name="Neubau"),
         _every(BillOfQuantities, title="LV", outline_completeness="AllTxt"),
         _every(BillOfQuantities, breakdown=breakdown),
+        _every(BillOfQuantities, id="new", name="LV"),
+        _every(BillOfQuantities, quantity_determination=takeoffs),
+        _every(QuantityDeterminationInfo, method="REB23003-2009"),
         _every(Category, label=LABEL),
         _every(Item, unit="m2"),
         _every(QuantitySplit, catalogue_assignments=[assignment]),

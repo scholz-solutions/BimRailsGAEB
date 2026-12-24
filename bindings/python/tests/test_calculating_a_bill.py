@@ -10,6 +10,7 @@ from bimrails_gaeb import (
     Breakdown,
     Category,
     Content,
+    Document,
     Entry,
     Item,
     ItemFlags,
@@ -17,13 +18,16 @@ from bimrails_gaeb import (
     MarkedQuantity,
     MarkupItem,
     Price,
+    QuantityDetermination,
+    QuantityDeterminationLine,
     Totals,
     find,
     read_str,
     write_string,
 )
 from gaeb_amounts import calculated
-from gaeb_schemas import Edition, each_version_and_phase
+from gaeb_schemas import Edition, each_version_and_phase, each_with_takeoffs
+from gaeb_takeoffs import takeoffs
 from gaeb_xml import canonical
 from hypothesis import given, note
 from hypothesis import strategies as st
@@ -136,19 +140,24 @@ def bills(draw: st.DrawFn) -> BillOfQuantities:
     )
 
 
+def _document(edition: Edition, phase: str, bill: BillOfQuantities) -> Document:
+    header = edition.header(phase)
+    kind = "QtyDeterm" if phase == "31" else "Award"
+    empty = (
+        f'<GAEB xmlns="{edition.namespace(phase)}"><GAEBInfo>'
+        f"<Version>{header['Version']}</Version>"
+        f"<VersDate>{header['VersDate']}</VersDate></GAEBInfo>"
+        f"<{kind}><DP>{phase}</DP></{kind}></GAEB>"
+    )
+    return read_str(empty).__replace__(bill_of_quantities=bill)
+
+
 @each_version_and_phase
 @given(bill=bills())
 def test_all_amounts_are_right_to_the_cent(
     edition: Edition, phase: str, bill: BillOfQuantities
 ):
-    header = edition.header(phase)
-    empty = (
-        f'<GAEB xmlns="{edition.namespace(phase)}"><GAEBInfo>'
-        f"<Version>{header['Version']}</Version>"
-        f"<VersDate>{header['VersDate']}</VersDate></GAEBInfo>"
-        f"<Award><DP>{phase}</DP></Award></GAEB>"
-    )
-    document = read_str(empty).__replace__(bill_of_quantities=bill)
+    document = _document(edition, phase, bill)
     written = write_string(document)
     note(written)
     assert written == canonical(calculated(etree.fromstring(written)))
@@ -160,3 +169,35 @@ def test_all_amounts_are_right_to_the_cent(
             f".//{{*}}BoQInfo/{{*}}Totals/{{*}}{path}"
         )
         assert sent is None or Decimal(sent) == amount
+
+
+def _with_takeoff(id: str, rows: list[str]) -> Entry:
+    lines = [QuantityDeterminationLine(takeoff=row) for row in rows]
+    # A given quantity is wrong as soon as it can be calculated.
+    takeoff = QuantityDetermination(quantity="42", lines=lines)
+    return Entry.Item(Item(id=id, quantity_determination=takeoff))
+
+
+@each_with_takeoffs
+@given(items=takeoffs())
+def test_all_quantities_follow_from_the_takeoff(
+    edition: Edition, phase: str, items: list[list[str]]
+):
+    entries = [_with_takeoff(f"id{i}", rows) for i, rows in enumerate(items)]
+    bill = BillOfQuantities(id="bill", name="LV", content=Content.Items(entries))
+    document = _document(edition, phase, bill)
+    written = write_string(document)
+    note("\n".join(row for rows in items for row in rows))
+    assert written == canonical(calculated(etree.fromstring(written)))
+
+    # The quantities in the document are the same as in the file.
+    shown = [it.total for it in find(document, QuantityDetermination)]
+    sent = [
+        node.findtext("{*}Qty") if total is not None else None
+        for node, total in zip(
+            etree.fromstring(written).iterfind(".//{*}Item/{*}QtyDeterm"),
+            shown,
+            strict=True,
+        )
+    ]
+    assert [None if it is None else str(it) for it in shown] == sent

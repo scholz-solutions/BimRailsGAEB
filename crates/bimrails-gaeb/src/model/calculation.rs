@@ -1,18 +1,23 @@
-//! Defines which amounts of a bill are calculated from what, by the rules of
-//! GAEB. The arithmetic is in [`crate::calc`].
+//! Defines which quantities and amounts of a bill are calculated from what, by
+//! the rules of GAEB. The arithmetic is in [`crate::calc`], and the rules for
+//! quantity takeoffs are in [`crate::takeoff`].
 
 use std::collections::HashMap;
 
 use super::{
     Acceptance, Alternative, AlternativeBidStatus, BillOfQuantities, Category, Content, Document,
-    Entry, Item, ItemFlags, MarkedQuantity, MarkupItem, MarkupKind, Provisional, Totals, VatPart,
-    YesNo,
+    Entry, Item, ItemFlags, MarkedQuantity, MarkupItem, MarkupKind, Provisional,
+    QuantityDetermination, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
+use crate::takeoff;
 
 impl Document {
-    /// Calculates all amounts of the bill of quantities:
+    /// Calculates all quantities and amounts of the bill of quantities:
     ///
+    /// - The quantity of a [`QuantityDetermination`] is the sum of its lines, by
+    ///   the rules REB 23.003 and rounded to three decimals. A quantity that was
+    ///   given next to such lines is removed.
     /// - An item is its quantity times the unit price, less the discount.
     /// - A markup item is a percentage of the items it applies to, less the
     ///   discount.
@@ -21,18 +26,18 @@ impl Document {
     /// - VAT is a percentage of the net total of each rate. A discount on a sum
     ///   lowers the net totals of all rates in proportion.
     ///
-    /// Every result is rounded to the cent, with half a cent rounded away from
+    /// Every amount is rounded to the cent, with half a cent rounded away from
     /// zero (commercial rounding). VAT is rounded once per rate and not per
     /// item.
     ///
     /// Alternatives and provisional items without total count only if they are
     /// awarded. Dropped items never count.
     ///
-    /// An amount is `None` if something it depends on is not a number, or if it
-    /// has more digits than GAEB allows.
+    /// A result is `None` if something it depends on is not a number or does not
+    /// follow the rules, or if it has more digits than GAEB allows.
     ///
     /// Reading and writing call this method. After any other change, call it to
-    /// update the amounts.
+    /// update the results.
     ///
     /// # Examples
     ///
@@ -47,9 +52,28 @@ impl Document {
     /// }
     /// ```
     pub fn calculate(&mut self) {
+        self.determine_quantities();
         if let Some(bill) = &mut self.bill_of_quantities {
             bill.calculate();
         }
+    }
+
+    fn determine_quantities(&mut self) {
+        let items = self.find::<QuantityDetermination>().into_iter();
+        let rows = |it: &QuantityDetermination| {
+            let rows = it.lines.iter().filter_map(|line| line.takeoff.clone());
+            rows.collect::<Vec<_>>()
+        };
+        let items: Vec<_> = items.map(rows).collect();
+        // `find` and `edit` return the items in the same order.
+        let mut quantities = takeoff::quantities(&items).into_iter();
+        self.edit(|it: &mut QuantityDetermination| {
+            let calculated = quantities.next().flatten();
+            if calculated.is_some() {
+                it.quantity = None;
+            }
+            it.total = Computed::new(calculated.and_then(Result::ok));
+        });
     }
 }
 

@@ -39,11 +39,31 @@ pub(crate) struct Container {
     /// The elements that hold the texts of a value list with `texts`, separated
     /// by spaces.
     pub(crate) elements: Option<String>,
+    /// A condition and the names of the only fields that are allowed where it
+    /// holds, e.g. `31: id number`. It is short for `forbidden` on all others.
+    fields: Option<String>,
 }
 
 impl Container {
     pub(crate) fn namespace(&self) -> Tokens {
         valued(self.namespace.as_deref(), |t| Ok(quote!(#t)))
+    }
+
+    /// The condition from `fields` under which the field `name` is not allowed.
+    /// `names` are the names of all fields.
+    fn forbidden(&self, name: &str, names: &[String]) -> std::result::Result<Cond, String> {
+        let Some(fields) = &self.fields else {
+            return Ok(Cond::default());
+        };
+        let (when, fields) = fields.split_once(": ").ok_or("expected a condition")?;
+        let fields: Vec<_> = fields.split_whitespace().collect();
+        if let Some(unknown) = fields.iter().find(|f| !names.iter().any(|n| n == *f)) {
+            return Err(format!("unknown field `{unknown}`"));
+        }
+        if fields.contains(&name) {
+            return Ok(Cond::default());
+        }
+        Cond::parse(when)
     }
 }
 
@@ -64,6 +84,9 @@ pub(crate) struct Field {
     raw: Flag,
     /// The elements above the value are written even without a value.
     wrapper: Flag,
+    /// Name of the element in front of which the value is written, if there is
+    /// one. Otherwise the elements have the order of the fields.
+    before: Option<String>,
     /// Condition under which the text is written without elements inside it.
     plain: Option<String>,
     #[darling(flatten)]
@@ -140,19 +163,21 @@ pub(crate) struct Entry {
 
 impl Field {
     /// Makes the table entries. `names` are the names of all fields.
-    pub(crate) fn entry(&self, names: &[String]) -> Result<Entry> {
+    pub(crate) fn entry(&self, container: &Container, names: &[String]) -> Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
-        let member = self.member(names).map_err(|e| Error::new(span, e))?;
+        let member = self.member(container, names);
+        let member = member.map_err(|e| Error::new(span, e))?;
         let binding = self.binding().map_err(|e| Error::new(span, e))?;
         Ok(Entry { member, binding })
     }
 
-    fn member(&self, names: &[String]) -> Tokens {
-        let (ty, name) = (&self.ty, self.ident.as_ref().map(ToString::to_string));
+    fn member(&self, container: &Container, names: &[String]) -> Tokens {
+        let name = self.ident.as_ref().map(ToString::to_string);
+        let (ty, name) = (&self.ty, name.unwrap_or_default());
         let inline = self.path.ends_with(['.', '*']);
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let only = self.place.cond()?;
-        let forbidden = cond(self.forbidden.as_deref())?;
+        let forbidden = cond(self.forbidden.as_deref())?.or(container.forbidden(&name, names)?);
         let values = valued(self.values.as_deref(), |t| Ok(words(t)))?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
@@ -170,6 +195,7 @@ impl Field {
     fn binding(&self) -> Tokens {
         let path = valued(Some(&self.path), |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
+        let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
         let plain = cond(self.plain.as_deref())?;
         let ty = &self.ty;
         let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
@@ -177,6 +203,7 @@ impl Field {
             path: #path,
             raw: #raw,
             wrapper: #wrapper,
+            before: #before,
             plain: #plain,
             bare: false,
             present: <#value as crate::xml::read::Read>::present,
@@ -285,6 +312,7 @@ impl Variant {
             path: #path,
             raw: false,
             wrapper: #wrapper,
+            before: &[],
             plain: &[],
             bare: #bare,
             present: |_, _| true,

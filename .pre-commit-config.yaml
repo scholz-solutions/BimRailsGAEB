@@ -84,7 +84,7 @@ repos:
         name: the model does not use XML
         entry: \b(xml::|quick_xml|Element\b)
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|transform|node|rules|error)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|transform|node|rules|error)(/.+)?\.rs$
       # Regenerates the stubs and fails if they were out of date.
       - id: stubs
         name: Python stubs

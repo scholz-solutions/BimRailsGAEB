@@ -9,12 +9,19 @@ use super::{
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments"
+)]
 pub struct BillOfQuantities {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "31: BoQ/@ID | @ID")]
     pub id: Option<String>,
     /// Short name.
-    #[gaeb(path = "BoQInfo/Name")]
+    #[gaeb(
+        path = "31: BoQ/RefBoQName | BoQInfo/Name",
+        before = "31: RefBoQID",
+        forbidden = "3.2 31"
+    )]
     pub name: Option<String>,
     /// Title.
     #[gaeb(path = "BoQInfo/LblBoQ", forbidden = "84")]
@@ -32,7 +39,7 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
     pub outline_completeness: Option<TextCompleteness>,
     /// Structure of the ordinal numbers, from the top level to the item.
-    #[gaeb(path = "BoQInfo/BoQBkdn")]
+    #[gaeb(path = "31: BoQ/BoQBkdn | BoQInfo/BoQBkdn")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
     #[gaeb(path = "BoQInfo/NoUPComps", forbidden = "84", values = "0 2 3 4 5 6")]
@@ -48,13 +55,20 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/LblTime", forbidden = "84")]
     pub time_unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "BoQInfo/CtlgAssign", forbidden = "84")]
+    #[gaeb(
+        path = "31: BoQ/CtlgAssign | BoQInfo/CtlgAssign",
+        forbidden = "84 | 3.2 31"
+    )]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
     #[gaeb(path = "BoQInfo/Totals/.", forbidden = "3.2.. 83")]
     pub totals: Totals,
     /// Catalogues the assignments refer to.
-    #[gaeb(path = "BoQInfo/Ctlg", forbidden = "84")]
+    #[gaeb(
+        path = "31: BoQ/Ctlg | BoQInfo/Ctlg",
+        before = "31: CtlgAssign",
+        forbidden = "84"
+    )]
     pub catalogues: Vec<Catalogue>,
     /// Sustainability indicators used by the items.
     #[gaeb(path = "BoQInfo/CtlgSustainability", since = "3.4", forbidden = "84")]
@@ -63,14 +77,72 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/CostType", since = "3.2", forbidden = "!80")]
     pub cost_types: Vec<CostType>,
     /// Information about the quantity determination.
-    #[gaeb(path = "BoQInfo/QtyDetermInfo", since = "3.2")]
+    #[gaeb(
+        path = "31: QtyDetermInfo | BoQInfo/QtyDetermInfo",
+        before = "31: DP",
+        since = "3.2"
+    )]
     pub quantity_determination: Option<QuantityDeterminationInfo>,
     /// Top level content.
-    #[gaeb(path = "BoQBody")]
+    #[gaeb(path = "31: BoQ/BoQBody | BoQBody", before = "31: CtlgAssign")]
     pub content: Content,
     /// Lot groups (Losgruppen).
     #[gaeb(path = "LotGrp")]
     pub lot_groups: Vec<LotGroup>,
+    /// Files that the quantity takeoffs refer to. A text line of a takeoff
+    /// names one with `#Bild` and its name.
+    #[gaeb(
+        path = "31: BoQ/CtlgAttachment/Attachment | CtlgAttachment/Attachment",
+        since = "3.3-2023",
+        forbidden = "!31"
+    )]
+    pub attachments: Vec<Attachment>,
+}
+
+/// A file that belongs to a quantity takeoff, e.g. a photo or a drawing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Attachment {
+    /// Name of the file.
+    #[gaeb(path = "Name")]
+    pub name: Option<String>,
+    /// Text.
+    #[gaeb(path = "Text")]
+    pub text: Option<String>,
+    /// Description.
+    #[gaeb(path = "Descrip")]
+    pub description: Option<String>,
+    /// Format of the file.
+    #[gaeb(path = "Type")]
+    pub format: Option<AttachmentFormat>,
+    /// The content of the file, in Base64.
+    #[gaeb(path = "Data")]
+    pub data: Option<String>,
+}
+
+/// Format of an attached file.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum AttachmentFormat {
+    /// JPEG image.
+    #[gaeb(value = "jpeg")]
+    Jpeg,
+    /// JPEG image, written `jpg`.
+    #[gaeb(value = "jpg")]
+    Jpg,
+    /// GIF image.
+    #[gaeb(value = "gif")]
+    Gif,
+    /// PNG image.
+    #[gaeb(value = "png")]
+    Png,
+    /// Bitmap image.
+    #[gaeb(value = "bmp")]
+    Bmp,
+    /// PDF document.
+    #[gaeb(value = "pdf")]
+    Pdf,
+    /// A value outside the schema.
+    #[gaeb(other)]
+    Other(String),
 }
 
 /// Which texts a bill of quantities contains.
@@ -271,13 +343,13 @@ pub enum Entry {
     #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
     /// A markup item (Zuschlagsposition); only in `Content::Items`.
-    #[gaeb(path = "MarkupItem", only = "<Items>")]
+    #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31")]
     MarkupItem(MarkupItem),
     /// A remark (Hinweistext).
-    #[gaeb(path = "Remark")]
+    #[gaeb(path = "Remark", forbidden = "31")]
     Remark(Remark),
     /// A performance description (Ausführungsbeschreibung).
-    #[gaeb(path = "PerfDescr")]
+    #[gaeb(path = "PerfDescr", forbidden = "31")]
     PerformanceDescription(PerformanceDescription),
 }
 
@@ -298,6 +370,7 @@ impl Entry {
 
 /// A category, e.g. a lot, section or title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "31: id number catalogue_assignments content")]
 pub struct Category {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]

@@ -5,7 +5,7 @@
 //!
 //! | Token | holds |
 //! |---|---|
-//! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.3` | in these versions |
+//! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.4` | in these versions |
 //! | `84`, `!84` | in this phase, not in this phase |
 //! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
@@ -25,7 +25,7 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 
 /// The versions, oldest first; each is a variant of `crate::Version`.
-const VERSIONS: [&str; 5] = ["3.1-2007", "3.1-2009", "3.2", "3.3", "3.4"];
+const VERSIONS: [&str; 6] = ["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"];
 
 #[derive(Clone, Default)]
 pub(crate) struct Clause {
@@ -47,7 +47,8 @@ struct Names {
 #[derive(Clone, Default)]
 pub(crate) struct Cond(Vec<Clause>);
 
-/// The first and last version that a name covers: `3.1` covers both editions.
+/// The first and last version that a name covers: `3.1` and `3.3` cover both
+/// of their editions.
 fn version(name: &str) -> Result<(usize, usize), String> {
     let covered = |v: &str| v == name || v.split('-').next() == Some(name);
     let first = VERSIONS.iter().position(|v| covered(v));
@@ -116,6 +117,12 @@ impl Cond {
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let clauses = text.split('|').map(Clause::parse);
         Ok(Self(clauses.collect::<Result<_, _>>()?))
+    }
+
+    /// Holds where this condition or the other one does.
+    pub(crate) fn or(mut self, other: Self) -> Self {
+        self.0.extend(other.0);
+        self
     }
 
     /// Limits the condition to the versions from `since` to `until`.

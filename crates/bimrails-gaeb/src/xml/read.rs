@@ -4,7 +4,7 @@ use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
 use crate::Error;
 use crate::calc::Computed;
-use crate::model::{Document, Version};
+use crate::model::{Document, Phase, Version};
 use crate::rules::{Cx, Holds};
 
 /// Reads a GAEB XML document of any version.
@@ -13,8 +13,9 @@ use crate::rules::{Cx, Holds};
 /// elements are not checked, and unknown elements are ignored. If an element
 /// that may occur once is repeated, the first one counts.
 ///
-/// Totals, VAT and other calculated amounts are not taken from the file but
-/// calculated, as by [`Document::calculate`].
+/// Totals, VAT, the quantities of takeoffs and all other values that can be
+/// calculated are not taken from the file but calculated, as by
+/// [`Document::calculate`].
 ///
 /// White space around texts is dropped, except in formatted text, images, style
 /// sheets and rows of quantity takeoffs.
@@ -25,20 +26,24 @@ use crate::rules::{Cx, Holds};
 /// phase is missing or unknown.
 pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = tree::parse(text)?;
-    let version = version(&root)?;
-    let mut document = Document::read(&root, &Cx::new(version, ""))?;
+    // They come first, because the location of other fields depends on them.
+    let version: Version = first(&root, "version")?;
+    let phase: Phase = first(&root, "phase")?;
+    let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
     document.calculate();
     Ok(document)
 }
 
-/// Reads the version before everything else, because the location of other
-/// fields depends on it. The version itself is in the same place in all
-/// versions.
-fn version(root: &Element) -> Result<Version, Error> {
+/// Reads a field of the document from wherever any version or phase has it.
+fn first<T: Read>(root: &Element, name: &str) -> Result<T, Error> {
     let mut bindings = Document::bindings().iter();
-    let binding = bindings.find(|binding| binding.member.name == "version");
-    let binding = binding.ok_or_else(|| Error::Missing("version".to_owned()))?;
-    Version::read_field(binding, root, &Cx::new(Version::V3_4, ""))
+    let binding = bindings.find(|binding| binding.member.name == name);
+    let binding = binding.ok_or_else(|| Error::Missing(name.to_owned()))?;
+    let cx = Cx::new(Version::V3_4, "");
+    match binding.find_anywhere(root, &cx).first() {
+        Some(found) => T::read(found, &cx),
+        None => T::read_field(binding, root, &cx),
+    }
 }
 
 /// A type that can be read from an element or attribute. A choice of elements

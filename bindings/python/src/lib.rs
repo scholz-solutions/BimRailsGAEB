@@ -33,7 +33,7 @@ mod _core {
     };
     #[pymodule_export]
     use crate::model::{
-        PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAwardInfo, PyBank,
+        PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAttachment, PyAwardInfo, PyBank,
         PyBillOfQuantities, PyBreakdown, PyCashDiscount, PyCatalogue, PyCatalogueAssignment,
         PyCategory, PyChangeOrder, PyChangeOrderMark, PyCommunication, PyComplementValue,
         PyComponentLabel, PyContent, PyContractParty, PyCostApproach, PyCostType, PyCpvCode,

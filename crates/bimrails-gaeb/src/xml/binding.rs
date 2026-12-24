@@ -21,6 +21,9 @@ pub(crate) struct Binding {
     /// The elements above the value are written even without a value. For a
     /// variant, an empty text counts as no value.
     pub(crate) wrapper: bool,
+    /// Name of the element in front of which the value is written, if there is
+    /// one.
+    pub(crate) before: Valued<&'static str>,
     /// Where the text is written without elements inside it.
     pub(crate) plain: Cond,
     /// The element of the variant is optional: a text without an element is
@@ -103,6 +106,13 @@ impl Binding {
             }
         }
         Vec::new()
+    }
+
+    /// The elements that hold the values in `element`, in the first place that
+    /// has any, whatever its condition.
+    pub(crate) fn find_anywhere<'e>(&self, element: &'e Element, cx: &Cx<'_>) -> Vec<&'e Element> {
+        let mut found = (self.path.iter()).map(|(_, path)| self.find_at(path, element, None, cx));
+        found.find(|found| !found.is_empty()).unwrap_or_default()
     }
 
     fn find_at<'e>(

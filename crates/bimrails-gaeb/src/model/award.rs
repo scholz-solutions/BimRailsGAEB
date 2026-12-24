@@ -7,9 +7,14 @@ use super::{Address, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
 
 /// Information about the award.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "31: bill_id")]
 pub struct AwardInfo {
     /// Identifier of the bill of quantities, a GUID.
-    #[gaeb(path = "BoQID", since = "3.2", forbidden = "85 86 87")]
+    #[gaeb(
+        path = "31: BoQ/RefBoQID | BoQID",
+        since = "3.2",
+        forbidden = "85 86 87 | 3.2 31"
+    )]
     pub bill_id: Option<String>,
     /// Kind of the procedure (Vergabeart).
     #[gaeb(path = "Cat", forbidden = "84 | 3.2.. 85 86 87")]

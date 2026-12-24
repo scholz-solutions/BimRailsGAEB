@@ -3,9 +3,9 @@
 use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Quantity};
 use crate::model::Document;
-use crate::rules::{Cx, Holds, holds, value};
+use crate::rules::{self, Cx, Holds, holds};
 
 /// Writes a document as GAEB XML in its version and phase.
 ///
@@ -32,7 +32,7 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
     document
         .write(&mut root, &cx)
         .map_err(|error| error.within(Document::ELEMENT))?;
-    let namespace = value(Document::NAMESPACE, &cx).unwrap_or_default();
+    let namespace = rules::value(Document::NAMESPACE, &cx).unwrap_or_default();
     let namespace = namespace
         .replace("{version}", document.version.number())
         .replace("{phase}", cx.phase);
@@ -226,7 +226,12 @@ fn write_value(
     if holds(binding.plain, cx) {
         make_plain(&mut child);
     }
-    element.descend(wrappers).children.push(child);
+    let parent = element.descend(wrappers);
+    let next = rules::value(binding.before, cx);
+    let at = next.and_then(|name| parent.children.iter().position(|c| c.name == name));
+    parent
+        .children
+        .insert(at.unwrap_or(parent.children.len()), child);
     Ok(())
 }
 
@@ -261,6 +266,12 @@ impl Write for String {
 }
 
 impl Write for Amount {
+    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
+        write_text(element, &self.to_string())
+    }
+}
+
+impl Write for Quantity {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         write_text(element, &self.to_string())
     }

@@ -49,7 +49,10 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
         Data::Struct(data) => {
             let fields = data.fields.iter().map(Field::from_field);
             let fields = fields.collect::<darling::Result<Vec<_>>>()?;
-            let (structure, root) = (structure(input, &fields)?, root(input, &container)?);
+            let (structure, root) = (
+                structure(input, &container, &fields)?,
+                root(input, &container)?,
+            );
             Ok(quote!(#structure #root))
         }
         Data::Enum(data) => {
@@ -117,14 +120,14 @@ fn tables(name: &Ident, entries: &[Entry]) -> TokenStream {
     }
 }
 
-fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
+fn structure(input: &DeriveInput, container: &Container, fields: &[Field]) -> Result<TokenStream> {
     let name = &input.ident;
     let idents: Vec<_> = fields.iter().filter_map(|f| f.ident.as_ref()).collect();
     if idents.len() != fields.len() {
         return Err(syn::Error::new_spanned(input, "expected named fields"));
     }
     let names: Vec<String> = idents.iter().map(ToString::to_string).collect();
-    let entries = fields.iter().map(|f| f.entry(&names));
+    let entries = fields.iter().map(|f| f.entry(container, &names));
     let tables = tables(name, &entries.collect::<Result<Vec<_>>>()?);
     let index = 0..fields.len();
     Ok(quote! {

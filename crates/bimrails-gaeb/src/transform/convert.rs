@@ -13,7 +13,7 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
+    AwardInfo, ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
     SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
@@ -97,7 +97,8 @@ impl Transformation for Convert {
         let version = self.version.unwrap_or(document.version);
         let mut cx = Cx::new(version, phase.code());
         if !holds(phase.allowed(), &cx) {
-            let reason = format!("{:?} is not in version {}", phase.code(), version.number());
+            let (number, edition) = (version.number(), version.edition());
+            let reason = format!("{:?} is not in version {number} {edition}", phase.code());
             return Err(Error::invalid("phase", reason));
         }
         // Version 3.1 has a single schema for all phases but 84, so it does not
@@ -345,6 +346,10 @@ fn adapt(document: &mut Document) {
                 text.content = nodes;
             }
         });
+    }
+    if phase == Phase::QuantityDetermination && document.award == Some(AwardInfo::default()) {
+        // Here it has no element of its own, so it only exists with content.
+        document.award = None;
     }
     if version < Version::V3_2 {
         if !only_complements {

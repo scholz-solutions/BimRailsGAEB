@@ -1,5 +1,6 @@
-//! Arithmetic for amounts of money. Nothing here depends on GAEB;
-//! `model::calculation` defines which field is calculated from what.
+//! Arithmetic for amounts of money, and the types of calculated values. Nothing
+//! here depends on GAEB; `model::calculation` defines which field is calculated
+//! from what.
 //!
 //! | Calculation | Function |
 //! |---|---|
@@ -156,6 +157,46 @@ impl Amount {
         let product = i128::from(self.0) * i128::from(part.0) * total.signum();
         let total = total.abs();
         (product.div_euclid(total), product.rem_euclid(total))
+    }
+}
+
+/// A calculated quantity, stored in thousandths of the unit.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Quantity(i64);
+
+/// Formats the quantity as in the XML, e.g. `-1234.500`.
+impl fmt::Display for Quantity {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let sign = if self.0 < 0 { "-" } else { "" };
+        let thousandths = self.0.unsigned_abs();
+        write!(f, "{sign}{}.{:03}", thousandths / 1000, thousandths % 1000)
+    }
+}
+
+/// GAEB allows quantities with 11 digits, including the three decimals
+/// (`tgDecimal_11_3`).
+const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
+
+impl Quantity {
+    /// The quantity in thousandths of the unit.
+    #[must_use]
+    pub fn thousandths(self) -> i64 {
+        self.0
+    }
+
+    /// Returns the quotient, rounded to three decimals. The denominator must be
+    /// positive.
+    pub(crate) fn from_fraction(numerator: i128, denominator: i128) -> Known<Self> {
+        let (whole, rest) = (numerator / denominator, numerator % denominator);
+        // Only the rest is multiplied, which keeps the numbers small.
+        let (Some(whole), Some(rest)) = (whole.checked_mul(1000), rest.checked_mul(2000)) else {
+            return Err(Unknown);
+        };
+        let double = denominator.checked_mul(2).ok_or(Unknown)?;
+        let rest = rest.signum() * ((rest.abs() + denominator) / double);
+        let thousandths = Some(whole + rest).filter(|it| it.abs() < QUANTITY_LIMIT);
+        let thousandths = thousandths.and_then(|it| i64::try_from(it).ok());
+        thousandths.map(Self).ok_or(Unknown)
     }
 }
 
