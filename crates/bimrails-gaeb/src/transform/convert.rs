@@ -4,6 +4,7 @@
 //! writing checks. So a new field, version or phase needs no change here.
 
 use std::any::Any;
+use std::collections::HashSet;
 
 use super::{Loss, Transformation, Transformed, wording};
 use crate::Error;
@@ -103,9 +104,21 @@ impl Transformation for Convert {
         wording::adapt(&mut document);
         Ok(Transformed {
             document,
-            losses: fitting.losses,
+            losses: outermost(fitting.losses),
         })
     }
+}
+
+/// The losses without those within an element that is left out as a whole: the
+/// text and the attributes of an element are different fields of the model.
+fn outermost(mut losses: Vec<Loss>) -> Vec<Loss> {
+    let left_out = losses.iter().filter(|loss| loss.replacement.is_none());
+    let left_out: HashSet<_> = left_out.map(|loss| loss.path.clone()).collect();
+    losses.retain(|loss| {
+        let mut above = loss.path.match_indices('/').map(|(i, _)| &loss.path[..i]);
+        !above.any(|path| left_out.contains(path))
+    });
+    losses
 }
 
 type Field<'a> = (&'static Member, &'a mut dyn Slot);
