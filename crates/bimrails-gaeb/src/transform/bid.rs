@@ -9,7 +9,7 @@ use crate::model::{
     AwardInfo, BillOfQuantities, Category, Content, Description, Document, Entry, Item, MarkupItem,
     PartyRole, Phase, SubDescription, TextComplement, WageChange, YesNo,
 };
-use crate::parts::edit;
+use crate::node::{edit, find};
 
 /// Puts the answers of a bid (84) into the tender it answers.
 ///
@@ -127,19 +127,7 @@ fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(
     for (our, their) in groups {
         our.totals.clone_from(&their.totals);
     }
-    take_entries(entries_mut(&mut ours.content), entries(&theirs.content), "")
-}
-
-fn entries(content: &Content) -> &[Entry] {
-    match content {
-        Content::Categories(entries) | Content::Items(entries) => entries,
-    }
-}
-
-fn entries_mut(content: &mut Content) -> &mut [Entry] {
-    match content {
-        Content::Categories(entries) | Content::Items(entries) => entries,
-    }
+    take_entries(ours.content.entries_mut(), theirs.content.entries(), "")
 }
 
 /// Kind, number and index. Remarks have no number, so their order counts.
@@ -194,9 +182,11 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
 
 fn take_category(ours: &mut Category, theirs: &Category, above: &str) -> Result<(), Error> {
     ours.totals.clone_from(&theirs.totals);
-    let ours = ours.content.as_mut().map_or_default(entries_mut);
-    let theirs = theirs.content.as_ref().map_or_default(entries);
-    take_entries(ours, theirs, above)
+    let theirs = theirs.content.as_ref().map_or_default(Content::entries);
+    match &mut ours.content {
+        Some(ours) => take_entries(ours.entries_mut(), theirs, above),
+        None => take_entries(&mut [], theirs, above),
+    }
 }
 
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
@@ -253,30 +243,23 @@ fn take_texts<'a>(
     theirs: impl IntoIterator<Item = &'a Description>,
     name: &str,
 ) -> Result<(), Error> {
-    let mut answers = Vec::new();
-    for description in theirs {
-        // Values are found only in what can be changed.
-        edit(&mut description.clone(), &mut |it: &mut TextComplement| {
-            if it.completed_by == Some(PartyRole::Bidder) {
-                answers.push((it.clone(), false));
-            }
-        });
-    }
+    let answers = theirs.into_iter().flat_map(|it| find::<TextComplement>(it));
+    let answers = answers.filter(|it| it.completed_by == Some(PartyRole::Bidder));
+    let mut answers: Vec<_> = answers.collect();
     for description in ours {
         edit(description, &mut |our: &mut TextComplement| {
-            let mine = |(it, done): &&mut (TextComplement, bool)| {
-                !*done && it.mark == our.mark && our.completed_by == it.completed_by
-            };
-            if let Some((answer, done)) = answers.iter_mut().find(mine) {
+            let mine =
+                |it: &&TextComplement| it.mark == our.mark && it.completed_by == our.completed_by;
+            if let Some(at) = answers.iter().position(mine) {
+                let answer = answers.remove(at);
                 our.value.clone_from(&answer.value);
                 our.body.clone_from(&answer.body);
                 our.empty.clone_from(&answer.empty);
-                *done = true;
             }
         });
     }
-    match answers.iter().find(|(_, done)| !done) {
-        Some((answer, _)) => {
+    match answers.first() {
+        Some(answer) => {
             let mark = answer.mark.as_deref().unwrap_or_default();
             Err(unknown(&format!("text complement {mark} of {name}")))
         }

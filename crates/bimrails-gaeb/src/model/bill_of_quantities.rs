@@ -240,11 +240,28 @@ impl Default for Content {
     }
 }
 
+impl Content {
+    /// The entries, of whatever kind.
+    #[must_use]
+    pub fn entries(&self) -> &[Entry] {
+        match self {
+            Self::Categories(entries) | Self::Items(entries) => entries,
+        }
+    }
+
+    /// The entries, to change them.
+    pub fn entries_mut(&mut self) -> &mut Vec<Entry> {
+        match self {
+            Self::Categories(entries) | Self::Items(entries) => entries,
+        }
+    }
+}
+
 /// An entry of the content of a bill or category.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[allow(
+#[expect(
     clippy::large_enum_variant,
-    reason = "variants mirror the XML elements"
+    reason = "nearly all entries are items, which are the largest"
 )]
 pub enum Entry {
     /// A category; not between items.
@@ -262,6 +279,21 @@ pub enum Entry {
     /// A performance description (Ausführungsbeschreibung).
     #[gaeb(path = "PerfDescr")]
     PerformanceDescription(PerformanceDescription),
+}
+
+impl Entry {
+    /// Identifier within the file.
+    #[must_use]
+    pub fn id(&self) -> Option<&str> {
+        let id = match self {
+            Self::Category(it) => &it.id,
+            Self::Item(it) => &it.id,
+            Self::MarkupItem(it) => &it.id,
+            Self::Remark(it) => &it.id,
+            Self::PerformanceDescription(it) => &it.id,
+        };
+        id.as_deref()
+    }
 }
 
 /// A category, e.g. a lot, section or title.

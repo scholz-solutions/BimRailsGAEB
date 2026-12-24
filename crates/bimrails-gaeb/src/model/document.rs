@@ -6,6 +6,7 @@ use super::{
     AdditionalText, AwardInfo, BillOfQuantities, ContractParty, IndividualOrder, NamedAddress,
     Project, Site, WageChange,
 };
+use crate::node::{self, Part};
 
 /// A GAEB DA XML document of an exchange phase of a bill of quantities.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
@@ -64,6 +65,41 @@ pub struct Document {
     /// not (`default`); without it, it is kept in 3.1.
     #[gaeb(path = "@xml:space", until = "3.1", values = "default preserve")]
     pub white_space: Option<String>,
+}
+
+impl Document {
+    /// Changes every value of one type, wherever it is in the document: the
+    /// type of the parameter says which. Values within others come first.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bimrails_gaeb::{Document, Item};
+    ///
+    /// fn remove_prices(document: &mut Document) {
+    ///     document.edit(|item: &mut Item| item.price = None);
+    /// }
+    /// ```
+    pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
+        node::edit(self, &mut change);
+    }
+
+    /// All values of one type, wherever they are in the document.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use bimrails_gaeb::{Document, Item};
+    ///
+    /// fn items_without_price(document: &Document) -> usize {
+    ///     let items = document.find::<Item>().into_iter();
+    ///     items.filter(|item| item.price.is_none()).count()
+    /// }
+    /// ```
+    #[must_use]
+    pub fn find<T: Part>(&self) -> Vec<&T> {
+        node::find(self)
+    }
 }
 
 /// Version and edition of the GAEB DA XML standard.

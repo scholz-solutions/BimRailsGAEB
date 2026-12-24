@@ -1,16 +1,16 @@
-//! Access to the values within a value of the model, for changing them.
+//! Access to the values within a value of the model, to find and change them.
 //!
-//! `#[derive(Gaeb)]` implements [`Node`] for each type. What a change does is
-//! up to the caller; so a new kind of change needs no change here or in the
-//! model.
+//! `#[derive(Gaeb)]` implements [`Node`] for each type. What is searched for or
+//! changed is up to the caller; so a new kind of change needs no change here or
+//! in the model.
 
 use std::any::Any;
 
 use crate::calc::Computed;
-use crate::model::Document;
 use crate::rules::{Clause, Cond, Holds, Member};
 
-/// A type of the model that [`Document::edit`] finds. It is sealed: only the
+/// A type of the model that
+/// [`Document::edit`](crate::Document::edit) finds. It is sealed: only the
 /// types of this crate implement it.
 pub trait Part: Any + Sealed {}
 
@@ -25,9 +25,14 @@ pub(crate) trait Members {
 
 /// A value of the model with the values in it.
 pub(crate) trait Node: Any {
-    /// The fields with their annotations, or the content of a choice, in the
-    /// order of their declaration.
-    fn parts(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
+    /// The fields, or the content of a choice, in the order of their
+    /// declaration.
+    fn parts(&self) -> Vec<&dyn Slot> {
+        Vec::new()
+    }
+
+    /// The same with their annotations, to change them.
+    fn parts_mut(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
         Vec::new()
     }
 
@@ -61,6 +66,8 @@ impl Node for String {
 
 /// A field: one value or a container of values.
 pub(crate) trait Slot {
+    fn values(&self) -> Vec<&dyn Node>;
+
     fn is_empty(&self) -> bool;
 
     /// Visits the values with their numbers and removes those for which `keep`
@@ -77,23 +84,11 @@ impl<T: Node> Field for T {
     const HOLDS: Holds = Holds::Always;
 }
 
-impl<T: Node> Field for Option<T> {
-    const HOLDS: Holds = Holds::One;
-}
-
-impl<T: Node> Field for Vec<T> {
-    const HOLDS: Holds = Holds::Many;
-}
-
-impl<T: Node, const N: usize> Field for [Option<T>; N] {
-    const HOLDS: Holds = Holds::Many;
-}
-
-impl<T> Field for Computed<T> {
-    const HOLDS: Holds = Holds::Computed;
-}
-
 impl<T: Node> Slot for T {
+    fn values(&self) -> Vec<&dyn Node> {
+        vec![self]
+    }
+
     fn is_empty(&self) -> bool {
         false
     }
@@ -103,7 +98,15 @@ impl<T: Node> Slot for T {
     }
 }
 
+impl<T: Node> Field for Option<T> {
+    const HOLDS: Holds = Holds::One;
+}
+
 impl<T: Node> Slot for Option<T> {
+    fn values(&self) -> Vec<&dyn Node> {
+        self.iter().map(|value| value as &dyn Node).collect()
+    }
+
     fn is_empty(&self) -> bool {
         self.is_none()
     }
@@ -113,7 +116,15 @@ impl<T: Node> Slot for Option<T> {
     }
 }
 
+impl<T: Node> Field for Vec<T> {
+    const HOLDS: Holds = Holds::Many;
+}
+
 impl<T: Node> Slot for Vec<T> {
+    fn values(&self) -> Vec<&dyn Node> {
+        self.iter().map(|value| value as &dyn Node).collect()
+    }
+
     fn is_empty(&self) -> bool {
         self.is_empty()
     }
@@ -124,7 +135,16 @@ impl<T: Node> Slot for Vec<T> {
     }
 }
 
+impl<T: Node, const N: usize> Field for [Option<T>; N] {
+    const HOLDS: Holds = Holds::Many;
+}
+
 impl<T: Node, const N: usize> Slot for [Option<T>; N] {
+    fn values(&self) -> Vec<&dyn Node> {
+        let values = self.iter().flatten();
+        values.map(|value| value as &dyn Node).collect()
+    }
+
     fn is_empty(&self) -> bool {
         self.iter().all(Option::is_none)
     }
@@ -136,8 +156,16 @@ impl<T: Node, const N: usize> Slot for [Option<T>; N] {
     }
 }
 
-/// Nothing to change: it follows from the other fields.
+impl<T> Field for Computed<T> {
+    const HOLDS: Holds = Holds::Computed;
+}
+
+/// Nothing to find or change: it follows from the other fields.
 impl<T> Slot for Computed<T> {
+    fn values(&self) -> Vec<&dyn Node> {
+        Vec::new()
+    }
+
     fn is_empty(&self) -> bool {
         true
     }
@@ -148,7 +176,7 @@ impl<T> Slot for Computed<T> {
 /// Calls `change` for every value of type `T` in `node` and for `node` itself,
 /// inner ones first: so what a change puts in is not changed again.
 pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T)) {
-    for (_, slot) in node.parts() {
+    for (_, slot) in node.parts_mut() {
         slot.retain(&mut |_, value| {
             edit(value, change);
             true
@@ -160,40 +188,18 @@ pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T))
     }
 }
 
-impl Document {
-    /// Changes every value of one type, wherever it is in the document: the
-    /// type of the parameter says which. Values within others come first.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use bimrails_gaeb::{Document, Item};
-    ///
-    /// fn remove_prices(document: &mut Document) {
-    ///     document.edit(|item: &mut Item| item.price = None);
-    /// }
-    /// ```
-    pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
-        edit(self, &mut change);
-    }
+/// Every value of type `T` in `node` and `node` itself, in the order of
+/// [`edit`].
+pub(crate) fn find<T: Part>(node: &dyn Node) -> Vec<&T> {
+    let mut found = Vec::new();
+    collect(node, &mut found);
+    found
+}
 
-    /// Copies of all values of one type, wherever they are in the document.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use bimrails_gaeb::{Document, Item};
-    ///
-    /// fn items_without_price(document: &Document) -> usize {
-    ///     let items = document.find::<Item>();
-    ///     items.iter().filter(|item| item.price.is_none()).count()
-    /// }
-    /// ```
-    #[must_use]
-    pub fn find<T: Part + Clone>(&self) -> Vec<T> {
-        let mut found = Vec::new();
-        // Values are accessible only in what can be changed.
-        self.clone().edit(|value: &mut T| found.push(value.clone()));
-        found
+fn collect<'a, T: Part>(node: &'a dyn Node, found: &mut Vec<&'a T>) {
+    for value in node.parts().into_iter().flat_map(Slot::values) {
+        collect(value, found);
     }
+    let node: &dyn Any = node;
+    found.extend(node.downcast_ref::<T>());
 }

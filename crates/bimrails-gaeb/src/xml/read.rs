@@ -1,6 +1,6 @@
 //! Import: reads GAEB XML into the model.
 
-use super::binding::{Binding, groups, variant};
+use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
 use crate::Error;
 use crate::calc::Computed;
@@ -40,13 +40,8 @@ fn version(root: &Element) -> Result<Version, Error> {
 
 /// A type read from an element or attribute, or from a child if it is a
 /// choice of elements.
-pub(crate) trait Read: Sized {
+pub(crate) trait Read: Bindings + Sized {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error>;
-
-    /// The fields of a struct or the variants of a choice.
-    fn bindings() -> &'static [Binding] {
-        &[]
-    }
 
     /// Whether the type has any content in the element.
     fn present(element: &Element, cx: &Cx<'_>) -> bool {
@@ -183,6 +178,16 @@ impl Read for String {
 
     fn trimmed(self) -> Self {
         self.trim_ascii().to_owned()
+    }
+}
+
+impl<T: Read> Read for Box<T> {
+    fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
+        T::read(element, cx).map(Self::new)
+    }
+
+    fn trimmed(self) -> Self {
+        Self::new((*self).trimmed())
     }
 }
 

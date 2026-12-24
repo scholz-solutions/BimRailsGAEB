@@ -5,7 +5,7 @@
 //! library interprets them for the version and phase of a document:
 //!
 //! - `crate::rules::Member`: what the annotations say about the meaning. With
-//!   `crate::parts` it gives access to the values of the model.
+//!   `crate::node` it gives access to the values of the model.
 //! - `crate::xml::binding::Binding`: where the values are in the XML. Reading and
 //!   writing use it.
 //!
@@ -64,9 +64,9 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
     Ok(quote! {
         #implementation
 
-        impl crate::parts::Sealed for #name {}
+        impl crate::node::Sealed for #name {}
 
-        impl crate::parts::Part for #name {}
+        impl crate::node::Part for #name {}
     })
 }
 
@@ -85,28 +85,28 @@ fn root(input: &DeriveInput, container: &Container) -> Result<Option<TokenStream
     }))
 }
 
-/// The tables of a type: `Members::MEMBERS`, and the body of `Read::bindings`.
-fn tables(name: &Ident, entries: &[Entry]) -> (TokenStream, TokenStream) {
+/// The tables of a type: `Members` and `Bindings`.
+fn tables(name: &Ident, entries: &[Entry]) -> TokenStream {
     let members = entries.iter().map(|entry| &entry.member);
     let bindings = entries.iter().enumerate().map(|(i, entry)| {
         let binding = &entry.binding;
         quote!(crate::xml::binding::Binding {
-            member: &<#name as crate::parts::Members>::MEMBERS[#i],
+            member: &<#name as crate::node::Members>::MEMBERS[#i],
             #binding
         })
     });
-    let members = quote! {
-        impl crate::parts::Members for #name {
+    quote! {
+        impl crate::node::Members for #name {
             const MEMBERS: &'static [crate::rules::Member] = &[#(#members),*];
         }
-    };
-    let bindings = quote! {
-        fn bindings() -> &'static [crate::xml::binding::Binding] {
-            const BINDINGS: &[crate::xml::binding::Binding] = &[#(#bindings),*];
-            BINDINGS
+
+        impl crate::xml::binding::Bindings for #name {
+            fn bindings() -> &'static [crate::xml::binding::Binding] {
+                const BINDINGS: &[crate::xml::binding::Binding] = &[#(#bindings),*];
+                BINDINGS
+            }
         }
-    };
-    (members, bindings)
+    }
 }
 
 fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
@@ -117,19 +117,17 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
     }
     let names: Vec<String> = idents.iter().map(ToString::to_string).collect();
     let entries = fields.iter().map(|f| f.entry(&names));
-    let (members, bindings) = tables(name, &entries.collect::<Result<Vec<_>>>()?);
+    let tables = tables(name, &entries.collect::<Result<Vec<_>>>()?);
     let index = 0..fields.len();
     Ok(quote! {
-        #members
+        #tables
 
         impl crate::xml::read::Read for #name {
-            #bindings
-
             fn read(
                 element: &crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 Ok(Self {
                     #(#idents: crate::xml::read::ReadField::read_field(
                         &bindings[#index], element, cx,
@@ -144,15 +142,21 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
                 element: &mut crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 crate::xml::write::write_struct(bindings, &[#(&self.#idents),*], element, cx)
             }
         }
 
-        impl crate::parts::Node for #name {
-            fn parts(&mut self) -> Vec<(&'static crate::rules::Member, &mut dyn crate::parts::Slot)> {
-                let members = <Self as crate::parts::Members>::MEMBERS;
-                let fields: Vec<&mut dyn crate::parts::Slot> = vec![#(&mut self.#idents),*];
+        impl crate::node::Node for #name {
+            fn parts(&self) -> Vec<&dyn crate::node::Slot> {
+                vec![#(&self.#idents),*]
+            }
+
+            fn parts_mut(
+                &mut self,
+            ) -> Vec<(&'static crate::rules::Member, &mut dyn crate::node::Slot)> {
+                let members = <Self as crate::node::Members>::MEMBERS;
+                let fields: Vec<&mut dyn crate::node::Slot> = vec![#(&mut self.#idents),*];
                 members.iter().zip(fields).collect()
             }
         }
@@ -160,44 +164,56 @@ fn structure(input: &DeriveInput, fields: &[Field]) -> Result<TokenStream> {
 }
 
 /// The tables of a choice, and how its values are accessed: `Node`.
-fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<(TokenStream, TokenStream)> {
+fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
     let entries = variants.iter().map(Variant::entry);
-    let (members, bindings) = tables(name, &entries.collect::<Result<Vec<_>>>()?);
-    let (mut positions, mut parts) = (Vec::new(), Vec::new());
+    let tables = tables(name, &entries.collect::<Result<Vec<_>>>()?);
+    let (mut positions, mut parts, mut parts_mut) = (Vec::new(), Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
         let ident = &variant.ident;
         positions.push(quote!(Self::#ident { .. } => #i));
-        parts.push(if variant.ty().is_some() {
-            quote!(Self::#ident(value) => vec![(&members[#i], value)])
+        if variant.ty().is_some() {
+            // The model consists of the value in a box, not of the box.
+            let inner = variant.is_boxed().then(|| quote!(&mut **));
+            let value = variant.is_boxed().then(|| quote!(&**));
+            parts.push(quote!(Self::#ident(value) => vec![#value value]));
+            parts_mut.push(quote!(Self::#ident(value) => vec![(&members[#i], #inner value)]));
         } else {
-            quote!(Self::#ident => Vec::new())
-        });
+            parts.push(quote!(Self::#ident => Vec::new()));
+            parts_mut.push(quote!(Self::#ident => Vec::new()));
+        }
     }
-    let node = quote! {
-        #members
+    Ok(quote! {
+        #tables
 
-        impl crate::parts::Node for #name {
+        impl crate::node::Node for #name {
             fn variant(&self) -> Option<&'static crate::rules::Member> {
                 let position: usize = match self {
                     #(#positions,)*
                 };
-                <Self as crate::parts::Members>::MEMBERS.get(position)
+                <Self as crate::node::Members>::MEMBERS.get(position)
             }
 
-            fn parts(&mut self) -> Vec<(&'static crate::rules::Member, &mut dyn crate::parts::Slot)> {
-                let members = <Self as crate::parts::Members>::MEMBERS;
+            fn parts(&self) -> Vec<&dyn crate::node::Slot> {
                 match self {
                     #(#parts,)*
                 }
             }
+
+            fn parts_mut(
+                &mut self,
+            ) -> Vec<(&'static crate::rules::Member, &mut dyn crate::node::Slot)> {
+                let members = <Self as crate::node::Members>::MEMBERS;
+                match self {
+                    #(#parts_mut,)*
+                }
+            }
         }
-    };
-    Ok((node, bindings))
+    })
 }
 
 fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let name = &input.ident;
-    let (node, bindings) = choice_parts(name, variants)?;
+    let node = choice_parts(name, variants)?;
     let (mut reads, mut writes) = (Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
         let ident = &variant.ident;
@@ -220,13 +236,11 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
         #node
 
         impl crate::xml::read::Read for #name {
-            #bindings
-
             fn read(
                 element: &crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 match crate::xml::binding::variant(bindings, element, cx) {
                     #(#reads,)*
                     _ => Err(crate::Error::InvalidValue(element.name.to_string())),
@@ -240,7 +254,7 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 element: &mut crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 match self {
                     #(#writes)*
                 }
@@ -253,20 +267,18 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
 /// element gets the values of all, so that none is lost.
 fn contents(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
     let name = &input.ident;
-    let (node, bindings) = choice_parts(name, variants)?;
+    let node = choice_parts(name, variants)?;
     let idents: Vec<_> = variants.iter().map(|variant| &variant.ident).collect();
     let index: Vec<_> = (0..variants.len()).collect();
     Ok(quote! {
         #node
 
         impl crate::xml::read::Read for #name {
-            #bindings
-
             fn read(
                 element: &crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<Self, crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 let mut values = Vec::new();
                 #(values.extend(<Vec<_> as crate::xml::read::ReadField>::read_field(
                     &bindings[#index], element, cx,
@@ -284,7 +296,7 @@ fn contents(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 element: &mut crate::xml::tree::Element,
                 cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                let bindings = <Self as crate::xml::read::Read>::bindings();
+                let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 match self {
                     #(Self::#idents(values) => crate::xml::write::write_struct(
                         &bindings[#index..=#index], &[values], element, cx,
@@ -348,7 +360,9 @@ fn value_list(
 
         #xml
 
-        impl crate::parts::Node for #name {
+        impl crate::xml::binding::Bindings for #name {}
+
+        impl crate::node::Node for #name {
             fn text(&self) -> Option<&str> {
                 Some(self.code())
             }

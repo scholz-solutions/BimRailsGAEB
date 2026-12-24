@@ -211,8 +211,7 @@ impl BillOfQuantities {
 
 impl Index {
     fn add_items(&mut self, content: &Content, above: Above) {
-        let (Content::Categories(entries) | Content::Items(entries)) = content;
-        for entry in entries {
+        for entry in content.entries() {
             match entry {
                 Entry::Category(it) => {
                     if let Some(content) = &it.content {
@@ -230,10 +229,9 @@ impl Index {
 
     /// Calculates the entries and returns their sum.
     fn content(&mut self, content: &mut Content, above: Above) -> Known<Sums> {
-        let (Content::Categories(entries) | Content::Items(entries)) = content;
         let mut sum = Ok(Sums::default());
         let mut marks = Marks::default();
-        for entry in entries {
+        for entry in content.entries_mut() {
             match entry {
                 Entry::Category(it) => {
                     let within = above.within(it);

@@ -44,6 +44,25 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
     Ok(tree::write(&root, &namespace))
 }
 
+impl Error {
+    /// Puts the element `name` in front of the path of an [`Error::Invalid`].
+    fn within(self, name: &str) -> Self {
+        match self {
+            Self::Invalid { path, reason } => Self::Invalid {
+                path: if path.is_empty() {
+                    name.to_owned()
+                } else if name.is_empty() || name == "." {
+                    path
+                } else {
+                    format!("{name}/{path}")
+                },
+                reason,
+            },
+            other => other,
+        }
+    }
+}
+
 /// A type written into an element; a choice adds its child to it.
 pub(crate) trait Write {
     fn write(&self, element: &mut Element, cx: &Cx<'_>) -> Result<(), Error>;
@@ -247,6 +266,12 @@ impl Write for String {
 impl Write for Amount {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         write_text(element, &self.to_string())
+    }
+}
+
+impl<T: Write> Write for Box<T> {
+    fn write(&self, element: &mut Element, cx: &Cx<'_>) -> Result<(), Error> {
+        (**self).write(element, cx)
     }
 }
 

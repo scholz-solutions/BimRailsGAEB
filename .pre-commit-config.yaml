@@ -84,7 +84,7 @@ repos:
         name: the model does not use XML
         entry: \b(xml::|quick_xml|Element\b)
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|transform|parts|rules)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(model|calc|transform|node|rules|error)(/.+)?\.rs$
       # Fails if the stubs do not show what the Rust library exports.
       - id: stubs
         name: Python stubs

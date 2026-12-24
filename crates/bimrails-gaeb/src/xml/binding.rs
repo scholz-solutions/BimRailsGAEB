@@ -2,7 +2,6 @@
 
 use std::borrow::Cow;
 
-use super::read::Read;
 use super::tree::Element;
 use crate::rules::{Cond, Cx, Holds, Member, Valued, value};
 
@@ -24,14 +23,33 @@ pub(crate) struct Binding {
     /// The element of the variant may be left out: a text without an element
     /// is read as this one.
     pub(crate) bare: bool,
-    /// [`Read::present`] of the type of the value.
+    /// [`Read::present`](super::read::Read::present) of the type of the value.
     pub(crate) present: fn(&Element, &Cx<'_>) -> bool,
-    /// [`Read::bindings`] of the type of the value.
+    /// [`Bindings::bindings`] of the type of the value.
     pub(crate) variants: fn() -> &'static [Self],
 }
 
+/// The places of the parts of a type, for reading and writing.
+pub(crate) trait Bindings {
+    /// The fields of a struct or the variants of a choice.
+    fn bindings() -> &'static [Binding] {
+        &[]
+    }
+}
+
+impl Bindings for String {}
+
+/// The content of an empty element, e.g. a line break.
+impl Bindings for () {}
+
+impl<T: Bindings> Bindings for Box<T> {
+    fn bindings() -> &'static [Binding] {
+        T::bindings()
+    }
+}
+
 /// The root element of a document.
-pub(crate) trait Root: Read {
+pub(crate) trait Root: Bindings {
     const ELEMENT: &'static str;
     /// The namespace, with `{version}` and `{phase}` in place of their numbers.
     const NAMESPACE: Valued<&'static str>;

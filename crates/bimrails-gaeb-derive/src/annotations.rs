@@ -146,7 +146,7 @@ impl Field {
             name: #name,
             inline: #inline,
             role: #role,
-            holds: <#ty as crate::parts::Field>::HOLDS,
+            holds: <#ty as crate::node::Field>::HOLDS,
             rules: crate::rules::Rules {
                 only: #only,
                 forbidden: #forbidden,
@@ -169,7 +169,7 @@ impl Field {
             plain: #plain,
             bare: false,
             present: <#value as crate::xml::read::Read>::present,
-            variants: <#value as crate::xml::read::Read>::bindings,
+            variants: <#value as crate::xml::binding::Bindings>::bindings,
         })
     }
 
@@ -212,6 +212,14 @@ impl Variant {
         self.fields.fields.first()
     }
 
+    /// Whether the value is in a box, so that a small one needs less space.
+    pub(crate) fn is_boxed(&self) -> bool {
+        let Some(syn::Type::Path(ty)) = self.ty() else {
+            return false;
+        };
+        ty.path.segments.last().is_some_and(|it| it.ident == "Box")
+    }
+
     /// The type of a variant that holds all values of an element, and is no
     /// element of its own.
     pub(crate) fn content(&self) -> Option<&syn::Type> {
@@ -235,7 +243,7 @@ impl Variant {
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let holds = self.content().map_or_else(
             || quote!(crate::rules::Holds::Variant),
-            |ty| quote!(<#ty as crate::parts::Field>::HOLDS),
+            |ty| quote!(<#ty as crate::node::Field>::HOLDS),
         );
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
@@ -260,7 +268,7 @@ impl Variant {
             || quote!(|| &[]),
             |ty| {
                 let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
-                quote!(<#value as crate::xml::read::Read>::bindings)
+                quote!(<#value as crate::xml::binding::Bindings>::bindings)
             },
         );
         Ok(quote! {

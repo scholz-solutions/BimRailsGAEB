@@ -220,7 +220,7 @@ fn text_of_mut(node: &mut TextNode) -> Option<&mut Text> {
 }
 
 /// A part of the content of a node that is split.
-#[allow(
+#[expect(
     clippy::large_enum_variant,
     reason = "short-lived, and most parts are nodes too"
 )]

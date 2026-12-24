@@ -1,12 +1,12 @@
 //! Changes of the structure of a bill of quantities.
 
-#![allow(clippy::doc_markdown, reason = "the documentation is for Python")]
+#![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
-use bimrails_gaeb::{Entry, Insert, Move, Place, Remove, Renumber, Transformation};
+use bimrails_gaeb::{Entry, Insert, Move, Place, Remove, Renumber};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 
-use crate::bridge::{Bridge, calculated, error};
+use crate::bridge::{Bridge, apply};
 use crate::model::{PyDocument, PyEntry};
 
 /// Moves an entry with everything in it to another place in the bill, or to
@@ -29,12 +29,13 @@ use crate::model::{PyDocument, PyEntry};
 #[pyfunction]
 #[pyo3(signature = (document, id, *, before = None, into = None))]
 pub fn move_entry(
+    py: Python<'_>,
     document: &PyDocument,
     id: String,
     before: Option<String>,
     into: Option<String>,
 ) -> PyResult<PyDocument> {
-    apply(document, &Move::new(id, place(before, into)?))
+    apply(py, document, &Move::new(id, place(before, into)?)).map(|(document, _)| document)
 }
 
 /// Adds an entry to the bill of quantities.
@@ -53,13 +54,14 @@ pub fn move_entry(
 #[pyfunction]
 #[pyo3(signature = (document, entry, *, before = None, into = None))]
 pub fn insert_entry(
+    py: Python<'_>,
     document: &PyDocument,
     entry: PyEntry,
     before: Option<String>,
     into: Option<String>,
 ) -> PyResult<PyDocument> {
     let entry = Entry::from_python(entry)?;
-    apply(document, &Insert::new(entry, place(before, into)?))
+    apply(py, document, &Insert::new(entry, place(before, into)?)).map(|(document, _)| document)
 }
 
 /// Removes the entry with the identifier `id` and everything in it.
@@ -67,8 +69,8 @@ pub fn insert_entry(
 /// Raises:
 ///     ValueError: The entry does not exist.
 #[pyfunction]
-pub fn remove_entry(document: &PyDocument, id: String) -> PyResult<PyDocument> {
-    apply(document, &Remove::new(id))
+pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: String) -> PyResult<PyDocument> {
+    apply(py, document, &Remove::new(id)).map(|(document, _)| document)
 }
 
 /// Numbers categories, items and markup items by their order, with as many
@@ -88,8 +90,8 @@ pub fn remove_entry(document: &PyDocument, id: String) -> PyResult<PyDocument> {
 ///         one that is too short for its number.
 #[pyfunction]
 #[pyo3(signature = (document, *, step = 1))]
-pub fn renumber(document: &PyDocument, step: u32) -> PyResult<PyDocument> {
-    apply(document, &Renumber::new(step))
+pub fn renumber(py: Python<'_>, document: &PyDocument, step: u32) -> PyResult<PyDocument> {
+    apply(py, document, &Renumber::new(step)).map(|(document, _)| document)
 }
 
 fn place(before: Option<String>, into: Option<String>) -> PyResult<Place> {
@@ -99,9 +101,4 @@ fn place(before: Option<String>, into: Option<String>) -> PyResult<Place> {
         (None, None) => Ok(Place::End),
         (Some(_), Some(_)) => Err(PyTypeError::new_err("either `before` or `into`")),
     }
-}
-
-fn apply(document: &PyDocument, step: &dyn Transformation) -> PyResult<PyDocument> {
-    let result = step.apply(document.0.clone()).map_err(error)?;
-    Ok(calculated(result.document))
 }

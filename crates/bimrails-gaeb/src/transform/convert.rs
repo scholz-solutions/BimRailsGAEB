@@ -4,11 +4,12 @@
 //! or phase needs no change here.
 
 use std::any::Any;
+use std::fmt;
 
 use super::{Loss, Transformation, Transformed, wording};
 use crate::Error;
 use crate::model::{Document, Phase, TextNode, Version};
-use crate::parts::{Node, Slot};
+use crate::node::{Node, Slot};
 use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 
 /// Takes a document to another version, phase or both.
@@ -90,7 +91,7 @@ impl Transformation for Convert {
         (document.version, document.phase) = (version, phase);
         wording::simplify(&mut document);
         let mut fitting = Fitting::default();
-        fitting.fit(&mut document, "", &cx);
+        fitting.fit(&mut document, &Path::Document, &cx);
         wording::adapt(&mut document);
         Ok(Transformed {
             document,
@@ -107,15 +108,15 @@ struct Fitting {
 
 impl Fitting {
     /// Leaves out the parts of the value at `path` that have no place.
-    fn fit(&mut self, node: &mut dyn Node, path: &str, cx: &Cx<'_>) {
+    fn fit(&mut self, node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>) {
         // The path says where a value is, not which variant it is.
         let is_choice = node.variant().is_some();
-        let mut fields: Vec<_> = (node.parts().into_iter())
+        let mut fields: Vec<_> = (node.parts_mut().into_iter())
             .map(|(member, slot)| Field {
                 path: if is_choice {
-                    path.to_owned()
+                    *path
                 } else {
-                    join(path, member.name)
+                    Path::Field(path, member.name)
                 },
                 member,
                 slot,
@@ -132,7 +133,7 @@ impl Fitting {
             let was_present = field.is_present();
             let (member, path) = (field.member, &field.path);
             (field.slot).retain(&mut |number, value| {
-                self.keep(member, value, &member_path(member, path, number), cx)
+                self.keep(member, value, &path.of_value(member, number), cx)
             });
             field.is_lost = was_present && !field.is_present();
         }
@@ -144,23 +145,30 @@ impl Fitting {
     /// Leaves out all values of a field, and what is known of their parts.
     fn leave_out(&mut self, field: &mut Field<'_>) {
         let (member, path) = (field.member, &field.path);
-        (self.losses).retain(|loss| !is_within(&loss.path, path));
+        let outer = path.to_string();
+        (self.losses).retain(|loss| !is_within(&loss.path, &outer));
         (field.slot).retain(&mut |number, _| {
-            self.lose(&member_path(member, path, number), None);
+            self.lose(&path.of_value(member, number), None);
             false
         });
         field.is_lost = true;
     }
 
-    fn lose(&mut self, path: &str, replacement: Option<String>) {
+    fn lose(&mut self, path: &Path<'_>, replacement: Option<String>) {
         self.losses.push(Loss {
-            path: path.to_owned(),
+            path: path.to_string(),
             replacement,
         });
     }
 
     /// Fits a value of the field or variant `member`; false if it has no place.
-    fn keep(&mut self, member: &Member, value: &mut dyn Node, path: &str, cx: &Cx<'_>) -> bool {
+    fn keep(
+        &mut self,
+        member: &Member,
+        value: &mut dyn Node,
+        path: &Path<'_>,
+        cx: &Cx<'_>,
+    ) -> bool {
         let mut inner = member.cx(cx);
         if member.holds == Holds::Variant {
             // Whether the variant has a place is known from the field it is in.
@@ -194,7 +202,7 @@ impl Fitting {
 struct Field<'a> {
     member: &'static Member,
     slot: &'a mut dyn Slot,
-    path: String,
+    path: Path<'a>,
     /// It had a value, which has no place.
     is_lost: bool,
 }
@@ -223,19 +231,33 @@ fn conflict(fields: &[Field<'_>], cx: &Cx<'_>) -> Option<usize> {
     })
 }
 
-fn join(path: &str, name: &str) -> String {
-    if path.is_empty() {
-        name.to_owned()
-    } else {
-        format!("{path}.{name}")
+/// The way from the document to a value.
+#[derive(Clone, Copy)]
+enum Path<'a> {
+    Document,
+    Field(&'a Self, &'static str),
+    /// One of several values of a field.
+    Number(&'a Self, usize),
+}
+
+impl Path<'_> {
+    /// The path of a value of the field `member`, which is at this path.
+    fn of_value(&self, member: &Member, number: usize) -> Path<'_> {
+        match member.holds {
+            Holds::Many => Path::Number(self, number),
+            _ => *self,
+        }
     }
 }
 
-/// The path of one value of a field.
-fn member_path(member: &Member, path: &str, number: usize) -> String {
-    match member.holds {
-        Holds::Many => format!("{path}[{number}]"),
-        _ => path.to_owned(),
+impl fmt::Display for Path<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Document => Ok(()),
+            Self::Field(Self::Document, name) => f.write_str(name),
+            Self::Field(above, name) => write!(f, "{above}.{name}"),
+            Self::Number(above, number) => write!(f, "{above}[{number}]"),
+        }
     }
 }
 

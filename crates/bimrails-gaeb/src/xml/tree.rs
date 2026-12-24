@@ -122,7 +122,7 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader.read_event()?;
+        let event = reader.read_event().map_err(malformed)?;
         let Some(current) = open.last_mut() else {
             break;
         };
@@ -176,6 +176,10 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     }
 }
 
+fn malformed(error: impl Into<quick_xml::Error>) -> Error {
+    Error::Read(Box::new(error.into()))
+}
+
 fn invalid(text: &str) -> Error {
     Error::InvalidValue(text.to_owned())
 }
@@ -201,13 +205,14 @@ fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
     check_name(tag.name().into_inner())?;
     let mut element = Element::new(tag.local_name().as_ref().to_owned());
     for attribute in tag.attributes() {
-        let attribute = attribute.map_err(quick_xml::Error::from)?;
+        let attribute = attribute.map_err(malformed)?;
         let name: &str = attribute.key.as_ref();
         check_name(name)?;
         if attribute.value.contains('<') {
             return Err(invalid(&attribute.value));
         }
-        let text = attribute.normalized_value(XmlVersion::Implicit1_0)?;
+        let text = attribute.normalized_value(XmlVersion::Implicit1_0);
+        let text = text.map_err(malformed)?;
         check_chars(&text)?;
         if name == "xmlns" || name.starts_with("xmlns:") {
             continue;
@@ -223,7 +228,7 @@ fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
 
 /// Adds the character of `&amp;`, `&#x41;` and so on.
 fn push_entity(text: &mut String, entity: &BytesRef<'_>) -> Result<(), Error> {
-    if let Some(c) = entity.resolve_char_ref()? {
+    if let Some(c) = entity.resolve_char_ref().map_err(malformed)? {
         check_chars(&c.to_string())?;
         text.push(c);
     } else if let Some(value) = resolve_predefined_entity(entity) {

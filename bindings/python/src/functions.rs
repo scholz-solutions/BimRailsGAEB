@@ -1,7 +1,7 @@
 //! The functions of the library. They release the GIL, so that other Python
 //! threads run in the meantime.
 
-#![allow(clippy::doc_markdown, reason = "the documentation is for Python")]
+#![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
 use pyo3::prelude::*;
 
@@ -49,7 +49,7 @@ pub fn version() -> &'static str {
     bimrails_gaeb::version()
 }
 
-#[allow(clippy::trivially_copy_pass_by_ref, reason = "PyO3 needs `&self`")]
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "PyO3 needs `&self`")]
 #[pymethods]
 impl PyVersion {
     /// The version number as written, e.g. `3.1`.

@@ -14,7 +14,7 @@
 //! are of the types that `Bridge` in `src/bridge.rs` names for those of the
 //! model; `Bridge` also converts the values.
 
-#![allow(
+#![expect(
     clippy::cognitive_complexity,
     reason = "counts the code that `quote!` expands to, not the templates"
 )]

@@ -76,10 +76,6 @@ pub struct Text {
 
 /// Part of a text; the rules say which part may contain which.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[allow(
-    clippy::large_enum_variant,
-    reason = "variants mirror the XML elements"
-)]
 pub enum TextNode {
     /// Text of a description; in a short text only multiline text.
     #[gaeb(
@@ -168,7 +164,7 @@ pub enum TextNode {
         path = "TextComplement",
         only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>"
     )]
-    Complement(TextComplement),
+    Complement(Box<TextComplement>),
     /// Name of a file attached to a long text.
     #[gaeb(path = "attachment", only = "<detail> @parts", forbidden = "84")]
     Attachment(String),

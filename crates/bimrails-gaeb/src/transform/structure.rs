@@ -45,9 +45,9 @@ impl Transformation for Move {
     /// If the entry or the place does not exist, the place is in the entry
     /// itself, or it is not for entries of this kind; see [`Insert`].
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let content = content(&mut document)?;
-        let entry = take(content, &self.id).ok_or_else(|| unknown(&self.id))?;
-        insert(content, entry, &self.to)?;
+        let content = &mut bill(&mut document)?.content;
+        let entry = content.take(&self.id)?;
+        content.insert(entry, &self.to)?;
         Ok(document.into())
     }
 }
@@ -74,7 +74,8 @@ impl Transformation for Insert {
     /// schema allows either categories or items in a category, and both with
     /// remarks and performance descriptions.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        insert(content(&mut document)?, self.entry.clone(), &self.at)?;
+        let content = &mut bill(&mut document)?.content;
+        content.insert(self.entry.clone(), &self.at)?;
         Ok(document.into())
     }
 }
@@ -98,7 +99,7 @@ impl Transformation for Remove {
     ///
     /// If the entry does not exist.
     fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        take(content(&mut document)?, &self.id).ok_or_else(|| unknown(&self.id))?;
+        bill(&mut document)?.content.take(&self.id)?;
         Ok(document.into())
     }
 }
@@ -164,7 +165,7 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
-        for entry in entries(content) {
+        for entry in content.entries_mut() {
             match entry {
                 Entry::Category(category) => {
                     let (own, below) = self.categories.split_first().unzip();
@@ -213,113 +214,88 @@ fn refuse(reason: impl Into<String>) -> Error {
     Error::invalid("bill_of_quantities", reason)
 }
 
-fn unknown(id: &str) -> Error {
-    refuse(format!("no entry with the ID {id:?}"))
-}
-
 fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
     let bill = document.bill_of_quantities.as_mut();
     bill.ok_or_else(|| refuse("missing"))
 }
 
-fn content(document: &mut Document) -> Result<&mut Content, Error> {
-    Ok(&mut bill(document)?.content)
-}
-
-fn entries(content: &mut Content) -> &mut Vec<Entry> {
-    match content {
-        Content::Categories(entries) | Content::Items(entries) => entries,
+/// The tree of entries: how one is found by its identifier, taken out and put in.
+impl Content {
+    /// The contents of the categories directly in this one.
+    fn below(&mut self) -> impl Iterator<Item = &mut Self> {
+        self.entries_mut()
+            .iter_mut()
+            .filter_map(|entry| match entry {
+                Entry::Category(category) => category.content.as_mut(),
+                _ => None,
+            })
     }
-}
 
-/// The contents of the categories directly in `content`.
-fn below(content: &mut Content) -> impl Iterator<Item = &mut Content> {
-    entries(content).iter_mut().filter_map(|entry| match entry {
-        Entry::Category(category) => category.content.as_mut(),
-        _ => None,
-    })
-}
-
-fn is(entry: &Entry, id: &str) -> bool {
-    let own = match entry {
-        Entry::Category(it) => &it.id,
-        Entry::Item(it) => &it.id,
-        Entry::MarkupItem(it) => &it.id,
-        Entry::Remark(it) => &it.id,
-        Entry::PerformanceDescription(it) => &it.id,
-    };
-    own.as_deref() == Some(id)
-}
-
-/// Takes the entry `id` out of the content or a category in it.
-fn take(content: &mut Content, id: &str) -> Option<Entry> {
-    let own = entries(content);
-    if let Some(at) = own.iter().position(|entry| is(entry, id)) {
-        return Some(own.remove(at));
+    fn position(&self, id: &str) -> Option<usize> {
+        let mut entries = self.entries().iter();
+        entries.position(|entry| entry.id() == Some(id))
     }
-    below(content).find_map(|content| take(content, id))
-}
 
-fn insert(content: &mut Content, entry: Entry, at: &Place) -> Result<(), Error> {
-    let (content, position) = match at {
-        Place::End => {
-            let end = entries(content).len();
-            (content, end)
-        }
-        Place::EndOf(id) => {
-            let content = content_of(content, id).ok_or_else(|| {
-                refuse(format!("no category with the ID {id:?} at another place"))
-            })?;
-            let end = entries(content).len();
-            (content, end)
-        }
-        Place::Before(id) => around(content, id)
-            .ok_or_else(|| refuse(format!("no entry with the ID {id:?} at another place")))?,
-    };
-    make_room(content, &entry)?;
-    entries(content).insert(position, entry);
-    Ok(())
-}
+    /// Takes the entry `id` out, wherever it is.
+    fn take(&mut self, id: &str) -> Result<Entry, Error> {
+        let (content, position) =
+            (self.around(id)).ok_or_else(|| refuse(format!("no entry with the ID {id:?}")))?;
+        Ok(content.entries_mut().remove(position))
+    }
 
-/// The content of the category `id`.
-fn content_of<'a>(content: &'a mut Content, id: &str) -> Option<&'a mut Content> {
-    entries(content).iter_mut().find_map(|entry| {
-        let found = is(entry, id);
-        let Entry::Category(category) = entry else {
-            return None;
+    fn insert(&mut self, entry: Entry, at: &Place) -> Result<(), Error> {
+        let missing = |kind, id| refuse(format!("no {kind} with the ID {id:?} at another place"));
+        let (content, position) = match at {
+            Place::End => (self, None),
+            Place::EndOf(id) => {
+                let content = self.of_category(id);
+                (content.ok_or_else(|| missing("category", id))?, None)
+            }
+            Place::Before(id) => {
+                let around = self.around(id).ok_or_else(|| missing("entry", id))?;
+                (around.0, Some(around.1))
+            }
         };
-        if found {
-            Some(category.content.get_or_insert_default())
-        } else {
-            content_of(category.content.as_mut()?, id)
-        }
-    })
-}
-
-/// The content that has the entry `id`, and the position of the entry in it.
-fn around<'a>(content: &'a mut Content, id: &str) -> Option<(&'a mut Content, usize)> {
-    match entries(content).iter().position(|entry| is(entry, id)) {
-        Some(position) => Some((content, position)),
-        None => below(content).find_map(|content| around(content, id)),
+        content.make_room(&entry)?;
+        let entries = content.entries_mut();
+        entries.insert(position.unwrap_or(entries.len()), entry);
+        Ok(())
     }
-}
 
-/// Makes the content one for the kind of `entry`, if nothing in it is against
-/// that.
-fn make_room(content: &mut Content, entry: &Entry) -> Result<(), Error> {
-    let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
-    let is_item = |entry: &Entry| matches!(entry, Entry::Item(_) | Entry::MarkupItem(_));
-    let own = entries(content);
-    if is_category(entry) {
-        if own.iter().any(is_item) {
-            return Err(refuse("a category cannot be next to items"));
+    /// The content of the category `id`.
+    fn of_category(&mut self, id: &str) -> Option<&mut Self> {
+        let (content, position) = self.around(id)?;
+        match &mut content.entries_mut()[position] {
+            Entry::Category(it) => Some(it.content.get_or_insert_default()),
+            _ => None,
         }
-        *content = Content::Categories(std::mem::take(own));
-    } else if is_item(entry) {
-        if own.iter().any(is_category) {
-            return Err(refuse("an item cannot be next to categories"));
-        }
-        *content = Content::Items(std::mem::take(own));
     }
-    Ok(())
+
+    /// The content that has the entry `id`, and the position of the entry in it.
+    fn around(&mut self, id: &str) -> Option<(&mut Self, usize)> {
+        match self.position(id) {
+            Some(position) => Some((self, position)),
+            None => self.below().find_map(|content| content.around(id)),
+        }
+    }
+
+    /// Makes it a content for the kind of `entry`, if nothing in it is against
+    /// that.
+    fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
+        let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
+        let is_item = |entry: &Entry| matches!(entry, Entry::Item(_) | Entry::MarkupItem(_));
+        let own = self.entries_mut();
+        if is_category(entry) {
+            if own.iter().any(is_item) {
+                return Err(refuse("a category cannot be next to items"));
+            }
+            *self = Self::Categories(std::mem::take(own));
+        } else if is_item(entry) {
+            if own.iter().any(is_category) {
+                return Err(refuse("an item cannot be next to categories"));
+            }
+            *self = Self::Items(std::mem::take(own));
+        }
+        Ok(())
+    }
 }

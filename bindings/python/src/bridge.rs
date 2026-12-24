@@ -1,6 +1,6 @@
 //! Conversion of the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Part};
+use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -68,6 +68,18 @@ impl<T: Bridge> Bridge for Option<T> {
 
     fn from_python(value: Self::Object) -> PyResult<Self> {
         value.map(T::from_python).transpose()
+    }
+}
+
+impl<T: Bridge> Bridge for Box<T> {
+    type Object = T::Object;
+
+    fn to_python(self) -> Self::Object {
+        (*self).to_python()
+    }
+
+    fn from_python(value: Self::Object) -> PyResult<Self> {
+        T::from_python(value).map(Self::new)
     }
 }
 
@@ -198,8 +210,13 @@ pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bou
 where
     T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
 {
-    let found = document.find::<T>();
-    PyTuple::new(py, found.into_iter().map(T::to_python).collect::<Vec<_>>())
+    let found = document.find::<T>().into_iter();
+    PyTuple::new(
+        py,
+        found
+            .map(|value| value.clone().to_python())
+            .collect::<Vec<_>>(),
+    )
 }
 
 /// The function for a class of the model.
@@ -214,9 +231,22 @@ pub fn of_class<F: Copy>(
 }
 
 /// An error of the library, in Python a `ValueError`.
-#[allow(clippy::needless_pass_by_value, reason = "used with `map_err`")]
+#[expect(clippy::needless_pass_by_value, reason = "used with `map_err`")]
 pub fn error(error: bimrails_gaeb::Error) -> PyErr {
     PyValueError::new_err(error.to_string())
+}
+
+/// Applies a transformation to a copy of the document, without the GIL.
+pub fn apply(
+    py: Python<'_>,
+    document: &PyDocument,
+    step: &(impl Transformation + Sync),
+) -> PyResult<(PyDocument, Vec<Loss>)> {
+    let result = py.detach(|| {
+        let result = step.apply(document.0.clone())?;
+        Ok((calculated(result.document), result.losses))
+    });
+    result.map_err(error)
 }
 
 /// The document in Python, with the amounts that belong to its content now.

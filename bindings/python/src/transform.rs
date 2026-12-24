@@ -1,12 +1,12 @@
 //! The transformations of the library.
 
-#![allow(clippy::doc_markdown, reason = "the documentation is for Python")]
+#![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
-use bimrails_gaeb::{Convert, Document, Loss, Phase, TakeOverBid, Transformation, Version};
+use bimrails_gaeb::{Convert, Document, Loss, Phase, TakeOverBid, Version};
 use pyo3::prelude::*;
 use pyo3::types::{PyTuple, PyType};
 
-use crate::bridge::{Bridge, Tuple, calculated, error};
+use crate::bridge::{Bridge, Tuple, apply, calculated, error};
 use crate::model::{self, PyDocument, PyVersion};
 
 /// Content that `convert` left out or replaced.
@@ -60,16 +60,13 @@ pub fn convert(
     version: Option<PyVersion>,
     phase: Option<String>,
 ) -> PyResult<(PyDocument, Tuple<PyLoss>)> {
-    let document = &document.0;
-    let version = Option::<Version>::from_python(version)?.unwrap_or(document.version);
+    let version = Option::<Version>::from_python(version)?.unwrap_or(document.0.version);
     let step = match Option::<Phase>::from_python(phase)? {
         Some(phase) => Convert::to(version, phase),
         None => Convert::to_version(version),
     };
-    let result = py.detach(|| step.apply(document.clone()));
-    let result = result.map_err(error)?;
-    let losses = result.losses.into_iter().map(PyLoss).collect();
-    Ok((calculated(result.document), losses))
+    let (document, losses) = apply(py, document, &step)?;
+    Ok((document, losses.into_iter().map(PyLoss).collect()))
 }
 
 /// Puts the answers of a bid (84) into the tender it answers: the bidder,
@@ -85,10 +82,9 @@ pub fn take_over_bid(
     tender: &PyDocument,
     bid: &PyDocument,
 ) -> PyResult<PyDocument> {
-    let result = py.detach(|| TakeOverBid::new(bid.0.clone())?.apply(tender.0.clone()));
-    result
-        .map(|result| calculated(result.document))
-        .map_err(error)
+    let step = py.detach(|| TakeOverBid::new(bid.0.clone()));
+    let (document, _) = apply(py, tender, &step.map_err(error)?)?;
+    Ok(document)
 }
 
 /// Replaces every value of the class `kind` by what `change` returns for it.
