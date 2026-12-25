@@ -15,11 +15,6 @@
 //! trait `Bridge` in `src/bridge.rs` defines the Python type of each field and
 //! converts the values.
 
-#![expect(
-    clippy::cognitive_complexity,
-    reason = "counts the code that `quote!` expands to, not the templates"
-)]
-
 use std::collections::HashSet;
 use std::error::Error;
 use std::path::Path;

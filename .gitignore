@@ -6,6 +6,4 @@ __pycache__/
 .hypothesis/
 .ruff_cache/
 *.pyd
-lcov.info
 /dist/
-/.devcontainer/tools/*/Cargo.lock
