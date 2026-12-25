@@ -1,50 +1,32 @@
-# 2.6 Invoice (89, 89B)
+# Invoice (89, 89B)
 
-## Purpose
+The contractor bills the executed work to the client.
 
-Billing of the executed work between contractor and client.
+| Phase | Purpose |
+|---|---|
+| 89 Invoice (Rechnung) | A complete invoice, used without another electronic invoice format |
+| 89B Invoice information (rechnungsbegründende Unterlage) | Supplements an electronic invoice of another format, e.g. XRechnung or ZUGFeRD, with the BoQ. It contains what the client needs to check the invoice, but is not an invoice in the legal sense. |
 
-## Phases
+The page on the document structure shows [the parts of an
+invoice](../01-document-structure.md#invoice-89-89b). An invoice contains no award or
+contract data (dates, order, warranty), only the parties.
 
-| Phase | Step | From → to |
-|---|---|---|
-| 89 Invoice (Rechnung) | Billing of the executed work | Contractor → client |
-| 89B Invoice information (Rechnungsinformationen) | Invoice information as a supplement to an XRechnung or ZUGFeRD invoice (optionally BoQ with billing data and reference to the invoice number) | Contractor → client |
+## Bill of quantities
 
-The structure of the invoice transaction is shown in
-[chapter 1.2](../01-document-structure.md#invoice-89-89b).
+The BoQ of the invoice has the ordinal numbers of the contract BoQ (86). Each item has a
+**billed quantity** instead of the tendered one and can have **audit notes** (only in 89 and
+89B).
 
-## Phase transitions
+It follows the page [bill of quantities](bill-of-quantities.md) with these deviations:
 
-89 and 89B do not follow each other. 89 is the complete invoice, and 89B supplements an
-invoice of another format.
+- The BoQ is optional.
+- An item has no predicted quantity, no partial quantities, no unit price above 110 %, no
+  bidder comment and no sustainability data.
+- Omitted items must not be transferred.
+- An item of a [change order](../03-cross-cutting-patterns.md#change-orders) may only be
+  billed if it is approved.
+- Sub-descriptions are not billed.
 
-## Content
-
-Each item has a **billed quantity** and can have **audit notes** (only in 89 and 89B).
-
-The billed quantity is also present in the schema in phases 80–82, 52 and in the bills
-of quantities of cost determination (50.x, 51.x), but there, according to the
-annotation, it is intended only for phase 88, which does not exist in 3.4.
-
-### Deviations from the bill of quantities
-
-The BoQ of the invoice is optional in 89 and 89B. It follows the process
-[bill of quantities](bill-of-quantities.md) with these deviations:
-
-- no tendered quantity, no predicted quantity, no partial quantities; the billed quantity
-  takes their place
-- no unit price above 110 %
-- no bidder comment, no sustainability data
-- no omitted items or categories
-
-## Interfaces to other processes
-
-| To | What | How |
-|---|---|---|
-| [Bill of quantities](bill-of-quantities.md) | Items being billed | BoQ with the same ordinal numbers; that it is the contract BoQ (86) is inferred |
-| [Quantity determination](quantity-determination.md) | Measurement | The invoice can contain the measurement per item; 89 additionally a note on the quantity determination |
-
----
-
-← [2.5 Time contract](time-contract.md) · [Contents](../README.md) · [2.7 Trade](trade.md) →
+The BoQs of the phases 80–82 and 52 and of cost determinations (50, 51) also have a field for
+the billed quantity. According to its annotation it is only for phase 88, which does not
+exist in 3.4.

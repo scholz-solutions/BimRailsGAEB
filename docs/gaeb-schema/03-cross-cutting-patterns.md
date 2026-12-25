@@ -1,21 +1,11 @@
-# 3. Cross-cutting patterns
+# Cross-cutting patterns
 
-These patterns appear in all transactions and at many levels.
+These patterns appear in several processes and at many levels.
 
-## 3.1 Parties and roles
+## Parties and roles
 
 Parties always appear in a **role**. Every role can have an address (name, street, city,
-contact, VAT ID, bank account) and carries role-specific identifiers. The address is
-mandatory:
-
-- for the invoice issuer (89, 89B) and the invoice recipient (89)
-- for the bidder/contractor in 84, 84Z, 86, 86ZR and 87
-- for the client in 83Z, 86, 86ZR and 87
-- for the construction site in 83Z, 86, 86ZE, 86ZR and 87
-- in trade for customer, supplier, delivery place and planner
-
-Only the invoice issuer (mandatory), the invoice recipient (optional) and the supplier
-in trade (mandatory) have a tax number.
+contact, VAT ID, bank account) and has identifiers of its own.
 
 | Transaction | Roles |
 |---|---|
@@ -26,7 +16,18 @@ in trade (mandatory) have a tax number.
 | Cost determination | **Consortium members** (parties of a joint venture) |
 | Item | **Manufacturer** of a product |
 
-## 3.2 Classification via catalogues
+The address is mandatory:
+
+- for the invoice issuer (89, 89B) and the invoice recipient (89)
+- for the bidder/contractor in 84, 84Z, 86, 86ZR and 87
+- for the client in 83Z, 86, 86ZR and 87
+- for the construction site in 83Z, 86, 86ZE, 86ZR and 87
+- in trade for customer, supplier, delivery place and planner
+
+Only the invoice issuer (mandatory), the invoice recipient (optional) and the supplier
+in trade (mandatory) have a tax number.
+
+## Classification by catalogues
 
 Almost every subject – BoQ, category, item, partial quantity, address, measurement row –
 can be assigned to one or more **catalogues**:
@@ -38,26 +39,25 @@ can be assigned to one or more **catalogues**:
 - BIM objects
 - other catalogues of the user
 
-The catalogues used are named **once per transaction** (in the BoQ, in the cost
-determination, in the trade transaction, in the measurement); after that only
-"catalogue X, entry Y, possibly with a share" is assigned. An assignment can be
-proportional, as a percentage (e.g. 60 % cost group 330, 40 % cost group 340) or
-absolute as a quantity. For each catalogue it is defined whether assignment is unique,
-multiple, percentage and/or absolute. For addresses the catalogue assignment is an
-alternative to the ILN.
+This allows **evaluations across the breakdown of the work**: the BoQ is structured by
+trades, yet the costs can be summed by cost groups, cost centres or construction phases. A
+BIM object is identified by its GUID.
 
-This allows **evaluations across the work breakdown**: the BoQ is structured by trades,
-yet the costs can be summed by cost groups, cost centres or construction phases.
+The catalogues used are named **once per transaction** (in the BoQ, in the cost
+determination, in the trade transaction, in the measurement). After that, an assignment only
+says "catalogue X, entry Y", possibly with a share in percent (e.g. 60 % cost group 330, 40 %
+cost group 340) or a quantity. For each catalogue it is defined which kinds of assignment
+are allowed.
 
 Further classifications:
 
 - **CPV** (EU procurement vocabulary) for BoQ and categories
 - **Sustainability indicators**, defined once for the BoQ and rated per item
 
-## 3.3 Totals at every level
+## Totals at every level
 
-Totals exist for the whole BoQ, every lot group, every category and, in cost
-determination, for every cost section. A total contains:
+Totals exist for the whole BoQ, every lot group and every category, and for a cost
+determination and its sections. A total contains:
 
 ```text
 Sum of the items
@@ -68,60 +68,62 @@ Sum of the items
 = gross total
 ```
 
-## 3.4 Change orders
+## Change orders
 
 The whole BoQ, categories, items, markup items, remarks and performance descriptions can
-be assigned to a **change order**. A change order has a number; BoQ, category, item and
-markup item additionally have a status that represents its life cycle:
+be assigned to a **change order** (Nachtrag) by its number. BoQ, category, item and markup
+item also have a status. The status of an item takes precedence over that of the change
+order.
 
-```mermaid
-stateDiagram-v2
-    [*] --> identified
-    identified --> announced
-    announced --> offered
-    offered --> withdrawn
-    offered --> rejected
-    rejected --> objection
-    offered --> accepted_in_principle
-    accepted_in_principle --> approved
-```
+Change orders are exchanged in the same phases as the main contract:
 
-The order of the states is inferred; GAEB only defines the states. The award also carries
-details per change order: number, status, exchange phase of the change order, creator,
-justification, date of the award, label of the contract BoQ. The exchange phase has the
-values CallChangOrder, SupplBid and SupplAgree; the schema does not explain them, by their
-names they stand for request, change order bid and change order agreement.
+| Phase | Step | Status of the items |
+|---|---|---|
+| 83 | the client asks the contractor for a bid on the change order | filed (angemeldet) |
+| 84 | the contractor bids | offered (angeboten) |
+| 85 | the contractor announces a change order without being asked | not defined |
+| 86 | the client decides | withdrawn (zurückgezogen), rejected (abgelehnt), objection to the rejection (Widerspruch zur Ablehnung), accepted in principle (sachlich anerkannt) or approved (genehmigt) |
+| 87 | the contractor confirms, possibly in a changed form | not defined |
+| 89 | invoice | only approved items may be billed |
 
-## 3.5 Variants and alternatives
+This is what the technical documentation says. The schemas of 84 and 85 have no fields for the
+number and the status, though. In the other phases there is an eighth status, identified
+(erkannt), which the documentation does not assign to a phase.
+
+The award information also describes each change order: number, status, exchange phase,
+initiator, reasons, date of the award and name of the contract BoQ. The exchange phase has
+the values `CallChangOrder`, `SupplBid` and `SupplAgree`. GAEB does not explain them; by
+their names they stand for request, change order bid and change order agreement.
+
+## Variants and alternatives
 
 | Pattern | Level | Meaning |
 |---|---|---|
-| Base/alternative item | Item | Variants of a work, linked by group number and sequence number |
-| Base/alternative category | Category | the same for whole categories |
-| Alternative bid | Bid | own phase (85); the bidder proposes a different execution and marks for each category, item, markup item, remark and performance description whether it stays the same, is omitted, changed or new. The flag exists in 80–82, 85–87, 52 and in the BoQs of cost determination (50.x, 51.x) |
+| Base and alternative | Item, category | Variants of a work, linked by a group number; within the group, the base has the number 0 and the alternatives 1 to 9. GAEB also records which variant was **awarded**. |
 | Provisional item | Item | Work that may be needed |
-| Leading description | Item | shared text, below it sub-descriptions with their own number, quantity and unit price |
+| Alternative bid | Bid | A phase of its own (85), in which the bidder proposes a different execution |
 
-For alternatives GAEB also records which variant was later **awarded**.
+The page on the [bill of quantities](processes/bill-of-quantities.md) describes them in
+detail.
 
-## 3.6 References between subjects
+## References between subjects
 
 Subjects refer to each other instead of repeating content:
 
 | From | To | Purpose |
 |---|---|---|
-| Item | other item | Reference or repetition description |
+| Repetition description | item with the full text (reference description) | shared description text |
 | Item | performance description | shared description text |
-| Item for provided plant (typically: extension) | items for the base period | use of provided plant |
+| Item for the extended use of plant | items for the base period | use of provided plant |
 | Markup item | items | what the markup applies to |
 | Lot group | lots | grouping |
 | Wage change | BoQ, lots, lot groups, items | scope of the wage escalation clause |
-| Cost element | BoQ items (possibly proportional), BoQ categories, other cost, category and dimension elements, consortium members; only in 51 additionally items of an existing project BoQ | link between costs and work |
-| Measurement, trade item | BoQ item (via the ordinal number) | reference to the tendered work |
+| Cost element | items and categories of a BoQ, other elements, consortium members | link between costs and work |
+| Measurement, trade item | BoQ item, by its ordinal number | reference to the tendered work |
 
-## 3.7 Contract and award frame
+## Contract and award frame
 
-The award includes information that is not attached to individual items:
+The award contains information that is not attached to individual items:
 
 - **Award procedure**: award type, special award type, currency
 - **Dates**: bid date, opening date, end of the award period, place of submission,
@@ -131,24 +133,19 @@ The award includes information that is not attached to individual items:
 - **Payment**: cash discount levels
 - **Wage escalation**: reference wage, change factor, price reduction in percent, scope
 - **Maintenance**: kind of maintenance and treatment, date and time of order handover,
-  order right, scheduling
-- **Master agreement** (in 81–83, 86, 87, 52, 83Z and 86ZR): percentage mark-up/mark-down
-  procedure, label of the construction work, work areas with estimated annual value,
-  measure number, term (start and duration in months or end), conclusion date, contract
-  version, contract values (total, maximum), order value key, value limit and surcharge
-  for very small orders, awarding agency, requester
+  who orders for whom, urgency
+- **Master agreement** (in 81–83, 86, 87, 52, 83Z and 86ZR): whether it is a
+  mark-up/mark-down procedure, label of the construction work, work areas with estimated
+  annual value, measure number, term (start and duration in months or end), conclusion date,
+  contract version, contract values (total, maximum), number of agreements and share of the
+  orders per agreement, value limit and surcharge for very small orders, awarding agency,
+  requester
 - **Individual order** (in 81, 82, 52 and 86ZE): contact person, certifier of the hours
-  worked, construction site
+  worked, place of the work
 
-## 3.8 Free additional texts
+## Additional texts
 
-Where GAEB has no field, there are **additional texts** (full version, optionally also a
-short version): on the document, the project, the award, the roles of the award (client,
-requester, bidder/contractor), places, products and articles, in trade on the transaction
-and the invoice information, in the invoice (89, 89B) on the invoice transaction, in cost
-determination on the details of the cost determination and the information status, and in
-the price comparison (84P).
-
----
-
-← [2.7 Trade](processes/trade.md) · [Contents](README.md)
+Where GAEB has no field, there are **additional texts**, each with a full version and
+optionally a short one. They exist for the document, the project, the award, the parties and
+places of an award or invoice, products and articles, in trade for the transaction, and in a
+cost determination for its header and its information status.
