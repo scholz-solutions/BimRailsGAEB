@@ -108,7 +108,9 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader.read_event().map_err(|error| Error::Read(Box::new(error)))?;
+        let event = reader
+            .read_event()
+            .map_err(|error| Error::Read(Box::new(error)))?;
         let Some(current) = open.last_mut() else {
             break;
         };
