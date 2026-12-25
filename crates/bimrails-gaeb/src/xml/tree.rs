@@ -1,6 +1,7 @@
 //! XML as a tree of elements: parsing it, and writing it as Canonical XML 1.0.
 
 use std::borrow::Cow;
+use std::error::Error as _;
 
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, BytesStart, Event};
@@ -108,9 +109,11 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader
-            .read_event()
-            .map_err(|error| Error::Read(Box::new(error)))?;
+        let event = reader.read_event().map_err(|error| {
+            // Only the source of the error says what is wrong.
+            let reason = error.source().map(ToString::to_string);
+            Error::Read(reason.unwrap_or_else(|| error.to_string()).into())
+        })?;
         let Some(current) = open.last_mut() else {
             break;
         };
