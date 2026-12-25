@@ -34,6 +34,7 @@ from gaeb_steps import (
     steps_to_a_bid,
     with_bill_in_place,
     with_numbers,
+    with_references,
     without_answers,
     without_empty_award,
 )
@@ -86,6 +87,7 @@ def test_only_what_has_no_place_is_left_out(
     document = without_empty_award(document, own[1])
     # What only moves or is numbered in another way is not lost.
     before = with_numbers(with_bill_in_place(before, phase), phase)
+    before = with_references(before, phase)
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
     # Bidders must not see the estimated prices, though version 3.1 allows them.

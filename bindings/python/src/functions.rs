@@ -106,8 +106,9 @@ impl PyLoss {
 /// everything that the phase does not allow. Without `phase`, only the version
 /// decides.
 ///
-/// Content is never added. If the target requires more, such as the bidder of a
-/// bid, the caller has to add it.
+/// Nothing is made up. If the target requires more, such as the bidder of a bid,
+/// the caller has to add it. What the document already contains is used: the items
+/// of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 ///
 /// Amounts are calculated from what the new document contains. A bid (84), for
 /// example, does not say which items are alternatives, so they count like any

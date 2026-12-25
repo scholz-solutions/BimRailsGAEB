@@ -1,5 +1,6 @@
 """The steps in which people turn a file into the next one."""
 
+import re
 from collections.abc import Callable
 from typing import Any, TypeAlias
 
@@ -32,6 +33,7 @@ from bimrails_gaeb import (
     MarkupItem,
     MasterAgreement,
     MasterAgreementItem,
+    MasterAgreementItems,
     MaterialItem,
     NamedAddress,
     Order,
@@ -184,6 +186,44 @@ def with_numbers(document: Document, phase: str) -> Document:
     return document.__replace__(cost_determination=costs.__replace__(content=content))
 
 
+def with_references(document: Document, phase: str) -> Document:
+    """Gives the items of an individual order their numbers in the time contract."""
+    if phase != "86ZE" or document.phase == phase:
+        return document
+    document = with_bill_in_place(document, phase)
+    bill = document.bill_of_quantities
+    if not bill:
+        return document
+    return document.__replace__(bill_of_quantities=_with_reference(bill, []))
+
+
+def _with_reference(value: Any, above: list[str]) -> Any:
+    if isinstance(value, tuple):
+        return [_with_reference(it, above) for it in value]
+    if hasattr(value, "_0"):
+        return type(value)(_with_reference(value._0, above))
+    if isinstance(value, Item | MarkupItem | MaterialItem):
+        return _with_own_reference(value, above)
+    if isinstance(value, Category):
+        above = [*above, value.number or ""]
+    field = "items" if isinstance(value, MasterAgreementItems) else "content"
+    below = getattr(value, field, None)
+    if below is None:
+        return value
+    return value.__replace__(**{field: _with_reference(below, above)})
+
+
+def _with_own_reference(item: Any, above: list[str]) -> Any:
+    number = ".".join([*above, item.number or ""])
+    if item.index is not None or not re.fullmatch(r"[0-9]+(\.[0-9]+)*", number):
+        number = None
+    if number is None and item.description is None:
+        return item
+    description = item.description or Description()
+    new = description.__replace__(catalogue_number=number)
+    return item.__replace__(description=new)
+
+
 def _with_number(value: Any, above: str, phase: str) -> Any:
     if isinstance(value, CostEntry):
         return type(value)(_with_number(value[0], above, phase))
@@ -214,8 +254,7 @@ def _add_hours(item: MasterAgreementItem) -> MasterAgreementItem:
 def _add_marked_item(document: Document) -> Document:
     # A markup under a time contract refers to items of the bill. The schema accepts
     # any identifier.
-    bill = document.bill_of_quantities
-    own = [bill.id or "new"] if bill else []
+    own = [bill.id or "new" for bill in find(document, BillOfQuantities)][:1]
     return edit(document, MarkupItem, lambda it: it.__replace__(items=it.items or own))
 
 

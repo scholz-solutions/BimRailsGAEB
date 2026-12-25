@@ -13,8 +13,9 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    ComponentKind, ComponentLabel, CostElement, CostEntry, Description, Document, MasterAgreement,
-    Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
+    ComponentKind, ComponentLabel, Content, CostElement, CostEntry, Description, Document, Entry,
+    MasterAgreement, MasterAgreementItem, Phase, Span, SubDescription, Table, Text, TextComplement,
+    TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
@@ -37,15 +38,18 @@ use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 ///   50 and 51. Out of these phases, it is moved only if there is a single one.
 /// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
 ///   parts of them in 50.1 and 51.1
+/// - the reference of an individual order (86ZE) to the time contract: the
+///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
+///   ordinal number in the converted bill, such as `10.0020`. It stays empty if the
+///   ordinal number has an index or letters, which the reference cannot contain.
 ///
 /// # What the caller has to do
 ///
-/// `Convert` never adds or shortens content. If the target requires more, such
+/// `Convert` never makes up or shortens content. If the target requires more, such
 /// as the bidder of a bid, or allows less, such as a shorter name, the caller
 /// has to change the document. The same applies to [`Document::creation`],
-/// which says who wrote a file and when. An individual order under a time contract
-/// (86ZE), for example, needs the ordered quantities and the numbers of the items in
-/// the contract.
+/// which says who wrote a file and when. An individual order, for example, needs the
+/// ordered quantities, which the time contract does not contain.
 ///
 /// A reference to an entry that was left out stays as well. This can happen to
 /// items for master agreements, which only the phases 50 to 52 and those of a time
@@ -118,8 +122,12 @@ impl Transformation for Convert {
         if self.phase.is_some() && phase != Phase::Bid {
             cx.phases_of = version.max(Version::V3_2);
         }
+        let is_new_order = phase == Phase::TimeContractOrder && document.phase != phase;
         (document.version, document.phase) = (version, phase);
         move_bill(&mut document);
+        if is_new_order && let Some(bill) = &mut document.bill_of_quantities {
+            refer_to_contract(&mut bill.content, Some(""));
+        }
         if let (Some(numbers), Some(costs)) =
             (CostNumbers::of(phase), &mut document.cost_determination)
         {
@@ -431,6 +439,52 @@ fn move_bill(document: &mut Document) {
         && costs.bills_of_quantities.len() == 1
     {
         document.bill_of_quantities = costs.bills_of_quantities.pop();
+    }
+}
+
+/// Gives the items their ordinal numbers as references to the time contract.
+/// `above` is the number of the category that contains them, with a dot at the end,
+/// or `None` if a reference cannot contain it.
+fn refer_to_contract(content: &mut Content, above: Option<&str>) {
+    let full = |number: &Option<String>| {
+        let own = number.as_deref()?.trim_ascii();
+        let is_number = !own.is_empty() && own.bytes().all(|c| c.is_ascii_digit());
+        is_number.then_some(format!("{}{own}", above?))
+    };
+    let refer = |description: &mut Option<Description>, number, index: &Option<String>| {
+        let reference = full(number).filter(|_| index.is_none());
+        if reference.is_some() || description.is_some() {
+            description.get_or_insert_default().catalogue_number = reference;
+        }
+    };
+    for entry in content.entries_mut() {
+        match entry {
+            Entry::Category(it) => {
+                let above = full(&it.number).map(|number| number + ".");
+                if let Some(content) = &mut it.content {
+                    refer_to_contract(content, above.as_deref());
+                }
+            }
+            Entry::Item(it) => refer(&mut it.description, &it.number, &it.index),
+            Entry::MasterAgreementItems(group) => {
+                for item in &mut group.items {
+                    match item {
+                        MasterAgreementItem::Hourly(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                        MasterAgreementItem::Material(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                        MasterAgreementItem::ClientMarkup(it)
+                        | MasterAgreementItem::ContractorMarkup(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                    }
+                }
+            }
+            // An individual order has no other entries.
+            Entry::MarkupItem(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
+        }
     }
 }
 
