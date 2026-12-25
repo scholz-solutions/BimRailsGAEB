@@ -6,7 +6,7 @@ Billing of the executed work between contractor and client.
 
 ## Phases
 
-| Phase | Domain step | From → to |
+| Phase | Step | From → to |
 |---|---|---|
 | 89 Invoice (Rechnung) | Billing of the executed work | Contractor → client |
 | 89B Invoice information (Rechnungsinformationen) | Invoice information as a supplement to an XRechnung or ZUGFeRD invoice (optionally BoQ with billing data and reference to the invoice number) | Contractor → client |
@@ -16,8 +16,8 @@ The structure of the invoice transaction is shown in
 
 ## Phase transitions
 
-89 and 89B are two forms of billing and do not follow each other. 89 is the complete
-invoice. 89B contains only its first part, up to the invoice issuer.
+89 and 89B do not follow each other. 89 is the complete invoice, and 89B supplements an
+invoice of another format.
 
 ## Content
 
@@ -32,17 +32,17 @@ annotation, it is intended only for phase 88, which does not exist in 3.4.
 The BoQ of the invoice is optional in 89 and 89B. It follows the process
 [bill of quantities](bill-of-quantities.md) with these deviations:
 
-- no tendered quantity, no expected quantity, no partial quantities; the billed quantity
+- no tendered quantity, no predicted quantity, no partial quantities; the billed quantity
   takes their place
 - no unit price above 110 %
 - no bidder comment, no sustainability data
-- no omitted items or sections
+- no omitted items or categories
 
 ## Interfaces to other processes
 
 | To | What | How |
 |---|---|---|
-| [Bill of quantities](bill-of-quantities.md) | Items being billed | BoQ with the same ordinal numbers; that it is the contract BoQ (86) is inferred from the domain |
+| [Bill of quantities](bill-of-quantities.md) | Items being billed | BoQ with the same ordinal numbers; that it is the contract BoQ (86) is inferred |
 | [Quantity determination](quantity-determination.md) | Measurement | The invoice can contain the measurement per item; 89 additionally a note on the quantity determination |
 
 ---

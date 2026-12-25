@@ -1,7 +1,7 @@
 [project]
 name = "bimrails-gaeb-workspace"
 version = "0"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"  # for the development tools; the package needs 3.11
 
 [dependency-groups]
 dev = [

@@ -55,8 +55,11 @@ A file that ends too early causes an error. Otherwise, half of an interrupted do
 could pass for a complete bill of quantities. The test cuts off a valid file at a random
 position.
 
-Other errors in the XML are not tested, because the library deliberately
-[reads as much as possible](../../../docs/architecture.md#modules-of-the-library).
+### Small errors in the XML are accepted
+
+Not every program writes correct XML. The test adds common errors to a valid file, such
+as control characters or a `&` that is not escaped. The library reads the same content as
+without them.
 
 ## Working on a file
 

@@ -122,17 +122,29 @@ fn number(text: Option<&String>) -> Rate {
     text.map(|text| Number::parse(text)).transpose()
 }
 
+fn amount(text: Option<&String>) -> Known<Option<Amount>> {
+    number(text)?.map(Number::amount).transpose()
+}
+
+/// The key of a cost type, without the white space around it.
+fn key(text: Option<&String>) -> &str {
+    text.map_or("", |text| text.trim_ascii())
+}
+
 /// The VAT rate of an entry: its own, or else the one from above.
 fn rate_or(own: Option<&String>, above: Rate) -> Rate {
     if own.is_some() { number(own) } else { above }
 }
+
+/// A value for each unit price component.
+type Components<T> = [Option<T>; 6];
 
 /// A sum, split by VAT rate and by unit price component.
 #[derive(Clone, Default)]
 struct Sums {
     parts: Parts,
     /// The share of each unit price component.
-    components: [Option<Amount>; 6],
+    components: Components<Amount>,
 }
 
 impl Sums {
@@ -228,7 +240,7 @@ fn is_out(alternative: Option<&Alternative>, status: Option<&AlternativeBidStatu
 struct Priced {
     quantity: Option<Number>,
     unit: Option<Number>,
-    components: [Option<Number>; 6],
+    components: Components<Number>,
     discount: Reduction,
     rate: Option<Number>,
 }
@@ -270,11 +282,11 @@ type Items = HashMap<String, Known<Priced>>;
 
 /// Finds the item that a reference means.
 fn referenced<'a>(items: &'a Items, id: Option<&String>) -> Known<Option<&'a Priced>> {
-    let found = id.and_then(|id| items.get(id.trim_ascii()));
-    found
-        .map(Result::as_ref)
-        .transpose()
-        .map_err(|unknown| *unknown)
+    match id.and_then(|id| items.get(id.trim_ascii())) {
+        Some(Ok(priced)) => Ok(Some(priced)),
+        Some(Err(unknown)) => Err(*unknown),
+        None => Ok(None),
+    }
 }
 
 /// What is needed for the entries of a bill that refer to others.
@@ -301,8 +313,7 @@ impl BillOfQuantities {
             group.totals.calculate(index.lots(&group.lots), rate).ok();
         }
         for kind in &mut self.cost_types {
-            let key = kind.key.as_deref().map_or("", str::trim_ascii);
-            let costs = index.costs.get(key).copied();
+            let costs = index.costs.get(key(kind.key.as_ref())).copied();
             kind.total = Computed::new(costs.and_then(Result::ok));
         }
         index
@@ -337,13 +348,14 @@ impl Index {
         }
         let priced = Priced::of(it, rate_or(it.vat.as_ref(), above.rate));
         for approach in &it.cost_approaches {
-            let key = approach.cost_type.as_deref().map_or("", str::trim_ascii);
             let cost = || {
                 let quantity = priced.as_ref().map_err(|unknown| *unknown)?.quantity;
                 let value = number(approach.value.as_ref())?;
                 (quantity.zip(value)).map_or(Ok(Amount::ZERO), |(q, value)| q.times(value))
             };
-            let sum = self.costs.entry(key.to_owned()).or_insert(Ok(Amount::ZERO));
+            let sum = (self.costs)
+                .entry(key(approach.cost_type.as_ref()).to_owned())
+                .or_insert(Ok(Amount::ZERO));
             *sum = sum.and_then(|sum| sum.plus(cost()?));
         }
         self.items.extend(it.id.clone().map(|id| (id, priced)));
@@ -560,8 +572,7 @@ impl CostElement {
             None => Ok(None),
         });
         if let Ok(None) = total {
-            let given = number(self.total.as_ref())?;
-            return given.map(|it| it.times(Number::ONE)).transpose();
+            return amount(self.total.as_ref());
         }
         self.total = total.ok().flatten().map(|total| total.to_string());
         total
@@ -666,14 +677,10 @@ impl Totals {
 
     /// The agreed lump sum or discount. A lump sum has priority.
     fn reduction(&self) -> Known<Reduction> {
-        let amount = |text: &Option<String>| match number(text.as_ref())? {
-            Some(number) => number.times(Number::ONE).map(Some),
-            None => Ok(None),
-        };
-        if let Some(agreed) = amount(&self.lump_sum)? {
+        if let Some(agreed) = amount(self.lump_sum.as_ref())? {
             return Ok(Reduction::To(agreed));
         }
-        if let Some(discount) = amount(&self.discount_amount)? {
+        if let Some(discount) = amount(self.discount_amount.as_ref())? {
             return Ok(Reduction::Amount(discount));
         }
         number(self.discount_percent.as_ref()).map(Reduction::percent)

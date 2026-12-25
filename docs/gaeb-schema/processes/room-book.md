@@ -6,7 +6,7 @@ The room book breaks a building down **spatially** instead of by work or costs.
 
 ## Phases
 
-| Phase | Domain content |
+| Phase | Content |
 |---|---|
 | 61 Room book *(beta)* | Spatial breakdown of a building with building elements and furnishings |
 

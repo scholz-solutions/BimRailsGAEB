@@ -9,9 +9,12 @@ use crate::rules::{Cx, Holds};
 
 /// Reads a GAEB XML document of any version.
 ///
-/// Only the version and the phase are required. Length limits and the order of
-/// elements are not checked, and unknown elements are ignored. If an element
-/// that may occur once is repeated, the first one counts.
+/// Only the version and the phase are required. Elements can be in any order, and
+/// unknown ones are ignored. If an element that may occur once is repeated, the
+/// first one counts.
+///
+/// Errors in the XML are accepted if the content is still clear, e.g. control
+/// characters, which are dropped, or a `&` that is not escaped.
 ///
 /// Totals, VAT, the quantities of takeoffs and all other values that can be
 /// calculated are not taken from the file but calculated, as by
@@ -22,8 +25,8 @@ use crate::rules::{Cx, Holds};
 ///
 /// # Errors
 ///
-/// If the text cannot be read as XML or is nested too deeply, or the version or
-/// phase is missing or unknown.
+/// If the text is truncated, is not XML or is nested too deeply, or the version
+/// or phase is missing or unknown.
 pub fn read_str(text: &str) -> Result<Document, Error> {
     let root = tree::parse(text)?;
     // They come first, because the location of other fields depends on them.

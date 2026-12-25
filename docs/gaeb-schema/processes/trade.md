@@ -45,24 +45,22 @@ the delivery kind, 98 and 99 additionally provide delivery, pick-up and drop shi
 
 | Term | Meaning |
 |---|---|
-| Transaction | Inquiry, quotation, order, order confirmation number, delivery date and kind, price validity, currency, discounts and surcharges on the whole transaction, cash discount, raw material quotations (e.g. copper price) |
+| Transaction | Inquiry, quotation, order, order confirmation number, delivery date and kind, price validity, currency, discounts and surcharges on the whole transaction, cash discount, raw material prices (e.g. copper price) |
 | Partner | Customer, supplier, delivery place, planner |
-| Article item | Article (EAN, article numbers of supplier, customer, catalogue), quantity, unit, text, list and net price, price basis, discounts, delivery place, raw material shares |
+| Order item | Article (EAN, article numbers of supplier, customer, catalogue), quantity, unit, text, list and net price, price basis, discounts, delivery place, raw material shares |
 | Reference to the BoQ | Ordinal number of the customer and of the supplier per article |
-| Invoice data | in domain terms for the invoice (99): invoice number and date, totals per tax rate, invoice amount, cash discount |
+| Invoice data | for the invoice (99): invoice number and date, totals per tax rate, invoice amount, cash discount |
 
-Items can be normal, alternative or contingency items and form bill-of-materials
-structures (main items and sub-items).
-
-In a set, the quantities of the sub-items are those for one unit of the main item. The
-sub-items are only for information.
+Items can be normal, alternative or provisional items and can form a set (Jumbo-Position)
+of a main item and sub-items. The quantities of the sub-items are those for one unit of
+the main item, and the sub-items are only for information.
 
 ### Prices
 
 Discounts and surcharges (price modifications) apply in the order in which they appear,
-first those of the item and then those of the transaction. Each is a percentage, an
-amount or a factor. One can depend on a raw material quotation, and one of the type
-`info` is only for information.
+first those of the item and then those of the transaction. Each is a percentage, an amount
+or a factor. One can depend on a raw material price, and one of the type `info` is only
+for information.
 
 GAEB does not define clearly what the net price of an item is for. The rules in the
 [GAEB wiki](https://itek-wissen.atlassian.net/wiki/spaces/GW/pages/32866396) say one
@@ -75,8 +73,8 @@ are and calculates no totals.
 | Version | Error |
 |---|---|
 | 3.1 | The names of the customer are misspelled, e.g. `CostumerInfo` and `CustumerArtNo` |
-| 3.1 | A price modification cannot refer to a raw material quotation, because the schema declares the reference as a new identifier |
-| 3.2 | The weight shares of a raw material quotation are misspelled as `WeigthPart` |
+| 3.1 | A price modification cannot refer to a raw material price, because the schema declares the reference as a new identifier |
+| 3.2 | The weight shares of a raw material price are misspelled as `WeigthPart` |
 
 The library reads and writes these names and calls the fields the same in all versions.
 
@@ -88,4 +86,4 @@ The library reads and writes these names and calls the fields the same in all ve
 
 ---
 
-← [2.6 Invoice](invoice.md) · [Contents](../README.md) · [3. Cross-cutting domain patterns](../03-cross-cutting-patterns.md) →
+← [2.6 Invoice](invoice.md) · [Contents](../README.md) · [3. Cross-cutting patterns](../03-cross-cutting-patterns.md) →

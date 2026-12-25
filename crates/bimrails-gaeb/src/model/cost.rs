@@ -83,7 +83,7 @@ pub enum CostDeterminationKind {
     Planning,
     /// Another kind.
     #[gaeb(value = "other")]
-    Another,
+    OtherKind,
     /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
@@ -103,7 +103,7 @@ pub enum CostMethod {
     Elements,
     /// Another method.
     #[gaeb(value = "other")]
-    Another,
+    OtherMethod,
     /// A value outside the schema.
     #[gaeb(other)]
     Other(String),

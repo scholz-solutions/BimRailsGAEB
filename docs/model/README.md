@@ -1,8 +1,7 @@
 # Model
 
 This page shows the types of the crate `bimrails-gaeb` and how they relate. The same types
-serve all versions (3.1 to 3.4) and phases (31, 50 to 52, 80 to 87, 89,
-89B, 93, 94, 96 and 97) of GAEB DA XML.
+serve all versions (3.1 to 3.4) and all supported phases of GAEB DA XML.
 
 - [Entities](#entities): the most important types and their relations
 - [Whole model](#whole-model): all types with their fields and their place in the XML
@@ -235,8 +234,8 @@ erDiagram
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
     Alternative:::value {
-        String group "<BoQCtgy>: ALNBGroupNo | ALNGroupNo"
-        String number "<BoQCtgy>: ALNBSerNo | ALNSerNo"
+        String group "<Category>: ALNBGroupNo | ALNGroupNo"
+        String number "<Category>: ALNBSerNo | ALNSerNo"
         Acceptance accepted "Accepted"
     }
     Article:::value {
@@ -358,7 +357,7 @@ erDiagram
     ContractParty:::value {
         String data_processing_number "DPNo"
         String award_number "AwardNo"
-        String account_number "<OWN>: AcctRecNo | AcctsPayNo"
+        String account_number "<owner>: AcctRecNo | AcctsPayNo"
         String bidder_number "BidderNo"
         CountryKind country_kind "CntryType"
         String country "CntryName"
@@ -447,10 +446,10 @@ erDiagram
         String catalogue_number "WICNo"
         YesNo standard_text_a "CompleteText/ComplTSA"
         YesNo standard_text_b "CompleteText/ComplTSB"
-        YesNo outline_standard_text_a "+CompleteText: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA"
+        YesNo outline_standard_text_a "+detail: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
         Text detail "CompleteText/DetailTxt"
-        Text outline "+CompleteText: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt"
+        Text outline "+detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt"
         Text submission_comment "SubmissionComment"
     }
     Dimensions:::value {
@@ -615,8 +614,8 @@ erDiagram
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
     NamedAddress:::value {
-        String number "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo"
-        String name "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName"
+        String number "@trade: IDNo | <requesters>: RequestIDNo | <construction>: CnstSiteIDNo | NotifSiteIDNo"
+        String name "<requesters>: RequestName | <construction>: CnstSiteName | NotifSiteName"
         AdditionalText[] additional_texts "AddText"
         Address address "Address"
         String tax_number "TaxNo"
@@ -671,7 +670,7 @@ erDiagram
         Address[] delivery_addresses "Address"
         String shipment "ModeOfShipment"
         DeliveryKind delivery_kind "KindOfDate"
-        String price_source "PriceChara"
+        PriceSource price_source "PriceChara"
         String vat "VAT"
         String actual_delivery_date "ProvisionDate"
         YesNo needs_clarification "TechnClarification"
@@ -790,7 +789,7 @@ erDiagram
         String conversion_factor "ConversionRate"
     }
     RawMaterialShare:::value {
-        String material "Resource"
+        Metal material "Resource"
         String quantity "@metal: BaseValue | Base"
         String unit "@metal: BU | UnitBase"
         String base_price "BaseDELQuotation"
@@ -1214,8 +1213,8 @@ A value list contains one of several fixed texts.
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
 | `ChangeOrderStatus` | Status of a change order. | `Filed`, `Offered`, `FormallyAcknowledged`, `Recognised`, `ObjectionToRejection`, `Approved`, `Rejected`, `Withdrawn` |
 | `ComponentKind` | What a unit price component holds. | `Wages`, `Materials`, `Plant`, `Miscellaneous`, `Unknown` |
-| `CostDeterminationKind` | Kind of a cost determination. | `Estimate`, `Estimation`, `Determination`, `Planning`, `Another` |
-| `CostMethod` | Method of a cost determination. | `Areas`, `Comparison`, `Elements`, `Another` |
+| `CostDeterminationKind` | Kind of a cost determination. | `Estimate`, `Estimation`, `Determination`, `Planning`, `OtherKind` |
+| `CostMethod` | Method of a cost determination. | `Areas`, `Comparison`, `Elements`, `OtherMethod` |
 | `CountryKind` | Kind of a country. | `EuropeanEconomicArea`, `OtherState` |
 | `DayKind` | Which days count. | `WorkingDays`, `WeekDays`, `CalendarDays` |
 | `DeliveryKind` | Kind of a delivery. | `Fixed`, `Delivery`, `Collection`, `DropShipment` |
@@ -1229,6 +1228,7 @@ A value list contains one of several fixed texts.
 | `MaintenanceKind` | Kind of maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
+| `Metal` | A metal in an article. | `Aluminium`, `Lead`, `Chromium`, `Gold`, `Cadmium`, `Copper`, `Magnesium`, `Nickel`, `Platinum`, `Silver`, `Tungsten`, `Zinc`, `Tin`, `Brass` |
 | `OrderItemKind` | Whether an item of an order is an alternative or provisional. | `Normal`, `Alternative`, `Provisional` |
 | `OrderItemRole` | The role of an item of an order. | `Set`, `PartOfSet`, `Article`, `LumpSum` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
@@ -1236,6 +1236,7 @@ A value list contains one of several fixed texts.
 | `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation`, `Invoice`, `InvoiceSupplement`, `PriceInquiry`, `PriceQuotation`, `PurchaseOrder`, `PurchaseOrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
+| `PriceSource` | How the net price of an article was found (Preiskennzeichen). | `ListPrice`, `HiddenDiscounts`, `NetPriceOnly` |
 | `Procedure` | Kind of the award procedure (Vergabeart). | `OpenProcedure`, `ClosedProcedure`, `NegotiatedProcedure`, `NegotiatedProcedureOpen`, `CompetitiveDialogue`, `InnovationPartnership`, `OpenCall`, `SelectiveCall`, `SelectiveCallAfterCompetition`, `NegotiatedContract`, `InternationalNato` |
 | `PropertySource` | Where the value of a property comes from. | `Manual`, `Cad` |
 | `Provisional` | Kind of a provisional item. | `WithTotal`, `WithoutTotal` |
@@ -1251,6 +1252,7 @@ A value list contains one of several fixed texts.
 | `TextReference` | How an item uses another item's text. | `Reference`, `Repetition` |
 | `TimeUnit` | A time unit. | `Minute`, `Hour`, `Day`, `Week`, `Month` |
 | `Urgency` | Urgency of a maintenance order. | `Immediately`, `Rush`, `AsArranged` |
+| `Version` | Version and edition of the GAEB DA XML standard. | `V3_1_2007`, `V3_1_2009`, `V3_2`, `V3_3_2021`, `V3_3_2023`, `V3_4` |
 | `VerticalAlign` | Vertical alignment of a row or cell. | `Bottom`, `Middle`, `Top` |
 | `WarrantyUnit` | Unit of the duration of a warranty. | `Months`, `Years` |
 | `YesNo` | Yes or no. | `Yes`, `No` |

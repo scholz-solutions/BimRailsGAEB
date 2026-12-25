@@ -44,19 +44,15 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
 impl Error {
     /// Puts the element `name` in front of the path of an [`Error::Invalid`].
     fn within(self, name: &str) -> Self {
-        match self {
-            Self::Invalid { path, reason } => Self::Invalid {
-                path: if path.is_empty() {
-                    name.to_owned()
-                } else if name.is_empty() || name == "." {
-                    path
-                } else {
-                    format!("{name}/{path}")
-                },
-                reason,
-            },
-            other => other,
-        }
+        let Self::Invalid { path, reason } = self else {
+            return self;
+        };
+        let path = match (name, path.as_str()) {
+            (_, "") => name.to_owned(),
+            ("" | ".", _) => path,
+            _ => format!("{name}/{path}"),
+        };
+        Self::Invalid { path, reason }
     }
 }
 

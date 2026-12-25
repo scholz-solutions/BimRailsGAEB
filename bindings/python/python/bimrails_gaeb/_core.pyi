@@ -3382,8 +3382,7 @@ class OrderItem:
     @property
     def price_source(self, /) -> str | None:
         """
-        How the net price was found: `1` for the list price less the discounts, `2`
-        if the discounts cannot be shown, `3` if the list price cannot either.
+        How the net price was found, e.g. `1` for the list price less the discounts.
         """
     @property
     def price_unit(self, /) -> str | None:
@@ -4197,7 +4196,7 @@ class RawMaterialShare:
     @property
     def material(self, /) -> str | None:
         """
-        Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
+        The metal, e.g. `CU` for copper.
         """
     @property
     def quantity(self, /) -> str | None:
@@ -5433,15 +5432,18 @@ def read_str(text: str) -> Document:
     """
     Reads a GAEB XML document of any version.
 
-    Totals, VAT and other amounts that follow from quantities, prices and rates
-    are not taken from the file. They are calculated here and after every change
-    of the document.
+    Totals, VAT, the quantities of takeoffs and all other values that can be
+    calculated are not taken from the file. They are calculated here and after
+    every change of the document.
 
     White space around texts is dropped, except in formatted text, images,
     style sheets and rows of quantity takeoffs.
 
+    Errors in the XML are accepted if the content is still clear, e.g. control
+    characters, which are dropped, or a `&` that is not escaped.
+
     Raises:
-        ValueError: The text cannot be read as XML or is nested too deeply, or
+        ValueError: The text is truncated, is not XML or is nested too deeply, or
             its version or phase is missing or unknown.
     """
 

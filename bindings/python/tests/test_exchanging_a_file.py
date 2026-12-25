@@ -1,5 +1,7 @@
 """A file comes from a partner or goes to one. README.md explains each test."""
 
+import re
+
 import pytest
 from bimrails_gaeb import Version, read_str, write_string
 from gaeb_documents import documents
@@ -54,3 +56,19 @@ def test_a_truncated_file_is_noticed(schemas: Schemas, data: st.DataObject):
 
     with pytest.raises(ValueError, match="^(XML error|missing|invalid value): "):
         read_str(truncated)
+
+
+@given(data=st.data())
+def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObject):
+    edition, phase = data.draw(st.sampled_from(CASES))
+    schema = schemas.load(edition, phase)
+    xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
+    # A `&` that nothing follows but text cannot be the start of a reference.
+    damaged = re.sub(r"&amp;(?=[^&;<>\"]*[<\"])", "&", xml)
+    ends = [match.start() for match in re.finditer("</", damaged)]
+    errors = st.sampled_from(["\x0b", "&#x1F;", "<!-- a -- b -->"])
+    for end in sorted(data.draw(st.sets(st.sampled_from(ends))), reverse=True):
+        damaged = damaged[:end] + data.draw(errors) + damaged[end:]
+    damaged += data.draw(st.sampled_from(["", "\0", "text"]))
+    note(damaged)
+    assert read_str(damaged) == read_str(xml)

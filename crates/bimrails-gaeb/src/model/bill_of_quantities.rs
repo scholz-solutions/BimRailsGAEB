@@ -163,7 +163,7 @@ pub struct Breakdown {
     pub alignment: Option<Align>,
 }
 
-/// Kind of a level of the ordinal number.
+/// Kind of a level of a number.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.

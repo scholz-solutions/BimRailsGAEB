@@ -12,7 +12,7 @@ doctest = false
 
 [dependencies]
 bimrails-gaeb-derive.workspace = true
-quick-xml.workspace = true
+quick-xml = { workspace = true, features = ["escape-html"] }
 
 [lints]
 workspace = true
