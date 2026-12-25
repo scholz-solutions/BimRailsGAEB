@@ -11,6 +11,8 @@ the works to the order confirmation. It also supports the files that go with a b
 - the calculation of the prices (phase 52)
 - the quantity determination (phase 31), which records the work that was carried out
 - the invoice (phases 89 and 89B)
+- time contracts with given prices (phases 83Z, 84Z and 86ZR) and the individual orders
+  under them (phase 86ZE)
 
 Orders of articles from a wholesaler are supported too (phases 93, 94, 96 and 97).
 
@@ -21,9 +23,8 @@ It can:
 - calculate the measured quantities from the rows of a quantity determination
 - convert files between versions and phases, for example a tender into a bid
 
-It does not check files against the official GAEB schemas, and it does not support
-time contracts (83Z to 86ZE). Phases that GAEB publishes as beta are
-[not supported on principle](docs/gaeb-schema/README.md#beta-phases).
+It does not check files against the official GAEB schemas. Phases that GAEB publishes as
+beta are [not supported on principle](docs/gaeb-schema/README.md#beta-phases).
 
 ## Installation
 

@@ -12,6 +12,10 @@
 //! | `cost` | description of a cost type | the same as without a role |
 //! | `parts` | short or long text of a description | texts, text complements, attachments |
 //!
+//! In a time contract, a `detail` text consists of paragraphs, divisions and text
+//! complements. The complements are those of the client and are not inside a
+//! paragraph or division. Short texts have none.
+//!
 //! In a bid (84), a `detail` text keeps its structure, its attributes and the
 //! text complements, but not the text itself.
 
@@ -109,13 +113,15 @@ pub enum TextNode {
     /// of a list item since 3.2.
     #[gaeb(
         path = "ul",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>",
+        forbidden = "83Z 86ZR @detail"
     )]
     List(Text),
     /// Ordered list.
     #[gaeb(
         path = "ol",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>",
+        forbidden = "83Z 86ZR @detail"
     )]
     OrderedList(Text),
     /// Entry of a list.
@@ -124,7 +130,8 @@ pub enum TextNode {
     /// Table.
     #[gaeb(
         path = "table",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>"
+        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>",
+        forbidden = "83Z 86ZR @detail"
     )]
     Table(Table),
     /// Header cell of a table row; cannot contain text complements.
@@ -149,24 +156,25 @@ pub enum TextNode {
     #[gaeb(
         path = "page",
         only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
-        forbidden = "84 @detail"
+        forbidden = "84 83Z 86ZR @detail"
     )]
     PageBreak,
     /// Image.
     #[gaeb(
         path = "<Paragraph>: image | Image",
         only = "@formatted @detail !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
-        forbidden = "84 @detail"
+        forbidden = "84 83Z 86ZR @detail"
     )]
     Image(Image),
     /// Text complement.
     #[gaeb(
         path = "TextComplement",
-        only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>"
+        only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>",
+        forbidden = "83Z 86ZR @parts | 83Z 86ZR <Paragraph> <Division>"
     )]
     Complement(Box<TextComplement>),
     /// Name of a file attached to a long text.
-    #[gaeb(path = "attachment", only = "<detail> @parts", forbidden = "84")]
+    #[gaeb(path = "attachment", only = "<detail> @parts", forbidden = "84 Z")]
     Attachment(String),
 }
 
@@ -345,6 +353,9 @@ pub struct AdditionalText {
 /// The short and long text of an item, markup item, remark, performance
 /// description or sub-description.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "83Z 86ZR: stlb_bau standard_number standard_library standard_text_a detail outline_standard_text_a outline | 86ZE: catalogue_number"
+)]
 pub struct Description {
     /// Identifier. It is the same in tender (83) and bid (84).
     #[gaeb(path = "@ID", since = "3.2")]
@@ -358,7 +369,8 @@ pub struct Description {
     /// The library of the standard text.
     #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
     pub standard_library: Option<StandardLibrary>,
-    /// Number in the catalogue the text comes from.
+    /// Number in the catalogue the text comes from. In an individual order (86ZE),
+    /// it is the ordinal number in the bill of the time contract.
     #[gaeb(path = "WICNo", forbidden = "84")]
     pub catalogue_number: Option<String>,
     /// The long text is of the standard text library A.
@@ -421,7 +433,7 @@ pub struct TextComplement {
     #[gaeb(path = "@MarkLbl")]
     pub mark: Option<String>,
     /// Who completes it.
-    #[gaeb(path = "@Kind", values = "Bidder Owner")]
+    #[gaeb(path = "@Kind", values = "Z: Owner | Bidder Owner", essential = "Z")]
     pub completed_by: Option<PartyRole>,
     /// Marks a complement that has not been filled in.
     #[gaeb(path = "@Empty", values = "Yes")]

@@ -327,10 +327,8 @@ fn value_list(
     for variant in variants {
         let ident = &variant.ident;
         let allowed = variant.allowed()?;
-        let code = match variant.texts_by_place()? {
-            Some((_, mut texts)) => texts.pop(),
-            None => variant.texts.clone(),
-        };
+        let code = variant.texts_by_place()?;
+        let code = code.and_then(|(_, mut texts)| texts.pop());
         match (code, &variant.other) {
             (Some(text), None) => {
                 codes.push(quote!(Self::#ident => #text));
@@ -355,7 +353,7 @@ fn value_list(
     };
     let substitute = substitute(variants)?;
     let xml = match elements {
-        Some(elements) => several_texts(name, variants, elements),
+        Some(elements) => several_texts(name, variants, elements)?,
         None => one_text(name, variants)?,
     };
     Ok(quote! {
@@ -446,15 +444,23 @@ fn one_text(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
 
 /// Reading and writing for a value list whose texts are spread over several
 /// elements.
-fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> TokenStream {
+fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> Result<TokenStream> {
     let elements = words(elements);
-    let texts = variants.iter().map(|v| (&v.texts, &v.ident));
-    let aliases = variants.iter().map(|v| (&v.alias, &v.ident));
-    let values = texts.chain(aliases).filter_map(|(text, ident)| {
-        let text = text.as_ref()?;
-        Some(quote!((#text, Self::#ident)))
-    });
-    quote! {
+    let (mut values, mut writes) = (Vec::new(), Vec::new());
+    for variant in variants {
+        let ident = &variant.ident;
+        let Some((rule, mut texts)) = variant.texts_by_place()? else {
+            let message = "expected `texts`";
+            return Err(syn::Error::new(ident.span(), message));
+        };
+        texts.extend(variant.alias.clone());
+        values.extend(texts.iter().map(|text| quote!((#text, Self::#ident))));
+        writes.push(quote!(Self::#ident => {
+            const TEXTS: crate::rules::Valued<&'static str> = #rule;
+            crate::rules::value(TEXTS, cx).unwrap_or_default()
+        }));
+    }
+    Ok(quote! {
         impl crate::xml::read::Read for #name {
             fn read(
                 element: &crate::xml::tree::Element,
@@ -468,13 +474,16 @@ fn several_texts(name: &Ident, variants: &[Variant], elements: &str) -> TokenStr
             fn write(
                 &self,
                 element: &mut crate::xml::tree::Element,
-                _: &crate::rules::Cx<'_>,
+                cx: &crate::rules::Cx<'_>,
             ) -> Result<(), crate::Error> {
-                crate::xml::write::write_texts(element, #elements, self.code());
+                let texts = match self {
+                    #(#writes)*
+                };
+                crate::xml::write::write_texts(element, #elements, texts);
                 Ok(())
             }
         }
-    }
+    })
 }
 
 /// `Node::substitute` for a value list, if any variant has the annotation

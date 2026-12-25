@@ -11,7 +11,7 @@ use crate::calc::{Amount, Computed};
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "31: id number index catalogue_assignments quantity_determination | <Hourly>: id number index flags quantity predicted_quantity unit price total description catalogue_assignments"
+    fields = "31: id number index catalogue_assignments quantity_determination | <Hourly>: id number index flags quantity predicted_quantity unit price total description catalogue_assignments | Z: id number index quantity predicted_quantity unit catalogue_assignments price description markup_requested markup"
 )]
 pub struct Item {
     /// Identifier within the file.
@@ -47,7 +47,7 @@ pub struct Item {
     )]
     pub quantity_to_be_determined: Option<YesNo>,
     /// Quantity.
-    #[gaeb(path = "Qty", forbidden = "89")]
+    #[gaeb(path = "Qty", forbidden = "89 83Z 84Z 86ZR")]
     pub quantity: Option<String>,
     /// Parts of the quantity, e.g. per cost group.
     #[gaeb(path = "QtySplit", forbidden = "84 89", requires = "quantity")]
@@ -55,7 +55,7 @@ pub struct Item {
     /// Predicted quantity.
     #[gaeb(
         path = "PredQty",
-        forbidden = "84 | 3.2.. 83 85 89",
+        forbidden = "84 86ZE | Z <Item> | 3.2.. 83 85 89 !83Z",
         excludes = "billed_quantity; <Hourly>: quantity"
     )]
     pub predicted_quantity: Option<String>,
@@ -63,13 +63,16 @@ pub struct Item {
     #[gaeb(path = "BillQty", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub billed_quantity: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(path = "QU", forbidden = "3.2.. 84", values = "<Hourly>: h")]
+    #[gaeb(path = "QU", forbidden = "3.2.. 84 86ZE", values = "<Hourly>: h")]
     pub unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84 | 3.2 31 | <Hourly> ..3.2")]
+    #[gaeb(path = "CtlgAssign", forbidden = "84 86ZE | 3.2 31 | <Hourly> ..3.2")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Unit price.
-    #[gaeb(path = ".", forbidden = "3.2.. 83")]
+    #[gaeb(
+        path = ".",
+        forbidden = "3.2.. 83 !83Z | 83Z <Hourly> | 84Z <Item> | 86ZE"
+    )]
     pub price: Option<Price>,
     /// Range of the unit price in a catalogue.
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 83 85 86 87 89")]
@@ -90,7 +93,11 @@ pub struct Item {
     #[gaeb(path = "TimeQu", forbidden = "3.2.. 83")]
     pub time_quantity: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description", before = "<Hourly>: CtlgAssign")]
+    #[gaeb(
+        path = "Description",
+        forbidden = "84Z",
+        before = "<Hourly>: CtlgAssign"
+    )]
     pub description: Option<Description>,
     /// Comments of the bidder.
     #[gaeb(path = "BidComm", forbidden = "3.2.. 83 89")]
@@ -125,6 +132,13 @@ pub struct Item {
     /// Sustainability indicators.
     #[gaeb(path = "Sustainability/Indicator", since = "3.4", forbidden = "89")]
     pub sustainability: Vec<SustainabilityIndicator>,
+    /// Bidders are asked for a markup or markdown on the given unit price.
+    #[gaeb(path = "BidUpDownReq", only = "83Z")]
+    pub markup_requested: Option<YesNo>,
+    /// Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
+    /// percent.
+    #[gaeb(path = "BidUpDownPct", only = "84Z 86ZR")]
+    pub markup: Option<String>,
 }
 
 /// A markup item (Zuschlagsposition): a markup in percent on other items.
@@ -156,7 +170,11 @@ pub struct MarkupItem {
     pub text_source: Option<TextSource>,
     /// Identifiers of the items the markup applies to, only for master
     /// agreements.
-    #[gaeb(path = "RefItem/@IDRef", only = "<ClientMarkup> <ContractorMarkup>")]
+    #[gaeb(
+        path = "RefItem/@IDRef",
+        only = "<ClientMarkup> <ContractorMarkup>",
+        forbidden = "83Z 84Z 86ZR"
+    )]
     pub items: Vec<String>,
     /// Which items the markup applies to.
     #[gaeb(path = "MarkupType", forbidden = "84")]
@@ -168,7 +186,10 @@ pub struct MarkupItem {
     #[gaeb(path = "ITMarkup", forbidden = "3.2.. 83")]
     pub marked_total: Computed<Option<Amount>>,
     /// Markup in percent.
-    #[gaeb(path = "Markup", forbidden = "3.2.. 83")]
+    #[gaeb(
+        path = "Markup",
+        forbidden = "3.2.. 83 !83Z | 83Z <ContractorMarkup> | 86ZE"
+    )]
     pub markup: Option<String>,
     /// Discount in percent.
     #[gaeb(path = "DiscountPcnt", forbidden = "3.2.. 83")]
@@ -177,10 +198,10 @@ pub struct MarkupItem {
     #[gaeb(path = "IT", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
     /// Texts.
-    #[gaeb(path = "Description")]
+    #[gaeb(path = "Description", forbidden = "84Z")]
     pub description: Option<Description>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84")]
+    #[gaeb(path = "CtlgAssign", forbidden = "84 86ZE")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Results of the audit of an invoice.
     #[gaeb(path = "CheckNote", only = "89")]
@@ -212,7 +233,7 @@ pub enum MasterAgreementItem {
     #[gaeb(path = "MaterialItem")]
     Material(MaterialItem),
     /// A markup set by the client.
-    #[gaeb(path = "MarkupItemOWN")]
+    #[gaeb(path = "MarkupItemOWN", forbidden = "84Z")]
     ClientMarkup(MarkupItem),
     /// A markup offered by the contractor.
     #[gaeb(path = "MarkupItemCTR")]
@@ -232,16 +253,16 @@ pub struct MaterialItem {
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
     /// The total that the client expects.
-    #[gaeb(path = "PredIT")]
+    #[gaeb(path = "PredIT", forbidden = "84Z")]
     pub predicted_total: Option<String>,
     /// Texts.
-    #[gaeb(path = "Description")]
+    #[gaeb(path = "Description", forbidden = "84Z")]
     pub description: Option<Description>,
     /// Markup or markdown (Aufgebot, Abgebot) of the bidder in percent.
-    #[gaeb(path = "BidUpDownPct")]
+    #[gaeb(path = "BidUpDownPct", forbidden = "83Z 86ZE")]
     pub markup: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", since = "3.3")]
+    #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84Z 86ZE")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
 }
 

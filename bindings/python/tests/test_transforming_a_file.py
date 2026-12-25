@@ -21,12 +21,11 @@ from bimrails_gaeb import (
 )
 from gaeb_documents import documents
 from gaeb_schemas import (
-    BILLS,
     CASES,
     XML_SPACE,
     Edition,
     Schemas,
-    each_edition,
+    each_tender,
     each_version_and_phase,
 )
 from gaeb_steps import (
@@ -118,32 +117,33 @@ def test_only_what_has_no_place_is_left_out(
         assert schema.problem(canonical(more)) is not None, kept
 
 
-@each_edition
+@each_tender
 @given(data=st.data())
 def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
-    schemas: Schemas, edition: Edition, data: st.DataObject
+    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
+    bid_phase, order_phase = {"83": ("84", "86"), "83Z": ("84Z", "86ZR")}[phase]
     source = data.draw(
-        documents(schemas.load(edition, "83").root, edition.header("83"))
+        documents(schemas.load(edition, phase).root, edition.header(phase))
     )
     tender = read_str(canonical(source))
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
     # The bidder's program may use another version.
-    theirs = data.draw(st.sampled_from(BILLS))
-    bid, _ = convert(tender, version=getattr(Version, theirs.name), phase="84")
+    theirs = data.draw(st.sampled_from([e for e, p in CASES if p == bid_phase]))
+    bid, _ = convert(tender, version=getattr(Version, theirs.name), phase=bid_phase)
     for step in steps_to_a_bid(bid, data):
         bid = step(bid)
     sent = write_string(bid)
     if theirs == edition:
-        assert schemas.load(theirs, "84").problem(sent) is None
+        assert schemas.load(theirs, bid_phase).problem(sent) is None
     note(sent)
 
     offer = take_over_bid(tender, read_str(sent))
     assert answers(offer) == answers(bid)
     assert without_answers(offer) == without_answers(tender)
 
-    order, losses = convert(offer, phase="86")
+    order, losses = convert(offer, phase=order_phase)
     note(str([str(l) for l in losses]))
     assert answers(order) == answers(bid)
 

@@ -325,6 +325,8 @@ erDiagram
         String number "@RNoPart"
         YesNo not_applicable "NotApplBoQ"
         AlternativeBidStatus alternative_bid_status "AlterBidStatus"
+        YesNo markup_requested "BidUpDownReq"
+        String markup "BidUpDownPct"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
         Text label "LblTx"
     }
@@ -537,6 +539,8 @@ erDiagram
         String time_quantity "TimeQu"
         YesNo leading_description "SumDescr"
         AlternativeBidStatus alternative_bid_status "AlterBidStatus"
+        YesNo markup_requested "BidUpDownReq"
+        String markup "BidUpDownPct"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
         Text[] bidder_comments "BidComm"
     }
@@ -1233,7 +1237,7 @@ A value list contains one of several fixed texts.
 | `OrderItemRole` | The role of an item of an order. | `Set`, `PartOfSet`, `Article`, `LumpSum` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
 | `PartyRole` | The role of a party in an award. | `Owner`, `Bidder`, `Contractor` |
-| `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation`, `Invoice`, `InvoiceSupplement`, `PriceInquiry`, `PriceQuotation`, `PurchaseOrder`, `PurchaseOrderConfirmation` |
+| `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `TimeContractRequest`, `TimeContractBid`, `TimeContractAward`, `TimeContractOrder`, `OrderConfirmation`, `Invoice`, `InvoiceSupplement`, `PriceInquiry`, `PriceQuotation`, `PurchaseOrder`, `PurchaseOrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
 | `PriceSource` | How the net price of an article was found (Preiskennzeichen). | `ListPrice`, `HiddenDiscounts`, `NetPriceOnly` |

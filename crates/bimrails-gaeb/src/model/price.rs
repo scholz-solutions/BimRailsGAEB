@@ -9,16 +9,16 @@ use crate::calc::{Amount, Computed};
 pub struct Currency {
     /// ISO 4217 code.
     // An order has it in an attribute. The schemas also allow the code as text there.
-    #[gaeb(path = "@iso +code: Cur/@ISO | Cur")]
+    #[gaeb(path = "@iso +code: Cur/@ISO | Cur", values = "Z: EUR")]
     pub code: Option<String>,
     /// Name.
-    #[gaeb(path = "CurLbl", requires = "code")]
+    #[gaeb(path = "CurLbl", forbidden = "Z", requires = "code")]
     pub label: Option<String>,
 }
 
 /// The unit price of an item, a sub-description or a cost element.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "<Hourly>: unit | @cost: unit")]
+#[gaeb(fields = "<Hourly>: unit | @cost: unit | Z: unit")]
 pub struct Price {
     /// Unit price.
     #[gaeb(path = "UP", before = "<Hourly>: CtlgAssign")]

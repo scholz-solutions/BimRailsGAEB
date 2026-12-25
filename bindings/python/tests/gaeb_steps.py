@@ -19,9 +19,11 @@ from bimrails_gaeb import (
     CostElement,
     CostEntry,
     CostSection,
+    Creation,
     Currency,
     Description,
     Document,
+    IndividualOrder,
     Invoice,
     InvoiceShare,
     Item,
@@ -29,6 +31,8 @@ from bimrails_gaeb import (
     LotGroup,
     MarkupItem,
     MasterAgreement,
+    MasterAgreementItem,
+    MaterialItem,
     NamedAddress,
     Order,
     OrderItem,
@@ -42,6 +46,7 @@ from bimrails_gaeb import (
     QuantitySplit,
     RawMaterialPrice,
     Remark,
+    Site,
     Span,
     SubDescription,
     SustainabilityIndicator,
@@ -54,7 +59,7 @@ from bimrails_gaeb import (
     edit,
     find,
 )
-from gaeb_schemas import is_invoice, is_trade
+from gaeb_schemas import is_invoice, is_time_contract, is_trade
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -74,11 +79,12 @@ def _every(kind: type, /, **missing: Any) -> Step:
 
 ADDRESS = Address(name="Bau GmbH", street="Weg 1", postal_code="1", city="Ulm")
 TOTALS = Totals(vat="19")
+BREAKDOWN = [Breakdown(kind="Item", length="4", numeric="Yes")]
 LABEL = Text(
     content=[TextNode.Paragraph(Text(content=[TextNode.Span(Span(text="Mauerwerk"))]))]
 )
 TEXTS = Text(content=[TextNode.Text(LABEL)])
-DESCRIPTION = Description(outline=TEXTS, detail=TEXTS)
+DESCRIPTION = Description(outline=TEXTS, detail=TEXTS, catalogue_number="1.1")
 
 
 def _add_quantity(sub: SubDescription) -> SubDescription:
@@ -199,17 +205,79 @@ def _with_number(value: Any, above: str, phase: str) -> Any:
     return value.__replace__(number=part, full_number=full, **{field: below})
 
 
+def _add_hours(item: MasterAgreementItem) -> MasterAgreementItem:
+    if not isinstance(item, MasterAgreementItem.Hourly):
+        return item
+    return MasterAgreementItem.Hourly(item[0].__replace__(unit="h"))
+
+
+def _add_marked_item(document: Document) -> Document:
+    # A markup under a time contract refers to items of the bill. The schema accepts
+    # any identifier.
+    bill = document.bill_of_quantities
+    own = [bill.id or "new"] if bill else []
+    return edit(document, MarkupItem, lambda it: it.__replace__(items=it.items or own))
+
+
+def _steps_to_a_time_contract(phase: str) -> list[Step]:
+    """Adds what only the files of a time contract require."""
+    day = "2026-12-24"
+    # A time contract allows only one of the values that other phases have.
+    terms = {"procedure": "OpenCall", "currency": Currency(code="EUR")}
+    agreement: dict[str, Any] = {
+        "label": LABEL,
+        "description": LABEL,
+        "start": day,
+        "end": day,
+        "date": day,
+    }
+    new_agreement = MasterAgreement(bidding_up_down="Yes", **agreement)
+    award: dict[str, Any] = {
+        "bid_date": day,
+        "contract_number": "1",
+        "contract_date": day,
+        "master_agreement": new_agreement,
+    }
+    new_award = AwardInfo(**award, **terms)
+    site = Site(construction=NamedAddress(address=ADDRESS))
+    order = IndividualOrder() if phase == "86ZE" else None
+    return [
+        lambda it: it.__replace__(award=it.award or new_award),
+        lambda it: it.__replace__(sites=it.sites or [site]),
+        lambda it: it.__replace__(individual_order=it.individual_order or order),
+        _add_marked_item,
+        lambda it: edit(it, MasterAgreementItem, _add_hours),
+        lambda it: edit(it, AwardInfo, lambda own: own.__replace__(**terms)),
+        lambda it: edit(
+            it, MasterAgreement, lambda own: own.__replace__(bidding_up_down="Yes")
+        ),
+        lambda it: edit(
+            it, BillOfQuantities, lambda own: own.__replace__(breakdown=BREAKDOWN)
+        ),
+        _every(AwardInfo, **award),
+        _every(MasterAgreement, **agreement),
+        _every(Creation, date=day, time="14:00:00", software="a", converter="b"),
+        _every(ContractParty, award_number="1"),
+        _every(BillOfQuantities, date=day),
+        _every(Category, markup_requested="Yes"),
+        _every(Item, markup_requested="Yes", markup="1", description=DESCRIPTION),
+        _every(Item, quantity="1", predicted_quantity="1", price=Price(unit="1")),
+        _every(MaterialItem, predicted_total="1", markup="1", description=DESCRIPTION),
+        _every(Description, detail=TEXTS, outline=TEXTS, catalogue_number="1.1"),
+    ]
+
+
 def steps_to_a_valid_file(phase: str) -> list[Step]:
     """Adds everything that a file may lack in a phase; existing values stay."""
-    party = ContractParty(address=ADDRESS)
-    breakdown = [Breakdown(kind="Item", length="4", numeric="Yes")]
+    party = ContractParty(address=ADDRESS, award_number="1")
     takeoffs = QuantityDeterminationInfo(method="REB23003-2009")
     bill = BillOfQuantities(
         id="new",
         name="LV",
         title="LV",
+        date="2026-12-24",
         outline_completeness="AllTxt",
-        breakdown=breakdown,
+        breakdown=BREAKDOWN,
         content=Content.Items([]),
         totals=TOTALS,
         quantity_determination=takeoffs,
@@ -254,7 +322,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(MasterAgreement, label=LABEL, start="2026-12-24"),
         _every(Project, name="Neubau"),
         _every(BillOfQuantities, title="LV", outline_completeness="AllTxt"),
-        _every(BillOfQuantities, breakdown=breakdown),
+        _every(BillOfQuantities, breakdown=BREAKDOWN),
         _every(BillOfQuantities, id="new", name="LV"),
         _every(BillOfQuantities, quantity_determination=takeoffs),
         _every(QuantityDeterminationInfo, method="REB23003-2009"),
@@ -283,6 +351,8 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
     if is_invoice(phase):
         steps.append(_every(Item, billed_quantity="1", description=DESCRIPTION))
         steps.append(_every(Item, price=Price(unit="1")))
+    if is_time_contract(phase):
+        steps += _steps_to_a_time_contract(phase)
     if phase != "84":
         # The only texts in a bid are the answers of the bidder.
         steps.append(lambda it: edit(it, Description, _add_texts))
@@ -300,14 +370,26 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     amounts = st.decimals(0, 9999, places=2).map(str)
     words = st.text("abcäß", min_size=1, max_size=9)
 
+    percent = st.decimals(-99, 99, places=2).map(str)
+    is_time = is_time_contract(document.phase)
+    hourly = {
+        it[0].id
+        for it in find(document, MasterAgreementItem)
+        if isinstance(it, MasterAgreementItem.Hourly)
+    }
+
     def offer(item: Item) -> Step:
         price = Price(unit=data.draw(amounts))
         product = Product(articles=[Article(brand=data.draw(words), outline=Text())])
+        answer: dict[str, Any] = {"price": price}
+        if not is_time:
+            answer |= {"product": product, "sustainability": ()}
+        elif item.id not in hourly:
+            # The client has set the price.
+            answer = {"markup": data.draw(percent)}
 
         def change(other: Item) -> Item:
-            if other.id != item.id:
-                return other
-            return other.__replace__(price=price, product=product, sustainability=())
+            return other.__replace__(**answer) if other.id == item.id else other
 
         return lambda document: edit(document, Item, change)
 
@@ -328,16 +410,25 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
         _every(Project, name="Neubau"),
         _every(WageChangeGroup, factor="1"),
     ]
+    if is_time:
+        markup = data.draw(percent)
+        kinds = (Category, MaterialItem, MarkupItem)
+        steps += [_every(kind, markup=markup) for kind in kinds]
+        steps.append(_every(AwardInfo, bid_date="2026-12-24"))
     return data.draw(st.permutations(steps))
 
 
 def answers(document: Document) -> list[str | None]:
-    """The prices, products and text complements of the bidder."""
+    """The prices, markups, products and text complements of the bidder."""
     texts = find(document, TextComplement)
     items = find(document, Item)
+    offered = (MasterAgreementItem.Material, MasterAgreementItem.ContractorMarkup)
+    agreed = find(document, MasterAgreementItem)
     return [
+        *[it.markup for it in find(document, Category)],
+        *[it[0].markup for it in agreed if isinstance(it, offered)],
         *[str(text.body) for text in texts if text.completed_by == "Bidder"],
-        *[item.price.unit if item.price else None for item in items],
+        *[it.markup or (it.price.unit if it.price else None) for it in items],
         *[item.product.articles[0].brand if item.product else None for item in items],
     ]
 
@@ -352,11 +443,25 @@ def without_answers(document: Document) -> Document:
 
     def clear_item(item: Item) -> Item:
         # Both sides can fill in these fields; the bidder's value replaces the client's.
-        return item.__replace__(price=None, product=None, sustainability=(), vat=None)
+        # Only the prices that a markup is requested for are those of the client.
+        price = item.price if item.markup_requested else None
+        return item.__replace__(
+            price=price, markup=None, product=None, sustainability=(), vat=None
+        )
+
+    def clear_agreed(item: MasterAgreementItem) -> MasterAgreementItem:
+        if not isinstance(
+            item, MasterAgreementItem.Material | MasterAgreementItem.ContractorMarkup
+        ):
+            return item
+        return type(item)(item[0].__replace__(markup=None))
 
     for kind in (BillOfQuantities, Category, LotGroup):
         document = edit(document, kind, lambda part: part.__replace__(totals=Totals()))
     document = edit(document, WageChangeGroup, lambda it: it.__replace__(factor=None))
+    document = edit(document, AwardInfo, lambda it: it.__replace__(bid_date=None))
+    document = edit(document, Category, lambda it: it.__replace__(markup=None))
+    document = edit(document, MasterAgreementItem, clear_agreed)
     document = edit(document, Item, clear_item)
     document = edit(document, TextComplement, clear)
     return document.__replace__(contractor=None)

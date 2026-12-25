@@ -277,6 +277,13 @@ order, losses = gaeb.convert(priced_tender, phase="86")
 and text complements. The rest stays as in the tender. It raises a `ValueError` if the
 bid belongs to another tender.
 
+The same steps lead from the request for bids on a time contract (83Z) through the bid
+(84Z) to the award (86ZR). There the client gives the prices, and the bidder sets the
+`markup` of an item or category, in percent and negative for a markdown.
+
+An individual order (86ZE) lists only the ordered quantities. For each item it needs the
+ordinal number in the time contract, in `description.catalogue_number`.
+
 ## Work on a bid over several days
 
 After `convert`, a bid no longer contains the short texts of the tender. If the bidder
