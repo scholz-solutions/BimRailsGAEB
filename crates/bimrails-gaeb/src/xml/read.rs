@@ -87,10 +87,10 @@ pub(crate) fn read_variant<T: Read>(
     child: &Element,
     cx: &Cx<'_>,
 ) -> Result<T, Error> {
-    let mut found = Some(child);
-    for name in binding.path(cx).iter().skip(1) {
-        found = found.and_then(|e| e.children.iter().find(|c| c.name == *name));
-    }
+    let found = match binding.path(cx).last() {
+        Some(name) if name.starts_with('@') => child.children.iter().find(|c| c.name == *name),
+        _ => Some(child),
+    };
     binding.read(found.unwrap_or(&Element::default()), &binding.member.cx(cx))
 }
 

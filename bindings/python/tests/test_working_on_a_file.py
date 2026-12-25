@@ -14,10 +14,9 @@ from bimrails_gaeb import (
     Entry,
     Error,
     Item,
-    ItemFlags,
     MarkupItem,
-    PerformanceDescription,
-    Remark,
+    MaterialItem,
+    Price,
     Span,
     Text,
     TextNode,
@@ -32,7 +31,7 @@ from bimrails_gaeb import (
     to_xml,
 )
 from gaeb_documents import documents
-from gaeb_schemas import Edition, Schemas, each_edition
+from gaeb_schemas import Edition, Schemas, each_bill
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
@@ -53,7 +52,8 @@ def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
     rows: list[Row] = []
     for entry in entries:
         value = entry.value
-        kind = type(value).__name__.replace("MarkupItem", "Item")
+        kind = type(value).__name__
+        kind = "Item" if kind.endswith("Item") else kind
         rows.append(Row(above, value.id, kind, getattr(value, "number", None) or ""))
         if isinstance(value, Category):
             rows += _rows(value.content, (*above, value.id))
@@ -68,33 +68,28 @@ def _bill(document: Document) -> list[Row]:
 def _parts(document: Document) -> dict[str | None, Any]:
     """The entries of the bill by identifier, without their place and number."""
     parts: dict[str | None, Any] = {}
-    for kind in (Category, Item, MarkupItem, Remark, PerformanceDescription):
-        for value in find_all(document, kind):
-            if isinstance(value, Category):
-                value = value.__replace__(content=None, number=None)
-            elif isinstance(value, Item | MarkupItem):
-                value = value.__replace__(number=None, index=None)
-            parts[value.id] = value
+    entries: tuple[Any, ...] = find_all(document, Entry)
+    for entry in entries:
+        value = entry.value
+        if isinstance(value, Category):
+            value = value.__replace__(content=None, number=None)
+        elif isinstance(value, Item | MarkupItem | MaterialItem):
+            value = value.__replace__(number=None, index=None)
+        parts[value.id] = type(entry)(value)
     return parts
 
 
-def _new_entry(id: str, is_category: bool) -> Entry:
+def _new_entry(id: str, kind: str) -> Entry:
     span = TextNode.Span(Span(text="Mauerwerk"))
     title = Text(content=[TextNode.Paragraph(Text(content=[span]))])
-    if is_category:
+    if kind == "Category":
         return Entry.Category(Category(id=id, number="1", title=title))
     text = Text(content=[TextNode.Text(title)])
     description = Description(outline=text, detail=text)
-    return Entry.Item(
-        Item(
-            id=id,
-            number="1",
-            quantity="1",
-            unit="m2",
-            flags=ItemFlags(),
-            description=description,
-        )
-    )
+    item = Item(id=id, number="1", quantity="1", unit="h", description=description)
+    if kind == "Hourly":
+        return Entry.Hourly(item.__replace__(price=Price(unit="50")))
+    return Entry.Item(item)
 
 
 def _moved(
@@ -156,10 +151,13 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     place = {} if where == "end" else {where: data.draw(ids)}
     kind = data.draw(st.sampled_from(["insert", "insert", "move", "move", "remove"]))
     if kind == "insert":
-        is_category = data.draw(st.booleans())
-        row = Row((), new_id, "Category" if is_category else "Item", "1")
+        kinds = ["Category", "Item"]
+        if document.phase == "52":
+            kinds.append("Hourly")
+        kind = data.draw(st.sampled_from(kinds))
+        row = Row((), new_id, kind.replace("Hourly", "Item"), "1")
         note(f"insert {row} {place}")
-        new = _new_entry(new_id, is_category)
+        new = _new_entry(new_id, kind)
         apply = partial(insert_entry, document, new, **place)
         return Change(apply, _moved(rows, [row], place))
     id = data.draw(ids)
@@ -172,13 +170,13 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     return Change(partial(remove_entry, document, id), rest if entry else None)
 
 
-@each_edition
+@each_bill
 @given(data=st.data())
 def test_a_new_structure_keeps_all_the_work(
-    schemas: Schemas, edition: Edition, data: st.DataObject
+    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    schema = schemas.load(edition, "83")
-    source = data.draw(documents(schema.root, edition.header("83")))
+    schema = schemas.load(edition, phase)
+    source = data.draw(documents(schema.root, edition.header(phase)))
     document = from_xml(canonical(source))
     assume(document.bill_of_quantities is not None)
 

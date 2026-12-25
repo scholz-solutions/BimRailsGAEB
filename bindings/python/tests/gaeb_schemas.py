@@ -151,9 +151,6 @@ EDITIONS = [
 ]
 
 
-# The editions with bills of quantities. One edition has only quantity takeoffs.
-BILLS = [edition for edition in EDITIONS if "83" in edition.phases.split()]
-
 # All supported versions and phases, but only one trade phase for each version.
 CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
 
@@ -180,10 +177,9 @@ each_with_takeoffs = _each(
         if e.version != "3.1" and p[0] not in "59" and not is_time_contract(p)
     ]
 )
-# Runs a test once per edition with bills of quantities.
-each_edition = pytest.mark.parametrize(
-    "edition", BILLS, ids=lambda e: f"{e.version}-{e.date}"
-)
+# Runs a test once per version in which a client works on a bill of quantities: on a
+# tender, and on a calculation, which can contain items for master agreements.
+each_bill = _each([(e, p) for e, p in CASES if p in {"52", "83"}])
 
 XML_SPACE = " \t\r\n"
 

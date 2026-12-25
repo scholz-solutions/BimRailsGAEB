@@ -4,9 +4,7 @@
 //! entry. References use it too, so they stay valid when the numbers change.
 
 use crate::Error;
-use crate::model::{
-    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MasterAgreementItem,
-};
+use crate::model::{BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry};
 
 /// A place in a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -118,7 +116,7 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
-        let mut number_item = |(own, index): (&mut Option<String>, &mut Option<String>)| {
+        let mut number_item = |own: &mut Option<String>, index: &mut Option<String>| {
             items += u64::from(self.step);
             *own = Some(number(items, self.items, "items")?);
             *index = None;
@@ -138,27 +136,15 @@ impl Levels<'_> {
                         below.number(content)?;
                     }
                 }
-                Entry::Item(it) => number_item((&mut it.number, &mut it.index))?,
-                Entry::MarkupItem(it) => number_item((&mut it.number, &mut it.index))?,
-                Entry::MasterAgreementItems(group) => {
-                    let mut items = group.items.iter_mut().map(number_of);
-                    items.try_for_each(&mut number_item)?;
+                Entry::Item(it) | Entry::Hourly(it) => number_item(&mut it.number, &mut it.index)?,
+                Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                    number_item(&mut it.number, &mut it.index)?;
                 }
+                Entry::Material(it) => number_item(&mut it.number, &mut it.index)?,
                 Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         Ok(())
-    }
-}
-
-/// The number and the index of an item for a master agreement.
-fn number_of(item: &mut MasterAgreementItem) -> (&mut Option<String>, &mut Option<String>) {
-    match item {
-        MasterAgreementItem::Hourly(it) => (&mut it.number, &mut it.index),
-        MasterAgreementItem::Material(it) => (&mut it.number, &mut it.index),
-        MasterAgreementItem::ClientMarkup(it) | MasterAgreementItem::ContractorMarkup(it) => {
-            (&mut it.number, &mut it.index)
-        }
     }
 }
 
@@ -186,21 +172,6 @@ fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
 
 /// Finding, removing and inserting entries by their identifier.
 impl Content {
-    /// The contents of the categories directly in this one.
-    fn below(&mut self) -> impl Iterator<Item = &mut Self> {
-        self.entries_mut()
-            .iter_mut()
-            .filter_map(|entry| match entry {
-                Entry::Category(category) => category.content.as_mut(),
-                _ => None,
-            })
-    }
-
-    fn position(&self, id: &str) -> Option<usize> {
-        let mut entries = self.entries().iter();
-        entries.position(|entry| entry.id() == Some(id))
-    }
-
     /// Removes the entry `id`, at any depth, and returns it.
     fn take(&mut self, id: &str) -> Result<Entry, Error> {
         let (content, position) =
@@ -213,8 +184,11 @@ impl Content {
         let (content, position) = match at {
             Place::End => (self, None),
             Place::Into(id) => {
-                let content = self.of_category(id);
-                (content.ok_or_else(|| missing("category", id))?, None)
+                let around = self.around(id);
+                match around.map(|(content, position)| &mut content.entries_mut()[position]) {
+                    Some(Entry::Category(it)) => (it.content.get_or_insert_default(), None),
+                    _ => return Err(missing("category", id)),
+                }
             }
             Place::Before(id) => {
                 let around = self.around(id).ok_or_else(|| missing("entry", id))?;
@@ -227,46 +201,41 @@ impl Content {
         Ok(())
     }
 
-    /// The content of the category `id`.
-    fn of_category(&mut self, id: &str) -> Option<&mut Self> {
-        let (content, position) = self.around(id)?;
-        match &mut content.entries_mut()[position] {
-            Entry::Category(it) => Some(it.content.get_or_insert_default()),
-            _ => None,
-        }
-    }
-
-    /// The content that holds the entry `id`, and the position of the entry in
-    /// it.
+    /// The content that holds the entry `id`, at any depth, and the position of the
+    /// entry in it.
     fn around(&mut self, id: &str) -> Option<(&mut Self, usize)> {
-        match self.position(id) {
-            Some(position) => Some((self, position)),
-            None => self.below().find_map(|content| content.around(id)),
+        let mut ids = self.entries().iter().map(Entry::id);
+        if let Some(position) = ids.position(|own| own == Some(id)) {
+            return Some((self, position));
         }
+        self.entries_mut().iter_mut().find_map(|entry| match entry {
+            Entry::Category(it) => it.content.as_mut()?.around(id),
+            _ => None,
+        })
     }
 
     /// Switches to categories or items, whichever `entry` needs. Fails if the
     /// content already has entries of the other kind.
     fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
-        let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
-        let is_item = |entry: &Entry| {
-            matches!(
-                entry,
-                Entry::Item(_) | Entry::MarkupItem(_) | Entry::MasterAgreementItems(_)
-            )
+        // `None` for entries that can be next to both.
+        let is_category = |entry: &Entry| match entry {
+            Entry::Category(_) => Some(true),
+            Entry::Remark(_) | Entry::PerformanceDescription(_) => None,
+            _ => Some(false),
+        };
+        let Some(wanted) = is_category(entry) else {
+            return Ok(());
         };
         let own = self.entries_mut();
-        if is_category(entry) {
-            if own.iter().any(is_item) {
-                return Err(refuse("a category cannot be next to items"));
-            }
-            *self = Self::Categories(std::mem::take(own));
-        } else if is_item(entry) {
-            if own.iter().any(is_category) {
-                return Err(refuse("an item cannot be next to categories"));
-            }
-            *self = Self::Items(std::mem::take(own));
+        if own.iter().filter_map(is_category).any(|it| it != wanted) {
+            return Err(refuse("a category cannot be next to items"));
         }
+        let own = std::mem::take(own);
+        *self = if wanted {
+            Self::Categories(own)
+        } else {
+            Self::Items(own)
+        };
         Ok(())
     }
 }

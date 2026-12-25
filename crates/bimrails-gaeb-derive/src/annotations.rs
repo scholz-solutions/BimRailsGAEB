@@ -124,7 +124,9 @@ pub(crate) struct Field {
 pub(crate) struct Variant {
     pub(crate) ident: syn::Ident,
     pub(crate) fields: ast::Fields<syn::Type>,
-    /// Element of a variant of a choice; same syntax as the path of a field.
+    /// Element of a variant of a choice; same syntax as the path of a field. In
+    /// `MastAgrItems/HourItem`, the first element only groups values: neighbouring ones
+    /// share it, and the groups are not kept.
     pub(crate) path: Option<String>,
     /// Same as the role of a field.
     role: Option<String>,

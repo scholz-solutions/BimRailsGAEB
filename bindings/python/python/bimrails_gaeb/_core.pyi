@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find_all", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find_all", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
 
 @final
 class AdditionalText:
@@ -2063,6 +2063,34 @@ class Entry:
         @property
         def value(self, /) -> Category: ...
     @final
+    class ClientMarkup(Entry):
+        """
+        A markup that the client sets in a master agreement.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MarkupItem) -> Entry.ClientMarkup: ...
+        @property
+        def value(self, /) -> MarkupItem: ...
+    @final
+    class ContractorMarkup(Entry):
+        """
+        A markup that the contractor offers in a master agreement.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MarkupItem) -> Entry.ContractorMarkup: ...
+        @property
+        def value(self, /) -> MarkupItem: ...
+    @final
+    class Hourly(Entry):
+        """
+        Hourly paid work (Stundenlohnarbeiten) in a master agreement. It cannot be next
+        to categories, and neither can the other items for master agreements.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Item) -> Entry.Hourly: ...
+        @property
+        def value(self, /) -> Item: ...
+    @final
     class Item(Entry):
         """
         An item. It cannot be next to categories.
@@ -2081,15 +2109,14 @@ class Entry:
         @property
         def value(self, /) -> MarkupItem: ...
     @final
-    class MasterAgreementItems(Entry):
+    class Material(Entry):
         """
-        Items for master agreements. The group cannot be next to categories and has no
-        identifier of its own.
+        Material in a master agreement.
         """
         __match_args__: Final = ("value",)
-        def __new__(cls, /, value: MasterAgreementItems) -> Entry.MasterAgreementItems: ...
+        def __new__(cls, /, value: MaterialItem) -> Entry.Material: ...
         @property
-        def value(self, /) -> MasterAgreementItems: ...
+        def value(self, /) -> MaterialItem: ...
     @final
     class PerformanceDescription(Entry):
         """
@@ -3145,76 +3172,6 @@ class MasterAgreement:
     def version(self, /) -> str | None:
         """
         Version of the agreement.
-        """
-
-@disjoint_base
-class MasterAgreementItem:
-    """
-    An item for a master agreement.
-    """
-    def __copy__(self, /) -> MasterAgreementItem: ...
-    def __deepcopy__(self, /, _memo: Any) -> MasterAgreementItem: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __repr__(self, /) -> str: ...
-    @final
-    class ClientMarkup(MasterAgreementItem):
-        """
-        A markup set by the client.
-        """
-        __match_args__: Final = ("value",)
-        def __new__(cls, /, value: MarkupItem) -> MasterAgreementItem.ClientMarkup: ...
-        @property
-        def value(self, /) -> MarkupItem: ...
-    @final
-    class ContractorMarkup(MasterAgreementItem):
-        """
-        A markup offered by the contractor.
-        """
-        __match_args__: Final = ("value",)
-        def __new__(cls, /, value: MarkupItem) -> MasterAgreementItem.ContractorMarkup: ...
-        @property
-        def value(self, /) -> MarkupItem: ...
-    @final
-    class Hourly(MasterAgreementItem):
-        """
-        Hourly paid work (Stundenlohnarbeiten).
-        """
-        __match_args__: Final = ("value",)
-        def __new__(cls, /, value: Item) -> MasterAgreementItem.Hourly: ...
-        @property
-        def value(self, /) -> Item: ...
-    @final
-    class Material(MasterAgreementItem):
-        """
-        Material.
-        """
-        __match_args__: Final = ("value",)
-        def __new__(cls, /, value: MaterialItem) -> MasterAgreementItem.Material: ...
-        @property
-        def value(self, /) -> MaterialItem: ...
-
-@final
-class MasterAgreementItems:
-    """
-    Items for master agreements (Rahmenverträge).
-    """
-    def __copy__(self, /) -> MasterAgreementItems: ...
-    def __deepcopy__(self, /, _memo: Any) -> MasterAgreementItems: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, items: SupportsGetItem[int, MasterAgreementItem] = ...) -> MasterAgreementItems: ...
-    def __replace__(self, /, **changes) -> MasterAgreementItems:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def items(self, /) -> tuple[MasterAgreementItem, ...]:
-        """
-        The items.
         """
 
 @final

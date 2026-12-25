@@ -12,7 +12,8 @@ pub(crate) struct Binding {
     ///
     /// - `@` and the name of an attribute
     /// - `.` for the element itself
-    /// - `*` for its children, named by the variants
+    /// - `*` for its children, named by the variants, and what is in children that
+    ///   only group others, e.g. `MastAgrItems`
     ///
     /// A `#` at the end of a name stands for the number of the value.
     pub(crate) path: Valued<&'static [&'static str]>,
@@ -131,7 +132,14 @@ impl Binding {
                 (".", ..) => found.extend((self.present)(holder, &inner()).then_some(holder)),
                 ("*", ..) => {
                     let (variants, inner) = ((self.variants)(), inner());
-                    found.extend(children.filter(|e| variant(variants, e, &inner).is_some()));
+                    let is_known = |e: &&Element| variant(variants, e, &inner).is_some();
+                    for child in children {
+                        if is_known(&child) {
+                            found.push(child);
+                        } else if is_group(variants, child, &inner) {
+                            found.extend(child.elements().filter(is_known));
+                        }
+                    }
                 }
                 (_, Some(start), None) => found.extend(children.filter(|e| {
                     let number = e.name.strip_prefix(start);
@@ -147,8 +155,16 @@ impl Binding {
     }
 }
 
+/// The elements of a path, without an attribute at its end.
+pub(crate) fn elements(path: &'static [&'static str]) -> &'static [&'static str] {
+    match path {
+        [elements @ .., last] if last.starts_with('@') => elements,
+        _ => path,
+    }
+}
+
 /// Calls `each` for the elements reached by following `names` down from `element`.
-fn below<'e>(element: &'e Element, names: &[&str], each: &mut dyn FnMut(&'e Element)) {
+pub(crate) fn below<'e>(element: &'e Element, names: &[&str], each: &mut dyn FnMut(&'e Element)) {
     match names {
         [] => each(element),
         [name, names @ ..] => (element.elements())
@@ -175,9 +191,15 @@ pub(crate) fn variant(variants: &[Binding], child: &Element, cx: &Cx<'_>) -> Opt
         if child.name.is_empty() {
             variant.bare
         } else {
-            (variant.path(cx).first()).is_some_and(|name| child.name == *name)
+            (elements(variant.path(cx)).last()).is_some_and(|name| child.name == *name)
         }
     })
+}
+
+/// Whether the element `child` only groups elements that stand for variants.
+fn is_group(variants: &[Binding], child: &Element, cx: &Cx<'_>) -> bool {
+    let mut paths = variants.iter().map(|variant| elements(variant.path(cx)));
+    paths.any(|path| matches!(path, [group, _] if child.name == *group))
 }
 
 /// Splits the children of `element` into repeated groups of `bindings`. A new

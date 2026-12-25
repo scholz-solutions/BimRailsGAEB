@@ -5,9 +5,11 @@ from collections.abc import Iterable
 from keyword import iskeyword
 from typing import Any, TypeAlias
 
+import pytest
 from bimrails_gaeb import (
     Address,
     Document,
+    Error,
     Item,
     Loss,
     Price,
@@ -31,6 +33,7 @@ from gaeb_steps import (
     answers,
     can_be_answered,
     steps_to_a_bid,
+    vat_rates,
     with_bill_in_place,
     with_numbers,
     with_references,
@@ -147,7 +150,16 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
 
     offer = take_over_bid(tender, from_xml(sent))
     assert answers(offer) == answers(bid)
+    rates = zip(vat_rates(bid), vat_rates(tender), strict=True)
+    assert vat_rates(offer) == [theirs or ours for theirs, ours in rates]
     assert without_answers(offer) == without_answers(tender)
+
+    # Nothing in the bid is dropped without an error, even if it is not in the tender.
+    if bid.wage_change:
+        fewer = bid.wage_change.__replace__(groups=bid.wage_change.groups[1:])
+        for ours in [None, fewer]:
+            with pytest.raises(Error, match="^wage_change: "):
+                take_over_bid(tender.__replace__(wage_change=ours), bid)
 
     order, losses = convert(offer, phase=order_phase)
     note(str([str(l) for l in losses]))

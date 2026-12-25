@@ -14,8 +14,8 @@ use super::Loss;
 use crate::Error;
 use crate::model::{
     ComponentKind, ComponentLabel, Content, CostElement, CostEntry, Description, Document, Entry,
-    MasterAgreement, MasterAgreementItem, Phase, Span, SubDescription, Table, Text, TextComplement,
-    TextNode, Version, YesNo,
+    MasterAgreement, Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version,
+    YesNo,
 };
 use crate::node::{Node, Slot, edit, find};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
@@ -424,22 +424,12 @@ fn refer_to_contract(content: &mut Content, above: Option<&str>) {
                     refer_to_contract(content, above.as_deref());
                 }
             }
-            Entry::Item(it) => refer(&mut it.description, &it.number, &it.index),
-            Entry::MasterAgreementItems(group) => {
-                for item in &mut group.items {
-                    match item {
-                        MasterAgreementItem::Hourly(it) => {
-                            refer(&mut it.description, &it.number, &it.index);
-                        }
-                        MasterAgreementItem::Material(it) => {
-                            refer(&mut it.description, &it.number, &it.index);
-                        }
-                        MasterAgreementItem::ClientMarkup(it)
-                        | MasterAgreementItem::ContractorMarkup(it) => {
-                            refer(&mut it.description, &it.number, &it.index);
-                        }
-                    }
-                }
+            Entry::Item(it) | Entry::Hourly(it) => {
+                refer(&mut it.description, &it.number, &it.index);
+            }
+            Entry::Material(it) => refer(&mut it.description, &it.number, &it.index),
+            Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                refer(&mut it.description, &it.number, &it.index);
             }
             // An individual order has no other entries.
             Entry::MarkupItem(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {}

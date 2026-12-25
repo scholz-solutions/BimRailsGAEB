@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use super::{
     Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category, Content,
     CostApproach, CostDetermination, CostElement, CostEntry, CostReference, CostSection, Document,
-    Entry, Item, ItemFlags, MarkupItem, MarkupKind, MasterAgreementItem, Phase, Property,
-    Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase, Property, Provisional,
+    QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown};
 use crate::{node, takeoff};
@@ -338,14 +338,7 @@ impl Index {
                         self.add_items(content, above.within(it));
                     }
                 }
-                Entry::Item(it) => self.add_item(it, above),
-                Entry::MasterAgreementItems(group) => {
-                    let items = group.items.iter().filter_map(|item| match item {
-                        MasterAgreementItem::Hourly(it) => Some(it),
-                        _ => None,
-                    });
-                    items.for_each(|it| self.add_item(it, above));
-                }
+                Entry::Item(it) | Entry::Hourly(it) => self.add_item(it, above),
                 _ => {}
             }
         }
@@ -383,7 +376,7 @@ impl Index {
                         add(&mut sum, &sums);
                     }
                 }
-                Entry::Item(it) => {
+                Entry::Item(it) | Entry::Hourly(it) => {
                     let sums = it.calculate(above);
                     add(&mut sum, &sums);
                     marks.add(it, &sums);
@@ -392,36 +385,15 @@ impl Index {
                     let marked = marks.of(it, self);
                     add(&mut sum, &it.calculate(marked, above));
                 }
-                Entry::MasterAgreementItems(group) => {
-                    for item in &mut group.items {
-                        add(&mut sum, &self.agreement_item(item, &mut marks, above));
-                    }
+                Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                    let marked = self.listed(it.items.iter().map(|id| (Some(id), None)));
+                    add(&mut sum, &it.calculate(marked, above));
                 }
-                Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
+                // The total of material is only a prediction.
+                Entry::Material(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         sum
-    }
-
-    fn agreement_item(
-        &self,
-        item: &mut MasterAgreementItem,
-        marks: &mut Marks,
-        above: Above,
-    ) -> Known<Sums> {
-        match item {
-            MasterAgreementItem::Hourly(it) => {
-                let sums = it.calculate(above);
-                marks.add(it, &sums);
-                sums
-            }
-            MasterAgreementItem::ClientMarkup(it) | MasterAgreementItem::ContractorMarkup(it) => {
-                let items = it.items.iter().map(|id| (Some(id), None));
-                it.calculate(self.listed(items), above)
-            }
-            // Its total is only a prediction.
-            MasterAgreementItem::Material(_) => Ok(Sums::default()),
-        }
     }
 
     fn category(&mut self, it: &mut Category, within: Above) -> Known<Sums> {

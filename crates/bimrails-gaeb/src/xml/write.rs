@@ -2,7 +2,7 @@
 
 use std::mem;
 
-use super::binding::{Binding, groups, numbered};
+use super::binding::{Binding, below, elements, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
 use crate::calc::{Amount, Computed};
@@ -117,8 +117,8 @@ pub(crate) fn write_variant(
     let before = element.children.len();
     write_member(binding, &[(0, value)], element, cx).map_err(|error| {
         element.children.truncate(before);
-        let name = binding.path(cx).first();
-        let number = name.map_or(0, |n| element.elements().filter(|c| c.name == *n).count());
+        let mut number = 0;
+        below(element, elements(binding.path(cx)), &mut |_| number += 1);
         error.within(&binding.label(cx, Some(number)))
     })
 }

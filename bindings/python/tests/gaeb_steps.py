@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from functools import partial
 from typing import Any, TypeAlias
 
 from bimrails_gaeb import (
@@ -16,11 +17,10 @@ from bimrails_gaeb import (
     CostSection,
     Description,
     Document,
+    Entry,
     Item,
     LotGroup,
     MarkupItem,
-    MasterAgreementItem,
-    MasterAgreementItems,
     MaterialItem,
     Price,
     Product,
@@ -39,6 +39,10 @@ from hypothesis import strategies as st
 from lxml import etree
 
 Step: TypeAlias = Callable[[Document], Document]
+
+# The entries for which the bidder of a time contract gives a markup.
+MARKED_UP = Entry.Category | Entry.Material | Entry.ContractorMarkup
+WITH_TOTALS = (BillOfQuantities, Category, LotGroup)
 
 
 def _every(kind: type, /, **missing: Any) -> Step:
@@ -111,11 +115,9 @@ def _with_reference(value: Any, above: list[str]) -> Any:
         return _with_own_reference(value, above)
     if isinstance(value, Category):
         above = [*above, value.number or ""]
-    field = "items" if isinstance(value, MasterAgreementItems) else "content"
-    below = getattr(value, field, None)
-    if below is None:
+    if getattr(value, "content", None) is None:
         return value
-    return value.__replace__(**{field: _with_reference(below, above)})
+    return value.__replace__(content=_with_reference(value.content, above))
 
 
 def _with_own_reference(item: Any, above: list[str]) -> Any:
@@ -163,11 +165,8 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
 
     percent = st.decimals(-99, 99, places=2).map(str)
     is_time = is_time_contract(document.phase)
-    hourly = {
-        it.value.id
-        for it in find_all(document, MasterAgreementItem)
-        if isinstance(it, MasterAgreementItem.Hourly)
-    }
+    entries = find_all(document, Entry)
+    hourly = {it.value.id for it in entries if isinstance(it, Entry.Hourly)}
 
     def offer(item: Item) -> Step:
         price = Price(unit=data.draw(amounts))
@@ -206,18 +205,29 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
         kinds = (Category, MaterialItem, MarkupItem)
         steps += [_every(kind, markup=markup) for kind in kinds]
         steps.append(_every(AwardInfo, bid_date="2026-12-24"))
+    else:
+        # Not every bidder repeats the VAT rate of the client.
+        totals = Totals(vat_percent=data.draw(st.none() | st.just("7")))
+        steps += [
+            partial(edit, kind=kind, change=lambda it: it.__replace__(totals=totals))
+            for kind in WITH_TOTALS
+        ]
     return data.draw(st.permutations(steps))
+
+
+def vat_rates(document: Document) -> list[str | None]:
+    """The VAT rates of the bill, its categories and lot groups."""
+    parts = [part for kind in WITH_TOTALS for part in find_all(document, kind)]
+    return [part.totals.vat_percent for part in parts]
 
 
 def answers(document: Document) -> list[str | None]:
     """The prices, markups, products and text complements of the bidder."""
     texts = find_all(document, TextComplement)
     items = find_all(document, Item)
-    offered = (MasterAgreementItem.Material, MasterAgreementItem.ContractorMarkup)
-    agreed = find_all(document, MasterAgreementItem)
+    entries = find_all(document, Entry)
     return [
-        *[it.markup for it in find_all(document, Category)],
-        *[it.value.markup for it in agreed if isinstance(it, offered)],
+        *[it.value.markup for it in entries if isinstance(it, MARKED_UP)],
         *[str(text.body) for text in texts if text.completed_by == "Bidder"],
         *[it.markup or (it.price.unit if it.price else None) for it in items],
         *[item.product.articles[0].brand if item.product else None for item in items],
@@ -240,20 +250,17 @@ def without_answers(document: Document) -> Document:
             price=price, markup=None, product=None, sustainability=(), vat_percent=None
         )
 
-    def clear_agreed(item: MasterAgreementItem) -> MasterAgreementItem:
-        if not isinstance(
-            item, MasterAgreementItem.Material | MasterAgreementItem.ContractorMarkup
-        ):
-            return item
-        kind: Any = type(item)
-        return kind(item.value.__replace__(markup=None))
+    def clear_markup(entry: Entry) -> Entry:
+        if not isinstance(entry, MARKED_UP):
+            return entry
+        kind: Any = type(entry)
+        return kind(entry.value.__replace__(markup=None))
 
-    for kind in (BillOfQuantities, Category, LotGroup):
+    for kind in WITH_TOTALS:
         document = edit(document, kind, lambda part: part.__replace__(totals=Totals()))
     document = edit(document, WageChangeGroup, lambda it: it.__replace__(factor=None))
     document = edit(document, AwardInfo, lambda it: it.__replace__(bid_date=None))
-    document = edit(document, Category, lambda it: it.__replace__(markup=None))
-    document = edit(document, MasterAgreementItem, clear_agreed)
+    document = edit(document, Entry, clear_markup)
     document = edit(document, Item, clear_item)
     document = edit(document, TextComplement, clear)
     return document.__replace__(contractor=None)

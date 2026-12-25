@@ -45,7 +45,8 @@ and measured quantities are recalculated, so the test checks the amounts by the 
 [below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
 tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
-`jpg` and `jpeg`, count as equal, and lists without any content may be missing.
+`jpg` and `jpeg`, count as equal, lists without any content may be missing, and
+neighbouring groups of items for master agreements may be merged.
 
 The user can also save the document in any other version and phase, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema

@@ -211,35 +211,6 @@ pub struct MarkupItem {
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
-/// Items for master agreements (Rahmenverträge).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct MasterAgreementItems {
-    /// The items.
-    #[gaeb(path = "*")]
-    pub items: Vec<MasterAgreementItem>,
-}
-
-/// An item for a master agreement.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nearly all are items, which are the largest"
-)]
-pub enum MasterAgreementItem {
-    /// Hourly paid work (Stundenlohnarbeiten).
-    #[gaeb(path = "HourItem")]
-    Hourly(Item),
-    /// Material.
-    #[gaeb(path = "MaterialItem")]
-    Material(MaterialItem),
-    /// A markup set by the client.
-    #[gaeb(path = "MarkupItemOWN", forbidden = "84Z")]
-    ClientMarkup(MarkupItem),
-    /// A markup offered by the contractor.
-    #[gaeb(path = "MarkupItemCTR")]
-    ContractorMarkup(MarkupItem),
-}
-
 /// Material that is paid by its cost (Materialposition).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MaterialItem {

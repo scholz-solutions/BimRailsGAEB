@@ -4,8 +4,7 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
-    FileFormat, Item, MarkupItem, MasterAgreementItems, SustainabilityIndicatorInfo, Text, Totals,
-    YesNo,
+    FileFormat, Item, MarkupItem, MaterialItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
 
 /// A bill of quantities (Leistungsverzeichnis).
@@ -316,10 +315,6 @@ impl Content {
 
 /// An entry of the content of a bill or category.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-#[expect(
-    clippy::large_enum_variant,
-    reason = "nearly all entries are items, which are the largest"
-)]
 pub enum Entry {
     /// A category. It cannot be next to items.
     #[gaeb(path = "BoQCtgy", only = "!<Items>")]
@@ -330,10 +325,35 @@ pub enum Entry {
     /// A markup item (Zuschlagsposition). It cannot be next to categories.
     #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31 Z")]
     MarkupItem(MarkupItem),
-    /// Items for master agreements. The group cannot be next to categories and has no
-    /// identifier of its own.
-    #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52 !Z")]
-    MasterAgreementItems(MasterAgreementItems),
+    /// Hourly paid work (Stundenlohnarbeiten) in a master agreement. It cannot be next
+    /// to categories, and neither can the other items for master agreements.
+    #[gaeb(
+        path = "MastAgrItems/HourItem",
+        only = "<Items>",
+        forbidden = "!50 !51 !52 !Z"
+    )]
+    Hourly(Item),
+    /// Material in a master agreement.
+    #[gaeb(
+        path = "MastAgrItems/MaterialItem",
+        only = "<Items>",
+        forbidden = "!50 !51 !52 !Z"
+    )]
+    Material(MaterialItem),
+    /// A markup that the client sets in a master agreement.
+    #[gaeb(
+        path = "MastAgrItems/MarkupItemOWN",
+        only = "<Items>",
+        forbidden = "!50 !51 !52 !Z | 84Z"
+    )]
+    ClientMarkup(MarkupItem),
+    /// A markup that the contractor offers in a master agreement.
+    #[gaeb(
+        path = "MastAgrItems/MarkupItemCTR",
+        only = "<Items>",
+        forbidden = "!50 !51 !52 !Z"
+    )]
+    ContractorMarkup(MarkupItem),
     /// A remark (Hinweistext).
     #[gaeb(path = "Remark", forbidden = "31 84Z 86ZE")]
     Remark(Remark),
@@ -348,9 +368,9 @@ impl Entry {
     pub fn id(&self) -> Option<&str> {
         let id = match self {
             Self::Category(it) => &it.id,
-            Self::Item(it) => &it.id,
-            Self::MarkupItem(it) => &it.id,
-            Self::MasterAgreementItems(_) => &None,
+            Self::Item(it) | Self::Hourly(it) => &it.id,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => &it.id,
+            Self::Material(it) => &it.id,
             Self::Remark(it) => &it.id,
             Self::PerformanceDescription(it) => &it.id,
         };

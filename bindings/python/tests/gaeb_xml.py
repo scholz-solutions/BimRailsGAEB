@@ -21,6 +21,7 @@ def _remove_empty(document: etree._Element) -> None:
     for empty in [
         "CtlgAttachment",
         "ECCtgy/{*}ECBody",
+        "MastAgrItems",
         "OrderInfo",
         "RefItems",
         reference,
@@ -28,6 +29,18 @@ def _remove_empty(document: etree._Element) -> None:
         for node in document.findall(f".//{{*}}{empty}"):
             if len(node) == 0 and not node.attrib:
                 next(node.iterancestors()).remove(node)
+
+
+def _merge_groups(document: etree._Element) -> None:
+    """Puts neighbouring items for master agreements into one group.
+
+    The library does not keep the groups, which have no meaning.
+    """
+    for group in document.findall(".//{*}MastAgrItems"):
+        above = group.getprevious()
+        if above is not None and name(above) == "MastAgrItems":
+            above.extend(list(group))
+            next(group.iterancestors()).remove(group)
 
 
 def _is_given(node: etree._Element) -> bool:
@@ -76,6 +89,7 @@ def expected(document: etree._Element) -> bytes:
     document = etree.fromstring(canonical(document))
     _remove_amounts(document)
     _remove_empty(document)
+    _merge_groups(document)
     for node in document.iterfind(".//{*}Attachment/{*}Type"):
         # Both texts stand for the same format.
         node.text = "jpeg" if node.text == "jpg" else node.text

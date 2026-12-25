@@ -23,8 +23,6 @@ from bimrails_gaeb import (
     LotGroup,
     MarkedQuantity,
     MarkupItem,
-    MasterAgreementItem,
-    MasterAgreementItems,
     MaterialItem,
     Price,
     Property,
@@ -140,19 +138,11 @@ MARKUP_ON_LIST = st.builds(
     items=st.lists(ITEM_IDS, max_size=3),
     markup=mostly(PERCENT, st.none()),
 )
-AGREEMENT = st.builds(
-    MasterAgreementItems,
-    items=st.lists(
-        st.one_of(
-            HOURLY.map(MasterAgreementItem.Hourly),
-            st.builds(MaterialItem, predicted_total=AMOUNTS).map(
-                MasterAgreementItem.Material
-            ),
-            MARKUP_ON_LIST.map(MasterAgreementItem.ClientMarkup),
-            MARKUP_ON_LIST.map(MasterAgreementItem.ContractorMarkup),
-        ),
-        max_size=4,
-    ),
+AGREEMENT = st.one_of(
+    HOURLY.map(Entry.Hourly),
+    st.builds(MaterialItem, predicted_total=AMOUNTS).map(Entry.Material),
+    MARKUP_ON_LIST.map(Entry.ClientMarkup),
+    MARKUP_ON_LIST.map(Entry.ContractorMarkup),
 )
 POSITION = ITEM.map(Entry.Item) | MARKUP.map(Entry.MarkupItem)
 
@@ -187,7 +177,7 @@ def _bills(entry: st.SearchStrategy[Entry]) -> st.SearchStrategy[BillOfQuantitie
 
 BILLS = _bills(POSITION)
 # Only the phases 50 to 52 have items for master agreements.
-CALCULATIONS = _bills(POSITION | AGREEMENT.map(Entry.MasterAgreementItems))
+CALCULATIONS = _bills(POSITION | AGREEMENT)
 
 
 def _property(formula: tuple[str, str | None], given: str | None) -> Property:
