@@ -56,7 +56,7 @@ impl Document {
             (_, None) => {}
         }
         match (&mut document.bill_of_quantities, &bid.bill_of_quantities) {
-            (Some(ours), Some(theirs)) => take_bill(ours, theirs)?,
+            (Some(ours), Some(theirs)) => take_bill(ours, theirs, bid.phase)?,
             (None, Some(_)) => return Err(unknown(BILL, "the bill of quantities")),
             (_, None) => {}
         }
@@ -128,7 +128,11 @@ fn take_totals(ours: &mut Totals, theirs: &Totals) {
     };
 }
 
-fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(), Error> {
+fn take_bill(
+    ours: &mut BillOfQuantities,
+    theirs: &BillOfQuantities,
+    phase: Phase,
+) -> Result<(), Error> {
     take_totals(&mut ours.totals, &theirs.totals);
     let groups = pair(
         &mut ours.lot_groups,
@@ -139,7 +143,12 @@ fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(
     for (our, their) in groups {
         take_totals(&mut our.totals, &their.totals);
     }
-    take_entries(ours.content.entries_mut(), theirs.content.entries(), "")
+    take_entries(
+        ours.content.entries_mut(),
+        theirs.content.entries(),
+        "",
+        phase,
+    )
 }
 
 /// Kind, number and index. Entries without a number are paired in their order.
@@ -161,8 +170,14 @@ fn key(entry: &Entry) -> (&'static str, String, String) {
 }
 
 /// Takes over entries. `above` is the ordinal number of the category that holds
-/// them, with a dot at the end; it is only used in error messages.
-fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(), Error> {
+/// them, with a dot at the end; it is only used in error messages. `phase` is that
+/// of the bid.
+fn take_entries(
+    ours: &mut [Entry],
+    theirs: &[Entry],
+    above: &str,
+    phase: Phase,
+) -> Result<(), Error> {
     let number = |entry: &Entry| {
         let (_, number, index) = key(entry);
         format!("{above}{number}{index}")
@@ -177,9 +192,18 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
                 let mut none = Content::default();
                 let ours = our.content.as_mut().unwrap_or(&mut none);
                 let theirs = it.content.as_ref().map_or(&[][..], Content::entries);
-                take_entries(ours.entries_mut(), theirs, &format!("{}.", number(their)))?;
+                take_entries(
+                    ours.entries_mut(),
+                    theirs,
+                    &format!("{}.", number(their)),
+                    phase,
+                )?;
             }
             (Entry::Item(our), Entry::Item(it)) | (Entry::Hourly(our), Entry::Hourly(it)) => {
+                // In a time contract, only the price of hourly paid work is the bidder's.
+                if phase == Phase::Bid || matches!(their, Entry::Hourly(_)) {
+                    our.price.clone_from(&it.price);
+                }
                 take_item(our, it, &name)?;
             }
             (Entry::MarkupItem(our), Entry::MarkupItem(it))
@@ -208,10 +232,6 @@ fn take_markup_item(ours: &mut MarkupItem, theirs: &MarkupItem, name: &str) -> R
 
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
     ours.flags.not_offered.clone_from(&theirs.flags.not_offered);
-    // Where the client asks for a markup, the price is that of the client.
-    if ours.markup_requested.is_none() {
-        ours.price.clone_from(&theirs.price);
-    }
     ours.markup.clone_from(&theirs.markup);
     ours.time_quantity.clone_from(&theirs.time_quantity);
     ours.bidder_comments.clone_from(&theirs.bidder_comments);

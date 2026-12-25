@@ -182,7 +182,7 @@ fn decode(data: &[u8]) -> Result<Cow<'_, str>, Error> {
     } else if let Ok(text) = str::from_utf8(data) {
         return Ok(text.into());
     } else if let Ok(Event::Decl(declaration)) =
-        quick_xml::Reader::from_str(&String::from_utf8_lossy(data)).read_event()
+        quick_xml::Reader::from_str(String::from_utf8_lossy(data).trim_ascii_start()).read_event()
         && let Some(encoding) = declaration.encoder()
     {
         (encoding, 0)

@@ -278,26 +278,27 @@ impl<'a> Results<'a> {
     fn calculate(&mut self, number: usize) {
         let mut waiting = vec![number];
         while let Some(&number) = waiting.last() {
-            let it = &self.calculations[number];
-            let needed = it.formula.iter().flat_map(Formula::addresses);
-            match self.values[number] {
-                State::New => {
-                    self.values[number] = State::Open;
-                    let others =
-                        needed.flat_map(|it| self.meaning(it).into_iter().flatten().copied());
-                    waiting.extend(others.filter(|i| matches!(self.values[*i], State::New)));
-                }
-                State::Open => {
-                    needed.for_each(|address| self.add_up(address));
-                    let formula = it.formula.as_ref();
-                    let value = formula.map_or(Value::ZERO, |it| it.value(&|it| self.sums[&it]));
-                    self.values[number] = State::Done(it.factor * value);
-                    waiting.pop();
-                }
-                State::Done(_) => {
-                    waiting.pop();
-                }
+            if let State::Done(_) = self.values[number] {
+                waiting.pop();
+                continue;
             }
+            self.values[number] = State::Open;
+            let it = &self.calculations[number];
+            let needed: Vec<_> = it.formula.iter().flat_map(Formula::addresses).collect();
+            // Only the next one, because many results can depend on the same ones.
+            let mut others = needed
+                .iter()
+                .flat_map(|it| self.meaning(*it).into_iter().flatten());
+            if let Some(next) = others.find(|i| matches!(self.values[**i], State::New)) {
+                waiting.push(*next);
+                continue;
+            }
+            for address in needed {
+                self.add_up(address);
+            }
+            let formula = it.formula.as_ref();
+            let value = formula.map_or(Value::ZERO, |it| it.value(&|it| self.sums[&it]));
+            self.values[number] = State::Done(it.factor * value);
         }
     }
 

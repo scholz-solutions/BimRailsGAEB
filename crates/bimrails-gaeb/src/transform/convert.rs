@@ -211,7 +211,7 @@ fn keep(
     }
     // Without an element of its own, a struct only exists with content.
     let is_struct = value.text().is_none() && value.variant().is_none();
-    let is_nothing = member.holds == Holds::One
+    let is_nothing = matches!(member.holds, Holds::One | Holds::Many)
         && member.is_inline(cx)
         && is_struct
         && value.parts().into_iter().all(Slot::is_empty);
