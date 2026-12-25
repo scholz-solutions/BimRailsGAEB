@@ -53,27 +53,35 @@ def test_nothing_in_a_file_is_lost(
 
 
 @given(data=st.data())
-def test_a_truncated_file_is_noticed(schemas: Schemas, data: st.DataObject):
+def test_a_damaged_file_does_no_harm(schemas: Schemas, data: st.DataObject):
     edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
-    xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
-    truncated = xml[: data.draw(st.integers(0, len(xml) - 1))]
-    note(truncated)
-
+    xml = canonical(data.draw(documents(schema.root, edition.header(phase)))).decode()
+    start = data.draw(st.integers(0, len(xml) - 1))
     with pytest.raises(Error, match=": "):
-        from_xml(truncated)
+        from_xml(xml[:start])
+
+    end = start + data.draw(st.integers(0, 20))
+    new = data.draw(st.sampled_from(["", "<", ">", "&", '"', "9" * 40]))
+    damaged = xml[:start] + new + xml[end:]
+    note(damaged)
+    try:
+        document = from_xml(damaged)
+    except Error:
+        return
+    assert from_xml(to_xml(document)) == document
 
 
 @given(data=st.data())
 def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObject):
     edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
-    source = data.draw(documents(schema.root, edition.header(phase)))
-    xml = canonical(source).decode()
-    # A `&` that nothing follows but text cannot be the start of a reference.
+    xml = canonical(data.draw(documents(schema.root, edition.header(phase)))).decode()
+    # Without a `;` before the next tag or quote, a `&` cannot start a reference.
     damaged = re.sub(r"&amp;(?=[^&;<>\"]*[<\"])", "&", xml)
     ends = [match.start() for match in re.finditer("</", damaged)]
-    errors = st.sampled_from(["\x0b", "&#x1F;", "<!-- a -- b -->"])
+    unknown = ["<Vendor>1</Vendor>", '<v:x xmlns:v="urn:v">a</v:x>']
+    errors = st.sampled_from(["\x0b", "&#x1F;", "<!-- a -- b -->", *unknown])
     for end in sorted(data.draw(st.sets(st.sampled_from(ends))), reverse=True):
         damaged = damaged[:end] + data.draw(errors) + damaged[end:]
     damaged += data.draw(st.sampled_from(["", "\0", "text"]))

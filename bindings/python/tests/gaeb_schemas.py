@@ -20,7 +20,13 @@ from typing import Any, NamedTuple
 import pytest
 import xmlschema
 from lxml import etree
-from xmlschema.validators import XsdFacet
+from xmlschema.validators import (
+    XsdFractionDigitsFacet,
+    XsdGroup,
+    XsdMaxLengthFacet,
+    XsdPatternFacets,
+    XsdTotalDigitsFacet,
+)
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
@@ -181,6 +187,14 @@ each_edition = pytest.mark.parametrize(
 
 XML_SPACE = " \t\r\n"
 
+# How long a value may be and which form it has.
+LIMITS = (
+    XsdMaxLengthFacet,
+    XsdTotalDigitsFacet,
+    XsdFractionDigitsFacet,
+    XsdPatternFacets,
+)
+
 
 def _download(path: str, sha256: str) -> bytes:
     attempts = 3
@@ -233,6 +247,7 @@ class Schema(NamedTuple):
     """The XSD of a version and phase, which decides what is valid."""
 
     root: Any  # an `XsdElement`, whose annotations do not know lxml
+    relaxed: Any  # the same, but nothing is required
     # libxml2 cannot load the schemas of the phases 50 and 51, because they redefine
     # types that were not defined, but only included, in the schema they redefine.
     validator: etree.XMLSchema | None
@@ -251,16 +266,45 @@ class Schema(NamedTuple):
                 node.text = node.text.strip(XML_SPACE)
         if self.validator is None:
             error = next(self.root.iter_errors(document), None)
-            if error is None:
-                return None
-            # libxml2 marks the limits of a value, such as its length, in this way.
-            is_limit = isinstance(error.validator, XsdFacet)
-            return f"{error.path}: {'[facet] ' if is_limit else ''}{error.reason}"
+            return None if error is None else f"{error.path}: {error.reason}"
         if self.validator.validate(document):
             return None
         why = str(self.validator.error_log[0])
         # In an ID, libxml2 accepts only the letters of the 4th edition of XML 1.0.
         return None if "xs:ID" in why and not why.isascii() else why
+
+    def without_place(self, xml: bytes) -> list[str]:
+        """What the schema does not allow in the XML, however incomplete that is.
+
+        Texts and numbers that are too long or have another form do not count.
+        """
+        errors = self.relaxed.iter_errors(etree.fromstring(xml))
+        return [
+            f"{error.path}: {error.reason}"
+            for error in errors
+            if not isinstance(error.validator, LIMITS)
+        ]
+
+
+def _root(path: Path) -> Any:
+    # `skip`, because some restrictions in the official schemas of 3.4 are invalid.
+    return xmlschema.XMLSchema10(path, validation="skip").elements["GAEB"]
+
+
+def _relaxed_root(path: Path) -> Any:
+    root = _root(path)
+    schemas = root.maps.namespaces[root.target_namespace]
+    groups = {it for own in schemas for it in own.iter_components(XsdGroup)}
+    # The first element of a sequence says which option of a choice it is.
+    options = {it for group in groups if group.model == "choice" for it in group}
+    first = {it[0] for it in options & groups if it.model == "sequence"}
+    for group in groups:
+        group.min_occurs = 0
+        for part in {*group} - first:
+            part.min_occurs = 0
+            for attribute in getattr(part, "attributes", {}).values():
+                attribute.use = "optional"
+    return root
 
 
 class Schemas:
@@ -274,9 +318,7 @@ class Schemas:
         """The schema of a version and phase."""
         path = _schema_path(edition, phase, self._folder)
         if path not in self._loaded:
-            # `lax`, because some restrictions in the schemas of 3.4 are invalid.
-            root = xmlschema.XMLSchema10(path, validation="lax").elements["GAEB"]
             is_chained = phase[:2] in {"50", "51"}
             validator = None if is_chained else etree.XMLSchema(etree.parse(path))
-            self._loaded[path] = Schema(root, validator)
+            self._loaded[path] = Schema(_root(path), _relaxed_root(path), validator)
         return self._loaded[path]

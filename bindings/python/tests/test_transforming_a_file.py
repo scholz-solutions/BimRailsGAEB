@@ -82,10 +82,13 @@ def test_only_what_has_no_place_is_left_out(
     source = data.draw(documents(schemas.load(*own).root, own[0].header(own[1])))
     before = from_xml(canonical(source))
     document, losses = convert(before, version=edition.name, phase=phase)
-    document = without_empty_award(document, own[1])
     # What only moves or is numbered in another way is not lost.
     before = with_numbers(with_bill_in_place(before, phase), phase)
     before = with_references(before, phase)
+    # It does not matter whether the user has already changed the phase.
+    changed = before.__replace__(phase=phase)
+    assert convert(changed, version=edition.name, phase=phase)[0] == document
+    document = without_empty_award(document, own[1])
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
     # Bidders must not see the estimated prices, though version 3.1 allows them.
@@ -96,10 +99,13 @@ def test_only_what_has_no_place_is_left_out(
         file = etree.fromstring(to_xml(_without(before, some)))
         return as_other(file, own, (edition, phase))
 
-    # The report is complete: making these changes by hand gives the same file.
+    # The file contains nothing that the target does not allow, even if it is incomplete.
     schema = schemas.load(edition, phase)
-    wanted = without(losses)
     written = to_xml(document)
+    assert not schema.without_place(written)
+
+    # The report is complete: making these changes by hand gives the same file.
+    wanted = without(losses)
     # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
     no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
     if schema.problem(canonical(wanted)) is None and not no_text:

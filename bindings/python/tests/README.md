@@ -45,37 +45,28 @@ and measured quantities are recalculated, so the test checks the amounts by the 
 [below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
 tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
-`jpg` and `jpeg`, count as equal.
+`jpg` and `jpeg`, count as equal, and lists without any content may be missing.
 
 The user can also save the document in any other version and phase, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema
 allows the content, the file follows it exactly.
 
-### A truncated file is noticed
+### A damaged file does no harm
 
 A file that ends too early causes an error. Otherwise, half of an interrupted download
-could pass for a complete bill of quantities. The test cuts off a valid file at a random
-position.
+could pass for a complete bill of quantities. Any other damage causes an error too, or
+the rest is read and can be saved, but it never crashes the program. The test cuts off a
+valid file at a random position and replaces some characters there.
 
 ### Small errors in the XML are accepted
 
 Not every program writes correct XML. The test adds common errors to a valid file, such
-as control characters or a `&` that is not escaped. The library reads the same content as
-without them.
+as control characters or a `&` that is not escaped, and elements that GAEB does not know.
+The library reads the same content as without them.
 
 ## Working on a file
 
 Code: [test_working_on_a_file.py](test_working_on_a_file.py)
-
-### Each phase can be reached step by step
-
-Nobody fills in a bid in one go. A user can change the phase first and add the missing
-data later, in any order, saving the file in between. When everything is there, the
-official schema accepts the file. The result is the same if the phase is changed last.
-
-There are two exceptions. If another version allows only shorter texts, the user has to
-shorten them, because the library never cuts off a text. If the phase does not allow an
-entry, references to it stay, and the user has to remove them.
 
 ### A new structure keeps all the work
 
@@ -117,16 +108,19 @@ Code: [test_transforming_a_file.py](test_transforming_a_file.py)
 
 ### Only what has no place is left out
 
-A file converted to another version or phase contains everything that is allowed there,
-and the library reports everything it leaves out. In particular, a tender never contains
-prices, because bidders must not see the client's estimate.
+A file converted to another version or phase contains everything that is allowed there and
+nothing else, and the library reports everything it leaves out. In particular, a tender
+never contains prices, because bidders must not see the client's estimate. The result is
+the same if the user has already changed the phase.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
 schemas of version 3.1 are too permissive for this second check.
 
 If the new file needs more than the old one contains, such as the client of an order,
-the library does not add it.
+the library does not add it. The test therefore uses the official schema in a form in
+which nothing is required. The library never cuts off a text, so texts and numbers may be
+longer than allowed.
 
 ### The order has the work of the tender and the prices of the bid
 
@@ -144,7 +138,6 @@ and compares the results.
 ## What is not tested
 
 - **Invalid values**, such as a date that does not exist. The library does not validate.
-- **Unusual files**, for example with additional elements of a vendor.
 - **Whether a field has the right name.** The schemas say what is allowed, not what it
   means.
 - **Speed**, because tests with time limits fail at random on slow machines.

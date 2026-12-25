@@ -11,7 +11,7 @@ from itertools import takewhile
 from math import floor
 from typing import TypeAlias
 
-from gaeb_schemas import is_invoice, is_time_contract
+from gaeb_schemas import XML_SPACE, is_invoice, is_time_contract
 from lxml import etree
 
 Node: TypeAlias = etree._Element
@@ -39,7 +39,7 @@ def name(node: Node) -> str:
 
 def text(node: Node, path: str) -> str | None:
     found = node.find("{*}" + path.replace("/", "/{*}"))
-    return None if found is None else (found.text or "").strip()
+    return None if found is None else (found.text or "").strip(XML_SPACE)
 
 
 def number(node: Node, path: str) -> Fraction | None:
@@ -101,7 +101,7 @@ class Bill:
 
     def __init__(self, document: Node, root: Node) -> None:
         self.root = root
-        phase = document.findtext("*/{*}DP", "").strip()
+        phase = document.findtext("*/{*}DP", "").strip(XML_SPACE)
         # Everything in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase)
         # Only version 3.1 allows amounts in a tender. Quantity takeoffs and time
