@@ -3,11 +3,11 @@
 //! `crate::xml::binding::Binding` for the location in the XML.
 
 use darling::util::{Flag, Override};
-use darling::{FromDeriveInput, FromField, FromMeta, FromVariant};
+use darling::{FromDeriveInput, FromField, FromMeta, FromVariant, ast};
 use proc_macro2::TokenStream;
 use quote::quote;
+use syn::Error;
 use syn::spanned::Spanned;
-use syn::{Error, Result};
 
 use crate::condition::{Cond, valued};
 
@@ -21,7 +21,7 @@ struct Place {
 }
 
 impl Place {
-    fn cond(&self) -> std::result::Result<Cond, String> {
+    fn cond(&self) -> Result<Cond, String> {
         let only = self.only.as_deref();
         only.map_or_else(|| Ok(Cond::always()), Cond::parse)?
             .during(self.since.as_deref(), self.until.as_deref())
@@ -30,8 +30,10 @@ impl Place {
 
 /// The annotations of a type.
 #[derive(FromDeriveInput)]
-#[darling(attributes(gaeb))]
+#[darling(attributes(gaeb), supports(struct_named, enum_unit, enum_newtype))]
 pub(crate) struct Container {
+    pub(crate) ident: syn::Ident,
+    pub(crate) data: ast::Data<Variant, Field>,
     /// Root element, if the type is a whole document.
     pub(crate) root: Option<String>,
     /// Namespace of the document; can have conditions.
@@ -52,7 +54,7 @@ impl Container {
 
     /// The condition from `fields` under which the field `name` is not allowed.
     /// `names` are the names of all fields.
-    fn forbidden(&self, name: &str, names: &[String]) -> std::result::Result<Cond, String> {
+    fn forbidden(&self, name: &str, names: &[String]) -> Result<Cond, String> {
         let Some(fields) = &self.fields else {
             return Ok(Cond::default());
         };
@@ -81,8 +83,7 @@ pub(crate) struct Field {
     /// `@ID`. `.` stands for the element itself: its text, or the fields of a
     /// struct. With `*`, the values are the children, named by their variants.
     /// Only a calculated value can have none; it is not in the XML.
-    #[darling(default)]
-    path: String,
+    path: Option<String>,
     /// Name for the use of the value here, e.g. `formatted`. Conditions inside
     /// the value test it with `@formatted`.
     role: Option<String>,
@@ -122,15 +123,13 @@ pub(crate) struct Field {
 #[darling(attributes(gaeb))]
 pub(crate) struct Variant {
     pub(crate) ident: syn::Ident,
-    pub(crate) fields: darling::ast::Fields<syn::Type>,
+    pub(crate) fields: ast::Fields<syn::Type>,
     /// Element of a variant of a choice; same syntax as the path of a field.
     pub(crate) path: Option<String>,
     /// Same as the role of a field.
     role: Option<String>,
-    #[darling(default)]
     wrapper: Flag,
     /// A text without an element is read as this variant.
-    #[darling(default)]
     bare: Flag,
     /// Text of a variant of a value list. Conditions can give it other texts, e.g.
     /// `@file: jpeg | image/jpeg`; the last one is the text in the API.
@@ -145,7 +144,7 @@ pub(crate) struct Variant {
     /// written where the condition holds.
     pub(crate) other: Option<Override<String>>,
     /// The variant to use instead where this one is not allowed.
-    pub(crate) instead: Option<String>,
+    pub(crate) instead: Option<syn::Ident>,
     #[darling(flatten)]
     place: Place,
     /// Condition under which the variant of a choice is not allowed, as for a
@@ -153,7 +152,7 @@ pub(crate) struct Variant {
     forbidden: Option<String>,
 }
 
-pub(crate) type Tokens = std::result::Result<TokenStream, String>;
+pub(crate) type Tokens = Result<TokenStream, String>;
 
 /// The names of a path.
 fn path(text: &str) -> TokenStream {
@@ -167,7 +166,7 @@ pub(crate) fn words(text: &str) -> TokenStream {
     quote!(&[#(#words),*])
 }
 
-fn cond(text: Option<&str>) -> std::result::Result<Cond, String> {
+fn cond(text: Option<&str>) -> Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
 }
 
@@ -179,7 +178,7 @@ pub(crate) struct Entry {
 
 impl Field {
     /// Makes the table entries. `names` are the names of all fields.
-    pub(crate) fn entry(&self, container: &Container, names: &[String]) -> Result<Entry> {
+    pub(crate) fn entry(&self, container: &Container, names: &[String]) -> syn::Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
         let member = self.member(container, names);
         let member = member.map_err(|e| Error::new(span, e))?;
@@ -190,7 +189,7 @@ impl Field {
     fn member(&self, container: &Container, names: &[String]) -> Tokens {
         let name = self.ident.as_ref().map(ToString::to_string);
         let (ty, name) = (&self.ty, name.unwrap_or_default());
-        let inline = valued(Some(&self.path), |t| {
+        let inline = valued(self.path.as_deref(), |t| {
             let is_inline = t.ends_with(['.', '*']);
             Ok(quote!(#is_inline))
         })?;
@@ -219,8 +218,7 @@ impl Field {
     }
 
     fn binding(&self) -> Tokens {
-        let own = Some(self.path.as_str()).filter(|path| !path.is_empty());
-        let path = valued(own, |t| Ok(path(t)))?;
+        let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
         let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
         let plain = cond(self.plain.as_deref())?;
@@ -234,7 +232,7 @@ impl Field {
             plain: #plain,
             bare: false,
             present: <#value as crate::xml::read::Read>::present,
-            variants: <#value as crate::xml::binding::Bindings>::bindings,
+            variants: || <#value as crate::xml::binding::Bindings>::BINDINGS,
         })
     }
 
@@ -242,7 +240,7 @@ impl Field {
     /// start with a condition. In each part, field names are separated by `|`
     /// or spaces. For `requires` one of them is enough; `excludes` applies to
     /// all.
-    fn links(&self, names: &[String]) -> std::result::Result<Vec<TokenStream>, String> {
+    fn links(&self, names: &[String]) -> Result<Vec<TokenStream>, String> {
         let mut links = Vec::new();
         for (kind, text) in [
             (quote!(Requires), &self.requires),
@@ -258,9 +256,7 @@ impl Field {
                     let found = names.iter().position(|n| n == name);
                     found.ok_or_else(|| format!("unknown field `{name}`"))
                 };
-                let others = others
-                    .map(index)
-                    .collect::<std::result::Result<Vec<_>, _>>()?;
+                let others = others.map(index).collect::<Result<Vec<_>, _>>()?;
                 links.push(quote!(crate::rules::Link {
                     kind: crate::rules::LinkKind::#kind,
                     when: #when,
@@ -294,10 +290,10 @@ impl Variant {
     }
 
     /// The table entries of a variant of a choice.
-    pub(crate) fn entry(&self) -> Result<Entry> {
+    pub(crate) fn entry(&self) -> syn::Result<Entry> {
         let error = |e| Error::new(self.ident.span(), e);
-        if self.path.is_none() || self.fields.fields.len() > 1 {
-            return Err(error("expected `path` and at most one value".to_owned()));
+        if self.path.is_none() {
+            return Err(error("expected `path`".to_owned()));
         }
         let member = self.member().map_err(error)?;
         let binding = self.binding().map_err(error)?;
@@ -334,7 +330,7 @@ impl Variant {
             || quote!(|| &[]),
             |ty| {
                 let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
-                quote!(<#value as crate::xml::binding::Bindings>::bindings)
+                quote!(|| <#value as crate::xml::binding::Bindings>::BINDINGS)
             },
         );
         Ok(quote! {
@@ -349,9 +345,9 @@ impl Variant {
         })
     }
 
-    /// The texts of a variant of a value list with their conditions, and the one
-    /// that applies otherwise.
-    pub(crate) fn texts_by_place(&self) -> Result<Option<(TokenStream, Vec<String>)>> {
+    /// The texts of a variant of a value list: a table with their conditions, and a
+    /// plain list. The last text applies where no condition holds.
+    pub(crate) fn texts_by_place(&self) -> syn::Result<Option<(TokenStream, Vec<String>)>> {
         let Some(value) = self.value.as_ref().or(self.texts.as_ref()) else {
             return Ok(None);
         };
@@ -364,20 +360,8 @@ impl Variant {
         Ok(Some((rule, texts.collect())))
     }
 
-    /// The variant named in the annotation `instead`.
-    pub(crate) fn substitute(&self) -> Result<Option<syn::Ident>> {
-        let name = self.instead.as_deref();
-        name.map(|name| {
-            syn::parse_str(name).map_err(|_| {
-                let message = format!("`{name}` is not a variant");
-                Error::new(self.ident.span(), message)
-            })
-        })
-        .transpose()
-    }
-
     /// Where the text of a variant of a value list may be written.
-    pub(crate) fn allowed(&self) -> Result<Cond> {
+    pub(crate) fn allowed(&self) -> syn::Result<Cond> {
         if self.forbidden.is_some() {
             let message = "`forbidden` is for elements; use `only`, `since` or `until`";
             return Err(Error::new(self.ident.span(), message));

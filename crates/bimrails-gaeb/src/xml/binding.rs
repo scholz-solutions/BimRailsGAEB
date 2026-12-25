@@ -31,16 +31,15 @@ pub(crate) struct Binding {
     pub(crate) bare: bool,
     /// [`Read::present`](super::read::Read::present) of the type of the value.
     pub(crate) present: fn(&Element, &Cx<'_>) -> bool,
-    /// [`Bindings::bindings`] of the type of the value.
+    /// [`Bindings::BINDINGS`] of the type of the value. A function, because a value
+    /// can contain others of its own type.
     pub(crate) variants: fn() -> &'static [Self],
 }
 
 /// The locations of the parts of a type, for reading and writing.
 pub(crate) trait Bindings {
     /// The fields of a struct or the variants of a choice.
-    fn bindings() -> &'static [Binding] {
-        &[]
-    }
+    const BINDINGS: &'static [Binding] = &[];
 }
 
 impl Bindings for String {}
@@ -49,9 +48,7 @@ impl Bindings for String {}
 impl Bindings for () {}
 
 impl<T: Bindings> Bindings for Box<T> {
-    fn bindings() -> &'static [Binding] {
-        T::bindings()
-    }
+    const BINDINGS: &'static [Binding] = T::BINDINGS;
 }
 
 impl Binding {
