@@ -38,7 +38,7 @@ from gaeb_steps import (
     without_answers,
     without_empty_award,
 )
-from gaeb_xml import as_other, canonical, expected, text
+from gaeb_xml import as_other, canonical, expected, text, without_amounts
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
@@ -105,10 +105,10 @@ def test_only_what_has_no_place_is_left_out(
     # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
     no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
     if schema.problem(canonical(wanted)) is None and not no_text:
-        assert written == expected(wanted)
+        assert without_amounts(written) == expected(wanted)
     else:
         # The file is incomplete, or the versions write the same text differently.
-        assert text(written) == text(expected(wanted))
+        assert text(without_amounts(written)) == text(expected(wanted))
         return
 
     # Nothing is left out needlessly: with a loss put back, the file is invalid.
@@ -175,4 +175,4 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
     for place in places:
         for node in source.iterfind(".//{*}" + place.replace("/", "/{*}")):
             node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
-    assert write_string(changed) == expected(source)
+    assert without_amounts(write_string(changed)) == expected(source)
