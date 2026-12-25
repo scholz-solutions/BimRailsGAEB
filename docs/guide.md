@@ -20,24 +20,27 @@ described [at the end](#rust).
 
 ## Read, change and write a file
 
-`read_str` turns a file, as `bytes` or `str`, into a `Document`, and `write_string` turns
-it back into XML:
+`from_xml` turns the bytes of a file into a `Document`, and `to_xml` turns it back into
+XML:
 
 ```python
 import bimrails_gaeb as gaeb
 
-document = gaeb.read_str(xml)
+document = gaeb.from_xml(xml)
 creation = document.creation.__replace__(software="My program")
 document = document.__replace__(creation=creation)
-xml = gaeb.write_string(document)
+xml = gaeb.to_xml(document)
 ```
 
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
 
-`read_str` accepts as much as possible, including files with small errors in the XML such
-as control characters or a `&` that is not escaped. It raises a `ValueError` if the file
+`from_xml` accepts as much as possible, including files with small errors in the XML such
+as control characters or a `&` that is not escaped. It raises a `gaeb.Error` if the file
 is truncated, or if its version or phase is missing or unknown.
+
+Elements and attributes that are not part of GAEB DA XML, such as those of a vendor, are
+ignored. They are missing when the document is written again.
 
 The library does not validate. You can save a document that is still incomplete, or
 that contains more than its phase allows, and read it again later.
@@ -45,10 +48,12 @@ that contains more than its phase allows, and read it again later.
 ## Find and edit values
 
 Items are nested in categories, such as lots and titles, so you rarely want to walk through the bill
-yourself. `find` returns all values of a class, wherever they are in the document:
+yourself. `find_all` returns all values of a class, wherever they are in the document:
 
 ```python
-without_price = [item for item in gaeb.find(document, gaeb.Item) if item.price is None]
+without_price = [
+    item for item in gaeb.find_all(document, gaeb.Item) if item.price is None
+]
 ```
 
 `edit` replaces them:
@@ -86,6 +91,9 @@ rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded.
 
+Amounts are calculated for a whole document. An item or another part that you create or
+change has none until you put it into a document.
+
 > [!IMPORTANT]
 > Do not rely on the totals of a bid (84) if the tender contains alternatives,
 > provisional items or markup items. A bid does not say which items these are, so the
@@ -104,7 +112,7 @@ Bauabrechnung). The library calculates the quantity from them and never takes it
 the file:
 
 ```python
-for item in gaeb.find(document, gaeb.Item):
+for item in gaeb.find_all(document, gaeb.Item):
     if item.quantity_determination is not None:
         print(item.number, item.quantity_determination.quantity)
 ```
@@ -127,7 +135,7 @@ contain bills of quantities whose items the elements refer to:
 ```python
 costs = document.cost_determination
 print(costs.totals.total_net, costs.totals.total_gross)
-for element in gaeb.find(document, gaeb.CostElement):
+for element in gaeb.find_all(document, gaeb.CostElement):
     print(element.number, element.total)
 ```
 
@@ -158,7 +166,7 @@ the prices. The items have cost approaches (Kostenansätze), which refer to the 
 ```python
 for kind in document.bill_of_quantities.cost_types:
     print(kind.key, kind.total)
-for approach in gaeb.find(document, gaeb.CostApproach):
+for approach in gaeb.find_all(document, gaeb.CostApproach):
     print(approach.cost_type, approach.cost_per_unit)
 ```
 
@@ -199,7 +207,7 @@ order with a flat list of articles. All four phases have the same content, so a 
 is the inquiry with prices:
 
 ```python
-inquiry = gaeb.read_str(Path("inquiry.x93").read_text(encoding="utf-8"))
+inquiry = gaeb.from_xml(Path("inquiry.x93").read_bytes())
 
 
 def offer(item: gaeb.OrderItem) -> gaeb.OrderItem:
@@ -240,13 +248,14 @@ to stay the same in the bid, and those of an order up to the invoice.
 ## Convert to another version or phase
 
 ```python
-document, losses = gaeb.convert(document, version=gaeb.Version.V3_2, phase="83")
+document, losses = gaeb.convert(document, version="3.2", phase="83")
 for loss in losses:
     print(loss)  # e.g. "project.id: left out"
 ```
 
 `convert` leaves out what the target does not allow and lists it in `losses`. You can
-give only a version, only a phase, or both.
+give only a version, only a phase, or both. For 3.1 and 3.3, the version contains the year
+of the edition: `3.1-2007`, `3.1-2009`, `3.3-2021` and `3.3-2023`.
 
 It never makes anything up. If the new phase requires more, such as the client of an order,
 you have to add it, and you should also update `document.creation`. Texts that are too
@@ -274,7 +283,7 @@ order, losses = gaeb.convert(priced_tender, phase="86")
 ```
 
 `take_over_bid` copies everything the bidder may fill in, for example prices, products
-and text complements. The rest stays as in the tender. It raises a `ValueError` if the
+and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
 bid belongs to another tender.
 
 The same steps lead from the request for bids on a time contract (83Z) through the bid
@@ -293,13 +302,13 @@ wants to see them while working on the prices, change only the phase and convert
 end:
 
 ```python
-work = gaeb.read_str(tender_xml).__replace__(phase="84")
+work = gaeb.from_xml(tender_xml).__replace__(phase="84")
 work = gaeb.edit(work, gaeb.Item, add_price)
-draft = gaeb.write_string(work)  # save the draft and continue later
+draft = gaeb.to_xml(work)  # save the draft and continue later
 
 open_items = [
     item
-    for item in gaeb.find(work, gaeb.Item)
+    for item in gaeb.find_all(work, gaeb.Item)
     if item.price is None and item.flags.not_offered is None
 ]
 
@@ -316,12 +325,31 @@ bid, losses = gaeb.convert(work, phase="84")
 | struct | immutable class; the constructor takes keyword arguments |
 | enum with content, e.g. `Entry` | one class per variant, e.g. `Entry.Item(item)` |
 | value list, e.g. `YesNo`, `Phase` | `str` with the text used in the XML, e.g. `"Yes"`, `"83"` |
+| `Version` | `str`, e.g. `"3.2"`, `"3.3-2021"` |
+| number, date (`String`) | `str` as in the file, e.g. `"12.50"`, because a file may contain something else |
 | `Vec`, array | `tuple` |
 | `Amount` | `Decimal` |
-| `Error` | `ValueError` |
+| `Error` | `gaeb.Error`, a `ValueError` |
 
 The fields `class` and `from` are called `class_` and `from_`, because both names are
 keywords in Python.
+
+The documentation of a field names the texts of its value list. Most lists accept other
+texts too, because a file may contain them.
+
+The content of a variant is its `value`, and `match` tells the variants apart:
+
+```python
+for entry in document.bill_of_quantities.content.value:
+    match entry:
+        case gaeb.Entry.Category(category):
+            print(category.number, category.totals.total_net)
+        case gaeb.Entry.Item(gaeb.Item(price=None) as item):
+            print(item.number, "has no price")
+```
+
+Objects can be pickled, for example to send them to another process. A document keeps its
+amounts, but a part on its own loses them.
 
 ### Performance
 
@@ -332,7 +360,7 @@ Reading, writing and converting release the GIL, so other threads can run in the
 meantime. In `asyncio`, use a thread to avoid blocking the event loop:
 
 ```python
-document = await asyncio.to_thread(gaeb.read_str, xml)
+document = await asyncio.to_thread(gaeb.from_xml, xml)
 ```
 
 ## Rust

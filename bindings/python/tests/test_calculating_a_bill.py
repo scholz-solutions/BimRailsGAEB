@@ -35,9 +35,9 @@ from bimrails_gaeb import (
     Reference,
     ReferenceGroup,
     Totals,
-    find,
-    read_str,
-    write_string,
+    find_all,
+    from_xml,
+    to_xml,
 )
 from gaeb_amounts import calculated, cost_per_unit, costs_by_type
 from gaeb_schemas import (
@@ -286,7 +286,7 @@ def _document(edition: Edition, phase: str, **content: Any) -> Document:
         f"<VersDate>{header['VersDate']}</VersDate></GAEBInfo>"
         f"<{kind}><DP>{phase}</DP></{kind}></GAEB>"
     )
-    return read_str(empty).__replace__(**content)
+    return from_xml(empty).__replace__(**content)
 
 
 @each_with_amounts
@@ -300,13 +300,13 @@ def test_all_amounts_are_right_to_the_cent(
         ids = map("id{}".format, count())
         content = {"bill_of_quantities": data.draw(bills(phase, ids, []))}
     document = _document(edition, phase, **content)
-    written = write_string(document)
+    written = to_xml(document)
     note(written)
     file = etree.fromstring(written)
     assert written == canonical(calculated(file))
 
     # The amounts in the document are the same as in the file.
-    for bill in find(document, BillOfQuantities):
+    for bill in find_all(document, BillOfQuantities):
         node = next(file.iterfind(f".//{{*}}BoQ[@ID='{bill.id}']"))
         shown = {"Total": bill.totals.total, "TotalGross": bill.totals.total_gross}
         for path, amount in shown.items():
@@ -317,7 +317,7 @@ def test_all_amounts_are_right_to_the_cent(
             totals = [kind.total for kind in bill.cost_types]
             assert totals == costs_by_type(file, node)
     if phase[0] == "5" or phase == "80":
-        costs_per_unit = [it.cost_per_unit for it in find(document, CostApproach)]
+        costs_per_unit = [it.cost_per_unit for it in find_all(document, CostApproach)]
         nodes = file.iterfind(".//{*}CostApproach")
         assert costs_per_unit == [cost_per_unit(node) for node in nodes]
 
@@ -337,11 +337,11 @@ def test_all_quantities_follow_from_the_takeoff(
     entries = [_with_takeoff(f"id{i}", rows) for i, rows in enumerate(items)]
     bill = BillOfQuantities(id="bill", name="LV", content=Content.Items(entries))
     document = _document(edition, phase, bill_of_quantities=bill)
-    written = write_string(document)
+    written = to_xml(document)
     note("\n".join(row for rows in items for row in rows))
     assert written == canonical(calculated(etree.fromstring(written)))
 
     # The quantities in the document are the same as in the file.
     nodes = etree.fromstring(written).iterfind(".//{*}Item/{*}QtyDeterm")
-    shown = [it.quantity for it in find(document, QuantityDetermination)]
+    shown = [it.quantity for it in find_all(document, QuantityDetermination)]
     assert shown == [node.findtext("{*}Qty") for node in nodes]

@@ -50,9 +50,9 @@ class Edition(NamedTuple):
 
     @property
     def name(self) -> str:
-        """The name of the edition in the library, e.g. `V3_1_2009`."""
-        year = f"_{self.date[:4]}" if self.version in {"3.1", "3.3"} else ""
-        return f"V{self.version.replace('.', '_')}{year}"
+        """The name of the edition in the library, e.g. `3.1-2009`."""
+        year = f"-{self.date[:4]}" if self.version in {"3.1", "3.3"} else ""
+        return f"{self.version}{year}"
 
     def header(self, phase: str) -> dict[str, str]:
         """The texts of the elements that name the version and phase of a file."""
@@ -237,7 +237,7 @@ class Schema(NamedTuple):
     # types that were not defined, but only included, in the schema they redefine.
     validator: etree.XMLSchema | None
 
-    def problem(self, xml: str) -> str | None:
+    def problem(self, xml: bytes) -> str | None:
         """Why the XML is not valid, or `None` if it is."""
         document = etree.fromstring(xml)
         ids = {node.get("ID", "").strip(XML_SPACE) for node in document.iter()}

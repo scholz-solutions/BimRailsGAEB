@@ -53,7 +53,7 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 
-estimate = gaeb.read_str(Path("estimate.x82").read_text(encoding="utf-8"))
+estimate = gaeb.from_xml(Path("estimate.x82").read_bytes())
 
 
 def increase(price: gaeb.Price) -> gaeb.Price:
@@ -66,7 +66,7 @@ estimate = gaeb.edit(estimate, gaeb.Price, increase)
 print(estimate.bill_of_quantities.totals.total_net)
 
 tender, losses = gaeb.convert(estimate, phase="83")
-Path("tender.x83").write_text(gaeb.write_string(tender), encoding="utf-8")
+Path("tender.x83").write_bytes(gaeb.to_xml(tender))
 ```
 
 `losses` lists everything that was left out, here the prices and VAT rates. The

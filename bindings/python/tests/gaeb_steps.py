@@ -59,7 +59,7 @@ from bimrails_gaeb import (
     WageChangeGroup,
     Weight,
     edit,
-    find,
+    find_all,
 )
 from gaeb_schemas import is_invoice, is_time_contract, is_trade
 from hypothesis import strategies as st
@@ -109,7 +109,7 @@ def _add_leading_description(item: Item) -> Item:
 
 def _add_first_lot(bill: Any) -> Any:
     # A lot group refers to lots of its bill by their identifiers.
-    entries = [entry._0 for entry in bill.content._0]
+    entries = [entry.value for entry in bill.content.value]
     lots = [it.id for it in entries if isinstance(it, Category)] or [bill.id or "new"]
     groups = [
         group.__replace__(lots=group.lots or lots[:1]) for group in bill.lot_groups
@@ -200,8 +200,8 @@ def with_references(document: Document, phase: str) -> Document:
 def _with_reference(value: Any, above: list[str]) -> Any:
     if isinstance(value, tuple):
         return [_with_reference(it, above) for it in value]
-    if hasattr(value, "_0"):
-        return type(value)(_with_reference(value._0, above))
+    if hasattr(value, "__match_args__"):
+        return type(value)(_with_reference(value.value, above))
     if isinstance(value, Item | MarkupItem | MaterialItem):
         return _with_own_reference(value, above)
     if isinstance(value, Category):
@@ -226,7 +226,7 @@ def _with_own_reference(item: Any, above: list[str]) -> Any:
 
 def _with_number(value: Any, above: str, phase: str) -> Any:
     if isinstance(value, CostEntry):
-        return type(value)(_with_number(value[0], above, phase))
+        return type(value)(_with_number(value.value, above, phase))
     part, full = value.number, value.full_number
     joined = None if part is None else ".".join(filter(None, [above, part]))
     if above and part == "":
@@ -248,13 +248,13 @@ def _with_number(value: Any, above: str, phase: str) -> Any:
 def _add_hours(item: MasterAgreementItem) -> MasterAgreementItem:
     if not isinstance(item, MasterAgreementItem.Hourly):
         return item
-    return MasterAgreementItem.Hourly(item[0].__replace__(unit="h"))
+    return MasterAgreementItem.Hourly(item.value.__replace__(unit="h"))
 
 
 def _add_marked_item(document: Document) -> Document:
     # A markup under a time contract refers to items of the bill. The schema accepts
     # any identifier.
-    own = [bill.id or "new" for bill in find(document, BillOfQuantities)][:1]
+    own = [bill.id or "new" for bill in find_all(document, BillOfQuantities)][:1]
     return edit(document, MarkupItem, lambda it: it.__replace__(items=it.items or own))
 
 
@@ -412,8 +412,8 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     percent = st.decimals(-99, 99, places=2).map(str)
     is_time = is_time_contract(document.phase)
     hourly = {
-        it[0].id
-        for it in find(document, MasterAgreementItem)
+        it.value.id
+        for it in find_all(document, MasterAgreementItem)
         if isinstance(it, MasterAgreementItem.Hourly)
     }
 
@@ -442,7 +442,7 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
 
     bidder = ContractParty(address=ADDRESS)
     steps: list[Step] = [
-        *map(offer, find(document, Item)),
+        *map(offer, find_all(document, Item)),
         lambda document: edit(document, TextComplement, fill),
         lambda document: document.__replace__(contractor=bidder),
         # A bid needs the name of the project, which the tender may lack.
@@ -459,13 +459,13 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
 
 def answers(document: Document) -> list[str | None]:
     """The prices, markups, products and text complements of the bidder."""
-    texts = find(document, TextComplement)
-    items = find(document, Item)
+    texts = find_all(document, TextComplement)
+    items = find_all(document, Item)
     offered = (MasterAgreementItem.Material, MasterAgreementItem.ContractorMarkup)
-    agreed = find(document, MasterAgreementItem)
+    agreed = find_all(document, MasterAgreementItem)
     return [
-        *[it.markup for it in find(document, Category)],
-        *[it[0].markup for it in agreed if isinstance(it, offered)],
+        *[it.markup for it in find_all(document, Category)],
+        *[it.value.markup for it in agreed if isinstance(it, offered)],
         *[str(text.body) for text in texts if text.completed_by == "Bidder"],
         *[it.markup or (it.price.unit if it.price else None) for it in items],
         *[item.product.articles[0].brand if item.product else None for item in items],
@@ -493,7 +493,8 @@ def without_answers(document: Document) -> Document:
             item, MasterAgreementItem.Material | MasterAgreementItem.ContractorMarkup
         ):
             return item
-        return type(item)(item[0].__replace__(markup=None))
+        kind: Any = type(item)
+        return kind(item.value.__replace__(markup=None))
 
     for kind in (BillOfQuantities, Category, LotGroup):
         document = edit(document, kind, lambda part: part.__replace__(totals=Totals()))

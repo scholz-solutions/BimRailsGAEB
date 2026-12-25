@@ -1,18 +1,18 @@
 """Canonical XML from libxml2, to compare with the output of the library."""
 
-from bimrails_gaeb import Version, read_str, write_string
+from bimrails_gaeb import from_xml, to_xml
 from gaeb_amounts import calculated
 from gaeb_schemas import XML_SPACE, Edition, is_invoice, is_trade
 from lxml import etree
 
-# `read_str` drops the white space around all texts and attributes but these.
+# `from_xml` drops the white space around all texts and attributes but these.
 RAW_TEXT = {"span", "Image", "image", "Style"}
 RAW_ATTRIBUTES = {("QTakeoff", "Row")}
 
 
-def canonical(document: etree._Element) -> str:
+def canonical(document: etree._Element) -> bytes:
     """The document as Canonical XML 1.0."""
-    return etree.tostring(document, method="c14n").decode()
+    return etree.tostring(document, method="c14n")
 
 
 def _remove_empty(document: etree._Element) -> None:
@@ -30,11 +30,11 @@ def _remove_empty(document: etree._Element) -> None:
                 next(node.iterancestors()).remove(node)
 
 
-def expected(document: etree._Element) -> str:
+def expected(document: etree._Element) -> bytes:
     """The XML that the library has to write for a document.
 
     This is Canonical XML 1.0 with the correct amounts, and without the white space
-    that `read_str` drops according to its documentation.
+    that `from_xml` drops according to its documentation.
     """
     document = etree.fromstring(canonical(calculated(document)))
     _remove_empty(document)
@@ -73,18 +73,19 @@ def as_other(
     (own_edition, own_phase), (edition, phase) = own, other
     if _kind(*own) != _kind(*other):
         # These have the same content in other places, which the library knows.
-        version = getattr(Version, edition.name)
-        moved = read_str(canonical(document)).__replace__(version=version, phase=phase)
-        return etree.fromstring(write_string(moved))
+        moved = from_xml(canonical(document))
+        moved = moved.__replace__(version=edition.name, phase=phase)
+        return etree.fromstring(to_xml(moved))
     namespace = own_edition.namespace(own_phase)
-    xml = canonical(document).replace(namespace, edition.namespace(phase), 1)
+    xml = canonical(document).decode()
+    xml = xml.replace(namespace, edition.namespace(phase), 1)
     result = etree.fromstring(xml)
     for name, text in edition.header(phase).items():
         next(result.iter(f"{{*}}{name}")).text = text
     return result
 
 
-def text(xml: str) -> str:
+def text(xml: bytes) -> str:
     """All texts, without what the versions write in different ways.
 
     That is white space, the elements within a text, and the request for a quantity

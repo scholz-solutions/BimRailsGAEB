@@ -4,14 +4,14 @@
 #![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
 use bimrails_gaeb::model::Entry;
-use bimrails_gaeb::{Document, Loss, Phase, Place};
+use bimrails_gaeb::{Document, Loss, Phase, Place, Version};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
-use pyo3::types::{PyTuple, PyType};
+use pyo3::types::{PyBytes, PyTuple, PyType};
 
-use crate::bridge::{Bridge, Tuple, changed, error};
-use crate::model::{self, PyDocument, PyEntry, PyVersion};
+use crate::bridge::{Bridge, Tuple, changed, error, repr};
+use crate::model::{PyDocument, PyEntry, functions};
 
 /// The content of a file.
 #[derive(FromPyObject)]
@@ -31,41 +31,44 @@ impl AsRef<[u8]> for File {
 
 /// Reads a GAEB XML document of any version.
 ///
-/// Give it the bytes of a file, which say themselves which encoding they have. A
-/// `str` works too.
-///
 /// Totals, VAT, the quantities of takeoffs and all other values that can be
 /// calculated are not taken from the file. They are calculated here and after
 /// every change of the document.
 ///
-/// White space around texts is dropped, except in formatted text, images,
-/// style sheets and rows of quantity takeoffs.
-///
 /// Errors in the XML are accepted if the content is still clear, e.g. control
-/// characters, which are dropped, or a `&` that is not escaped.
+/// characters, which are dropped, or a `&` that is not escaped. White space around
+/// texts is dropped too, except in formatted text, images, style sheets and rows of
+/// quantity takeoffs.
+///
+/// Elements and attributes that are not part of GAEB DA XML, such as those of a
+/// vendor, are ignored. They are missing when the document is written again.
+///
+/// Args:
+///     data: The bytes of the file, which say themselves which encoding they have. A
+///         `str` works too.
 ///
 /// Raises:
-///     ValueError: The file is truncated, is not XML or is nested too deeply, its
+///     Error: The file is truncated, is not XML or is nested too deeply, its
 ///         encoding is unknown or wrong, or its version or phase is missing or unknown.
 #[pyfunction]
-pub fn read_str(py: Python<'_>, data: File) -> PyResult<PyDocument> {
+pub fn from_xml(py: Python<'_>, data: File) -> PyResult<PyDocument> {
     let document = py.detach(|| Document::from_xml(data));
     document.map(PyDocument).map_err(error)
 }
 
 /// Writes a document as GAEB XML in its version and phase, following
-/// Canonical XML 1.0.
+/// Canonical XML 1.0, which is always in UTF-8.
 ///
 /// The document is not validated. It can be saved while it is still incomplete,
-/// and `read_str` reads all of it again. Use `convert` to leave out what the
+/// and `from_xml` reads all of it again. Use `convert` to leave out what the
 /// version and phase do not allow.
 ///
 /// Raises:
-///     ValueError: XML cannot represent the content, e.g. a control character.
+///     Error: XML cannot represent the content, e.g. a control character.
 #[pyfunction]
-pub fn write_string(py: Python<'_>, document: &PyDocument) -> PyResult<String> {
-    let text = py.detach(|| document.0.to_xml());
-    text.map_err(error)
+pub fn to_xml<'py>(py: Python<'py>, document: &PyDocument) -> PyResult<Bound<'py, PyBytes>> {
+    let text = py.detach(|| document.0.to_xml()).map_err(error)?;
+    Ok(PyBytes::new(py, text.as_bytes()))
 }
 
 /// Content that `convert` left out or replaced.
@@ -92,8 +95,8 @@ impl PyLoss {
         self.0.to_string()
     }
 
-    fn __repr__(&self) -> String {
-        format!("{:?}", self.0)
+    fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+        repr(slf.as_any(), &["path", "replacement"])
     }
 }
 
@@ -112,25 +115,30 @@ impl PyLoss {
 /// example, does not say which items are alternatives, so they count like any
 /// other item.
 ///
+/// Args:
+///     document: The document. It is not changed.
+///     version: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` or `3.4`. The
+///         number behind the hyphen is the year of the edition.
+///     phase: The number of the phase, e.g. `83`.
+///
 /// Returns:
 ///     The new document, and what was left out or replaced.
 ///
 /// Raises:
-///     ValueError: The version does not have the phase.
+///     Error: The version or phase is unknown, or the version does not have the phase.
 #[pyfunction]
 #[pyo3(signature = (document, *, version = None, phase = None))]
 pub fn convert(
     py: Python<'_>,
     document: &PyDocument,
-    version: Option<PyVersion>,
+    version: Option<String>,
     phase: Option<String>,
 ) -> PyResult<(PyDocument, Tuple<PyLoss>)> {
-    let (version, phase) = (
-        Bridge::from_python(version)?,
-        Option::<Phase>::from_python(phase)?,
-    );
+    let version = Option::<Version>::from_python(version)?;
+    let phase = Option::<Phase>::from_python(phase)?;
     let (document, losses) = changed(py, document, |it| it.convert(version, phase))?;
-    Ok((document, losses.into_iter().map(PyLoss).collect()))
+    let losses = losses.into_iter().map(PyLoss).collect();
+    Ok((document, Tuple(losses)))
 }
 
 /// Copies the answers of a bid (84) into the tender it answers: the bidder, the
@@ -141,7 +149,7 @@ pub fn convert(
 /// order (86).
 ///
 /// Raises:
-///     ValueError: The document is not a bid, or it answers another tender.
+///     Error: The document is not a bid, or it answers another tender.
 #[pyfunction]
 pub fn take_over_bid(
     py: Python<'_>,
@@ -160,19 +168,19 @@ pub fn edit(
     kind: &Bound<'_, PyType>,
     change: &Bound<'_, PyAny>,
 ) -> PyResult<PyDocument> {
-    let mut document: Document = document.0.clone();
-    model::edit(&mut document, kind, change)?;
+    let mut document = document.0.clone();
+    (functions(kind)?.edit)(&mut document, change)?;
     Ok(PyDocument(document))
 }
 
 /// Returns all values of the class `kind`. The Python package wraps this function
 /// to add the types.
 #[pyfunction]
-pub fn find<'py>(
+pub fn find_all<'py>(
     document: &PyDocument,
     kind: &Bound<'py, PyType>,
 ) -> PyResult<Bound<'py, PyTuple>> {
-    model::find(&document.0, kind)
+    (functions(kind)?.find_all)(kind.py(), &document.0)
 }
 
 /// Moves an entry and everything in it to another place in the bill.
@@ -189,7 +197,7 @@ pub fn find<'py>(
 ///
 /// Raises:
 ///     TypeError: Both `before` and `into` are given.
-///     ValueError: The entry or the place does not exist, the place is inside
+///     Error: The entry or the place does not exist, the place is inside
 ///         the entry, or items and categories would be next to each other.
 #[pyfunction]
 #[pyo3(signature = (document, id, *, before = None, into = None))]
@@ -215,7 +223,7 @@ pub fn move_entry(
 ///
 /// Raises:
 ///     TypeError: Both `before` and `into` are given.
-///     ValueError: The place does not exist, or items and categories would be
+///     Error: The place does not exist, or items and categories would be
 ///         next to each other.
 #[pyfunction]
 #[pyo3(signature = (document, entry, *, before = None, into = None))]
@@ -234,7 +242,7 @@ pub fn insert_entry(
 /// Removes the entry with the identifier `id` and everything in it.
 ///
 /// Raises:
-///     ValueError: The entry does not exist.
+///     Error: The entry does not exist.
 #[pyfunction]
 pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: &str) -> PyResult<PyDocument> {
     changed(py, document, |it| it.remove_entry(id)).map(|(it, _)| it)
@@ -255,7 +263,7 @@ pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: &str) -> PyResult
 ///         of 1.
 ///
 /// Raises:
-///     ValueError: The step is 0, the breakdown has no level for an entry, or a
+///     Error: The step is 0, the breakdown has no level for an entry, or a
 ///         number does not fit into its level.
 #[pyfunction]
 #[pyo3(signature = (document, *, step = 1))]

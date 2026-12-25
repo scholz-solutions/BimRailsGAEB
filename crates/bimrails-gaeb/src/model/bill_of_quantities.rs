@@ -147,7 +147,7 @@ pub enum TextCompleteness {
 }
 
 /// One level of the ordinal number (Ordnungszahl), or of the number of a cost
-/// element (role `cost`).
+/// element.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
@@ -321,16 +321,16 @@ impl Content {
     reason = "nearly all entries are items, which are the largest"
 )]
 pub enum Entry {
-    /// A category; only in `Content::Categories`.
+    /// A category. It cannot be next to items.
     #[gaeb(path = "BoQCtgy", only = "!<Items>")]
     Category(Category),
-    /// An item; only in `Content::Items`.
+    /// An item. It cannot be next to categories.
     #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
-    /// A markup item (Zuschlagsposition); only in `Content::Items`.
+    /// A markup item (Zuschlagsposition). It cannot be next to categories.
     #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31 Z")]
     MarkupItem(MarkupItem),
-    /// Items for master agreements; only in `Content::Items`. The group has no
+    /// Items for master agreements. The group cannot be next to categories and has no
     /// identifier of its own.
     #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52 !Z")]
     MasterAgreementItems(MasterAgreementItems),

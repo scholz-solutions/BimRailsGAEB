@@ -1,6 +1,6 @@
 """Reads, edits and writes GAEB DA XML.
 
-`read_str` turns a file into a `Document`, `write_string` turns it back into XML.
+`from_xml` turns a file into a `Document`, `to_xml` turns it back into XML.
 All objects are immutable: a change returns a new document.
 """
 
@@ -10,7 +10,14 @@ from typing import TypeVar
 from bimrails_gaeb import _core
 from bimrails_gaeb._core import *
 
+__all__: list[str] = ["Error"]
+__all__ += _core.__all__
+
 T = TypeVar("T")
+
+
+class Error(ValueError):
+    """A document cannot be read, written or changed. The text names the place."""
 
 
 def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Document:
@@ -39,13 +46,13 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
     return _core.edit(document, kind, change)
 
 
-def find(document: Document, kind: type[T]) -> tuple[T, ...]:
+def find_all(document: Document, kind: type[T]) -> tuple[T, ...]:
     """Returns all values of one class in the document, at any depth.
 
     Calculated fields are not searched. For the VAT of each rate, use
     `Totals.vat_parts`. For example, the items that still need a price::
 
-        [item for item in find(document, Item) if item.price is None]
+        [item for item in find_all(document, Item) if item.price is None]
 
     Args:
         document: The document.
@@ -54,4 +61,4 @@ def find(document: Document, kind: type[T]) -> tuple[T, ...]:
     Raises:
         TypeError: `kind` is not a class of the model.
     """
-    return _core.find(document, kind)
+    return _core.find_all(document, kind)

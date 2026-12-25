@@ -83,9 +83,9 @@ file may contain them without anything to calculate them from, and then they are
 The library does not depend on Python. In `bindings/python`:
 
 - `build.rs` reads the source code of the model and generates a Python class for each
-  type.
+  type, and the module that contains them.
 - `src/bridge.rs` converts values between Rust and Python.
-- `src/functions.rs` wraps the functions, and `src/lib.rs` lists what the module exports.
+- `src/functions.rs` wraps the functions.
 - `_core.pyi` is generated from the compiled module by `just stubs`. CI fails if it is
   out of date.
 

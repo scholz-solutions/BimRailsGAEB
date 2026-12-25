@@ -13,6 +13,7 @@ from bimrails_gaeb import (
     Description,
     Document,
     Entry,
+    Error,
     Item,
     ItemFlags,
     MarkupItem,
@@ -22,16 +23,15 @@ from bimrails_gaeb import (
     Text,
     TextNode,
     Totals,
-    Version,
     convert,
     edit,
-    find,
+    find_all,
+    from_xml,
     insert_entry,
     move_entry,
-    read_str,
     remove_entry,
     renumber,
-    write_string,
+    to_xml,
 )
 from gaeb_documents import documents
 from gaeb_schemas import (
@@ -55,14 +55,13 @@ def test_each_phase_can_be_reached_step_by_step(
 ):
     own_edition, own_phase = data.draw(st.sampled_from(CASES))
     own = schemas.load(own_edition, own_phase)
-    source = read_str(
+    source = from_xml(
         canonical(data.draw(documents(own.root, own_edition.header(own_phase))))
     )
     # The full number of an element contains those of its sections.
     source = with_missing_numbers(source)
     # The references of an order come from the bill as it was before the first step.
     source = with_references(source, phase)
-    version = getattr(Version, edition.name)
     note(f"from {own_edition.version} {own_phase}")
 
     # Change the phase first. Then save and reopen the file after some step, although
@@ -73,22 +72,22 @@ def test_each_phase_can_be_reached_step_by_step(
     for i, step in enumerate(steps):
         work = step(work)
         if i == saved:
-            work = read_str(write_string(work))
-    document, _ = convert(work, version=version, phase=phase)
-    problem = schemas.load(edition, phase).problem(write_string(document))
+            work = from_xml(to_xml(work))
+    document, _ = convert(work, version=edition.name, phase=phase)
+    problem = schemas.load(edition, phase).problem(to_xml(document))
     # References to entries that the phase does not allow stay, as documented.
     target = re.fullmatch(r"reference '(.*)' to no ID", problem or "")
-    if target and f' ID="{target[1]}"' in write_string(work):
+    if target and f' ID="{target[1]}"' in to_xml(work).decode():
         problem = None
     # Two problems are accepted: another schema may allow only shorter texts or
     # other values, and a price in the billions may give a total too many digits.
     is_limit = re.search(r"\[facet|is not a valid value", problem or "")
-    is_too_large = any(it.total is None for it in find(document, Totals))
+    is_too_large = any(it.total is None for it in find_all(document, Totals))
     is_other = (edition, is_trade(phase)) != (own_edition, is_trade(own_phase))
     assert problem is None or is_too_large or (is_limit and is_other), problem
 
     # It does not matter whether the phase is changed first or last.
-    other, _ = convert(source, version=version, phase=phase)
+    other, _ = convert(source, version=edition.name, phase=phase)
     for step in steps:
         other = step(other)
     assert convert(other, phase=phase)[0] == document
@@ -105,11 +104,10 @@ class Row(NamedTuple):
 
 def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
     """The entries of the bill from top to bottom."""
-    # The value of a variant is its only element.
-    entries: Any = content[0] if content else ()
+    entries: Any = content.value if content else ()
     rows: list[Row] = []
     for entry in entries:
-        value = entry[0]
+        value = entry.value
         kind = type(value).__name__.replace("MarkupItem", "Item")
         rows.append(Row(above, value.id, kind, getattr(value, "number", None) or ""))
         if isinstance(value, Category):
@@ -126,7 +124,7 @@ def _parts(document: Document) -> dict[str | None, Any]:
     """The entries of the bill by identifier, without their place and number."""
     parts: dict[str | None, Any] = {}
     for kind in (Category, Item, MarkupItem, Remark, PerformanceDescription):
-        for value in find(document, kind):
+        for value in find_all(document, kind):
             if isinstance(value, Category):
                 value = value.__replace__(content=None, number=None)
             elif isinstance(value, Item | MarkupItem):
@@ -236,13 +234,13 @@ def test_a_new_structure_keeps_all_the_work(
 ):
     schema = schemas.load(edition, "83")
     source = data.draw(documents(schema.root, edition.header("83")))
-    document = read_str(canonical(source))
+    document = from_xml(canonical(source))
     assume(document.bill_of_quantities is not None)
 
     for count in range(data.draw(st.integers(3, 12))):
         change = _any_change(document, f"new{count}", data)
         if change.wanted is None:
-            with pytest.raises(ValueError, match="^bill_of_quantities: "):
+            with pytest.raises(Error, match="^bill_of_quantities: "):
                 change.apply()
             continue
         before = _parts(document)
@@ -264,6 +262,6 @@ def test_a_new_structure_keeps_all_the_work(
 
     # The file is valid, except for references to removed entries, and for totals that
     # are missing because they would have too many digits.
-    problem = schema.problem(write_string(document))
-    is_too_large = any(it.total is None for it in find(document, Totals))
+    problem = schema.problem(to_xml(document))
+    is_too_large = any(it.total is None for it in find_all(document, Totals))
     assert problem is None or problem.endswith("to no ID") or is_too_large, problem

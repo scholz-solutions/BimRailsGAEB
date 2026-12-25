@@ -3,7 +3,7 @@
 import re
 
 import pytest
-from bimrails_gaeb import Version, read_str, write_string
+from bimrails_gaeb import Error, from_xml, to_xml
 from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
@@ -32,17 +32,15 @@ def test_nothing_in_a_file_is_lost(
         # lxml would drop the tag characters (U+E0000 to U+E007F) here.
         xml = xml.encode(encoding, "xmlcharrefreplace")
     note(xml)
-    document = read_str(xml)
-    assert write_string(document) == expected(source)
+    document = from_xml(xml)
+    assert to_xml(document) == expected(source)
 
     # Another version and phase may not allow all of the content.
     other, other_phase = data.draw(st.sampled_from(CASES))
-    document = document.__replace__(
-        version=getattr(Version, other.name), phase=other_phase
-    )
+    document = document.__replace__(version=other.name, phase=other_phase)
     document = without_empty_award(document, other_phase)
-    written = write_string(document)
-    assert read_str(written) == document
+    written = to_xml(document)
+    assert from_xml(written) == document
 
     # If its schema allows the content, the file has to be exact.
     wanted = as_other(source, (edition, phase), (other, other_phase))
@@ -58,15 +56,16 @@ def test_a_truncated_file_is_noticed(schemas: Schemas, data: st.DataObject):
     truncated = xml[: data.draw(st.integers(0, len(xml) - 1))]
     note(truncated)
 
-    with pytest.raises(ValueError, match=": "):
-        read_str(truncated)
+    with pytest.raises(Error, match=": "):
+        from_xml(truncated)
 
 
 @given(data=st.data())
 def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObject):
     edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
-    xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
+    source = data.draw(documents(schema.root, edition.header(phase)))
+    xml = canonical(source).decode()
     # A `&` that nothing follows but text cannot be the start of a reference.
     damaged = re.sub(r"&amp;(?=[^&;<>\"]*[<\"])", "&", xml)
     ends = [match.start() for match in re.finditer("</", damaged)]
@@ -75,4 +74,4 @@ def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObj
         damaged = damaged[:end] + data.draw(errors) + damaged[end:]
     damaged += data.draw(st.sampled_from(["", "\0", "text"]))
     note(damaged)
-    assert read_str(damaged) == read_str(xml)
+    assert from_xml(damaged) == from_xml(xml)

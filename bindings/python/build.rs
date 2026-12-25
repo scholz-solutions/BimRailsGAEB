@@ -5,11 +5,10 @@
 //! |---|---|
 //! | struct | immutable class with keyword arguments and `__replace__` |
 //! | enum with content | class with a subclass for each variant |
-//! | enum with `#[gaeb(value)]` | `str`, the text in the XML |
-//! | other enum | enum class |
+//! | value list | `str`; the documentation of a field names the texts of its list |
 //!
-//! It also generates `edit` and `find`, which select the type of the model that
-//! belongs to a Python class.
+//! It also generates the module with all classes, and `functions`, which selects the
+//! type of the model that belongs to a class.
 //!
 //! The wrapper of `Item` is called `PyItem` in Rust and `Item` in Python. The
 //! trait `Bridge` in `src/bridge.rs` defines the Python type of each field and
@@ -20,20 +19,22 @@
     reason = "counts the code that `quote!` expands to, not the templates"
 )]
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
 use std::{env, fs};
 
 use proc_macro2::TokenStream;
-use quote::{format_ident, quote};
+use quote::{ToTokens, format_ident, quote};
 use syn::punctuated::Punctuated;
 use syn::{
-    Attribute, Field, Fields, GenericArgument, Ident, Item, ItemEnum, ItemStruct, Meta,
-    PathArguments, Token, Type, Visibility,
+    Attribute, Field, Ident, Item, ItemEnum, ItemStruct, LitStr, Meta, Token, Type, Visibility,
 };
 
 const MODEL: &str = "../../crates/bimrails-gaeb/src/model";
+
+/// All enums by name. Those that are value lists have texts for the documentation.
+type Enums = HashMap<String, Vec<String>>;
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!("cargo::rerun-if-changed={MODEL}");
@@ -47,58 +48,56 @@ fn main() -> Result<(), Box<dyn Error>> {
     for path in paths {
         items.extend(syn::parse_file(&fs::read_to_string(path)?)?.items);
     }
-    let mut with_default = HashSet::new();
-    for item in &items {
-        if let Item::Struct(item) = item
-            && has_default(item)?
-        {
-            with_default.insert(item.ident.clone());
+    items.retain(|item| match item {
+        Item::Struct(ItemStruct { vis, .. }) | Item::Enum(ItemEnum { vis, .. }) => {
+            matches!(vis, Visibility::Public(_))
         }
-    }
-    let (mut code, mut parts) = (String::new(), Vec::new());
-    for item in items {
-        let class = match &item {
-            Item::Struct(ItemStruct { vis, .. }) | Item::Enum(ItemEnum { vis, .. })
-                if !matches!(vis, Visibility::Public(_)) =>
-            {
-                continue;
-            }
-            Item::Struct(item) => {
-                parts.push(item.ident.clone());
-                structure(item, &with_default)
-            }
-            Item::Enum(item) if is_value_list(item)? => value_list(item),
+        _ => false,
+    });
+    let enums = items.iter().filter_map(|item| match item {
+        Item::Enum(item) => Some((item.ident.to_string(), texts(item))),
+        _ => None,
+    });
+    let enums: Enums = enums.collect();
+    let (mut code, mut names) = (TokenStream::new(), Vec::new());
+    for item in &items {
+        let (name, class) = match item {
+            Item::Struct(item) => (&item.ident, structure(item, &enums)),
+            Item::Enum(item) if is_choice(item) => (&item.ident, choice(item)),
             Item::Enum(item) => {
-                if !is_plain(item) {
-                    parts.push(item.ident.clone());
-                }
-                enumeration(item)
+                code.extend(value_list(&item.ident));
+                continue;
             }
             _ => continue,
         };
-        code += &class.to_string();
+        code.extend(class);
+        names.push(name);
     }
-    code += &edit(&parts).to_string();
-    fs::write(Path::new(&env::var("OUT_DIR")?).join("model.rs"), code)?;
+    code.extend(module(&names));
+    let path = Path::new(&env::var("OUT_DIR")?).join("model.rs");
+    fs::write(path, code.to_string())?;
     Ok(())
 }
 
 /// Generates a class that wraps a struct of the model. Calculated fields are
-/// read-only; the constructor and `__replace__` of the document calculate them.
-fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
+/// read-only; the constructor of the document calculates them.
+fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
-    let getters = item.fields.iter().map(getter);
-    let given = item.fields.iter().filter(|f| computed(&f.ty).is_none());
-    let given: Vec<_> = given.collect();
+    let getters = item.fields.iter().map(|f| getter(f, enums));
+    let (calculated, given): (Vec<_>, Vec<_>) =
+        item.fields.iter().partition(|f| is_computed(&f.ty));
+    let calculated = calculated.iter().map(|f| &f.ident);
     let fields: Vec<_> = given.iter().map(|f| &f.ident).collect();
     let types: Vec<_> = given.iter().map(|f| &f.ty).collect();
-    let names: Vec<_> = given.iter().map(|f| python_name(f)).collect();
-    let defaults = given.iter().map(|f| default(f, with_default));
+    let names: Vec<_> = given.iter().filter_map(|f| python_name(f)).collect();
+    let all_names: Vec<_> = item.fields.iter().filter_map(python_name).collect();
+    let methods = methods(&all_names, &names);
+    let defaults = given.iter().map(|f| default(&f.ty, enums));
     let is_document = name == "Document";
     let calculate = is_document.then(|| quote!(object.calculate();));
     let empty = if is_document {
-        quote!(#name::new(Bridge::from_python(version)?, Bridge::from_python(phase.clone())?))
+        quote!(#name::new(Bridge::from_python(version.clone())?, Bridge::from_python(phase.clone())?))
     } else {
         quote!(#name::default())
     };
@@ -117,13 +116,11 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
 
             /// Returns a copy with changed fields, as `copy.replace` does.
             #[pyo3(signature = (**changes))]
-            fn __replace__(&self, changes: Option<Bound<'_, PyDict>>) -> PyResult<Self> {
-                let changes = Changes(changes);
-                let mut object = self.0.clone();
-                #(changes.apply(stringify!(#names), &mut object.#fields)?;)*
-                changes.finish()?;
-                #calculate
-                Ok(Self(object))
+            fn __replace__<'py>(
+                slf: &Bound<'py, Self>,
+                changes: Option<&Bound<'py, PyDict>>,
+            ) -> PyResult<Bound<'py, Self>> {
+                replace(slf, &[#(stringify!(#names)),*], changes)
             }
         }
     });
@@ -136,12 +133,8 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
         #[pymethods]
         impl #class {
             #(#getters)*
-
             #new
-
-            fn __repr__(&self) -> String {
-                format!("{:?}", self.0)
-            }
+            #methods
         }
 
         impl Bridge for #name {
@@ -151,10 +144,40 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
                 #class(self)
             }
 
+            /// Drops the calculated values, because they can be wrong in the new place.
             fn from_python(value: #class) -> PyResult<Self> {
-                Ok(value.0)
+                let mut value = value.0;
+                #(value.#calculated = Computed::default();)*
+                Ok(value)
             }
         }
+    }
+}
+
+/// The methods that every class has, for all its fields and those of the constructor.
+fn methods(fields: &[Ident], given: &[Ident]) -> TokenStream {
+    let pickle = (!given.is_empty()).then(|| {
+        quote! {
+            fn __getnewargs_ex__<'py>(slf: &Bound<'py, Self>) -> PyResult<((), Bound<'py, PyDict>)> {
+                Ok(((), fields(slf.as_any(), &[#(stringify!(#given)),*])?))
+            }
+        }
+    });
+    quote! {
+        fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
+            repr(slf.as_any(), &[#(stringify!(#fields)),*])
+        }
+
+        // Nobody can change the object, so it is its own copy.
+        fn __copy__(slf: Py<Self>) -> Py<Self> {
+            slf
+        }
+
+        fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+            slf
+        }
+
+        #pickle
     }
 }
 
@@ -168,73 +191,74 @@ fn python_name(field: &Field) -> Option<Ident> {
     })
 }
 
-fn getter(field: &Field) -> TokenStream {
+fn getter(field: &Field, enums: &Enums) -> TokenStream {
     let (name, python, docs) = (&field.ident, python_name(field), docs(&field.attrs));
-    let (ty, value) = match computed(&field.ty) {
-        Some(inner) => (inner, quote!((*self.0.#name).clone())),
-        None => (&field.ty, quote!(self.0.#name.clone())),
-    };
+    let (mut ty, mut value) = (field.ty.to_token_stream(), quote!(self.0.#name));
+    if is_computed(&field.ty) {
+        (ty, value) = (quote!(<#ty as std::ops::Deref>::Target), quote!((*#value)));
+    }
+    let texts = allowed_texts(field, enums).map(|texts| {
+        let texts = format!("Texts in GAEB: `{}`.", texts.join("`, `"));
+        quote!(#[doc = ""] #[doc = #texts])
+    });
     quote! {
         #(#docs)*
+        #texts
         #[getter]
         fn #python(&self) -> <#ty as Bridge>::Object {
-            #value.to_python()
+            #value.clone().to_python()
         }
     }
 }
 
-/// The type in `Computed<…>`.
-fn computed(ty: &Type) -> Option<&Type> {
-    let Type::Path(ty) = ty else { return None };
-    let last = ty.path.segments.last()?;
-    match &last.arguments {
-        PathArguments::AngleBracketed(arguments) if last.ident == "Computed" => {
-            arguments.args.iter().find_map(|argument| match argument {
-                GenericArgument::Type(ty) => Some(ty),
-                _ => None,
-            })
-        }
-        _ => None,
-    }
+/// The texts in the annotation of a field, or else those of its value list.
+fn allowed_texts(field: &Field, enums: &Enums) -> Option<Vec<String>> {
+    // With a condition, they do not apply everywhere, e.g. `Z: Yes`.
+    let own = option(&field.attrs, "values").filter(|values| !values.contains(':'));
+    let own = own.map(|values| values.split_whitespace().map(str::to_owned).collect());
+    own.or_else(|| {
+        let texts = enums.get(names(&field.ty).last()?)?;
+        (!texts.is_empty()).then(|| texts.clone())
+    })
+}
+
+/// The names in a type, e.g. `Option` and `Text`.
+fn names(ty: &Type) -> Vec<String> {
+    let text = ty.to_token_stream().to_string();
+    let names = text.split(|c: char| !c.is_alphanumeric());
+    names
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn is_computed(ty: &Type) -> bool {
+    names(ty).first().is_some_and(|name| name == "Computed")
 }
 
 /// The default value of a constructor parameter, if the field may be missing.
-fn default(field: &Field, with_default: &HashSet<Ident>) -> Option<TokenStream> {
-    match &field.ty {
-        Type::Array(_) => Some(quote!(= Tuple::default())),
-        Type::Path(ty) => match &ty.path.segments.last()?.ident {
-            name if name == "Option" => Some(quote!(= None)),
-            name if name == "Vec" => Some(quote!(= Tuple::default())),
-            name if with_default.contains(name) => {
-                Some(quote!(= <#name as Default>::default().to_python()))
-            }
-            _ => None,
-        },
-        _ => None,
+fn default(ty: &Type, enums: &Enums) -> Option<TokenStream> {
+    match names(ty).first()? {
+        name if name == "Option" && !matches!(ty, Type::Array(_)) => Some(quote!(= None)),
+        name if name == "String" || enums.contains_key(name) => None,
+        _ => Some(quote!(= <#ty as Default>::default().to_python())),
     }
-}
-
-/// Whether the struct derives `Default`.
-fn has_default(item: &ItemStruct) -> syn::Result<bool> {
-    for attribute in item.attrs.iter().filter(|a| a.path().is_ident("derive")) {
-        let derives =
-            attribute.parse_args_with(Punctuated::<syn::Path, Token![,]>::parse_terminated)?;
-        if derives.iter().any(|derive| derive.is_ident("Default")) {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 /// Converts a value list, which is a `str` in Python and has no class.
-fn value_list(item: &ItemEnum) -> TokenStream {
-    let name = &item.ident;
+fn value_list(name: &Ident) -> TokenStream {
+    // The `code` of a version consists of two texts.
+    let text = if name == "Version" {
+        quote!(self.to_string())
+    } else {
+        quote!(self.code().to_owned())
+    };
     quote! {
         impl Bridge for #name {
             type Object = String;
 
             fn to_python(self) -> String {
-                self.code().to_owned()
+                #text
             }
 
             fn from_python(value: String) -> PyResult<Self> {
@@ -244,48 +268,41 @@ fn value_list(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// Generates an enum with the same variants.
-fn enumeration(item: &ItemEnum) -> TokenStream {
+/// Generates a class for a choice, with a subclass for each variant. The content of a
+/// variant is the field `value`.
+fn choice(item: &ItemEnum) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
-    let is_plain = is_plain(item);
+    let value = [format_ident!("value")];
+    let methods = methods(&value, &value);
     let (mut variants, mut to_python, mut from_python) = (Vec::new(), Vec::new(), Vec::new());
     for variant in &item.variants {
         let (ident, docs) = (&variant.ident, self::docs(&variant.attrs));
         if let Some(Field { ty, .. }) = variant.fields.iter().next() {
-            variants.push(quote!(#(#docs)* #ident(<#ty as Bridge>::Object)));
-            to_python.push(quote!(#name::#ident(value) => Self::Object::#ident(value.to_python())));
-            from_python.push(quote!(#class::#ident(value) => {
+            variants.push(quote!(#(#docs)* #ident { value: <#ty as Bridge>::Object }));
+            to_python.push(quote!(#name::#ident(value) => #class::#ident {
+                value: value.to_python(),
+            }));
+            from_python.push(quote!(#class::#ident { value } => {
                 Self::#ident(Bridge::from_python(value)?)
             }));
         } else {
             // PyO3 does not allow unit variants next to variants with content.
-            let empty = (!is_plain).then(|| quote!(()));
-            variants.push(quote!(#(#docs)* #ident #empty));
-            to_python.push(quote!(#name::#ident => Self::Object::#ident #empty));
-            from_python.push(quote!(#class::#ident #empty => Self::#ident));
+            variants.push(quote!(#(#docs)* #ident {}));
+            to_python.push(quote!(#name::#ident => #class::#ident {}));
+            from_python.push(quote!(#class::#ident {} => Self::#ident));
         }
     }
-    let (options, derives, repr) = if is_plain {
-        (quote!(hash,), quote!(Copy, Eq, Hash,), None)
-    } else {
-        let repr = quote! {
-            #[pymethods]
-            impl #class {
-                fn __repr__(&self) -> PyResult<String> {
-                    #name::from_python(self.clone()).map(|value| format!("{value:?}"))
-                }
-            }
-        };
-        (quote!(), quote!(), Some(repr))
-    };
     quote! {
         #(#docs)*
-        #[pyclass(frozen, eq, #options from_py_object, name = #python, module = "bimrails_gaeb")]
-        #[derive(Clone, #derives PartialEq)]
+        #[pyclass(frozen, eq, from_py_object, name = #python, module = "bimrails_gaeb")]
+        #[derive(Clone, PartialEq)]
         pub enum #class { #(#variants),* }
 
-        #repr
+        #[pymethods]
+        impl #class {
+            #methods
+        }
 
         impl Bridge for #name {
             type Object = #class;
@@ -301,51 +318,62 @@ fn enumeration(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// Generates `edit` and `find`, which take a Python class and work on the
-/// values of the matching type.
-fn edit(parts: &[Ident]) -> TokenStream {
-    let classes: Vec<_> = parts.iter().map(|name| format_ident!("Py{name}")).collect();
+/// Generates the module, and `functions`, which takes a class of the model.
+fn module(names: &[&Ident]) -> TokenStream {
+    let classes: Vec<_> = names.iter().map(|name| format_ident!("Py{name}")).collect();
     quote! {
-        pub fn edit<'py>(
-            document: &mut Document,
-            kind: &Bound<'py, PyType>,
-            change: &Bound<'py, PyAny>,
-        ) -> PyResult<()> {
-            type Edit<'py> = fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>;
-            let py = kind.py();
-            let edits = [#((py.get_type::<#classes>(), edit_values::<#parts> as Edit<'py>)),*];
-            of_class(&edits, kind)?(document, change)
+        /// Native extension module `bimrails_gaeb._core`.
+        #[pymodule]
+        mod _core {
+            #[pymodule_export]
+            use super::{#(#classes),*};
+            #[pymodule_export]
+            use crate::functions::{
+                PyLoss, convert, edit, find_all, from_xml, insert_entry, move_entry, remove_entry,
+                renumber, take_over_bid, to_xml,
+            };
         }
 
-        pub fn find<'py>(
-            document: &Document,
-            kind: &Bound<'py, PyType>,
-        ) -> PyResult<Bound<'py, PyTuple>> {
-            type Find<'py> = fn(Python<'py>, &Document) -> PyResult<Bound<'py, PyTuple>>;
+        pub fn functions<'py>(kind: &Bound<'py, PyType>) -> PyResult<Functions<'py>> {
             let py = kind.py();
-            let finds = [#((py.get_type::<#classes>(), find_values::<#parts> as Find<'py>)),*];
-            of_class(&finds, kind)?(py, document)
+            let all = [#((py.get_type::<#classes>(), Functions::of::<#names>())),*];
+            let found = all.into_iter().find(|(class, _)| kind.is(class));
+            found.map(|(_, functions)| functions).ok_or_else(|| {
+                PyTypeError::new_err(format!("{kind} is no class of the model"))
+            })
         }
     }
 }
 
-/// Whether no variant has content.
-fn is_plain(item: &ItemEnum) -> bool {
-    item.variants.iter().all(|v| v.fields == Fields::Unit)
+/// Whether the variants are elements and not texts.
+fn is_choice(item: &ItemEnum) -> bool {
+    let mut variants = item.variants.iter();
+    variants.any(|variant| option(&variant.attrs, "path").is_some())
 }
 
-/// Whether the variants stand for texts of the XML: `#[gaeb(value = "…")]`.
-fn is_value_list(item: &ItemEnum) -> syn::Result<bool> {
-    for attribute in item.variants.iter().flat_map(|v| &v.attrs) {
-        if attribute.path().is_ident("gaeb") {
-            let options =
-                attribute.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
-            if options.iter().any(|option| option.path().is_ident("value")) {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
+/// The texts of a value list. A choice has none, and `Version` has them in another form.
+fn texts(item: &ItemEnum) -> Vec<String> {
+    let texts = item
+        .variants
+        .iter()
+        .filter_map(|v| option(&v.attrs, "value"));
+    texts.collect()
+}
+
+/// The text of an option in `#[gaeb(name = "…")]`. If it depends on the place, as in
+/// `@file: jpeg | image/jpeg`, this is the last one.
+fn option(attributes: &[Attribute], name: &str) -> Option<String> {
+    let gaeb = attributes.iter().filter(|a| a.path().is_ident("gaeb"));
+    let options = gaeb.filter_map(|attribute| {
+        let options = attribute.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated);
+        options.ok()
+    });
+    let option = options
+        .flatten()
+        .find(|option| option.path().is_ident(name))?;
+    let value = &option.require_name_value().ok()?.value;
+    let text = syn::parse2::<LitStr>(value.to_token_stream()).ok()?.value();
+    Some(text.rsplit('|').next()?.trim().to_owned())
 }
 
 fn docs(attributes: &[Attribute]) -> Vec<&Attribute> {

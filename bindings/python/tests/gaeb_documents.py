@@ -31,7 +31,7 @@ MAX_PLACES = 20
 # Beyond this many elements, only required content is added.
 MAX_ELEMENTS = 200
 # Beyond this depth, only required content is added. Lists and tables can nest
-# without limit, but `read_str` accepts at most 64 levels.
+# without limit, but `from_xml` accepts at most 64 levels.
 MAX_DEPTH = 40
 # How much of its optional content an element gets, in tenths.
 FILL = st.sampled_from([1, 1, 1, 8])

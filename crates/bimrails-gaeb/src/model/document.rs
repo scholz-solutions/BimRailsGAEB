@@ -30,7 +30,8 @@ use crate::node::{self, Part};
     fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order owner contractor sites bill_of_quantities"
 )]
 pub struct Document {
-    /// Version of the GAEB DA XML standard.
+    /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
+    /// `3.3-2023` or `3.4`.
     #[gaeb(path = "GAEBInfo/.")]
     pub version: Version,
     /// Creation date, time and software.
@@ -80,8 +81,7 @@ pub struct Document {
     /// Additional texts of the award or invoice.
     #[gaeb(path = "89: Invoice/AddText | Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
-    /// The bill of quantities. Those that belong to a cost determination are in
-    /// [`CostDetermination::bills_of_quantities`].
+    /// The bill of quantities. A cost determination has its own list of bills.
     #[gaeb(path = "31: QtyDeterm/. | 89: Invoice/BoQ | Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
     /// The invoice for the work.
