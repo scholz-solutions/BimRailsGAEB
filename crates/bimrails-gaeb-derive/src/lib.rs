@@ -49,10 +49,8 @@ fn expand(input: &DeriveInput) -> Result<TokenStream> {
         Data::Struct(data) => {
             let fields = data.fields.iter().map(Field::from_field);
             let fields = fields.collect::<darling::Result<Vec<_>>>()?;
-            let (structure, root) = (
-                structure(input, &container, &fields)?,
-                root(input, &container)?,
-            );
+            let structure = structure(input, &container, &fields)?;
+            let root = root(input, &container)?;
             Ok(quote!(#structure #root))
         }
         Data::Enum(data) => {

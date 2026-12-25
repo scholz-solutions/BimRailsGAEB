@@ -16,9 +16,9 @@ use crate::model::{self, PyDocument, PyEntry, PyVersion};
 
 /// Reads a GAEB XML document of any version.
 ///
-/// Totals, VAT and other amounts that follow from quantities, prices and rates
-/// are not taken from the file. They are calculated here and after every change
-/// of the document.
+/// Totals, VAT, the quantities of takeoffs and all other values that can be
+/// calculated are not taken from the file. They are calculated here and after
+/// every change of the document.
 ///
 /// White space around texts is dropped, except in formatted text, images,
 /// style sheets and rows of quantity takeoffs.

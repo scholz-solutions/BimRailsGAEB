@@ -2,22 +2,24 @@
 //! number of digits that GAEB prescribes. `model::calculation` defines which field
 //! is calculated from what.
 //!
-//! | Calculation | Function |
-//! |---|---|
-//! | quantity times price | [`Number::times`] |
-//! | quotient with three decimals | [`Number::quantity`] |
-//! | percentage, e.g. a markup or a tax | [`Amount::percent`] |
-//! | discount as a percentage or an amount | [`Reduction`] |
-//! | sum, kept separate for each tax rate | [`Parts::add`] |
-//! | the same discount for all tax rates | [`Parts::split`] |
-//! | taxes of a sum | [`Parts::taxes`] |
-//!
 //! Every step with an amount rounds to the cent, and the next one continues with
 //! the rounded value. This way the result can be checked against the printed
 //! figures.
 
 use std::fmt;
 use std::ops::Deref;
+
+/// Amounts in cents are below this: GAEB allows 13 digits, including the two
+/// decimals (`tgDecimal_13_2`).
+const AMOUNT_LIMIT: i128 = 10_i128.pow(13);
+
+/// Quantities in thousandths are below this: GAEB allows 11 digits, including the
+/// three decimals (`tgDecimal_11_3`).
+const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
+
+/// Longer numbers are not read, so that the product of two numbers and 100 fits
+/// into an `i128`. GAEB allows at most 16 digits.
+const MAX_DIGITS: usize = 17;
 
 /// A calculated field. It cannot be set, and its value in a file is ignored.
 /// [`Document::calculate`](crate::Document::calculate) fills it.
@@ -102,9 +104,6 @@ pub(crate) struct Unknown;
 
 pub(crate) type Known<T> = Result<T, Unknown>;
 
-/// GAEB allows 13 digits, including the two decimals (`tgDecimal_13_2`).
-const LIMIT: i128 = 10_i128.pow(13);
-
 impl Amount {
     pub(crate) const ZERO: Self = Self(0);
 
@@ -115,7 +114,7 @@ impl Amount {
     }
 
     pub(crate) fn from_cents(cents: i128) -> Known<Self> {
-        let cents = Some(cents).filter(|c| c.abs() < LIMIT);
+        let cents = Some(cents).filter(|c| c.abs() < AMOUNT_LIMIT);
         let cents = cents.and_then(|c| i64::try_from(c).ok());
         cents.map(Self).ok_or(Unknown)
     }
@@ -162,10 +161,6 @@ impl Amount {
     }
 }
 
-/// GAEB allows quantities with 11 digits, including the three decimals
-/// (`tgDecimal_11_3`).
-const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
-
 /// Divides with commercial rounding, as GAEB and German tax law require: a half
 /// is rounded away from zero. The divisor must be positive.
 fn divide(dividend: i128, divisor: i128) -> i128 {
@@ -178,10 +173,6 @@ pub(crate) struct Number {
     digits: i128,
     scale: u32,
 }
-
-/// Keeps the product of two numbers and 100 within an `i128`. GAEB allows at
-/// most 16 digits.
-const MAX_DIGITS: usize = 17;
 
 impl Number {
     pub(crate) const ZERO: Self = Self {
@@ -203,23 +194,22 @@ impl Number {
             None => (1, text.strip_prefix('+').unwrap_or(text)),
         };
         let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
-        let digits = format!("{whole}{}", fraction.trim_end_matches('0'));
-        let is_number = !(whole.is_empty() && fraction.is_empty())
-            && digits.bytes().all(|c| c.is_ascii_digit())
-            && digits.trim_start_matches('0').len() <= MAX_DIGITS;
-        if !is_number {
+        if whole.is_empty() && fraction.is_empty() {
             return Err(Unknown);
         }
-        let scale = u32::try_from(digits.len() - whole.len()).map_err(|_| Unknown)?;
-        if scale as usize > MAX_DIGITS {
-            return Err(Unknown);
-        }
+        let fraction = fraction.trim_end_matches('0');
+        let digits = format!("{whole}{fraction}");
         let digits = digits.trim_start_matches('0');
-        let digits = if digits.is_empty() { "0" } else { digits };
-        let digits = digits.parse::<i128>().map_err(|_| Unknown)?;
+        let is_number = digits.bytes().all(|c| c.is_ascii_digit());
+        if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS {
+            return Err(Unknown);
+        }
+        let digits = digits
+            .bytes()
+            .fold(0, |number, c| 10 * number + i128::from(c - b'0'));
         Ok(Self {
             digits: sign * digits,
-            scale,
+            scale: u32::try_from(fraction.len()).map_err(|_| Unknown)?,
         })
     }
 
@@ -249,6 +239,11 @@ impl Number {
 
     fn unit(self) -> i128 {
         10_i128.pow(self.scale)
+    }
+
+    /// Returns the number as an amount, rounded to the cent.
+    pub(crate) fn amount(self) -> Known<Amount> {
+        self.times(Self::ONE)
     }
 
     /// Returns the product, rounded to the cent.

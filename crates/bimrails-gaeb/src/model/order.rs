@@ -308,13 +308,9 @@ pub struct Weight {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(fields = "!@metal: weight quantity unit")]
 pub struct RawMaterialShare {
-    /// Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
-    #[gaeb(
-        path = "Resource",
-        values = "3.2: AL PB CR AU CD CU MG NI PL AG W ZN SN | AL PB CR AU CD CU MG NI PL AG W ZN SN CUZN",
-        essential = "@metal"
-    )]
-    pub material: Option<String>,
+    /// The metal, e.g. `CU` for copper.
+    #[gaeb(path = "Resource", essential = "@metal")]
+    pub material: Option<Metal>,
     /// The weight.
     #[gaeb(path = ".")]
     pub weight: Option<Weight>,
@@ -330,6 +326,56 @@ pub struct RawMaterialShare {
     /// Current price of the material (aktuelle DEL-Notierung).
     #[gaeb(path = "CurDELQuotation")]
     pub current_price: Option<String>,
+}
+
+/// A metal in an article.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum Metal {
+    /// Aluminium.
+    #[gaeb(value = "AL")]
+    Aluminium,
+    /// Lead.
+    #[gaeb(value = "PB")]
+    Lead,
+    /// Chromium.
+    #[gaeb(value = "CR")]
+    Chromium,
+    /// Gold.
+    #[gaeb(value = "AU")]
+    Gold,
+    /// Cadmium.
+    #[gaeb(value = "CD")]
+    Cadmium,
+    /// Copper.
+    #[gaeb(value = "CU")]
+    Copper,
+    /// Magnesium.
+    #[gaeb(value = "MG")]
+    Magnesium,
+    /// Nickel.
+    #[gaeb(value = "NI")]
+    Nickel,
+    /// Platinum; GAEB writes `PL` instead of the symbol Pt.
+    #[gaeb(value = "PL")]
+    Platinum,
+    /// Silver.
+    #[gaeb(value = "AG")]
+    Silver,
+    /// Tungsten.
+    #[gaeb(value = "W")]
+    Tungsten,
+    /// Zinc.
+    #[gaeb(value = "ZN")]
+    Zinc,
+    /// Tin.
+    #[gaeb(value = "SN")]
+    Tin,
+    /// Brass (Messing).
+    #[gaeb(value = "CUZN", since = "3.3")]
+    Brass,
+    /// A value outside the schema.
+    #[gaeb(other)]
+    Other(String),
 }
 
 /// An article of an order.
@@ -426,10 +472,9 @@ pub struct OrderItem {
     /// Discounts and surcharges.
     #[gaeb(path = "PriceModification")]
     pub price_modifications: Vec<PriceModification>,
-    /// How the net price was found: `1` for the list price less the discounts, `2`
-    /// if the discounts cannot be shown, `3` if the list price cannot either.
+    /// How the net price was found, e.g. `1` for the list price less the discounts.
     #[gaeb(path = "PriceChara")]
-    pub price_source: Option<String>,
+    pub price_source: Option<PriceSource>,
     /// VAT rate in percent.
     #[gaeb(path = "VAT")]
     pub vat: Option<String>,
@@ -463,6 +508,23 @@ pub struct OrderItem {
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
+}
+
+/// How the net price of an article was found (Preiskennzeichen).
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum PriceSource {
+    /// The list price less the discounts.
+    #[gaeb(value = "1")]
+    ListPrice,
+    /// The list price is given, but the discounts cannot be shown.
+    #[gaeb(value = "2")]
+    HiddenDiscounts,
+    /// Neither the list price nor the discounts can be shown.
+    #[gaeb(value = "3")]
+    NetPriceOnly,
+    /// Another text. The schema allows any.
+    #[gaeb(other = "..3.4")]
+    Other(String),
 }
 
 /// Whether an item of an order is an alternative or provisional.

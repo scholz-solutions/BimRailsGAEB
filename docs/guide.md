@@ -44,7 +44,7 @@ that contains more than its phase allows, and read it again later.
 
 ## Find and edit values
 
-Items are nested in lots and sections, so you rarely want to walk through the bill
+Items are nested in categories, such as lots and titles, so you rarely want to walk through the bill
 yourself. `find` returns all values of a class, wherever they are in the document:
 
 ```python

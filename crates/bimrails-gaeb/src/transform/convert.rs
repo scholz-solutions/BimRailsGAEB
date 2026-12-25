@@ -116,7 +116,11 @@ impl Transformation for Convert {
         }
         (document.version, document.phase) = (version, phase);
         move_bill(&mut document);
-        number_costs(&mut document);
+        if let (Some(numbers), Some(costs)) =
+            (CostNumbers::of(phase), &mut document.cost_determination)
+        {
+            numbers.apply(&mut costs.content, "");
+        }
         simplify(&mut document);
         let mut fitting = Fitting::default();
         fitting.fit(&mut document, &Path::Document, &cx);
@@ -329,16 +333,79 @@ fn moves(node: &TextNode) -> bool {
     is_list(node) || (may_answer && !find::<TextComplement>(node).is_empty())
 }
 
+/// How the phases of a cost determination number the sections and elements.
+#[derive(Clone, Copy)]
+enum CostNumbers {
+    /// Only the part for the own level (50.1 and 51.1).
+    Part,
+    /// The full number (50.2 and 51.2).
+    Full,
+}
+
+impl CostNumbers {
+    /// `None` for a phase without a cost determination.
+    fn of(phase: Phase) -> Option<Self> {
+        match phase {
+            Phase::CostCatalogue1 | Phase::CostDetermination1 => Some(Self::Part),
+            Phase::CostCatalogue2 | Phase::CostDetermination2 => Some(Self::Full),
+            _ => None,
+        }
+    }
+
+    /// Changes the numbers of the entries. `above` is the full number of the
+    /// level that contains them.
+    fn apply(self, entries: &mut [CostEntry], above: &str) {
+        for entry in entries {
+            match entry {
+                CostEntry::Section(it) => {
+                    let own = self.change(&mut it.number, &mut it.full_number, above);
+                    self.apply(&mut it.content, &own);
+                }
+                CostEntry::Element(it) | CostEntry::Dimension(it) | CostEntry::Category(it) => {
+                    self.apply_to_element(it, above);
+                }
+            }
+        }
+    }
+
+    fn apply_to_element(self, it: &mut CostElement, above: &str) {
+        let own = self.change(&mut it.number, &mut it.full_number, above);
+        for element in &mut it.elements {
+            self.apply_to_element(element, &own);
+        }
+    }
+
+    /// Changes the numbers of one entry and returns its full number, which
+    /// consists of the parts of all levels, separated by dots. A part that
+    /// contradicts the full number is kept next to it, so that the conversion
+    /// reports the loss.
+    fn change(self, part: &mut Option<String>, full: &mut Option<String>, above: &str) -> String {
+        let joined = |part: &str| match above {
+            "" => part.to_owned(),
+            _ => format!("{above}.{part}"),
+        };
+        let calculated = part.as_deref().map(joined);
+        let number = full.clone().or_else(|| calculated.clone());
+        match self {
+            Self::Full => full.clone_from(&number),
+            Self::Part if part.is_none() => {
+                *part = full.take().map(|own| {
+                    let rest = (own.strip_prefix(above).filter(|_| !above.is_empty()))
+                        .and_then(|rest| rest.strip_prefix('.'));
+                    rest.map_or_else(|| own.clone(), str::to_owned)
+                });
+            }
+            Self::Part if *full == calculated => *full = None,
+            Self::Part => {}
+        }
+        number.unwrap_or_else(|| above.to_owned())
+    }
+}
+
 /// Moves the bill of quantities to where the phase has it: into the cost
 /// determination or out of it.
 fn move_bill(document: &mut Document) {
-    let has_costs = matches!(
-        document.phase,
-        Phase::CostCatalogue1
-            | Phase::CostCatalogue2
-            | Phase::CostDetermination1
-            | Phase::CostDetermination2
-    );
+    let has_costs = CostNumbers::of(document.phase).is_some();
     if has_costs && document.bill_of_quantities.is_some() {
         let costs = document.cost_determination.get_or_insert_default();
         costs
@@ -351,72 +418,6 @@ fn move_bill(document: &mut Document) {
     {
         document.bill_of_quantities = costs.bills_of_quantities.pop();
     }
-}
-
-/// Gives the entries of a cost determination the numbers that the phase needs:
-/// the full number (50.2 and 51.2) or only the part for each level (50.1 and
-/// 51.1).
-fn number_costs(document: &mut Document) {
-    let with_full = match document.phase {
-        Phase::CostCatalogue1 | Phase::CostDetermination1 => false,
-        Phase::CostCatalogue2 | Phase::CostDetermination2 => true,
-        _ => return,
-    };
-    if let Some(costs) = &mut document.cost_determination {
-        number_entries(&mut costs.content, "", with_full);
-    }
-}
-
-/// `above` is the full number of the level that contains the entries.
-fn number_entries(entries: &mut [CostEntry], above: &str, with_full: bool) {
-    for entry in entries {
-        match entry {
-            CostEntry::Section(it) => {
-                let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
-                number_entries(&mut it.content, &own, with_full);
-            }
-            CostEntry::Element(it) | CostEntry::Dimension(it) | CostEntry::Category(it) => {
-                number_element(it, above, with_full);
-            }
-        }
-    }
-}
-
-fn number_element(it: &mut CostElement, above: &str, with_full: bool) {
-    let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
-    for element in &mut it.elements {
-        number_element(element, &own, with_full);
-    }
-}
-
-/// Changes the numbers of one entry and returns its full number, which consists
-/// of the parts of all levels, separated by dots. A part that contradicts the
-/// full number is kept next to it, so that the conversion reports the loss.
-fn number_entry(
-    part: &mut Option<String>,
-    full: &mut Option<String>,
-    above: &str,
-    with_full: bool,
-) -> String {
-    let joined = |part: &str| match above {
-        "" => part.to_owned(),
-        _ => format!("{above}.{part}"),
-    };
-    let calculated = part.as_deref().map(joined);
-    let number = full.clone().or_else(|| calculated.clone());
-    if with_full {
-        full.clone_from(&number);
-    } else if part.is_none() {
-        let own = full.take();
-        *part = own.map(|own| {
-            let rest = (own.strip_prefix(above).filter(|_| !above.is_empty()))
-                .and_then(|rest| rest.strip_prefix('.'));
-            rest.map_or_else(|| own.clone(), str::to_owned)
-        });
-    } else if *full == calculated {
-        *full = None;
-    }
-    number.unwrap_or_else(|| above.to_owned())
 }
 
 /// Simplifies content that would otherwise be left out in versions before 3.2.
