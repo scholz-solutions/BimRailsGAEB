@@ -6,7 +6,6 @@ downloads them from gaeb.de and compares them with pinned checksums.
 
 import hashlib
 import io
-import os
 import re
 import urllib.request
 import zipfile
@@ -132,31 +131,39 @@ XML_SPACE = " \t\r\n"
 
 
 def _download(path: str, sha256: str) -> bytes:
-    with urllib.request.urlopen(UPLOADS + path, timeout=60) as response:
-        data = response.read()
+    attempts = 3
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(UPLOADS + path, timeout=60) as response:
+                data = response.read()
+            break
+        except OSError:  # no connection, or it was too slow
+            if attempt == attempts:
+                raise
     if hashlib.sha256(data).hexdigest() != sha256:
         msg = f"{UPLOADS + path} has changed: unexpected checksum"
         raise ValueError(msg)
     return data
 
 
+def download_schemas(folder: Path) -> None:
+    """Downloads the schemas of all editions that are not in `folder` yet."""
+    for edition in EDITIONS:
+        own = folder / edition.date
+        own.mkdir(parents=True, exist_ok=True)
+        for path, sha256 in edition.archives.items():
+            done = own / f"{sha256}.done"
+            if done.exists():
+                continue
+            with zipfile.ZipFile(io.BytesIO(_download(path, sha256))) as archive:
+                for name in archive.namelist():
+                    if name.endswith(".xsd"):
+                        (own / Path(name).name).write_bytes(archive.read(name))
+            done.touch()
+
+
 def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
-    """The schema of a phase, downloaded to `folder` if it is not there."""
     folder /= edition.date
-    for path, sha256 in edition.archives.items():
-        done = folder / f"{sha256}.done"
-        if done.exists():
-            continue
-        folder.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(io.BytesIO(_download(path, sha256))) as archive:
-            for name in archive.namelist():
-                if name.endswith(".xsd"):
-                    # The tests run in several processes. Another one must not read
-                    # a file that is only half written.
-                    part = folder / f"{Path(name).name}.{os.getpid()}"
-                    part.write_bytes(archive.read(name))
-                    part.replace(folder / Path(name).name)
-        done.touch()
     # Version 3.1 has one schema for all phases but 84.
     own = [*folder.glob(f"GAEB_DA_XML_{phase}*.xsd")]
     return (own or [*folder.glob("GAEB_DA_XML[ .]*xsd")])[0]
