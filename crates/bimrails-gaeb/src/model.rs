@@ -9,8 +9,7 @@
 //! between a text in an item and one in an address, the fields carry
 //! conditions; there is no second type.
 //!
-//! `docs/model` shows all types in a diagram and explains which of them are
-//! entities and which are value objects.
+//! `docs/model` shows the entities and how they refer to each other.
 //!
 //! Fields of the type `Computed` are calculated; see `calculation`.
 //!

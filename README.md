@@ -77,7 +77,7 @@ Path("tender.x83").write_text(gaeb.write_string(tender), encoding="utf-8")
 - [User guide](docs/guide.md): how to edit, calculate and convert files
 - [Python API](bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
   functions with their types
-- [Model](docs/model/README.md): diagram and list of all types
+- [Model](docs/model/README.md): diagram of the entities and their relations
 - [GAEB DA XML](docs/gaeb-schema/README.md): the processes, phases and terms of the
   standard
 - [Architecture](docs/architecture.md): how the code is organised
