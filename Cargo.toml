@@ -6,13 +6,17 @@ members = ["bindings/python", "crates/bimrails-gaeb", "crates/bimrails-gaeb-deri
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
+readme = "README.md"
+repository = "https://github.com/scholz-solutions/BimRailsGAEB"
 license = "MIT OR Apache-2.0"
+keywords = ["boq", "construction", "gaeb", "tender", "xml"]
+categories = ["encoding", "parser-implementations"]
 
 # Versions of all dependencies, used by the crates with `workspace = true`;
 # each crate adds the features it needs.
 [workspace.dependencies]
 bimrails-gaeb = { path = "crates/bimrails-gaeb", version = "0.1.0" }
-bimrails-gaeb-derive = { path = "crates/bimrails-gaeb-derive", version = "0.1.0" }
+bimrails-gaeb-derive = { path = "crates/bimrails-gaeb-derive", version = "=0.1.0" }  # generates code that uses private items
 darling = "0.24"
 proc-macro2 = "1"
 pyo3 = "0.30.1"

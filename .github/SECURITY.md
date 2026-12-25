@@ -2,8 +2,8 @@
 
 ## Supported versions
 
-The project has not had a release yet. Security fixes are made on the `main`
-branch only.
+Security fixes are made on the `main` branch and become part of the next release.
+Older versions do not get them.
 
 ## Reporting a vulnerability
 
