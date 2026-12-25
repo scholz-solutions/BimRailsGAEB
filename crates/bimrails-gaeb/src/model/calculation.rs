@@ -488,9 +488,13 @@ impl MarkupItem {
             };
             let marked = marked?;
             let total = marked.sum()?.percent(markup)?;
-            let discount = number(self.discount_percent.as_ref())?;
+            let total = total.less_percent(number(self.discount_percent.as_ref())?)?;
+            if total == Amount::ZERO {
+                // The items can still have VAT if only their sum is zero.
+                return Ok(Parts::default());
+            }
             // The markup is taxed like the items it applies to.
-            marked.split(total.less_percent(discount)?, above.rate?)
+            marked.split(total, above.rate?)
         };
         let parts = calculate();
         self.total = Computed::new(amount(&parts));
