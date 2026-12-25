@@ -1,8 +1,8 @@
-"""The official GAEB DA XML schemas of the phases 31, 50 to 52, 80 to 87 and
+"""The official GAEB DA XML schemas of the phases 31, 50 to 52, 80 to 89 and
 93 to 97.
 
 The trade phases 93, 94, 96 and 97 have the same schema in each version, so one of them
-is enough for each version.
+is enough for each version. The invoice phases 89 and 89B are the same in 3.3 and 3.4.
 
 They are under copyright and therefore not part of the repository. The first run
 downloads them from gaeb.de and compares them with pinned checksums.
@@ -22,6 +22,11 @@ from lxml import etree
 from xmlschema.validators import XsdFacet
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
+
+
+def is_invoice(phase: str) -> bool:
+    """Whether the files of a phase contain an invoice for a bill of quantities."""
+    return phase.startswith("89")
 
 
 def is_trade(phase: str) -> bool:
@@ -52,7 +57,7 @@ class Edition(NamedTuple):
         if self.version == "3.1":
             name = "200706" if is_trade(phase) else "200407"
         else:
-            name = f"DA{phase[:2]}/{self.version}"
+            name = f"DA{phase.split('.')[0]}/{self.version}"
         return f"http://www.gaeb.de/GAEB_DA_XML/{name}"
 
 
@@ -79,23 +84,25 @@ EDITIONS = [
     Edition(
         "3.2",
         "2013-10",
-        "31 52 80 81 82 83 84 85 86 87 94",
+        "31 52 80 81 82 83 84 85 86 87 89 94",
         {
             "2019/04/Handel.zip": "571dba986fe7b8d9aca05ae24ab0956e72cf070a7dcb61a4ecc034d4406e647d",
             "2019/04/Kalkulation_3.2_2013-10.zip": "7fa4ee0701c5faef5b7a84c833161984bc2a7845173b3e9010f178713e8d3081",
             "2019/04/Leistungsverzeichnis.zip": "b655e955db75df43c82f49bea0a4246c19f25bcb2ad01186a6a14ffdae03fe76",
             "2019/04/Mengenermittlung_3.2_2013-10.zip": "f360a10886d164d7b4ddf297d3327b9e70a9b1194e50f76c4e59f88cf02d9267",
+            "2019/04/Rechnung_3.2_2013-10.zip": "0250a104e048ee48249f3e457f598bf7fa5e215f01397a20cd5ead74da1775c4",
         },
     ),
     Edition(
         "3.3",
         "2021-05",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 96",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 89B 96",
         {
             "2021/06/2021-05_Handel.zip": "7b9a8d2decd1a80fee8a0ec749f09bbd856c6ffa64ec757f7267405e3f51b60f",
             "2021/06/2021-05_Kosten_und_Kalkulation.zip": "41fc1b1f0b999ffcf2c6d2766167cbacc7c0ba7f7d400d269be087e0a7898b70",
             "2021/06/2021-05_Leistungsverzeichnis.zip": "d4f19a79c46119ba6a7bbca1067bc2a26ccadb60d1b5fd8a82725f45b491e203",
             "2021/06/2021-05_Mengenermittlung.zip": "88e796ec1c26419edf4446dab24953a83b449c0983297ae9c7e25ca3500888f0",
+            "2021/06/2021-05_Rechnung.zip": "fe54f6da6ccf5da36bb78bd07a97d5d7fe14d03c515459a4e9f45316595e91f1",
         },
     ),
     Edition(
@@ -109,12 +116,13 @@ EDITIONS = [
     Edition(
         "3.4",
         "2026-09",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 97",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 89 97",
         {
             "2026/12/2026-09_Handel.zip": "3e6c53ecda0cde3f2a377af9a7c72c25f551ab5fcf383bda766a3487a2b2c9cd",
             "2026/12/2026-09_Kosten_und_Kalkulation.zip": "6e1ec6f3e8ec2d54f055d33399d10273c2f8d952c319210081f65a3d1429cbda",
             "2026/12/2026-09_Leistungsverzeichnis.zip": "68fab5432252165b2f94e7fa6ea9ba5478f58c6aafe2f41d465e7322853f0987",
             "2026/12/2026-09_Mengenermittlung.zip": "ef2a0e4860c172a269cc35e30e2729f5c0239ba71adb7466b661f76f65265b89",
+            "2026/12/2026-09_Rechnung.zip": "58574da0b9f821a4dc6c5df3ee72386b282578d873f93d2ac0fefb97054b35f4",
         },
     ),
 ]
@@ -180,6 +188,9 @@ def download_schemas(folder: Path) -> None:
                         factor = b'name="Multiplicator"'
                         fixed = factor + b' type="tgDecimal_6_4"/>'
                         xsd = archive.read(name).replace(factor + b"/>", fixed)
+                        # In 3.2 the invoice, which contains the phase, is optional.
+                        invoice = b'name="Invoice" type="tgInvoice"'
+                        xsd = xsd.replace(invoice + b' minOccurs="0"', invoice)
                         (own / Path(name).name).write_bytes(xsd)
             done.touch()
 
@@ -188,7 +199,7 @@ def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
     folder /= edition.date
     # Version 3.1 has one schema for the trade phases, and one for all others but 84.
     name = "Order" if edition.version == "3.1" and is_trade(phase) else phase
-    own = [*folder.glob(f"GAEB_DA_XML_{name}*.xsd")]
+    own = [*folder.glob(f"GAEB_DA_XML_{name}[_. ]*xsd")]
     return (own or [*folder.glob("GAEB_DA_XML[ .]*xsd")])[0]
 
 

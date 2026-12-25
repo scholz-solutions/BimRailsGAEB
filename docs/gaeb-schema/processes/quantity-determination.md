@@ -11,9 +11,6 @@ for the items of a bill of quantities.
 |---|---|---|---|
 | 31 | Mengenermittlung (quantity determination) | Measurement of the executed work | Contractor ↔ client |
 
-The direction is inferred from the domain; GAEB itself only defines which content the
-phase has.
-
 ## Phase transitions
 
 The process has only one phase. Transitions exist only to other processes (see
@@ -26,12 +23,6 @@ The process has only one phase. Transitions exist only to other processes (see
 - Reference to the BoQ via BoQ name/ID and the ordinal numbers
 - per item: measurement rows (calculation formulas) and the quantity determined from them
 - Measurement rows can be assigned to catalogues (e.g. construction phase, room)
-
-| Quantity | Meaning |
-|---|---|
-| Measured quantity | Result of the quantity determination on site |
-
-The item carries the **measurement** (quantity determination rows).
 
 The measurement information in the BoQ header (measurement procedure according to REB,
 creator, checker, label of order and construction measure, service period) and the

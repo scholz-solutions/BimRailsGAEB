@@ -41,9 +41,8 @@ flowchart LR
     P86ZR --> P86ZE
 ```
 
-The phases per procedure are named in the technical documentation. The order is inferred
-from the domain, as is the fact that several call-off orders are issued for one
-framework order. According to the technical documentation, 86ZR contains the
+The phases per procedure are named in the technical documentation. That several call-off
+orders are issued for one framework order is inferred from the domain. According to the technical documentation, 86ZR contains the
 information of 83Z, extended by the content of the contractor's 84Z.
 
 | Transition | Carried over | Added or removed |

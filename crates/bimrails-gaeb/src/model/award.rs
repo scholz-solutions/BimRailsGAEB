@@ -1,9 +1,9 @@
-//! Information about the award: procedure, dates, change orders,
-//! maintenance, master agreements, cash discounts and wage changes.
+//! Information about the award: procedure, dates, change orders, maintenance,
+//! master agreements and wage changes.
 
 use bimrails_gaeb_derive::Gaeb;
 
-use super::{Address, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
+use super::{Address, CashDiscount, CatalogueAssignment, Currency, PartyRole, Text, YesNo};
 
 /// Information about the award.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -410,48 +410,6 @@ pub struct MasterAgreement {
     /// The party for whom the work is done (Bedarfsträger).
     #[gaeb(path = "CostResponsible", since = "3.2")]
     pub requester: Option<Text>,
-}
-
-/// A cash discount (Skonto).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct CashDiscount {
-    /// Period of payment in days.
-    #[gaeb(path = "CashDiscDays", excludes = "date")]
-    pub days: Option<PaymentDays>,
-    /// Date of payment.
-    #[gaeb(path = "CashDiscDate")]
-    pub date: Option<String>,
-    /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt")]
-    pub percent: Option<String>,
-}
-
-/// A period of payment in days.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct PaymentDays {
-    /// Number of days.
-    #[gaeb(path = "@Days")]
-    pub days: Option<String>,
-    /// Which days count.
-    #[gaeb(path = "@TypeOfDays")]
-    pub kind: Option<DayKind>,
-}
-
-/// Which days count.
-#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum DayKind {
-    /// Working days.
-    #[gaeb(value = "work days")]
-    WorkingDays,
-    /// Week days.
-    #[gaeb(value = "week days")]
-    WeekDays,
-    /// Calendar days.
-    #[gaeb(value = "calendar days")]
-    CalendarDays,
-    /// A value outside the schema.
-    #[gaeb(other)]
-    Other(String),
 }
 
 /// Information about an individual order of a master agreement

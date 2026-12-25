@@ -388,7 +388,7 @@ pub struct Description {
     #[gaeb(
         path = "SubmissionComment",
         since = "3.2",
-        forbidden = "50 51 52 83 84 85 86 87"
+        forbidden = "50 51 52 83 84 85 86 87 89"
     )]
     pub submission_comment: Option<Text>,
     /// Assignments to catalogues, only of performance descriptions.

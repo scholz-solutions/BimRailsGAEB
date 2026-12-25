@@ -11,25 +11,17 @@ Billing of the executed work between contractor and client.
 | 89 Invoice (Rechnung) | Billing of the executed work | Contractor → client |
 | 89B Invoice information (Rechnungsinformationen) | Invoice information as a supplement to an XRechnung or ZUGFeRD invoice (optionally BoQ with billing data and reference to the invoice number) | Contractor → client |
 
-The directions are inferred from the domain; GAEB itself only defines which content a
-phase has. The structure of the invoice transaction is shown in
+The structure of the invoice transaction is shown in
 [chapter 1.2](../01-document-structure.md#invoice-89-89b).
 
 ## Phase transitions
 
-89 and 89B do not follow each other but are two forms of billing: 89 is the complete
-invoice with invoice header, invoice components, payment terms and payments. 89B
-contains only the front part of it up to the invoice issuer; its invoice header is
-optional and contains only the service period and the reference to the invoice number.
-89B supplements an invoice that is transmitted as XRechnung or ZUGFeRD.
+89 and 89B are two forms of billing and do not follow each other. 89 is the complete
+invoice. 89B contains only its first part, up to the invoice issuer.
 
 ## Content
 
-| Quantity | Meaning |
-|---|---|
-| Billed quantity | the quantity billed in the invoice |
-
-The item also carries **audit notes** (only in the invoice, 89 and 89B).
+Each item has a **billed quantity** and can have **audit notes** (only in 89 and 89B).
 
 The billed quantity is also present in the schema in phases 80–82, 52 and in the bills
 of quantities of cost determination (50.x, 51.x), but there, according to the

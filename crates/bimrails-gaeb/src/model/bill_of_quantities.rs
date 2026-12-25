@@ -31,7 +31,7 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/CPVCode", forbidden = "84 | 3.2.. 85")]
     pub cpv_codes: Vec<CpvCode>,
     /// Change order (Nachtrag).
-    #[gaeb(path = "BoQInfo/.", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "BoQInfo/.", forbidden = "84 | 3.2.. 85 89")]
     pub change_order: Option<ChangeOrderMark>,
     /// Date.
     #[gaeb(path = "BoQInfo/Date", forbidden = "84")]
@@ -243,12 +243,12 @@ pub struct QuantityDeterminationInfo {
     /// Name of the construction project or section.
     #[gaeb(path = "ProjDescr")]
     pub project: Option<String>,
-    /// Start of the work.
+    /// First day of the work.
     #[gaeb(path = "ServiceProvisionStartDate")]
-    pub start: Option<String>,
-    /// End of the work.
+    pub service_start: Option<String>,
+    /// Last day of the work.
     #[gaeb(path = "ServiceProvisionEndDate")]
-    pub end: Option<String>,
+    pub service_end: Option<String>,
     /// Address of the creator.
     #[gaeb(path = "Creator")]
     pub creator: Option<Address>,
@@ -371,13 +371,13 @@ pub struct Category {
     #[gaeb(path = "CPVCode", forbidden = "84 | 3.2.. 85")]
     pub cpv_codes: Vec<CpvCode>,
     /// Change order (Nachtrag).
-    #[gaeb(path = ".", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = ".", forbidden = "84 | 3.2.. 85 89")]
     pub change_order: Option<ChangeOrderMark>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
     pub alternative: Option<Alternative>,
     /// The category is dropped.
-    #[gaeb(path = "NotApplBoQ", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "NotApplBoQ", forbidden = "84 | 3.2.. 85 89")]
     pub not_applicable: Option<YesNo>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", forbidden = "84")]
@@ -389,7 +389,7 @@ pub struct Category {
     #[gaeb(path = "Totals/.", forbidden = "3.2.. 83")]
     pub totals: Totals,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
@@ -454,7 +454,7 @@ pub struct Remark {
     #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85")]
     pub change_order_number: Option<String>,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
@@ -481,7 +481,7 @@ pub struct PerformanceDescription {
     #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85")]
     pub change_order_number: Option<String>,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]

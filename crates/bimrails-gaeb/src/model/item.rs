@@ -3,7 +3,7 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, Address, Alternative, AlternativeBidStatus, CatalogueAssignment,
+    AdditionalText, Address, Alternative, AlternativeBidStatus, AuditNote, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
 use crate::calc::{Amount, Computed};
@@ -41,25 +41,25 @@ pub struct Item {
     /// The quantity is to be determined by the bidder (freie Menge).
     #[gaeb(
         path = "QtyTBD",
-        forbidden = "84 | 3.2.. 85",
+        forbidden = "84 | 3.2.. 85 89",
         excludes = "quantity_splits; 3.2.. 83: quantity",
         values = "Yes"
     )]
     pub quantity_to_be_determined: Option<YesNo>,
     /// Quantity.
-    #[gaeb(path = "Qty")]
+    #[gaeb(path = "Qty", forbidden = "89")]
     pub quantity: Option<String>,
     /// Parts of the quantity, e.g. per cost group.
-    #[gaeb(path = "QtySplit", forbidden = "84", requires = "quantity")]
+    #[gaeb(path = "QtySplit", forbidden = "84 89", requires = "quantity")]
     pub quantity_splits: Vec<QuantitySplit>,
     /// Predicted quantity.
     #[gaeb(
         path = "PredQty",
-        forbidden = "84 | 3.2.. 83 85",
+        forbidden = "84 | 3.2.. 83 85 89",
         excludes = "billed_quantity; <Hourly>: quantity"
     )]
     pub predicted_quantity: Option<String>,
-    /// Billed quantity.
+    /// Quantity in an invoice (Rechnungsmenge).
     #[gaeb(path = "BillQty", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub billed_quantity: Option<String>,
     /// Unit, e.g. `m2`.
@@ -72,10 +72,10 @@ pub struct Item {
     #[gaeb(path = ".", forbidden = "3.2.. 83")]
     pub price: Option<Price>,
     /// Range of the unit price in a catalogue.
-    #[gaeb(path = ".", forbidden = "84 | 3.2.. 83 85 86 87")]
+    #[gaeb(path = ".", forbidden = "84 | 3.2.. 83 85 86 87 89")]
     pub price_range: Option<PriceRange>,
     /// Range of the wage part of the unit price in a catalogue.
-    #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87")]
+    #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87 89")]
     pub wage_range: Option<PriceRange>,
     /// Total after the discount; `None` if the item does not count.
     #[gaeb(path = "IT", before = "<Hourly>: CtlgAssign", forbidden = "3.2.. 83")]
@@ -93,7 +93,7 @@ pub struct Item {
     #[gaeb(path = "Description", before = "<Hourly>: CtlgAssign")]
     pub description: Option<Description>,
     /// Comments of the bidder.
-    #[gaeb(path = "BidComm", forbidden = "3.2.. 83")]
+    #[gaeb(path = "BidComm", forbidden = "3.2.. 83 89")]
     pub bidder_comments: Vec<Text>,
     /// The text is the leading description of the sub-descriptions
     /// (Leitbeschreibung).
@@ -105,8 +105,11 @@ pub struct Item {
     /// The offered product.
     #[gaeb(path = "Product")]
     pub product: Option<Product>,
+    /// Results of the audit of an invoice.
+    #[gaeb(path = "CheckNote", only = "89")]
+    pub audit_notes: Vec<AuditNote>,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
     /// Cost approaches, only in the phases 50 to 52 and 80.
     #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!50 !51 !52 !80")]
@@ -120,7 +123,7 @@ pub struct Item {
     )]
     pub quantity_determination: Option<QuantityDetermination>,
     /// Sustainability indicators.
-    #[gaeb(path = "Sustainability/Indicator", since = "3.4")]
+    #[gaeb(path = "Sustainability/Indicator", since = "3.4", forbidden = "89")]
     pub sustainability: Vec<SustainabilityIndicator>,
 }
 
@@ -179,8 +182,11 @@ pub struct MarkupItem {
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
+    /// Results of the audit of an invoice.
+    #[gaeb(path = "CheckNote", only = "89")]
+    pub audit_notes: Vec<AuditNote>,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
@@ -253,7 +259,7 @@ pub struct ItemFlags {
     #[gaeb(path = "LumpSumItem", only = "<Item> <item>", forbidden = "84")]
     pub lump_sum: Option<YesNo>,
     /// The item is dropped.
-    #[gaeb(path = "NotAppl", forbidden = "84 | 3.2.. 83 85")]
+    #[gaeb(path = "NotAppl", forbidden = "84 | 3.2.. 83 85 89")]
     pub not_applicable: Option<YesNo>,
     /// The bidder offers no price for the item.
     #[gaeb(

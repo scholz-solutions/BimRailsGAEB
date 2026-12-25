@@ -40,7 +40,12 @@ from bimrails_gaeb import (
     write_string,
 )
 from gaeb_amounts import calculated, cost_per_unit, costs_by_type
-from gaeb_schemas import Edition, each_with_amounts, each_with_takeoffs
+from gaeb_schemas import (
+    Edition,
+    each_with_amounts,
+    each_with_takeoffs,
+    is_invoice,
+)
 from gaeb_steps import has_costs
 from gaeb_takeoffs import formulas, takeoffs
 from gaeb_xml import canonical
@@ -140,6 +145,7 @@ def _positions(
                 Item,
                 id=st.just(id),
                 quantity=st.none() | QUANTITIES,
+                billed_quantity=st.none() | QUANTITIES,
                 price=st.none() | PRICE | PRICE,
                 vat=RATES,
                 flags=FLAGS,
@@ -273,6 +279,7 @@ def _document(edition: Edition, phase: str, **content: Any) -> Document:
     header = edition.header(phase)
     kinds = {"3": "QtyDeterm", "5": "ElementalCosting", "8": "Award"}
     kind = "Award" if phase == "52" else kinds[phase[0]]
+    kind = "Invoice" if is_invoice(phase) else kind
     empty = (
         f'<GAEB xmlns="{edition.namespace(phase)}"><GAEBInfo>'
         f"<Version>{header['Version']}</Version>"

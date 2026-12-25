@@ -9,6 +9,8 @@ described [at the end](#rust).
 - [Measured quantities](#measured-quantities)
 - [Costs of a project](#costs-of-a-project)
 - [Calculation of the prices](#calculation-of-the-prices)
+- [Invoices](#invoices)
+- [Orders in the trade](#orders-in-the-trade)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
@@ -161,6 +163,32 @@ for approach in gaeb.find(document, gaeb.CostApproach):
 
 `total` is the sum over all items that count, each with its quantity. `cost_per_unit` is
 value × output ÷ quantity, as GAEB defines it. Neither is in the file.
+
+## Invoices
+
+An invoice (Rechnung, phase 89) contains the bill of quantities with the billed quantities
+and an `Invoice` with the rest. Phase 89B supplements an electronic invoice of another
+format, such as XRechnung. It has the same bill, but only the number of that invoice, the
+issuer and the period of the work:
+
+```python
+def bill(item: gaeb.Item) -> gaeb.Item:
+    return item.__replace__(billed_quantity=measured[item.id])
+
+
+invoice, losses = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
+invoice = invoice.__replace__(
+    invoice=gaeb.Invoice(number="2026-17", kind="final account")
+)
+print(invoice.bill_of_quantities.totals.total_net)
+```
+
+The library calculates the amounts of the bill from the billed quantities. All items
+count, also alternatives and provisional items, because an invoice contains only work that
+was done.
+
+You have to fill in the total of the invoice and the `shares` that lead to it, such as
+retentions and earlier payments. The client defines how they are calculated.
 
 ## Orders in the trade
 

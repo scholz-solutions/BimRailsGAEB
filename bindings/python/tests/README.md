@@ -138,5 +138,5 @@ and compares the results.
 - **Whether a field has the right name.** The schemas say what is allowed, not what it
   means.
 - **Speed**, because tests with time limits fail at random on slow machines.
-- **Digital signatures and other processes**, such as invoices. The library does not
+- **Digital signatures and other processes**, such as time contracts. The library does not
   support them.
