@@ -5436,7 +5436,7 @@ class TextSource:
     @property
     def kind(self, /) -> str | None:
         """
-        Whether the text refers to the other text or repeats it.
+        Whether others refer to the text, or it refers to another one.
 
         Texts in GAEB: `Ref`, `Rep`.
         """

@@ -321,7 +321,7 @@ pub enum Provisional {
 /// The item or performance description that the text of an item refers to.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct TextSource {
-    /// Whether the text refers to the other text or repeats it.
+    /// Whether others refer to the text, or it refers to another one.
     #[gaeb(path = "RefDescr")]
     pub kind: Option<TextReference>,
     /// The item (Bezugsposition).
