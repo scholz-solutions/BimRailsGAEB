@@ -1,6 +1,10 @@
 version = 1
 revision = 5
-requires-python = ">=3.11.5"
+requires-python = ">=3.11"
+resolution-markers = [
+    "python_full_version >= '3.11.5'",
+    "python_full_version < '3.11.5'",
+]
 
 [manifest]
 members = [
@@ -32,34 +36,37 @@ source = { virtual = "." }
 
 [package.dev-dependencies]
 dev = [
-    { name = "bimrails-gaeb" },
-    { name = "hypothesis" },
-    { name = "import-linter" },
-    { name = "lxml" },
-    { name = "maturin" },
-    { name = "mpmath" },
-    { name = "pytest" },
-    { name = "pytest-xdist" },
-    { name = "ty" },
-    { name = "types-lxml" },
-    { name = "xmlschema" },
+    { name = "bimrails-gaeb", marker = "python_full_version >= '3.11.5'" },
+    { name = "hypothesis", marker = "python_full_version >= '3.11.5'" },
+    { name = "import-linter", marker = "python_full_version >= '3.11.5'" },
+    { name = "lxml", marker = "python_full_version >= '3.11.5'" },
+    { name = "maturin", marker = "python_full_version >= '3.11.5'" },
+    { name = "mpmath", marker = "python_full_version >= '3.11.5'" },
+    { name = "pytest", marker = "python_full_version >= '3.11.5'" },
+    { name = "pytest-xdist", marker = "python_full_version >= '3.11.5'" },
+    { name = "ty", marker = "python_full_version >= '3.11.5'" },
+    { name = "types-lxml", marker = "python_full_version >= '3.11.5'" },
+    { name = "xmlschema", marker = "python_full_version >= '3.11.5'" },
 ]
+
+[package.group-requires-python]
+dev = ">=3.11.5"
 
 [package.metadata]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "bimrails-gaeb", editable = "bindings/python" },
-    { name = "hypothesis", specifier = ">=6.177" },
-    { name = "import-linter", specifier = ">=2.18" },
-    { name = "lxml", specifier = ">=6.2.1" },
-    { name = "maturin", specifier = ">=1.16,<2" },
-    { name = "mpmath", specifier = ">=1.4.1" },
-    { name = "pytest", specifier = ">=9.2" },
-    { name = "pytest-xdist", specifier = ">=3.8" },
-    { name = "ty", specifier = ">=1.5.0" },
-    { name = "types-lxml", specifier = ">=2026.2.16" },
-    { name = "xmlschema", specifier = ">=4.3.2" },
+    { name = "bimrails-gaeb", marker = "python_full_version >= '3.11.5'", editable = "bindings/python" },
+    { name = "hypothesis", marker = "python_full_version >= '3.11.5'", specifier = ">=6.177" },
+    { name = "import-linter", marker = "python_full_version >= '3.11.5'", specifier = ">=2.18" },
+    { name = "lxml", marker = "python_full_version >= '3.11.5'", specifier = ">=6.2.1" },
+    { name = "maturin", marker = "python_full_version >= '3.11.5'", specifier = ">=1.16,<2" },
+    { name = "mpmath", marker = "python_full_version >= '3.11.5'", specifier = ">=1.4.1" },
+    { name = "pytest", marker = "python_full_version >= '3.11.5'", specifier = ">=9.2" },
+    { name = "pytest-xdist", marker = "python_full_version >= '3.11.5'", specifier = ">=3.8" },
+    { name = "ty", marker = "python_full_version >= '3.11.5'", specifier = ">=1.5.0" },
+    { name = "types-lxml", marker = "python_full_version >= '3.11.5'", specifier = ">=2026.2.16" },
+    { name = "xmlschema", marker = "python_full_version >= '3.11.5'", specifier = ">=4.3.2" },
 ]
 
 [[package]]
