@@ -3,6 +3,8 @@ name = "bimrails-gaeb-derive"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+description = "Derive macro of bimrails-gaeb; not meant for direct use"
+repository.workspace = true
 license.workspace = true
 publish = false
 

@@ -29,7 +29,7 @@ beta are [not supported on principle](docs/gaeb-schema/README.md#beta-phases).
 ## Installation
 
 There is no release yet, so both packages are built from source. This requires
-[Rust](https://rustup.rs) 1.100 or later. The Python package needs Python 3.11 or later:
+[Rust](https://rustup.rs) 1.88 or later. The Python package needs Python 3.11 or later:
 
 ```bash
 pip install "git+https://github.com/scholz-solutions/BimRailsGAEB#subdirectory=bindings/python"

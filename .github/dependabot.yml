@@ -4,25 +4,16 @@ multi-ecosystem-groups:
   dev-environment:
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
 
 updates:
   - package-ecosystem: cargo
     directory: /
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
     cooldown:
       default-days: 7
       semver-major-days: 14
-      semver-minor-days: 7
     groups:
-      pyo3:
-        patterns: ["pyo3", "pyo3-*"]
       rust-dependencies:
         update-types: [minor, patch]
         patterns: ["*"]
@@ -35,13 +26,9 @@ updates:
     versioning-strategy: increase-if-necessary
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
     cooldown:
       default-days: 7
       semver-major-days: 14
-      semver-minor-days: 7
     groups:
       python-dependencies:
         update-types: [minor, patch]
@@ -54,9 +41,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
     cooldown:
       default-days: 7
     # Dependabot has no security updates for pre-commit hooks, so no
@@ -72,9 +56,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
     cooldown:
       default-days: 7
     groups:
@@ -85,9 +66,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-      day: monday
-      time: "06:00"
-      timezone: Europe/Berlin
     cooldown:
       default-days: 7
 
@@ -107,13 +85,6 @@ updates:
 
   - package-ecosystem: pip
     directory: /.devcontainer
-    multi-ecosystem-group: dev-environment
-    patterns: ["*"]
-    cooldown:
-      default-days: 7
-
-  - package-ecosystem: cargo
-    directories: ["/.devcontainer/tools/*"]
     multi-ecosystem-group: dev-environment
     patterns: ["*"]
     cooldown:

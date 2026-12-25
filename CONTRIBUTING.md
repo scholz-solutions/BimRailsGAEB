@@ -15,10 +15,9 @@ just sync   # Python environment; builds the extension
 just hooks  # Git hooks
 ```
 
-`just deny` and `just shear` also need
-[cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and
-[cargo-shear](https://github.com/Boshen/cargo-shear). CI uses the versions pinned in
-[.devcontainer/tools](.devcontainer/tools).
+After a change to the Rust dependencies, run `just deny` too. It needs
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny), which the container does not
+contain: `cargo install --locked cargo-deny`.
 
 ## Making a change
 
@@ -29,7 +28,7 @@ commands. You will need these most often:
 just dev    # rebuild the Python extension after a change to the Rust code
 just stubs  # regenerate _core.pyi after a change to the API or its documentation
 just fmt    # format everything
-just check  # run everything that CI runs
+just check  # run all hooks and tests
 ```
 
 Please do not add phases that GAEB publishes only as beta. The
