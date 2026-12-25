@@ -174,7 +174,7 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
                 our.markup.clone_from(&it.markup);
                 let mut none = Content::default();
                 let ours = our.content.as_mut().unwrap_or(&mut none);
-                let theirs = it.content.as_ref().map_or_default(Content::entries);
+                let theirs = it.content.as_ref().map_or(&[][..], Content::entries);
                 take_entries(ours.entries_mut(), theirs, &format!("{}.", number(their)))?;
             }
             (Entry::Item(our), Entry::Item(it)) => take_item(our, it, &name())?,

@@ -5,7 +5,7 @@ members = ["bindings/python", "crates/bimrails-gaeb", "crates/bimrails-gaeb-deri
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.100"
+rust-version = "1.88"
 readme = "README.md"
 repository = "https://github.com/scholz-solutions/BimRailsGAEB"
 license = "MIT OR Apache-2.0"
