@@ -237,7 +237,7 @@ def without_answers(document: Document) -> Document:
         # Only the prices that a markup is requested for are those of the client.
         price = item.price if item.markup_requested else None
         return item.__replace__(
-            price=price, markup=None, product=None, sustainability=(), vat=None
+            price=price, markup=None, product=None, sustainability=(), vat_percent=None
         )
 
     def clear_agreed(item: MasterAgreementItem) -> MasterAgreementItem:

@@ -79,10 +79,10 @@ PRICE = st.builds(
 FLAGS = st.builds(
     ItemFlags,
     provisional=mostly(st.none(), st.just("WithTotal"), st.just("WithoutTotal")),
-    provisional_accepted=YES,
+    provisional_awarded=YES,
     lump_sum=YES,
     not_applicable=YES,
-    markup=st.sampled_from([None, "Yes"]),
+    marked=st.sampled_from([None, "Yes"]),
 )
 ALTERNATIVE = mostly(
     st.none(),
@@ -90,21 +90,21 @@ ALTERNATIVE = mostly(
         Alternative,
         group=st.just("1"),
         number=st.sampled_from(["0", "1"]),
-        accepted=st.sampled_from([None, "AltAccept", "BasReject"]),
+        awarded=st.sampled_from([None, "AltAccept", "BasReject"]),
     ),
 )
 TOTALS = st.one_of(
-    st.builds(Totals, vat=RATES),
-    st.builds(Totals, vat=RATES, discount_percent=PERCENT),
-    st.builds(Totals, vat=RATES, discount_amount=AMOUNTS),
-    st.builds(Totals, vat=RATES, lump_sum=AMOUNTS),
+    st.builds(Totals, vat_percent=RATES),
+    st.builds(Totals, vat_percent=RATES, discount_percent=PERCENT),
+    st.builds(Totals, vat_percent=RATES, discount_amount=AMOUNTS),
+    st.builds(Totals, vat_percent=RATES, lump_sum=AMOUNTS),
 )
 
 APPROACH = st.builds(
     CostApproach,
     cost_type=st.sampled_from(["wages", "material"]),
     quantity=QUANTITIES,
-    performance=QUANTITIES,
+    output=QUANTITIES,
     value=st.none() | PRICES,
 )
 ITEM = st.builds(
@@ -112,7 +112,7 @@ ITEM = st.builds(
     quantity=QUANTITIES,
     billed_quantity=QUANTITIES,
     price=mostly(PRICE, st.none()),
-    vat=RATES,
+    vat_percent=RATES,
     flags=FLAGS,
     alternative=ALTERNATIVE,
     cost_approaches=st.lists(APPROACH, max_size=2),
@@ -133,7 +133,7 @@ HOURLY = st.builds(
     Item,
     quantity=QUANTITIES,
     price=st.none() | UNIT_PRICE,
-    flags=st.builds(ItemFlags, markup=st.just("Yes")),
+    flags=st.builds(ItemFlags, marked=st.just("Yes")),
 )
 MARKUP_ON_LIST = st.builds(
     MarkupItem,
@@ -285,7 +285,7 @@ def _cost_per_unit(it: CostApproach) -> str | None:
     """The value times the output, divided by the quantity (chapter 10.3.2)."""
     if it.value is None or it.quantity is None:
         return None
-    value, output, quantity = map(mpf, [it.value, it.performance or "1", it.quantity])
+    value, output, quantity = map(mpf, [it.value, it.output or "1", it.quantity])
     return rounded(lambda: value * output / quantity, 13)
 
 

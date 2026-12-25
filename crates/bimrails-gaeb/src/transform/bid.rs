@@ -237,8 +237,8 @@ fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
     ours.markup.clone_from(&theirs.markup);
     ours.time_quantity.clone_from(&theirs.time_quantity);
     ours.bidder_comments.clone_from(&theirs.bidder_comments);
-    if theirs.vat.is_some() {
-        ours.vat.clone_from(&theirs.vat);
+    if theirs.vat_percent.is_some() {
+        ours.vat_percent.clone_from(&theirs.vat_percent);
     }
     if theirs.product.is_some() {
         ours.product.clone_from(&theirs.product);

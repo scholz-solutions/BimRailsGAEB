@@ -80,10 +80,10 @@ def _parts(document: Document) -> dict[str | None, Any]:
 
 def _new_entry(id: str, is_category: bool) -> Entry:
     span = TextNode.Span(Span(text="Mauerwerk"))
-    label = Text(content=[TextNode.Paragraph(Text(content=[span]))])
+    title = Text(content=[TextNode.Paragraph(Text(content=[span]))])
     if is_category:
-        return Entry.Category(Category(id=id, number="1", label=label))
-    text = Text(content=[TextNode.Text(label)])
+        return Entry.Category(Category(id=id, number="1", title=title))
+    text = Text(content=[TextNode.Text(title)])
     description = Description(outline=text, detail=text)
     return Entry.Item(
         Item(

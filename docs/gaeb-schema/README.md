@@ -47,7 +47,7 @@ The documentation uses the terms of the library:
 | Artikelposition | order item | `OrderItem` |
 | Auf- und Abgebotsverfahren | mark-up/mark-down procedure | `MasterAgreement::bidding_up_down` |
 | Aufmaß, Mengenermittlung | measurement, quantity determination | `QuantityDetermination` |
-| Auftraggeber | client | `Document::owner` |
+| Auftraggeber | client | `Document::client` |
 | Auftragnehmer, Bieter | contractor, bidder | `Document::contractor` |
 | Ausführungsbeschreibung | performance description | `PerformanceDescription` |
 | Ausführungsort | construction site | `Site` |

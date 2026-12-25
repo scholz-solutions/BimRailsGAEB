@@ -13,7 +13,7 @@ pub struct Currency {
     pub code: Option<String>,
     /// Name.
     #[gaeb(path = "CurLbl", forbidden = "Z", requires = "code")]
-    pub label: Option<String>,
+    pub name: Option<String>,
 }
 
 /// The unit price of an item, a sub-description or a cost element.
@@ -44,13 +44,13 @@ pub struct Price {
 pub struct PriceRange {
     /// Lowest price.
     #[gaeb(path = "@wage: UPWgFrom | UPFrom")]
-    pub from: Option<String>,
+    pub lowest: Option<String>,
     /// Mean price.
     #[gaeb(path = "@wage: UPWgAvg | UPAvg")]
     pub average: Option<String>,
     /// Highest price.
     #[gaeb(path = "@wage: UPWgTo | UPTo")]
-    pub to: Option<String>,
+    pub highest: Option<String>,
 }
 
 /// The totals of a bill, a category, a lot group or a cost determination, and the
@@ -74,7 +74,7 @@ pub struct Totals {
     pub lump_sum: Option<String>,
     /// VAT rate in percent, for entries that have no rate of their own.
     #[gaeb(path = "VAT")]
-    pub vat: Option<String>,
+    pub vat_percent: Option<String>,
     /// Net total: the total after the discount, or the lump sum.
     #[gaeb(path = "TotalNet", since = "3.2")]
     pub total_net: Computed<Option<Amount>>,

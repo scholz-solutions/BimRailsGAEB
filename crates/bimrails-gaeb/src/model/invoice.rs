@@ -194,7 +194,7 @@ pub struct InvoiceShare {
     pub kind: Option<InvoiceShareKind>,
     /// Name.
     #[gaeb(path = "Description")]
-    pub label: Option<String>,
+    pub name: Option<String>,
     /// The amount.
     #[gaeb(path = "Total", excludes = "percent")]
     pub amount: Option<String>,

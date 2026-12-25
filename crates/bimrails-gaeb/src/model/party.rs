@@ -7,10 +7,10 @@ use super::{AdditionalText, CatalogueAssignment};
 /// A party of the contract: the client (Auftraggeber), or the bidder or
 /// contractor (Bieter, Auftragnehmer).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "Z <owner>: address award_number account_number | Z <contractor>: address")]
+#[gaeb(fields = "Z <client>: address award_number account_number | Z <contractor>: address")]
 pub struct ContractParty {
     /// Address.
-    #[gaeb(path = "Address", forbidden = "84Z 86ZE <owner>")]
+    #[gaeb(path = "Address", forbidden = "84Z 86ZE <client>")]
     pub address: Option<Address>,
     /// Number for data processing (DV-Nummer).
     #[gaeb(path = "DPNo")]
@@ -21,7 +21,7 @@ pub struct ContractParty {
     /// Account number of the party in the books of the other one: the debtor
     /// number of the client (Debitorennummer) or the creditor number of the
     /// contractor (Kreditorennummer).
-    #[gaeb(path = "<owner>: AcctRecNo | AcctsPayNo", forbidden = "83Z 84Z")]
+    #[gaeb(path = "<client>: AcctRecNo | AcctsPayNo", forbidden = "83Z 84Z")]
     pub account_number: Option<String>,
     /// Number of the bidder.
     #[gaeb(path = "BidderNo", only = "<contractor>", forbidden = "3.2.. 84")]
@@ -55,7 +55,7 @@ pub struct ContractParty {
 pub enum PartyRole {
     /// The client.
     #[gaeb(value = "Owner")]
-    Owner,
+    Client,
     /// The bidder.
     #[gaeb(value = "Bidder")]
     Bidder,

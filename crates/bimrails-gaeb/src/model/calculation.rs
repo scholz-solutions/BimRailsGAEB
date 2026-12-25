@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use super::{
-    Acceptance, Alternative, AlternativeBidStatus, BillOfQuantities, Category, Content,
+    Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category, Content,
     CostApproach, CostDetermination, CostElement, CostEntry, CostReference, CostSection, Document,
     Entry, Item, ItemFlags, MarkupItem, MarkupKind, MasterAgreementItem, Phase, Property,
     Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
@@ -104,7 +104,7 @@ impl CostApproach {
     fn calculate(&mut self) {
         let cost = || {
             let value = number(self.value.as_ref())?.ok_or(Unknown)?;
-            let output = number(self.performance.as_ref())?.unwrap_or(Number::ONE);
+            let output = number(self.output.as_ref())?.unwrap_or(Number::ONE);
             value.scaled(output, number(self.quantity.as_ref())?.ok_or(Unknown)?)
         };
         self.cost_per_unit = Computed::new(cost().ok().map(|cost| cost.to_string()));
@@ -197,7 +197,7 @@ impl Above {
         let is_out = it.not_applicable == Some(YesNo::Yes)
             || is_out(it.alternative.as_ref(), it.alternative_bid_status.as_ref());
         Self {
-            rate: rate_or(it.totals.vat.as_ref(), self.rate),
+            rate: rate_or(it.totals.vat_percent.as_ref(), self.rate),
             counting: match self.counting {
                 Counting::Awarded if is_out => Counting::Nothing,
                 inherited => inherited,
@@ -217,7 +217,7 @@ impl Above {
         status: Option<&AlternativeBidStatus>,
     ) -> bool {
         let is_without_total = flags.provisional == Some(Provisional::WithoutTotal)
-            && flags.provisional_accepted != Some(YesNo::Yes);
+            && flags.provisional_awarded != Some(YesNo::Yes);
         match self.counting {
             Counting::All => true,
             Counting::Awarded => {
@@ -233,9 +233,9 @@ impl Above {
 /// Whether an entry does not count because it is an alternative that was not
 /// awarded, a base that was replaced by an alternative, or dropped.
 fn is_out(alternative: Option<&Alternative>, status: Option<&AlternativeBidStatus>) -> bool {
-    let is_replaced = alternative.is_some_and(|it| match it.accepted {
-        Some(Acceptance::BaseRejected) => true,
-        Some(Acceptance::AlternativeAccepted) => false,
+    let is_replaced = alternative.is_some_and(|it| match it.awarded {
+        Some(AlternativeAward::BaseRejected) => true,
+        Some(AlternativeAward::AlternativeAwarded) => false,
         // The base has the number 0.
         _ => matches!(number(it.number.as_ref()), Ok(Some(serial)) if serial != Number::ZERO),
     });
@@ -268,7 +268,7 @@ impl Priced {
             unit: number(price.and_then(|it| it.unit.as_ref()))?,
             components: std::array::from_fn(component),
             discount: number(price.and_then(|it| it.discount_percent.as_ref()))?,
-            rate: rate_or(it.vat.as_ref(), above.rate)?,
+            rate: rate_or(it.vat_percent.as_ref(), above.rate)?,
         })
     }
 
@@ -310,7 +310,7 @@ struct Index {
 impl BillOfQuantities {
     fn calculate(&mut self, counting: Counting) -> Index {
         let above = Above {
-            rate: number(self.totals.vat.as_ref()),
+            rate: number(self.totals.vat_percent.as_ref()),
             counting,
         };
         let mut index = Index::default();
@@ -318,7 +318,7 @@ impl BillOfQuantities {
         let sums = index.content(&mut self.content, above);
         self.totals.calculate(sums, above.rate).ok();
         for group in &mut self.lot_groups {
-            let rate = rate_or(group.totals.vat.as_ref(), above.rate);
+            let rate = rate_or(group.totals.vat_percent.as_ref(), above.rate);
             group.totals.calculate(index.lots(&group.lots), rate).ok();
         }
         for kind in &mut self.cost_types {
@@ -513,7 +513,7 @@ impl CostDetermination {
         for bill in &mut self.bills_of_quantities {
             items.extend(bill.calculate(Counting::Awarded).items);
         }
-        let rate = number(self.totals.vat.as_ref());
+        let rate = number(self.totals.vat_percent.as_ref());
         let sums = CostEntry::sum(&mut self.content, &items, rate);
         self.totals.calculate(sums, rate).ok();
     }
@@ -548,7 +548,7 @@ impl CostEntry {
 
 impl CostSection {
     fn calculate(&mut self, items: &Items, above: Rate) -> Known<Sums> {
-        let rate = rate_or(self.totals.vat.as_ref(), above);
+        let rate = rate_or(self.totals.vat_percent.as_ref(), above);
         let sums = CostEntry::sum(&mut self.content, items, rate);
         self.totals.calculate(sums, rate)
     }
@@ -641,7 +641,7 @@ impl Marks {
             self.marked = Ok(Sums::default());
         }
         add(&mut self.all, sums);
-        if it.flags.markup == Some(YesNo::Yes) {
+        if it.flags.marked == Some(YesNo::Yes) {
             add(&mut self.marked, sums);
         }
     }
@@ -668,7 +668,7 @@ impl Totals {
             discount_percent: self.discount_percent.take(),
             discount_amount: self.discount_amount.take(),
             lump_sum: self.lump_sum.take(),
-            vat: self.vat.take(),
+            vat_percent: self.vat_percent.take(),
             ..Self::default()
         };
         let sums = sums?;

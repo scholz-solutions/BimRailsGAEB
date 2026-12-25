@@ -38,18 +38,18 @@ pub struct BillOfQuantities {
     pub date: Option<String>,
     /// Which texts the bill contains.
     #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
-    pub outline_completeness: Option<TextCompleteness>,
+    pub text_completeness: Option<TextCompleteness>,
     /// Structure of the ordinal numbers, from the top level to the item.
     #[gaeb(path = "31: BoQ/BoQBkdn | BoQInfo/BoQBkdn")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
     #[gaeb(path = "BoQInfo/NoUPComps", forbidden = "84", values = "0 2 3 4 5 6")]
-    pub unit_price_components: Option<String>,
+    pub component_count: Option<String>,
     /// Names of the unit price components.
     #[gaeb(
         path = "BoQInfo/LblUPComp#",
         forbidden = "84",
-        requires = "unit_price_components"
+        requires = "component_count"
     )]
     pub component_labels: [Option<ComponentLabel>; 6],
     /// Time unit of the time quantities of the items.
@@ -155,7 +155,7 @@ pub struct Breakdown {
     pub kind: Option<BreakdownKind>,
     /// Name of the level.
     #[gaeb(path = "@cost: LblOutline | LblBoQBkdn")]
-    pub label: Option<String>,
+    pub name: Option<String>,
     /// Number of characters.
     #[gaeb(path = "Length")]
     pub length: Option<String>,
@@ -361,7 +361,7 @@ impl Entry {
 /// A category, e.g. a lot, section or title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "31: id number catalogue_assignments content | Z: id number label catalogue_assignments content markup_requested markup"
+    fields = "31: id number catalogue_assignments content | Z: id number title catalogue_assignments content markup_requested markup"
 )]
 pub struct Category {
     /// Identifier within the file.
@@ -372,7 +372,7 @@ pub struct Category {
     pub number: Option<String>,
     /// Title.
     #[gaeb(path = "LblTx", forbidden = "84 86ZE")]
-    pub label: Option<Text>,
+    pub title: Option<Text>,
     /// Codes of the Common Procurement Vocabulary.
     #[gaeb(path = "CPVCode", forbidden = "84 | 3.2.. 85")]
     pub cpv_codes: Vec<CpvCode>,
@@ -413,20 +413,20 @@ pub struct Alternative {
     /// Number of the group (Zuordnungszahl).
     #[gaeb(path = "<Category>: ALNBGroupNo | ALNGroupNo", requires = "number")]
     pub group: Option<String>,
-    /// Number within the group: 0 for the base, else the alternative.
+    /// Number within the group: 0 for the base, a higher number for each alternative.
     #[gaeb(path = "<Category>: ALNBSerNo | ALNSerNo", requires = "group")]
     pub number: Option<String>,
     /// Which of the base and its alternatives is awarded.
     #[gaeb(path = "Accepted", forbidden = "3.2.. 83 85", requires = "group")]
-    pub accepted: Option<Acceptance>,
+    pub awarded: Option<AlternativeAward>,
 }
 
 /// Which of a base and its alternatives is awarded (Beauftragt).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum Acceptance {
+pub enum AlternativeAward {
     /// The alternative is awarded.
     #[gaeb(value = "AltAccept")]
-    AlternativeAccepted,
+    AlternativeAwarded,
     /// The base is not awarded.
     #[gaeb(value = "BasReject")]
     BaseRejected,
@@ -487,7 +487,7 @@ pub struct PerformanceDescription {
     pub number: Option<String>,
     /// Title.
     #[gaeb(path = "PerfLbl", forbidden = "84")]
-    pub label: Option<String>,
+    pub title: Option<String>,
     /// Texts.
     #[gaeb(path = "Description", role = "performance")]
     pub descriptions: Vec<Description>,

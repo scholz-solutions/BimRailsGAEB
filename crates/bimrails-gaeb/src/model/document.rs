@@ -27,7 +27,7 @@ use crate::node::{self, Part};
 #[gaeb(
     root = "GAEB",
     namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order owner contractor sites bill_of_quantities"
+    fields = "31: version creation project phase award client contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order client contractor sites bill_of_quantities"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
@@ -61,7 +61,7 @@ pub struct Document {
         before = "31: BoQ",
         forbidden = "84 !Z | 3.2.. 85"
     )]
-    pub owner: Option<ContractParty>,
+    pub client: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
     #[gaeb(
         path = "89: Invoice/Requester | Award/Requester",
@@ -117,7 +117,7 @@ impl Document {
             phase,
             award: None,
             individual_order: None,
-            owner: None,
+            client: None,
             requesters: Vec::new(),
             contractor: None,
             sites: Vec::new(),

@@ -85,7 +85,7 @@ pub struct Item {
     pub total: Computed<Option<Amount>>,
     /// VAT rate in percent, if it differs from that of the category or bill.
     #[gaeb(path = "VAT")]
-    pub vat: Option<String>,
+    pub vat_percent: Option<String>,
     /// How the price is meant, only for maintenance.
     #[gaeb(path = "PriceInfo", forbidden = "84 | 3.2.. 83 86 87")]
     pub price_info: Option<PriceInfo>,
@@ -268,14 +268,14 @@ pub struct MaterialItem {
 
 /// Flags that say what kind of item it is. Several can apply.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "<Hourly>: markup")]
+#[gaeb(fields = "<Hourly>: marked")]
 pub struct ItemFlags {
     /// Provisional item (Bedarfsposition).
     #[gaeb(path = "Provis", forbidden = "84")]
     pub provisional: Option<Provisional>,
     /// The provisional item is awarded.
     #[gaeb(path = "ProvisAccpt", forbidden = "84 | 3.2.. 83 85")]
-    pub provisional_accepted: Option<YesNo>,
+    pub provisional_awarded: Option<YesNo>,
     /// Lump sum item (Pauschalposition).
     #[gaeb(path = "LumpSumItem", only = "<Item> <item>", forbidden = "84")]
     pub lump_sum: Option<YesNo>,
@@ -295,13 +295,13 @@ pub struct ItemFlags {
     pub hourly: Option<YesNo>,
     /// Key item (Schwerpunktposition).
     #[gaeb(path = "KeyIt", forbidden = "84")]
-    pub key: Option<YesNo>,
+    pub key_item: Option<YesNo>,
     /// The bidder is asked for a breakdown of the unit price.
     #[gaeb(path = "UPBkdn", only = "<Item> <item>", forbidden = "84")]
-    pub price_breakdown: Option<YesNo>,
+    pub price_breakdown_requested: Option<YesNo>,
     /// Markup items apply to the item.
     #[gaeb(path = "MarkupIt", only = "<Item> <item> <Hourly>", forbidden = "84")]
-    pub markup: Option<YesNo>,
+    pub marked: Option<YesNo>,
 }
 
 /// Kind of a provisional item.
@@ -332,13 +332,13 @@ pub struct TextSource {
     pub performance_description: Option<String>,
 }
 
-/// How an item uses another item's text.
+/// Whether other items share the text of an item, or the item shares that of another.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum TextReference {
-    /// Refers to it (Bezugsbeschreibung).
+    /// It has the full text, to which others refer (Bezugsbeschreibung).
     #[gaeb(value = "Ref")]
     Reference,
-    /// Repeats it (Wiederholungsbeschreibung).
+    /// It refers to the text of another item (Wiederholungsbeschreibung).
     #[gaeb(value = "Rep")]
     Repetition,
     /// A value outside the schema.
@@ -351,7 +351,7 @@ pub enum TextReference {
 pub struct Usage {
     /// Kind of the provision.
     #[gaeb(path = "HoldOutType", requires = "duration")]
-    pub kind: Option<HoldOutKind>,
+    pub kind: Option<UsageKind>,
     /// Duration, in time units.
     #[gaeb(path = "UseDur", requires = "duration_unit")]
     pub duration: Option<String>,
@@ -365,7 +365,7 @@ pub struct Usage {
 
 /// Kind of the provision of plant.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum HoldOutKind {
+pub enum UsageKind {
     /// Base period (Grundeinsatz).
     #[gaeb(value = "BaseUseItem")]
     Base,
@@ -429,10 +429,10 @@ pub enum PriceInfo {
 /// Which items a markup applies to.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum MarkupKind {
-    /// All items of the category.
+    /// All items before it in the category.
     #[gaeb(value = "AllInCat")]
     AllInCategory,
-    /// The items marked for markups.
+    /// The marked items since the previous markup item.
     #[gaeb(value = "IdentAsMark")]
     Marked,
     /// The items listed in the marked quantities.
@@ -508,7 +508,7 @@ pub struct SubDescription {
     pub unit_price_requested: Option<YesNo>,
     /// The bidder is asked for a breakdown of the unit price.
     #[gaeb(path = "UPBkdn", forbidden = "84")]
-    pub price_breakdown: Option<YesNo>,
+    pub price_breakdown_requested: Option<YesNo>,
     /// Unit price.
     #[gaeb(path = ".", forbidden = "3.2.. 83")]
     pub price: Option<Price>,
@@ -568,7 +568,7 @@ pub struct CostApproach {
     pub unit: Option<String>,
     /// Output, e.g. in m² per hour. The value is already divided by it.
     #[gaeb(path = "Performance")]
-    pub performance: Option<String>,
+    pub output: Option<String>,
     /// Costs in the currency of the bill (Kalkulationswert).
     #[gaeb(path = "Value")]
     pub value: Option<String>,

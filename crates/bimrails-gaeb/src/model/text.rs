@@ -354,7 +354,7 @@ pub struct AdditionalText {
 /// description or sub-description.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "83Z 86ZR: stlb_bau standard_number standard_library standard_text_a detail outline_standard_text_a outline | 86ZE: catalogue_number"
+    fields = "83Z 86ZR: stlb_bau standard_number standard_library client_complements detail outline_client_complements outline | 86ZE: catalogue_number"
 )]
 pub struct Description {
     /// Identifier. It is the same in tender (83) and bid (84).
@@ -373,16 +373,16 @@ pub struct Description {
     /// it is the ordinal number in the bill of the time contract.
     #[gaeb(path = "WICNo", forbidden = "84")]
     pub catalogue_number: Option<String>,
-    /// The long text is of the standard text library A.
+    /// The long text has text complements of the client.
     #[gaeb(path = "CompleteText/ComplTSA", forbidden = "84", requires = "detail")]
-    pub standard_text_a: Option<YesNo>,
-    /// The long text is of the standard text library B.
+    pub client_complements: Option<YesNo>,
+    /// The long text has text complements of the bidder.
     #[gaeb(path = "CompleteText/ComplTSB", forbidden = "84", requires = "detail")]
-    pub standard_text_b: Option<YesNo>,
+    pub bidder_complements: Option<YesNo>,
     /// Long text.
     #[gaeb(path = "CompleteText/DetailTxt", role = "parts")]
     pub detail: Option<Text>,
-    /// The short text is of the standard text library A.
+    /// The short text has text complements of the client.
     // Time contracts have a single place for short texts. `+outline` only matters for
     // reading: without the text in that place, the others are tried too.
     #[gaeb(
@@ -390,7 +390,7 @@ pub struct Description {
         forbidden = "84",
         requires = "outline"
     )]
-    pub outline_standard_text_a: Option<YesNo>,
+    pub outline_client_complements: Option<YesNo>,
     /// Short text.
     #[gaeb(
         path = "Z +outline: CompleteText/OutlineText/OutlTxt | +detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
