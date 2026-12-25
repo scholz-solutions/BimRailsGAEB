@@ -17,7 +17,9 @@ flowchart LR
     P98 --> P99["99 Invoice"]
 ```
 
-Delivery note (98) and invoice (99) are still beta. The order in the diagram is inferred
+Delivery note (98) and invoice (99) are still beta, so the library
+[does not support them](../README.md#beta-phases). For version 3.1, gaeb.de has trade
+schemas only in edition 2007-11, not in 2009-12. The order in the diagram is inferred
 from the domain.
 
 ## Phase transitions
@@ -52,6 +54,32 @@ the delivery kind, 98 and 99 additionally provide delivery, pick-up and drop shi
 
 Items can be normal, alternative or contingency items and form bill-of-materials
 structures (main items and sub-items).
+
+In a set, the quantities of the sub-items are those for one unit of the main item. The
+sub-items are only for information.
+
+### Prices
+
+Discounts and surcharges (price modifications) apply in the order in which they appear,
+first those of the item and then those of the transaction. Each is a percentage, an
+amount or a factor. One can depend on a raw material quotation, and one of the type
+`info` is only for information.
+
+GAEB does not define clearly what the net price of an item is for. The rules in the
+[GAEB wiki](https://itek-wissen.atlassian.net/wiki/spaces/GW/pages/32866396) say one
+unit of the quantity, an example there gives the price of the whole item, and some
+programs divide by the price basis. The library therefore keeps all trade prices as they
+are and calculates no totals.
+
+### Errors in the schemas
+
+| Version | Error |
+|---|---|
+| 3.1 | The names of the customer are misspelled, e.g. `CostumerInfo` and `CustumerArtNo` |
+| 3.1 | A price modification cannot refer to a raw material quotation, because the schema declares the reference as a new identifier |
+| 3.2 | The weight shares of a raw material quotation are misspelled as `WeigthPart` |
+
+The library reads and writes these names and calls the fields the same in all versions.
 
 ## Interfaces to other processes
 

@@ -40,7 +40,7 @@ from bimrails_gaeb import (
     write_string,
 )
 from gaeb_amounts import calculated, cost_per_unit, costs_by_type
-from gaeb_schemas import Edition, each_version_and_phase, each_with_takeoffs
+from gaeb_schemas import Edition, each_with_amounts, each_with_takeoffs
 from gaeb_steps import has_costs
 from gaeb_takeoffs import formulas, takeoffs
 from gaeb_xml import canonical
@@ -282,7 +282,7 @@ def _document(edition: Edition, phase: str, **content: Any) -> Document:
     return read_str(empty).__replace__(**content)
 
 
-@each_version_and_phase
+@each_with_amounts
 @given(data=st.data())
 def test_all_amounts_are_right_to_the_cent(
     edition: Edition, phase: str, data: st.DataObject

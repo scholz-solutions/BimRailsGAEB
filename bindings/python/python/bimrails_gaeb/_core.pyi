@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Document", "Entry", "Image", "IndividualOrder", "Insurance", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "PaymentDays", "PerformanceDescription", "Price", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderInfo", "OrderItem", "OrderItemReference", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterial", "RawMaterialPrice", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SupplierInvoice", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "WeightShare", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -1655,15 +1655,50 @@ class Description:
         """
 
 @final
-class Document:
+class Dimensions:
     """
-    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-    its calculation (phase 52) or quantity determination (phase 31), or the
-    costs of a construction project (phases 50 and 51).
+    The dimensions of an article.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, cost_determination: CostDetermination | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __new__(cls, /, *, unit: str | None = None, height: str | None = None, width: str | None = None, length: str | None = None) -> Dimensions: ...
+    def __replace__(self, /, **changes) -> Dimensions:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def height(self, /) -> str | None:
+        """
+        Height.
+        """
+    @property
+    def length(self, /) -> str | None:
+        """
+        Length.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit of measure.
+        """
+    @property
+    def width(self, /) -> str | None:
+        """
+        Width.
+        """
+
+@final
+class Document:
+    """
+    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
+    its calculation (phase 52) or quantity determination (phase 31), the costs of
+    a construction project (phases 50 and 51), or an order between a trade business
+    and a wholesaler (phases 93, 94, 96 and 97).
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
     def __replace__(self, /, **changes) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1711,6 +1746,11 @@ class Document:
         Information about an individual order of a master agreement.
         """
     @property
+    def order(self, /) -> Order | None:
+        """
+        The order between a trade business and a wholesaler.
+        """
+    @property
     def owner(self, /) -> ContractParty | None:
         """
         The client (Auftraggeber).
@@ -1751,6 +1791,35 @@ class Document:
         Whether white space in the texts is kept (`preserve`) or not
         (`default`). Exists only in 3.1, where white space is kept if this is
         missing.
+        """
+
+@final
+class DueDate:
+    """
+    A date by which something is due, given as a day or a calendar week.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, date: str | None = None, time: str | None = None, week: str | None = None) -> DueDate: ...
+    def __replace__(self, /, **changes) -> DueDate:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def date(self, /) -> str | None:
+        """
+        Date.
+        """
+    @property
+    def time(self, /) -> str | None:
+        """
+        Time; only of a delivery.
+        """
+    @property
+    def week(self, /) -> str | None:
+        """
+        Number of the calendar week.
         """
 
 @disjoint_base
@@ -1945,6 +2014,30 @@ class Insurance:
     def since(self, /) -> str | None:
         """
         Member since.
+        """
+
+@final
+class InvoiceTotal:
+    """
+    The sum of the items with one VAT rate, as stated by the supplier.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, vat_percent: str | None = None, total: str | None = None) -> InvoiceTotal: ...
+    def __replace__(self, /, **changes) -> InvoiceTotal:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def total(self, /) -> str | None:
+        """
+        Sum of the items.
+        """
+    @property
+    def vat_percent(self, /) -> str | None:
+        """
+        VAT rate in percent.
         """
 
 @final
@@ -2653,12 +2746,12 @@ class MaterialItem:
 class NamedAddress:
     """
     A named place or party with its address: a construction site
-    (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for
-    whom the work is done (Bedarfsträger).
+    (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom
+    the work is done (Bedarfsträger), or a party or place of an order.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, address: Address | None = None, number: str | None = None, name: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ...) -> NamedAddress: ...
+    def __new__(cls, /, *, address: Address | None = None, number: str | None = None, name: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., tax_number: str | None = None, registration_number: str | None = None) -> NamedAddress: ...
     def __replace__(self, /, **changes) -> NamedAddress:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2683,6 +2776,507 @@ class NamedAddress:
     def number(self, /) -> str | None:
         """
         Identifying number.
+        """
+    @property
+    def registration_number(self, /) -> str | None:
+        """
+        Registration number of a supplier, e.g. for electrical waste (WEEE).
+        """
+    @property
+    def tax_number(self, /) -> str | None:
+        """
+        Tax number (Steuernummer) of a supplier.
+        """
+
+@final
+class Order:
+    """
+    A transaction between a trade business and a wholesaler: a price inquiry, a
+    quotation, a purchase order or its confirmation. The phase says which one.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, info: OrderInfo | None = None, supplier: NamedAddress | None = None, customer: NamedAddress | None = None, delivery_place: NamedAddress | None = None, planner: NamedAddress | None = None, invoice_recipient: NamedAddress | None = None, invoice: SupplierInvoice | None = None, items: SupportsGetItem[int, OrderItem] = ...) -> Order: ...
+    def __replace__(self, /, **changes) -> Order:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def customer(self, /) -> NamedAddress | None:
+        """
+        The customer (Kunde), a trade business.
+        """
+    @property
+    def delivery_place(self, /) -> NamedAddress | None:
+        """
+        The place of delivery (Lieferort).
+        """
+    @property
+    def info(self, /) -> OrderInfo | None:
+        """
+        Numbers, dates and conditions.
+        """
+    @property
+    def invoice(self, /) -> SupplierInvoice | None:
+        """
+        The invoice of the supplier.
+        """
+    @property
+    def invoice_recipient(self, /) -> NamedAddress | None:
+        """
+        Who receives the invoice.
+        """
+    @property
+    def items(self, /) -> tuple[OrderItem, ...]:
+        """
+        The articles.
+        """
+    @property
+    def planner(self, /) -> NamedAddress | None:
+        """
+        The planner (Planer).
+        """
+    @property
+    def supplier(self, /) -> NamedAddress | None:
+        """
+        The supplier (Lieferant), a wholesaler or manufacturer.
+        """
+
+@final
+class OrderInfo:
+    """
+    Numbers, dates and conditions of an order.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, inquiry_kind: str | None = None, call_off: str | None = None, repeated_order_number: str | None = None, inquiry_number: str | None = None, quotation_number: str | None = None, order_number: str | None = None, confirmation_number: str | None = None, opening_date: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, fixed_price_date: str | None = None, shipment: str | None = None, currency: Currency | None = None, additional_text: AdditionalText | None = None, quotation_due: DueDate | None = None, customer_breakdown: SupportsGetItem[int, Breakdown] = ..., supplier_breakdown: SupportsGetItem[int, Breakdown] = ..., price_modifications: SupportsGetItem[int, PriceModification] = ..., vat: str | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., raw_material_prices: SupportsGetItem[int, RawMaterialPrice] = ..., special_payment_period: str | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., customer_reference: str | None = None, supplier_reference: str | None = None, delivery_note_number: str | None = None, delivery_note_date: str | None = None, total_weight: Weight | None = None, actual_delivery_date: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderInfo: ...
+    def __replace__(self, /, **changes) -> OrderInfo:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def actual_delivery_date(self, /) -> str | None:
+        """
+        Actual date of the delivery.
+        """
+    @property
+    def additional_text(self, /) -> AdditionalText | None:
+        """
+        Additional text.
+        """
+    @property
+    def call_off(self, /) -> str | None:
+        """
+        Whether goods can be called off, or how this order does it.
+        """
+    @property
+    def cash_discounts(self, /) -> tuple[CashDiscount, ...]:
+        """
+        Cash discounts (Skonto).
+        """
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def catalogues(self, /) -> tuple[Catalogue, ...]:
+        """
+        Catalogues the assignments refer to.
+        """
+    @property
+    def confirmation_number(self, /) -> str | None:
+        """
+        Number of the order confirmation (Auftragsbestätigungsnummer).
+        """
+    @property
+    def currency(self, /) -> Currency | None:
+        """
+        Currency.
+        """
+    @property
+    def customer_breakdown(self, /) -> tuple[Breakdown, ...]:
+        """
+        Structure of the customer's ordinal numbers.
+        """
+    @property
+    def customer_reference(self, /) -> str | None:
+        """
+        Number of the project or commission of the customer.
+        """
+    @property
+    def delivery(self, /) -> DueDate | None:
+        """
+        When to deliver.
+        """
+    @property
+    def delivery_kind(self, /) -> str | None:
+        """
+        Kind of the delivery.
+        """
+    @property
+    def delivery_note_date(self, /) -> str | None:
+        """
+        Date of the delivery note.
+        """
+    @property
+    def delivery_note_number(self, /) -> str | None:
+        """
+        Number of the delivery note (Lieferschein).
+        """
+    @property
+    def fixed_price_date(self, /) -> str | None:
+        """
+        Until when the prices of the quotation are fixed (Preisbindungsdatum).
+        """
+    @property
+    def inquiry_kind(self, /) -> str | None:
+        """
+        Why the customer inquires.
+        """
+    @property
+    def inquiry_number(self, /) -> str | None:
+        """
+        Number of the price inquiry (Anfragenummer).
+        """
+    @property
+    def opening_date(self, /) -> str | None:
+        """
+        Date when the bids of the tender are opened (Submissionstermin).
+        """
+    @property
+    def order_number(self, /) -> str | None:
+        """
+        Number of the purchase order (Bestellnummer).
+        """
+    @property
+    def price_modifications(self, /) -> tuple[PriceModification, ...]:
+        """
+        Discounts and surcharges on the whole order.
+        """
+    @property
+    def quotation_due(self, /) -> DueDate | None:
+        """
+        When to answer a price inquiry, or until when the prices of a quotation
+        are fixed.
+        """
+    @property
+    def quotation_number(self, /) -> str | None:
+        """
+        Number of the quotation (Angebotsnummer).
+        """
+    @property
+    def raw_material_prices(self, /) -> tuple[RawMaterialPrice, ...]:
+        """
+        Prices of raw materials (DEL-Notierungen).
+        """
+    @property
+    def repeated_order_number(self, /) -> str | None:
+        """
+        Number of the order that this one repeats (Nachbestellung).
+        """
+    @property
+    def shipment(self, /) -> str | None:
+        """
+        Mode of shipment (Versandart): delivery, collection or drop shipment.
+        """
+    @property
+    def special_payment_period(self, /) -> str | None:
+        """
+        Special period of payment (Sonderzahlungsziel).
+        """
+    @property
+    def supplier_breakdown(self, /) -> tuple[Breakdown, ...]:
+        """
+        Structure of the supplier's ordinal numbers.
+        """
+    @property
+    def supplier_reference(self, /) -> str | None:
+        """
+        Number of the transaction at the supplier (Vorgangsnummer).
+        """
+    @property
+    def total_weight(self, /) -> Weight | None:
+        """
+        Weight of all items.
+        """
+    @property
+    def vat(self, /) -> str | None:
+        """
+        VAT rate in percent.
+        """
+
+@final
+class OrderItem:
+    """
+    An article of an order.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, role: str | None = None, repeated_item: str | None = None, references: SupportsGetItem[int, OrderItemReference] = ..., delivery_status: str | None = None, service: str | None = None, gtin: str | None = None, article_number_issuer: str | None = None, article_number: str | None = None, other_article_number_issuer: str | None = None, other_article_number: str | None = None, customer_article_number: str | None = None, catalogue_article_number: str | None = None, catalogue_number: str | None = None, quantity: str | None = None, unit: str | None = None, unit_code: str | None = None, in_stock: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., list_price: str | None = None, net_price: str | None = None, price_basis: str | None = None, price_unit: str | None = None, delivery_addresses: SupportsGetItem[int, Address] = ..., shipment: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, price_modifications: SupportsGetItem[int, PriceModification] = ..., price_source: str | None = None, vat: str | None = None, actual_delivery_date: str | None = None, user_values: SupportsGetItem[int, UserValue] = ..., dimensions: Dimensions | None = None, weight: Weight | None = None, needs_clarification: str | None = None, order_item_number: str | None = None, country_of_origin: str | None = None, cash_discount_allowed: str | None = None, raw_materials: SupportsGetItem[int, RawMaterial] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItem: ...
+    def __replace__(self, /, **changes) -> OrderItem:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def actual_delivery_date(self, /) -> str | None:
+        """
+        Actual date of the delivery.
+        """
+    @property
+    def article_number(self, /) -> str | None:
+        """
+        Article number of the supplier.
+        """
+    @property
+    def article_number_issuer(self, /) -> str | None:
+        """
+        Who assigned the article number, e.g. as ILN, if not the supplier.
+        """
+    @property
+    def bidder_comments(self, /) -> tuple[Text, ...]:
+        """
+        Comments of the bidder.
+        """
+    @property
+    def cash_discount_allowed(self, /) -> str | None:
+        """
+        Cash discounts apply to the item (skontofähig).
+        """
+    @property
+    def catalogue_article_number(self, /) -> str | None:
+        """
+        Article number in a catalogue.
+        """
+    @property
+    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to catalogues.
+        """
+    @property
+    def catalogue_number(self, /) -> str | None:
+        """
+        Number of the catalogue.
+        """
+    @property
+    def country_of_origin(self, /) -> str | None:
+        """
+        Country of origin.
+        """
+    @property
+    def customer_article_number(self, /) -> str | None:
+        """
+        Article number of the customer.
+        """
+    @property
+    def delivery(self, /) -> DueDate | None:
+        """
+        When to deliver.
+        """
+    @property
+    def delivery_addresses(self, /) -> tuple[Address, ...]:
+        """
+        Places of delivery, if they differ from that of the order.
+        """
+    @property
+    def delivery_kind(self, /) -> str | None:
+        """
+        `fixed` if the date of the delivery is fixed (Fixtermin).
+        """
+    @property
+    def delivery_status(self, /) -> str | None:
+        """
+        Whether and how the item is delivered; not in a price inquiry.
+        """
+    @property
+    def description(self, /) -> Description | None:
+        """
+        Texts.
+        """
+    @property
+    def dimensions(self, /) -> Dimensions | None:
+        """
+        Dimensions.
+        """
+    @property
+    def gtin(self, /) -> str | None:
+        """
+        Global trade item number (EAN, GTIN).
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file. It is usually the same in the price inquiry
+        and the phases after it.
+        """
+    @property
+    def in_stock(self, /) -> str | None:
+        """
+        The supplier has the article in stock (Lagerware).
+        """
+    @property
+    def kind(self, /) -> str | None:
+        """
+        Whether the item is an alternative or provisional.
+        """
+    @property
+    def list_price(self, /) -> str | None:
+        """
+        List price (Bruttopreis).
+        """
+    @property
+    def needs_clarification(self, /) -> str | None:
+        """
+        Technical questions are still open (vorbehaltlich der technischen Klärung).
+        """
+    @property
+    def net_price(self, /) -> str | None:
+        """
+        Net price, which the customer pays (Einkaufspreis).
+        """
+    @property
+    def order_item_number(self, /) -> str | None:
+        """
+        Number of the item in the purchase order.
+        """
+    @property
+    def other_article_number(self, /) -> str | None:
+        """
+        Another article number, e.g. of the manufacturer (Werksnummer).
+        """
+    @property
+    def other_article_number_issuer(self, /) -> str | None:
+        """
+        Who assigned the other article number, e.g. as ILN.
+        """
+    @property
+    def price_basis(self, /) -> str | None:
+        """
+        The number of units that the prices are for (Preisbasis), e.g. 100.
+        """
+    @property
+    def price_modifications(self, /) -> tuple[PriceModification, ...]:
+        """
+        Discounts and surcharges.
+        """
+    @property
+    def price_source(self, /) -> str | None:
+        """
+        How the net price was found: `1` for the list price less the discounts, `2`
+        if the discounts cannot be shown, `3` if the list price cannot either.
+        """
+    @property
+    def price_unit(self, /) -> str | None:
+        """
+        Unit of the price basis, if it is not that of the quantity.
+        """
+    @property
+    def quantity(self, /) -> str | None:
+        """
+        Quantity.
+        """
+    @property
+    def raw_materials(self, /) -> tuple[RawMaterial, ...]:
+        """
+        The raw materials in the article.
+        """
+    @property
+    def references(self, /) -> tuple[OrderItemReference, ...]:
+        """
+        The items in the bills of quantities of customer and supplier.
+        """
+    @property
+    def repeated_item(self, /) -> str | None:
+        """
+        Identifier of the item that this one repeats (Nachbestellung).
+        """
+    @property
+    def role(self, /) -> str | None:
+        """
+        The item is part of a set, or a lump sum.
+        """
+    @property
+    def service(self, /) -> str | None:
+        """
+        The item is a service (Dienstleistung).
+        """
+    @property
+    def shipment(self, /) -> str | None:
+        """
+        Mode of shipment (Versandart): delivery, collection or drop shipment.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit, e.g. `m`.
+        """
+    @property
+    def unit_code(self, /) -> str | None:
+        """
+        ISO code of the unit.
+        """
+    @property
+    def user_values(self, /) -> tuple[UserValue, ...]:
+        """
+        Further values.
+        """
+    @property
+    def vat(self, /) -> str | None:
+        """
+        VAT rate in percent.
+        """
+    @property
+    def weight(self, /) -> Weight | None:
+        """
+        Weight.
+        """
+
+@final
+class OrderItemReference:
+    """
+    The ordinal numbers of an article in the bills of quantities of customer and
+    supplier. The other side must not change them.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, customer_number: str | None = None, customer_sub_number: str | None = None, customer_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier_number: str | None = None, supplier_sub_number: str | None = None, supplier_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItemReference: ...
+    def __replace__(self, /, **changes) -> OrderItemReference:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def customer_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to the customer's catalogues.
+        """
+    @property
+    def customer_number(self, /) -> str | None:
+        """
+        Ordinal number of the customer.
+        """
+    @property
+    def customer_sub_number(self, /) -> str | None:
+        """
+        Number of the customer's sub-item.
+        """
+    @property
+    def supplier_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
+        """
+        Assignments to the supplier's catalogues.
+        """
+    @property
+    def supplier_number(self, /) -> str | None:
+        """
+        Ordinal number of the supplier.
+        """
+    @property
+    def supplier_sub_number(self, /) -> str | None:
+        """
+        Number of the supplier's sub-item.
         """
 
 @final
@@ -2791,6 +3385,114 @@ class Price:
     def unit(self, /) -> str | None:
         """
         Unit price.
+        """
+
+@disjoint_base
+class PriceChange:
+    """
+    How a price changes.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @final
+    class DiscountAmount(PriceChange):
+        """
+        Discount as an amount.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> PriceChange.DiscountAmount: ...
+    @final
+    class DiscountPercent(PriceChange):
+        """
+        Discount in percent.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> PriceChange.DiscountPercent: ...
+    @final
+    class Factor(PriceChange):
+        """
+        Factor (Multiplikator).
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> PriceChange.Factor: ...
+    @final
+    class MarkupAmount(PriceChange):
+        """
+        Surcharge as an amount.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> PriceChange.MarkupAmount: ...
+    @final
+    class MarkupPercent(PriceChange):
+        """
+        Surcharge in percent.
+        """
+        __match_args__: Final = ("_0",)
+        @property
+        def _0(self, /) -> str: ...
+        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
+        def __len__(self, /) -> int: ...
+        def __new__(cls, /, _0: str) -> PriceChange.MarkupPercent: ...
+
+@final
+class PriceModification:
+    """
+    A discount (Nachlass) or surcharge (Zuschlag) on an item or a whole order.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, kind: str | None = None, quantity: str | None = None, threshold: str | None = None, name: str | None = None, raw_material_price: str | None = None, change: PriceChange | None = None) -> PriceModification: ...
+    def __replace__(self, /, **changes) -> PriceModification:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def change(self, /) -> PriceChange | None:
+        """
+        The change of the price.
+        """
+    @property
+    def kind(self, /) -> str | None:
+        """
+        `info` if it is only for information.
+        """
+    @property
+    def name(self, /) -> str | None:
+        """
+        Name.
+        """
+    @property
+    def quantity(self, /) -> str | None:
+        """
+        The part of the quantity it applies to.
+        """
+    @property
+    def raw_material_price(self, /) -> str | None:
+        """
+        Identifier of the raw material price it depends on.
+        """
+    @property
+    def threshold(self, /) -> str | None:
+        """
+        The quantity from which on it applies.
         """
 
 @final
@@ -3143,6 +3845,89 @@ class QuantitySplit:
         The part as quantity.
         """
 
+@final
+class RawMaterial:
+    """
+    A raw material in an article (Rohstoffanteil) and the prices it is based on.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, material: str | None = None, share: WeightShare = ..., base_price: str | None = None, current_price: str | None = None) -> RawMaterial: ...
+    def __replace__(self, /, **changes) -> RawMaterial:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def base_price(self, /) -> str | None:
+        """
+        Base price of the material (Basis-DEL-Notierung).
+        """
+    @property
+    def current_price(self, /) -> str | None:
+        """
+        Current price of the material (aktuelle DEL-Notierung).
+        """
+    @property
+    def material(self, /) -> str | None:
+        """
+        Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
+        """
+    @property
+    def share(self, /) -> WeightShare:
+        """
+        Weight in the article.
+        """
+
+@final
+class RawMaterialPrice:
+    """
+    The daily price of a raw material (DEL-Notierung), e.g. of copper.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, id: str | None = None, from_: str | None = None, to: str | None = None, currency: Currency | None = None, conversion_factor: str | None = None, weight: Weight | None = None, shares: SupportsGetItem[int, WeightShare] = ...) -> RawMaterialPrice: ...
+    def __replace__(self, /, **changes) -> RawMaterialPrice:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def conversion_factor(self, /) -> str | None:
+        """
+        Conversion factor.
+        """
+    @property
+    def currency(self, /) -> Currency | None:
+        """
+        Currency.
+        """
+    @property
+    def from_(self, /) -> str | None:
+        """
+        Price, or the lowest one of a range.
+        """
+    @property
+    def id(self, /) -> str | None:
+        """
+        Identifier within the file, which also names the material, e.g. `CU150`.
+        """
+    @property
+    def shares(self, /) -> tuple[WeightShare, ...]:
+        """
+        Weights of the material (Gewichtsanteile).
+        """
+    @property
+    def to(self, /) -> str | None:
+        """
+        Highest price of a range.
+        """
+    @property
+    def weight(self, /) -> Weight | None:
+        """
+        The weight that the price is for.
+        """
+
 @disjoint_base
 class Reference:
     """
@@ -3485,6 +4270,66 @@ class SubDescription:
     def unit_price_requested(self, /) -> str | None:
         """
         The bidder has to give the unit price.
+        """
+
+@final
+class SupplierInvoice:
+    """
+    The invoice of a supplier. The schemas allow it in every trade phase, but it is
+    meant for the trade invoice (99).
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, number: str | None = None, date: str | None = None, currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., totals: SupportsGetItem[int, InvoiceTotal] = ..., total_gross: str | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ...) -> SupplierInvoice: ...
+    def __replace__(self, /, **changes) -> SupplierInvoice:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def additional_texts(self, /) -> tuple[AdditionalText, ...]:
+        """
+        Additional texts.
+        """
+    @property
+    def cash_discounts(self, /) -> tuple[CashDiscount, ...]:
+        """
+        Cash discounts (Skonto).
+        """
+    @property
+    def currency(self, /) -> Currency | None:
+        """
+        Currency.
+        """
+    @property
+    def date(self, /) -> str | None:
+        """
+        Date.
+        """
+    @property
+    def legal_text(self, /) -> str | None:
+        """
+        Texts required by law.
+        """
+    @property
+    def number(self, /) -> str | None:
+        """
+        Number.
+        """
+    @property
+    def total_gross(self, /) -> str | None:
+        """
+        Gross total.
+        """
+    @property
+    def totals(self, /) -> tuple[InvoiceTotal, ...]:
+        """
+        Sum of the items for each VAT rate.
+        """
+    @property
+    def value_date(self, /) -> str | None:
+        """
+        Date from which on the periods of payment count (Valuta).
         """
 
 @final
@@ -4065,6 +4910,30 @@ class Usage:
         """
 
 @final
+class UserValue:
+    """
+    A value for which GAEB has no field.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, name: str | None = None, value: str | None = None) -> UserValue: ...
+    def __replace__(self, /, **changes) -> UserValue:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def name(self, /) -> str | None:
+        """
+        Name.
+        """
+    @property
+    def value(self, /) -> str | None:
+        """
+        Value.
+        """
+
+@final
 class VatPart:
     """
     Net total and VAT of one VAT rate.
@@ -4236,6 +5105,60 @@ class WageChangePart:
         def __getitem__(self, key: SupportsIndex, /) -> Any: ...
         def __len__(self, /) -> int: ...
         def __new__(cls, /, _0: str) -> WageChangePart.LotGroup: ...
+
+@final
+class Weight:
+    """
+    A weight.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, value: str | None = None, unit: str | None = None) -> Weight: ...
+    def __replace__(self, /, **changes) -> Weight:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit, e.g. `KGM`.
+        """
+    @property
+    def value(self, /) -> str | None:
+        """
+        Value.
+        """
+
+@final
+class WeightShare:
+    """
+    The weight of a raw material in a quantity of an article, e.g. 144 kg of copper
+    in 1000 m of cable.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, weight: Weight = ..., quantity: str | None = None, unit: str | None = None) -> WeightShare: ...
+    def __replace__(self, /, **changes) -> WeightShare:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def quantity(self, /) -> str | None:
+        """
+        Quantity of the article.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit of the quantity.
+        """
+    @property
+    def weight(self, /) -> Weight:
+        """
+        The weight.
+        """
 
 def convert(document: Document, *, version: Version | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
     """

@@ -4,18 +4,20 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
-    CostDetermination, Currency, IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
+    CostDetermination, Currency, IndividualOrder, NamedAddress, Order, Site, Text, WageChange,
+    YesNo,
 };
 use crate::node::{self, Part};
 
 /// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-/// its calculation (phase 52) or quantity determination (phase 31), or the
-/// costs of a construction project (phases 50 and 51).
+/// its calculation (phase 52) or quantity determination (phase 31), the costs of
+/// a construction project (phases 50 and 51), or an order between a trade business
+/// and a wholesaler (phases 93, 94, 96 and 97).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
-    namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts"
+    namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
+    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
@@ -28,7 +30,9 @@ pub struct Document {
     #[gaeb(path = "31: QtyDeterm/PrjInfo | PrjInfo", forbidden = "3.2 31")]
     pub project: Option<Project>,
     /// Exchange phase.
-    #[gaeb(path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | Award/DP")]
+    #[gaeb(
+        path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | Award/DP"
+    )]
     pub phase: Phase,
     /// Information about the award.
     #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31")]
@@ -70,6 +74,9 @@ pub struct Document {
     /// The cost determination or the construction cost catalogue.
     #[gaeb(path = "ElementalCosting/.", only = "50 51")]
     pub cost_determination: Option<CostDetermination>,
+    /// The order between a trade business and a wholesaler.
+    #[gaeb(path = "Order/.", only = "93 94 96 97")]
+    pub order: Option<Order>,
     /// A change of the wages and the prices it applies to.
     #[gaeb(path = "Award/WgChange")]
     pub wage_change: Option<WageChange>,
@@ -210,6 +217,21 @@ pub enum Phase {
     /// 2007-11.
     #[gaeb(value = "87", only = "3.1-2009..3.3-2021 3.4")]
     OrderConfirmation,
+    /// 93, price inquiry of a trade business (Handel-Preisanfrage); not in 3.1
+    /// edition 2009-12.
+    #[gaeb(value = "93", only = "3.1-2007 3.2..3.3-2021 3.4")]
+    PriceInquiry,
+    /// 94, quotation of a wholesaler (Handel-Preisangebot); not in 3.1 edition
+    /// 2009-12.
+    #[gaeb(value = "94", only = "3.1-2007 3.2..3.3-2021 3.4")]
+    PriceQuotation,
+    /// 96, purchase order (Handel-Bestellung); not in 3.1 edition 2009-12.
+    #[gaeb(value = "96", only = "3.1-2007 3.2..3.3-2021 3.4")]
+    PurchaseOrder,
+    /// 97, confirmation of a purchase order (Handel-Auftragsbestätigung); not in
+    /// 3.1 edition 2009-12.
+    #[gaeb(value = "97", only = "3.1-2007 3.2..3.3-2021 3.4")]
+    PurchaseOrderConfirmation,
 }
 
 /// A project.

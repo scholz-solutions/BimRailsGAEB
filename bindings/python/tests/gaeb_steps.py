@@ -19,6 +19,7 @@ from bimrails_gaeb import (
     CostElement,
     CostEntry,
     CostSection,
+    Currency,
     Description,
     Document,
     Item,
@@ -27,6 +28,9 @@ from bimrails_gaeb import (
     MarkupItem,
     MasterAgreement,
     NamedAddress,
+    Order,
+    OrderInfo,
+    OrderItem,
     PerformanceDescription,
     Price,
     Product,
@@ -35,18 +39,22 @@ from bimrails_gaeb import (
     Property,
     QuantityDeterminationInfo,
     QuantitySplit,
+    RawMaterialPrice,
     Remark,
     Span,
     SubDescription,
+    SupplierInvoice,
     SustainabilityIndicator,
     Text,
     TextComplement,
     TextNode,
     Totals,
     WageChangeGroup,
+    Weight,
     edit,
     find,
 )
+from gaeb_schemas import is_trade
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -125,6 +133,12 @@ def _add_bill(bill: BillOfQuantities) -> Step:
         )
 
     return add
+
+
+def _add_order(document: Document) -> Document:
+    order = document.order or Order()
+    info = order.info or OrderInfo(inquiry_kind="project-inquires")
+    return document.__replace__(order=order.__replace__(info=info))
 
 
 def _add_texts(description: Description) -> Description:
@@ -208,10 +222,14 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
     )
     costs = CostDetermination(id="costs", name="KE")
     assignment = CatalogueAssignment(catalogue_id="1", code="1")
+    if is_trade(phase):
+        add_content = _add_order
+    else:
+        add_content = _add_costs(costs) if has_costs(phase) else _add_bill(bill)
     steps: list[Step] = [
         lambda it: it.__replace__(contractor=it.contractor or party),
         lambda it: it.__replace__(owner=it.owner or party),
-        _add_costs(costs) if has_costs(phase) else _add_bill(bill),
+        add_content,
         _every(CostDetermination, id="costs", name="KE"),
         _every(CostBasis, date="2026-12-24"),
         _every(CostSection, label=LABEL),
@@ -220,7 +238,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(ProjectItemReference, bill="LV", number="1"),
         _every(CostElement, unit="m2"),
         _every(ContractParty, address=ADDRESS),
-        _every(NamedAddress, address=ADDRESS),
+        _every(NamedAddress, address=ADDRESS, tax_number="1", registration_number="1"),
         _every(Address, street="Weg 1", postal_code="1", city="Ulm"),
         _every(Bank, bank_code="1", account_number="1"),
         _every(MasterAgreement, label=LABEL, start="2026-12-24"),
@@ -239,6 +257,10 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(WageChangeGroup, factor="1"),
         _every(SustainabilityIndicator, value="1", unit="kg"),
         _every(LifeCycleStage, value="1"),
+        _every(OrderInfo, inquiry_kind="project-inquires"),
+        _every(OrderItem, quantity="1", unit="MTR"),
+        _every(SupplierInvoice, currency=Currency(code="EUR")),
+        _every(RawMaterialPrice, weight=Weight(value="100", unit="KGM")),
         *[
             _every(kind, description=DESCRIPTION)
             for kind in (SubDescription, MarkupItem, Remark)

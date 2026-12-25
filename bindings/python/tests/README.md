@@ -91,7 +91,7 @@ several VAT rates, and uses prices that lead to half cents. In the phases 50 to 
 adds cost elements, properties with formulas, cost approaches and items for master
 agreements. It compares the amounts with a second calculation in
 [gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions and shares no code with
-the library.
+the library. The trade phases are left out, because their files have no calculated amounts.
 
 ### All quantities follow from the takeoff
 

@@ -6,8 +6,9 @@ structure of the XML.
 
 It covers the whole standard. The library supports only the
 [bill of quantities](processes/bill-of-quantities.md) (80 to 87), the
-[quantity determination](processes/quantity-determination.md) (31) and
-[costs and calculation](processes/costs-and-calculation.md) (50 to 52).
+[quantity determination](processes/quantity-determination.md) (31),
+[costs and calculation](processes/costs-and-calculation.md) (50 to 52) and
+[trade](processes/trade.md) (93, 94, 96 and 97).
 
 The source is version 3.4 of the official schemas from gaeb.de (2026-09). For the
 invitation to tender (83), versions 3.2 and 3.3 have the same domain structure. They only
@@ -41,6 +42,15 @@ This gives three questions that a GAEB file answers:
 | [2.7 Trade](processes/trade.md) | Trade business and wholesaler (93–99) |
 | [3. Cross-cutting domain patterns](03-cross-cutting-patterns.md) | Parties, classification, change orders, alternatives, references, totals |
 
+## Beta phases
+
+GAEB publishes some phases only as beta: the room book (61), the price comparison (84P),
+and the delivery note (98) and invoice (99) of the trade. The library does not support
+beta phases on principle. Their schemas can still change, and files written by one
+edition might be invalid in the next. A phase can be added once GAEB has released it.
+
+This documentation describes the beta phases too and marks them.
+
 ## Terms in the library
 
 Some terms in this documentation differ from the names in the library:
@@ -56,6 +66,13 @@ Some terms in this documentation differ from the names in the library:
 | Rahmenvertrag | framework contract | `MasterAgreement` |
 | Einzelauftrag | call-off order | `IndividualOrder` |
 | Bedarfsträger | requiring body | `Document::requesters` |
+| Handel-Preisanfrage | price inquiry | `Phase::PriceInquiry` |
+| Handel-Preisangebot | quotation | `Phase::PriceQuotation` |
+| Handel-Bestellung | purchase order | `Phase::PurchaseOrder` |
+| Handel-Auftragsbestätigung | order confirmation (trade) | `Phase::PurchaseOrderConfirmation` |
+| Artikelposition | article item | `OrderItem` |
+| Jumbo-Position | bill-of-materials structure | `OrderItemRole::Set`, `PartOfSet` |
+| DEL-Notierung | raw material quotation | `RawMaterialPrice` |
 | Vorhalteleistung | provision of equipment | `Usage` |
 | Kostenansatz | cost rate | `CostApproach` |
 | freie Menge | free quantity | `quantity_to_be_determined` |

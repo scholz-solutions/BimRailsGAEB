@@ -8,7 +8,9 @@ use crate::calc::{Amount, Computed};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Currency {
     /// ISO 4217 code.
-    #[gaeb(path = "Cur")]
+    // An order has it in an attribute. The schemas also allow the code as text there,
+    // so this is read too: a place that depends on `+` is not the only one.
+    #[gaeb(path = "@iso +code: Cur/@ISO | Cur")]
     pub code: Option<String>,
     /// Name.
     #[gaeb(path = "CurLbl", requires = "code")]

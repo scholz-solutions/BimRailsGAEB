@@ -2,7 +2,7 @@
 
 from bimrails_gaeb import Version, read_str, write_string
 from gaeb_amounts import calculated
-from gaeb_schemas import XML_SPACE, Edition
+from gaeb_schemas import XML_SPACE, Edition, is_trade
 from lxml import etree
 
 # `read_str` drops the white space around all texts and attributes but these.
@@ -15,11 +15,12 @@ def canonical(document: etree._Element) -> str:
     return etree.tostring(document, method="c14n").decode()
 
 
-def _remove_empty_lists(document: etree._Element) -> None:
-    """Removes lists without entries, which the library writes without an element."""
-    for empty in ["CtlgAttachment", "ECCtgy/{*}ECBody"]:
+def _remove_empty(document: etree._Element) -> None:
+    """Removes lists and references without content, which the library leaves out."""
+    reference = "PriceModification/{*}Quotation"
+    for empty in ["CtlgAttachment", "ECCtgy/{*}ECBody", "RefItems", reference]:
         for node in document.findall(f".//{{*}}{empty}"):
-            if len(node) == 0:
+            if len(node) == 0 and not node.attrib:
                 next(node.iterancestors()).remove(node)
 
 
@@ -30,10 +31,13 @@ def expected(document: etree._Element) -> str:
     that `read_str` drops according to its documentation.
     """
     document = etree.fromstring(canonical(calculated(document)))
-    _remove_empty_lists(document)
+    _remove_empty(document)
     for node in document.iterfind(".//{*}Attachment/{*}Type"):
         # Both texts stand for the same format.
         node.text = "jpeg" if node.text == "jpg" else node.text
+    for node in document.iterfind(".//{*}Order//{*}Cur"):
+        # A currency without a code is the same as one with an empty code.
+        node.set("ISO", node.get("ISO", ""))
     for node in document.iter():
         name = etree.QName(node).localname
         if name not in RAW_TEXT:
@@ -44,8 +48,11 @@ def expected(document: etree._Element) -> str:
     return canonical(document)
 
 
-def _kind(phase: str) -> str:
+def _kind(edition: Edition, phase: str) -> str:
     """The element that contains the content of a file."""
+    if is_trade(phase):
+        # Version 3.1 has other names for some elements in it.
+        return "Order 3.1" if edition.version == "3.1" else "Order"
     return {"31": "QtyDeterm", "50": "ElementalCosting", "51": "ElementalCosting"}.get(
         phase[:2], "Award"
     )
@@ -56,7 +63,7 @@ def as_other(
 ) -> etree._Element:
     """The same content as a file of another version and phase."""
     (own_edition, own_phase), (edition, phase) = own, other
-    if _kind(own_phase) != _kind(phase):
+    if _kind(*own) != _kind(*other):
         # These have the same content in other places, which the library knows.
         version = getattr(Version, edition.name)
         moved = read_str(canonical(document)).__replace__(version=version, phase=phase)
