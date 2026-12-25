@@ -16,6 +16,7 @@ from xmlschema.names import (
     XSD_ID,
     XSD_IDREF,
     XSD_INTEGER,
+    XSD_NCNAME,
     XSD_TOTAL_DIGITS,
 )
 from xmlschema.validators import XsdElement, XsdGroup, XsdUnion
@@ -59,6 +60,7 @@ TEXT = st.sampled_from("aB0&<>\"' \t\n\r\u00a0ä€😀") | st.characters(
     exclude_categories=["Cc", "Cs"],
     exclude_characters="\ufffe\uffff",
 )
+NAME = r"[A-Za-z_][A-Za-z0-9_.-]*"
 ASCII = st.characters(min_codepoint=0x20, max_codepoint=0x7E)
 ZONE = st.sampled_from(["", "Z", "+01:00", "-14:00"])
 
@@ -118,7 +120,9 @@ def _values(simple: Component) -> st.SearchStrategy[str]:
     if values := VALUES.get(simple.primitive_type.local_name):
         return values(simple)
     if simple.patterns:
-        pattern = simple.patterns.patterns[0]
+        # The pattern of names contains all letters of Unicode, which is slow.
+        is_name = _is(simple, XSD_NCNAME)
+        pattern = NAME if is_name else simple.patterns.patterns[0]
         texts = st.from_regex(pattern, fullmatch=True, alphabet=ASCII)
         return texts.filter(simple.is_valid)
     longest = simple.max_length

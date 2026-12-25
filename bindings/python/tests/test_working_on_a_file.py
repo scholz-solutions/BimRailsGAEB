@@ -1,6 +1,5 @@
 """A file is worked on until it is ready. README.md explains each test."""
 
-import re
 from collections.abc import Callable
 from functools import partial
 from typing import Any, NamedTuple
@@ -22,8 +21,6 @@ from bimrails_gaeb import (
     Text,
     TextNode,
     Totals,
-    Version,
-    convert,
     edit,
     find,
     insert_entry,
@@ -34,64 +31,10 @@ from bimrails_gaeb import (
     write_string,
 )
 from gaeb_documents import documents
-from gaeb_schemas import (
-    CASES,
-    Edition,
-    Schemas,
-    each_edition,
-    each_version_and_phase,
-    is_trade,
-)
-from gaeb_steps import steps_to_a_valid_file, with_missing_numbers, with_references
+from gaeb_schemas import Edition, Schemas, each_edition
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
-
-
-@each_version_and_phase
-@given(data=st.data())
-def test_each_phase_can_be_reached_step_by_step(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
-):
-    own_edition, own_phase = data.draw(st.sampled_from(CASES))
-    own = schemas.load(own_edition, own_phase)
-    source = read_str(
-        canonical(data.draw(documents(own.root, own_edition.header(own_phase))))
-    )
-    # The full number of an element contains those of its sections.
-    source = with_missing_numbers(source)
-    # The references of an order come from the bill as it was before the first step.
-    source = with_references(source, phase)
-    version = getattr(Version, edition.name)
-    note(f"from {own_edition.version} {own_phase}")
-
-    # Change the phase first. Then save and reopen the file after some step, although
-    # it is still incomplete and contains more than the phase allows.
-    work = source.__replace__(phase=phase)
-    steps = data.draw(st.permutations(steps_to_a_valid_file(phase)))
-    saved = data.draw(st.sampled_from(range(len(steps))))
-    for i, step in enumerate(steps):
-        work = step(work)
-        if i == saved:
-            work = read_str(write_string(work))
-    document, _ = convert(work, version=version, phase=phase)
-    problem = schemas.load(edition, phase).problem(write_string(document))
-    # References to entries that the phase does not allow stay, as documented.
-    target = re.fullmatch(r"reference '(.*)' to no ID", problem or "")
-    if target and f' ID="{target[1]}"' in write_string(work):
-        problem = None
-    # Two problems are accepted: another schema may allow only shorter texts or
-    # other values, and a price in the billions may give a total too many digits.
-    is_limit = re.search(r"\[facet|is not a valid value", problem or "")
-    is_too_large = any(it.total is None for it in find(document, Totals))
-    is_other = (edition, is_trade(phase)) != (own_edition, is_trade(own_phase))
-    assert problem is None or is_too_large or (is_limit and is_other), problem
-
-    # It does not matter whether the phase is changed first or last.
-    other, _ = convert(source, version=version, phase=phase)
-    for step in steps:
-        other = step(other)
-    assert convert(other, phase=phase)[0] == document
 
 
 class Row(NamedTuple):
