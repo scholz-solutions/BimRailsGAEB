@@ -6,13 +6,9 @@ rust-version.workspace = true
 license.workspace = true
 publish = false
 
-# All tests are Hypothesis tests; the examples in the documentation are not run.
-[lib]
-doctest = false
-
 [dependencies]
 bimrails-gaeb-derive.workspace = true
-quick-xml = { workspace = true, features = ["escape-html"] }
+quick-xml = { workspace = true, features = ["encoding", "escape-html"] }
 
 [lints]
 workspace = true

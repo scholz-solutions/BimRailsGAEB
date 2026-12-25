@@ -3,18 +3,36 @@
 
 #![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
-use bimrails_gaeb::{
-    Convert, Document, Entry, Insert, Loss, Move, Phase, Place, Remove, Renumber, TakeOverBid,
-    Version,
-};
+use bimrails_gaeb::model::Entry;
+use bimrails_gaeb::{Document, Loss, Phase, Place};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
+use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
 use pyo3::types::{PyTuple, PyType};
 
-use crate::bridge::{Bridge, Tuple, apply, calculated, error};
+use crate::bridge::{Bridge, Tuple, changed, error};
 use crate::model::{self, PyDocument, PyEntry, PyVersion};
 
+/// The content of a file.
+#[derive(FromPyObject)]
+pub enum File {
+    Bytes(PyBackedBytes),
+    Text(PyBackedStr),
+}
+
+impl AsRef<[u8]> for File {
+    fn as_ref(&self) -> &[u8] {
+        match self {
+            Self::Bytes(bytes) => bytes,
+            Self::Text(text) => text.as_bytes(),
+        }
+    }
+}
+
 /// Reads a GAEB XML document of any version.
+///
+/// Give it the bytes of a file, which say themselves which encoding they have. A
+/// `str` works too.
 ///
 /// Totals, VAT, the quantities of takeoffs and all other values that can be
 /// calculated are not taken from the file. They are calculated here and after
@@ -27,11 +45,11 @@ use crate::model::{self, PyDocument, PyEntry, PyVersion};
 /// characters, which are dropped, or a `&` that is not escaped.
 ///
 /// Raises:
-///     ValueError: The text is truncated, is not XML or is nested too deeply, or
-///         its version or phase is missing or unknown.
+///     ValueError: The file is truncated, is not XML or is nested too deeply, its
+///         encoding is unknown or wrong, or its version or phase is missing or unknown.
 #[pyfunction]
-pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {
-    let document = py.detach(|| bimrails_gaeb::read_str(text));
+pub fn read_str(py: Python<'_>, data: File) -> PyResult<PyDocument> {
+    let document = py.detach(|| Document::from_xml(data));
     document.map(PyDocument).map_err(error)
 }
 
@@ -46,28 +64,8 @@ pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {
 ///     ValueError: XML cannot represent the content, e.g. a control character.
 #[pyfunction]
 pub fn write_string(py: Python<'_>, document: &PyDocument) -> PyResult<String> {
-    let text = py.detach(|| bimrails_gaeb::write_string(&document.0));
+    let text = py.detach(|| document.0.to_xml());
     text.map_err(error)
-}
-
-/// Returns the version of the library.
-#[pyfunction]
-pub fn version() -> &'static str {
-    bimrails_gaeb::version()
-}
-
-#[expect(clippy::trivially_copy_pass_by_ref, reason = "PyO3 needs `&self`")]
-#[pymethods]
-impl PyVersion {
-    /// The version number, e.g. `3.1`.
-    fn number(&self) -> PyResult<&'static str> {
-        Ok(bimrails_gaeb::Version::from_python(*self)?.number())
-    }
-
-    /// The date of the edition, e.g. `2009-12`.
-    fn edition(&self) -> PyResult<&'static str> {
-        Ok(bimrails_gaeb::Version::from_python(*self)?.edition())
-    }
 }
 
 /// Content that `convert` left out or replaced.
@@ -127,12 +125,11 @@ pub fn convert(
     version: Option<PyVersion>,
     phase: Option<String>,
 ) -> PyResult<(PyDocument, Tuple<PyLoss>)> {
-    let version = Option::<Version>::from_python(version)?.unwrap_or(document.0.version);
-    let step = match Option::<Phase>::from_python(phase)? {
-        Some(phase) => Convert::to(version, phase),
-        None => Convert::to_version(version),
-    };
-    let (document, losses) = apply(py, document, &step)?;
+    let (version, phase) = (
+        Bridge::from_python(version)?,
+        Option::<Phase>::from_python(phase)?,
+    );
+    let (document, losses) = changed(py, document, |it| it.convert(version, phase))?;
     Ok((document, losses.into_iter().map(PyLoss).collect()))
 }
 
@@ -151,9 +148,8 @@ pub fn take_over_bid(
     tender: &PyDocument,
     bid: &PyDocument,
 ) -> PyResult<PyDocument> {
-    let step = py.detach(|| TakeOverBid::new(bid.0.clone()));
-    let (document, _) = apply(py, tender, &step.map_err(error)?)?;
-    Ok(document)
+    let (order, ()) = changed(py, tender, |it| it.take_over_bid(&bid.0))?;
+    Ok(order)
 }
 
 /// Replaces every value of the class `kind` by the result of `change`. The
@@ -166,7 +162,7 @@ pub fn edit(
 ) -> PyResult<PyDocument> {
     let mut document: Document = document.0.clone();
     model::edit(&mut document, kind, change)?;
-    Ok(calculated(document))
+    Ok(PyDocument(document))
 }
 
 /// Returns all values of the class `kind`. The Python package wraps this function
@@ -200,11 +196,12 @@ pub fn find<'py>(
 pub fn move_entry(
     py: Python<'_>,
     document: &PyDocument,
-    id: String,
-    before: Option<String>,
-    into: Option<String>,
+    id: &str,
+    before: Option<&str>,
+    into: Option<&str>,
 ) -> PyResult<PyDocument> {
-    apply(py, document, &Move::new(id, place(before, into)?)).map(|(document, _)| document)
+    let place = place(before, into)?;
+    changed(py, document, |it| it.move_entry(id, place)).map(|(it, ())| it)
 }
 
 /// Adds an entry to the bill of quantities.
@@ -226,11 +223,12 @@ pub fn insert_entry(
     py: Python<'_>,
     document: &PyDocument,
     entry: PyEntry,
-    before: Option<String>,
-    into: Option<String>,
+    before: Option<&str>,
+    into: Option<&str>,
 ) -> PyResult<PyDocument> {
     let entry = Entry::from_python(entry)?;
-    apply(py, document, &Insert::new(entry, place(before, into)?)).map(|(document, _)| document)
+    let place = place(before, into)?;
+    changed(py, document, |it| it.insert_entry(entry, place)).map(|(it, ())| it)
 }
 
 /// Removes the entry with the identifier `id` and everything in it.
@@ -238,12 +236,13 @@ pub fn insert_entry(
 /// Raises:
 ///     ValueError: The entry does not exist.
 #[pyfunction]
-pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: String) -> PyResult<PyDocument> {
-    apply(py, document, &Remove::new(id)).map(|(document, _)| document)
+pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: &str) -> PyResult<PyDocument> {
+    changed(py, document, |it| it.remove_entry(id)).map(|(it, _)| it)
 }
 
-/// Renumbers categories, items and markup items in their current order, with as
-/// many digits as the breakdown of the bill defines. Indices are removed.
+/// Renumbers categories and all kinds of items in their current order, with as
+/// many digits as the breakdown of the bill defines. Indices are removed. Remarks
+/// and performance descriptions keep their numbers.
 ///
 /// Use it only before the bill is sent to anyone. GAEB requires the numbers of a
 /// tender (83) to stay the same in the bid (84), and those of an order (86) up
@@ -261,13 +260,13 @@ pub fn remove_entry(py: Python<'_>, document: &PyDocument, id: String) -> PyResu
 #[pyfunction]
 #[pyo3(signature = (document, *, step = 1))]
 pub fn renumber(py: Python<'_>, document: &PyDocument, step: u32) -> PyResult<PyDocument> {
-    apply(py, document, &Renumber::new(step)).map(|(document, _)| document)
+    changed(py, document, |it| it.renumber(step)).map(|(it, ())| it)
 }
 
-fn place(before: Option<String>, into: Option<String>) -> PyResult<Place> {
+fn place<'a>(before: Option<&'a str>, into: Option<&'a str>) -> PyResult<Place<'a>> {
     match (before, into) {
         (Some(id), None) => Ok(Place::Before(id)),
-        (None, Some(id)) => Ok(Place::EndOf(id)),
+        (None, Some(id)) => Ok(Place::Into(id)),
         (None, None) => Ok(Place::End),
         (Some(_), Some(_)) => Err(PyTypeError::new_err("either `before` or `into`")),
     }

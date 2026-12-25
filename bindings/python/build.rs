@@ -89,14 +89,19 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
     let getters = item.fields.iter().map(getter);
-    let (computed, given): (Vec<_>, Vec<_>) =
-        item.fields.iter().partition(|f| computed(&f.ty).is_some());
-    let computed = computed.iter().map(|f| &f.ident);
+    let given = item.fields.iter().filter(|f| computed(&f.ty).is_none());
+    let given: Vec<_> = given.collect();
     let fields: Vec<_> = given.iter().map(|f| &f.ident).collect();
     let types: Vec<_> = given.iter().map(|f| &f.ty).collect();
     let names: Vec<_> = given.iter().map(|f| python_name(f)).collect();
     let defaults = given.iter().map(|f| default(f, with_default));
-    let calculate = (name == "Document").then(|| quote!(value.calculate();));
+    let is_document = name == "Document";
+    let calculate = is_document.then(|| quote!(object.calculate();));
+    let empty = if is_document {
+        quote!(#name::new(Bridge::from_python(version)?, Bridge::from_python(phase.clone())?))
+    } else {
+        quote!(#name::default())
+    };
     // A struct with only calculated fields gets no constructor.
     let new = (!given.is_empty()).then(|| {
         quote! {
@@ -104,24 +109,21 @@ fn structure(item: &ItemStruct, with_default: &HashSet<Ident>) -> TokenStream {
             #[pyo3(signature = (*, #(#names #defaults),*))]
             #[allow(clippy::too_many_arguments, reason = "keywords in Python")]
             fn new(#(#names: <#types as Bridge>::Object),*) -> PyResult<Self> {
-                #[allow(unused_mut, reason = "not all are calculated")]
-                let mut value = #name {
-                    #(#fields: Bridge::from_python(#names)?,)*
-                    #(#computed: bimrails_gaeb::Computed::default(),)*
-                };
+                let mut object = #empty;
+                #(object.#fields = Bridge::from_python(#names)?;)*
                 #calculate
-                Ok(Self(value))
+                Ok(Self(object))
             }
 
             /// Returns a copy with changed fields, as `copy.replace` does.
             #[pyo3(signature = (**changes))]
             fn __replace__(&self, changes: Option<Bound<'_, PyDict>>) -> PyResult<Self> {
                 let changes = Changes(changes);
-                let mut value = self.0.clone();
-                #(changes.apply(stringify!(#names), &mut value.#fields)?;)*
+                let mut object = self.0.clone();
+                #(changes.apply(stringify!(#names), &mut object.#fields)?;)*
                 changes.finish()?;
                 #calculate
-                Ok(Self(value))
+                Ok(Self(object))
             }
         }
     });
@@ -169,7 +171,7 @@ fn python_name(field: &Field) -> Option<Ident> {
 fn getter(field: &Field) -> TokenStream {
     let (name, python, docs) = (&field.ident, python_name(field), docs(&field.attrs));
     let (ty, value) = match computed(&field.ty) {
-        Some(inner) => (inner, quote!(self.0.#name.clone().into_inner())),
+        Some(inner) => (inner, quote!((*self.0.#name).clone())),
         None => (&field.ty, quote!(self.0.#name.clone())),
     };
     quote! {

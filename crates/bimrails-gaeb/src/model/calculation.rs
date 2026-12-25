@@ -11,7 +11,7 @@ use super::{
     Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
-use crate::takeoff;
+use crate::{node, takeoff};
 
 impl Document {
     /// Calculates all quantities and amounts:
@@ -51,25 +51,27 @@ impl Document {
     /// A result is `None` if something it depends on is not a number or does not
     /// follow the rules, or if it has more digits than GAEB allows.
     ///
-    /// Reading and writing call this method. After any other change, call it to
-    /// update the results.
+    /// [`from_xml`](Self::from_xml), [`to_xml`](Self::to_xml) and every method that
+    /// changes the document do this too. Call it only to see the new results after you
+    /// assigned to a field directly.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bimrails_gaeb::{Document, Price};
+    /// use bimrails_gaeb::Document;
     ///
-    /// fn gross_total(document: &mut Document) -> Option<String> {
-    ///     document.edit(|price: &mut Price| price.discount_percent = None);
+    /// fn total_with_discount(document: &mut Document) -> Option<String> {
+    ///     let bill = document.bill_of_quantities.as_mut()?;
+    ///     bill.totals.discount_percent = Some("2".to_owned());
     ///     document.calculate();
     ///     let bill = document.bill_of_quantities.as_ref()?;
-    ///     Some(bill.totals.total_gross.as_ref()?.to_string())
+    ///     bill.totals.total_net.map(|amount| amount.to_string())
     /// }
     /// ```
     pub fn calculate(&mut self) {
         self.determine_quantities();
-        self.edit(CostApproach::calculate);
-        self.edit(Property::calculate);
+        node::edit(self, &mut CostApproach::calculate);
+        node::edit(self, &mut Property::calculate);
         if let Some(bill) = &mut self.bill_of_quantities {
             bill.calculate(match self.phase {
                 Phase::Invoice | Phase::InvoiceSupplement => Counting::All,
@@ -82,7 +84,7 @@ impl Document {
     }
 
     fn determine_quantities(&mut self) {
-        let items = self.find::<QuantityDetermination>().into_iter();
+        let items = self.find_all::<QuantityDetermination>().into_iter();
         let rows = |it: &QuantityDetermination| {
             let rows = it.lines.iter().filter_map(|line| line.takeoff.clone());
             rows.collect::<Vec<_>>()
@@ -90,7 +92,7 @@ impl Document {
         let items: Vec<_> = items.map(rows).collect();
         // `find` and `edit` return the items in the same order.
         let mut quantities = takeoff::quantities(&items).into_iter();
-        self.edit(|it: &mut QuantityDetermination| {
+        node::edit(self, &mut |it: &mut QuantityDetermination| {
             if let Some(calculated) = quantities.next().flatten() {
                 it.quantity = calculated.ok().map(|quantity| quantity.to_string());
             }

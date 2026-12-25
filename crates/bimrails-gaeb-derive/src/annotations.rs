@@ -98,7 +98,7 @@ pub(crate) struct Field {
     #[darling(flatten)]
     place: Place,
     /// Condition under which the field is not allowed, although the version has
-    /// it. `Convert` checks it for documents of 3.1 with the rules of 3.2 too,
+    /// it. `Document::convert` checks it for documents of 3.1 with the rules of 3.2 too,
     /// see `Cx::phases_of` in the module `rules` of the library.
     forbidden: Option<String>,
     /// The allowed texts, separated by spaces.

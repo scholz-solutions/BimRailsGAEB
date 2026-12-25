@@ -1,6 +1,6 @@
 //! Converts the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
+use bimrails_gaeb::{Amount, Document, Error, Part};
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
@@ -210,7 +210,7 @@ pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bou
 where
     T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
 {
-    let found = document.find::<T>().into_iter();
+    let found = document.find_all::<T>().into_iter();
     PyTuple::new(
         py,
         found
@@ -232,25 +232,20 @@ pub fn of_class<F: Copy>(
 
 /// Converts an error of the library to a `ValueError`.
 #[expect(clippy::needless_pass_by_value, reason = "used with `map_err`")]
-pub fn error(error: bimrails_gaeb::Error) -> PyErr {
+pub fn error(error: Error) -> PyErr {
     PyValueError::new_err(error.to_string())
 }
 
-/// Applies a transformation to a copy of the document. Releases the GIL.
-pub fn apply(
+/// Changes a copy of the document. Releases the GIL.
+pub fn changed<T: Send>(
     py: Python<'_>,
     document: &PyDocument,
-    step: &(impl Transformation + Sync),
-) -> PyResult<(PyDocument, Vec<Loss>)> {
+    change: impl FnOnce(&mut Document) -> Result<T, Error> + Send,
+) -> PyResult<(PyDocument, T)> {
     let result = py.detach(|| {
-        let result = step.apply(document.0.clone())?;
-        Ok((calculated(result.document), result.losses))
+        let mut document = document.0.clone();
+        let result = change(&mut document)?;
+        Ok((PyDocument(document), result))
     });
     result.map_err(error)
-}
-
-/// Calculates the amounts and wraps the document for Python.
-pub fn calculated(mut document: Document) -> PyDocument {
-    document.calculate();
-    PyDocument(document)
 }

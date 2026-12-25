@@ -12,6 +12,3 @@ pub(crate) mod binding;
 pub(crate) mod read;
 pub(crate) mod tree;
 pub(crate) mod write;
-
-pub use read::read_str;
-pub use write::write_string;

@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use quick_xml::encoding::{self, DetectedEncoding, detect_encoding};
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 
@@ -99,8 +100,9 @@ impl Open {
 /// - Text outside the root element is ignored.
 ///
 /// A missing or wrong end tag is an error, because the file may be truncated.
-pub(crate) fn parse(text: &str) -> Result<Element, Error> {
-    let mut reader = quick_xml::Reader::from_str(text);
+pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
+    let text = decode(data)?;
+    let mut reader = quick_xml::Reader::from_str(&text);
     let config = reader.config_mut();
     config.expand_empty_elements = true;
     config.allow_dangling_amp = true;
@@ -110,7 +112,7 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
     loop {
         let event = reader
             .read_event()
-            .map_err(|error| Error::Read(Box::new(error)))?;
+            .map_err(|error| Error::new("XML", error.to_string()))?;
         let Some(current) = open.last_mut() else {
             break;
         };
@@ -118,9 +120,10 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
             Event::Start(tag) => {
                 current.keep_text();
                 if open.len() > MAX_DEPTH {
-                    return Err(Error::InvalidValue(format!(
-                        "elements nested deeper than {MAX_DEPTH}"
-                    )));
+                    return Err(Error::new(
+                        "XML",
+                        format!("elements nested deeper than {MAX_DEPTH}"),
+                    ));
                 }
                 let mut element = start(&tag);
                 let prefix = tag.name().prefix().map(|p| p.into_inner().to_owned());
@@ -152,18 +155,42 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
         }
     }
     let (Some(holder), None) = (open.pop(), open.pop()) else {
-        return Err(Error::Missing("end tag".to_owned()));
+        return Err(Error::new("XML", "missing end tag"));
     };
     let children = holder.element.children.into_iter();
     let mut roots = children.filter(|child| !child.name.is_empty());
     match (roots.next(), roots.next()) {
         (Some(root), None) => Ok(root),
-        (None, _) => Err(Error::Missing("root element".to_owned())),
-        (_, Some(second)) => Err(Error::InvalidValue(format!(
-            "second root element {}",
-            second.name
-        ))),
+        (None, _) => Err(Error::new("XML", "no root element")),
+        (_, Some(second)) => Err(Error::new(
+            "XML",
+            format!("second root element {}", second.name),
+        )),
     }
+}
+
+/// The text of a file. The declaration comes after UTF-8, because text that was
+/// decoded before still has the declaration of its file.
+fn decode(data: &[u8]) -> Result<Cow<'_, str>, Error> {
+    let detected = detect_encoding(data);
+    let detected = detected.filter(|it| !matches!(it, DetectedEncoding::AsciiCompatible));
+    let (encoding, start) = if let Some(detected) = detected {
+        (detected.encoding(), detected.bom_len())
+    } else if let Ok(text) = str::from_utf8(data) {
+        return Ok(text.into());
+    } else if let Ok(Event::Decl(declaration)) =
+        quick_xml::Reader::from_str(&String::from_utf8_lossy(data)).read_event()
+        && let Some(encoding) = declaration.encoder()
+    {
+        (encoding, 0)
+    } else {
+        return Err(Error::new(
+            "XML",
+            "not UTF-8, and no known encoding is declared",
+        ));
+    };
+    let text = encoding::decode(&data[start..], encoding);
+    text.map_err(|error| Error::new("XML", error.to_string()))
 }
 
 /// The element of a start tag, with its attributes.

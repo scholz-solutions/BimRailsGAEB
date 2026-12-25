@@ -70,7 +70,7 @@ the places and the order of the official schema and produces Canonical XML 1.0. 
 XML cannot represent the content.
 
 The library does not validate. It also writes unfinished documents and content that the
-phase does not allow, and `Convert` removes the latter. Only the tests use the official
+phase does not allow, and `Document::convert` removes the latter. Only the tests use the official
 schemas, to check the library itself.
 
 Calculated amounts have the type `Computed`. They are never read from a file, so they

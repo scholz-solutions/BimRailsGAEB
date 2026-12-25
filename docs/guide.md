@@ -20,8 +20,8 @@ described [at the end](#rust).
 
 ## Read, change and write a file
 
-`read_str` turns the text of a file into a `Document`, and `write_string` turns it back
-into XML:
+`read_str` turns a file, as `bytes` or `str`, into a `Document`, and `write_string` turns
+it back into XML:
 
 ```python
 import bimrails_gaeb as gaeb
@@ -337,37 +337,18 @@ document = await asyncio.to_thread(gaeb.read_str, xml)
 
 ## Rust
 
-| Python | Rust |
-| --- | --- |
-| `find`, `edit` | `Document::find`, `Document::edit` |
-| `convert` | `Convert` |
-| `take_over_bid` | `TakeOverBid` |
-| `move_entry`, `insert_entry`, `remove_entry` | `Move`, `Insert`, `Remove` |
-| `renumber` | `Renumber` |
-
-In Rust, documents are mutable. Reading and writing calculate the quantities and amounts.
-After any other change, call `Document::calculate` if you need them.
-
-Conversions and structural changes implement the trait `Transformation`. So do closures
-that change a document, and you can apply several steps as a slice:
+The functions are methods of `Document` with the same names, and `calculate` updates the
+amounts after you assigned to a field directly. Documents are mutable, and a method that
+fails leaves the document as it was:
 
 ```rust
-use bimrails_gaeb::{
-    Convert, Document, Error, Phase, Project, TakeOverBid, Transformation, Transformed,
-};
+use bimrails_gaeb::model::Project;
+use bimrails_gaeb::{Document, Error, Loss, Phase};
 
-fn order(tender: Document, bid: Document) -> Result<Transformed, Error> {
-    let rename = |document: &mut Document| {
-        document.edit(|project: &mut Project| {
-            project.name = Some("New building".to_owned());
-        });
-    };
-    let steps: [&dyn Transformation; 3] = [
-        &TakeOverBid::new(bid)?,
-        &rename,
-        &Convert::to_phase(Phase::ContractAward),
-    ];
-    steps.apply(tender)
+fn order(tender: &mut Document, bid: &Document) -> Result<Vec<Loss>, Error> {
+    tender.take_over_bid(bid)?;
+    tender.edit(|project: &mut Project| project.name = Some("New building".to_owned()));
+    tender.convert(None, Some(Phase::ContractAward))
 }
 ```
 

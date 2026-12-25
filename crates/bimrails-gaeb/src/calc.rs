@@ -34,12 +34,6 @@ impl<T> Computed<T> {
     pub(crate) fn new(value: T) -> Self {
         Self(value)
     }
-
-    /// Returns the calculated value.
-    #[must_use]
-    pub fn into_inner(self) -> T {
-        self.0
-    }
 }
 
 impl<T> Deref for Computed<T> {

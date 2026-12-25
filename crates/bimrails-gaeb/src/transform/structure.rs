@@ -1,141 +1,90 @@
 //! Moving, inserting, removing and renumbering the entries of a bill.
 //!
-//! Entries are addressed by their identifier. The schema requires one for every
-//! entry, and references use it too, so both survive a change of the numbers.
+//! Entries are addressed by their identifier, which the schema requires for every
+//! entry. References use it too, so they stay valid when the numbers change.
 
-use super::{Transformation, Transformed};
 use crate::Error;
 use crate::model::{
     BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MasterAgreementItem,
 };
 
 /// A place in a bill of quantities.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Place {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place<'a> {
     /// In front of the entry with this identifier.
-    Before(String),
+    Before(&'a str),
     /// At the end of the category with this identifier.
-    EndOf(String),
+    Into(&'a str),
     /// At the end of the top level of the bill.
     End,
 }
 
-/// Moves an entry and everything in it to another place.
-///
-/// The numbers do not change, so two entries may have the same number
-/// afterwards. [`Renumber`] assigns new ones.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Move {
-    id: String,
-    to: Place,
-}
-
-impl Move {
-    /// Moves the entry with the identifier `id`.
-    #[must_use]
-    pub fn new(id: impl Into<String>, to: Place) -> Self {
-        Self { id: id.into(), to }
-    }
-}
-
-impl Transformation for Move {
+impl Document {
+    /// Moves an entry and everything in it to another place.
+    ///
+    /// The numbers do not change, so two entries may have the same number
+    /// afterwards. [`renumber`](Self::renumber) assigns new ones.
+    ///
     /// # Errors
     ///
     /// If the entry or the place does not exist, the place is inside the entry,
-    /// or it does not accept entries of this kind; see [`Insert`].
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let content = &mut bill(&mut document)?.content;
-        let entry = content.take(&self.id)?;
-        content.insert(entry, &self.to)?;
-        Ok(document.into())
+    /// or it does not accept entries of this kind; see
+    /// [`insert_entry`](Self::insert_entry).
+    pub fn move_entry(&mut self, id: &str, to: Place<'_>) -> Result<(), Error> {
+        let bill = bill(self)?;
+        let mut content = bill.content.clone();
+        let entry = content.take(id)?;
+        content.insert(entry, to)?;
+        bill.content = content;
+        self.calculate();
+        Ok(())
     }
-}
 
-/// Adds an entry to a bill of quantities.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Insert {
-    entry: Entry,
-    at: Place,
-}
-
-impl Insert {
-    /// Adds `entry` at a place.
-    #[must_use]
-    pub fn new(entry: Entry, at: Place) -> Self {
-        Self { entry, at }
-    }
-}
-
-impl Transformation for Insert {
+    /// Adds an entry to the bill of quantities.
+    ///
     /// # Errors
     ///
     /// If the place does not exist or does not accept entries of this kind. A
     /// category contains either categories or items, never both. Remarks and
     /// performance descriptions can go anywhere.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let content = &mut bill(&mut document)?.content;
-        content.insert(self.entry.clone(), &self.at)?;
-        Ok(document.into())
+    pub fn insert_entry(&mut self, entry: Entry, at: Place<'_>) -> Result<(), Error> {
+        bill(self)?.content.insert(entry, at)?;
+        self.calculate();
+        Ok(())
     }
-}
 
-/// Removes an entry and everything in it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Remove {
-    id: String,
-}
-
-impl Remove {
-    /// Removes the entry with the identifier `id`.
-    #[must_use]
-    pub fn new(id: impl Into<String>) -> Self {
-        Self { id: id.into() }
-    }
-}
-
-impl Transformation for Remove {
+    /// Removes an entry and everything in it, and returns it.
+    ///
     /// # Errors
     ///
     /// If the entry does not exist.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        bill(&mut document)?.content.take(&self.id)?;
-        Ok(document.into())
+    pub fn remove_entry(&mut self, id: &str) -> Result<Entry, Error> {
+        let entry = bill(self)?.content.take(id)?;
+        self.calculate();
+        Ok(entry)
     }
-}
 
-/// Renumbers categories, items and markup items in their current order. The
-/// numbers get leading zeros up to the length that the breakdown of the bill
-/// defines. Indices are removed, because every entry then has a number of its
-/// own.
-///
-/// Use it only before the bill is sent to anyone. GAEB requires the numbers of
-/// a tender (83) to stay the same in the bid (84), and those of an order (86)
-/// up to the invoice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Renumber {
-    step: u32,
-}
-
-impl Renumber {
-    /// Creates the transformation. `step` is the distance between the numbers
-    /// of two items, e.g. 10 to leave room for later additions. Categories are
-    /// always numbered in steps of 1.
-    #[must_use]
-    pub fn new(step: u32) -> Self {
-        Self { step }
-    }
-}
-
-impl Transformation for Renumber {
+    /// Renumbers categories and all kinds of items in their current order. The
+    /// numbers get leading zeros up to the length that the breakdown of the bill
+    /// defines. Indices are removed, because every entry then has a number of its
+    /// own. Remarks and performance descriptions keep their numbers.
+    ///
+    /// `step` is the distance between the numbers of two items, e.g. 10 to leave
+    /// room for later additions. Categories are always numbered in steps of 1.
+    ///
+    /// Use it only before the bill is sent to anyone. GAEB requires the numbers of
+    /// a tender (83) to stay the same in the bid (84), and those of an order (86)
+    /// up to the invoice.
+    ///
     /// # Errors
     ///
     /// If the step is 0, the breakdown has no level for an entry, or a number
     /// does not fit into its level.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        if self.step == 0 {
+    pub fn renumber(&mut self, step: u32) -> Result<(), Error> {
+        if step == 0 {
             return Err(refuse("numbers need a step of at least 1"));
         }
-        let bill = bill(&mut document)?;
+        let bill = bill(self)?;
         let of_items = |level: &&Breakdown| level.kind == Some(BreakdownKind::Item);
         let of_categories = |level: &&Breakdown| {
             let kind = level.kind.as_ref();
@@ -148,10 +97,13 @@ impl Transformation for Renumber {
                 .filter(of_categories)
                 .collect::<Vec<_>>(),
             items: bill.breakdown.iter().find(of_items),
-            step: self.step,
+            step,
         };
-        levels.number(&mut bill.content)?;
-        Ok(document.into())
+        let mut content = bill.content.clone();
+        levels.number(&mut content)?;
+        bill.content = content;
+        self.calculate();
+        Ok(())
     }
 }
 
@@ -224,7 +176,7 @@ fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Er
 }
 
 fn refuse(reason: impl Into<String>) -> Error {
-    Error::invalid("bill_of_quantities", reason)
+    Error::new("bill_of_quantities", reason)
 }
 
 fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
@@ -256,11 +208,11 @@ impl Content {
         Ok(content.entries_mut().remove(position))
     }
 
-    fn insert(&mut self, entry: Entry, at: &Place) -> Result<(), Error> {
+    fn insert(&mut self, entry: Entry, at: Place<'_>) -> Result<(), Error> {
         let missing = |kind, id| refuse(format!("no {kind} with the ID {id:?} at another place"));
         let (content, position) = match at {
             Place::End => (self, None),
-            Place::EndOf(id) => {
+            Place::Into(id) => {
                 let content = self.of_category(id);
                 (content.ok_or_else(|| missing("category", id))?, None)
             }

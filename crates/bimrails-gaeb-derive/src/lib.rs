@@ -252,7 +252,7 @@ fn choice(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 let bindings = <Self as crate::xml::binding::Bindings>::bindings();
                 match crate::xml::binding::variant(bindings, element, cx) {
                     #(#reads,)*
-                    _ => Err(crate::Error::InvalidValue(element.name.to_string())),
+                    _ => Err(crate::Error::new(&*element.name, "not known here")),
                 }
             }
         }
@@ -295,7 +295,7 @@ fn contents(input: &DeriveInput, variants: &[Variant]) -> Result<TokenStream> {
                 )?);)*
                 match bindings.iter().rposition(|binding| binding.is_in(element, cx)) {
                     #(Some(#index) => Ok(Self::#idents(values)),)*
-                    _ => Err(crate::Error::InvalidValue(element.name.to_string())),
+                    _ => Err(crate::Error::new(&*element.name, "not known here")),
                 }
             }
         }
@@ -356,11 +356,13 @@ fn value_list(
         Some(elements) => several_texts(name, variants, elements)?,
         None => one_text(name, variants)?,
     };
+    // The joined texts of several elements are in no file.
+    let public = elements.map_or_else(|| quote!(pub), |_| quote!(pub(crate)));
     Ok(quote! {
         impl #name {
             /// The text that GAEB has for the value.
             #[must_use]
-            pub fn code(&self) -> #text {
+            #public fn code(&self) -> #text {
                 match self {
                     #(#codes,)*
                 }
@@ -390,7 +392,10 @@ fn value_list(
 /// Reading and writing for a value list with one text.
 fn one_text(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
     let (mut reads, mut writes) = (Vec::new(), Vec::new());
-    let mut other = quote!(Err(crate::Error::InvalidValue(text.to_owned())));
+    let mut other = quote!(Err(crate::Error::new(
+        stringify!(#name),
+        format!("unknown value {text:?}")
+    )));
     for variant in variants {
         let ident = &variant.ident;
         if let Some((rule, mut texts)) = variant.texts_by_place()? {

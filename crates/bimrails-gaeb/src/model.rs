@@ -1,22 +1,19 @@
-//! The central model: one set of types for all versions and phases.
+//! The types of the model: one set for all versions and phases.
 //!
-//! The types follow the meaning of the data, not the structure of the XML. The
-//! `gaeb` annotations say where a field is located in the XML of each version,
-//! and which versions and phases allow it. Elements are written in the order of
-//! the fields.
-//!
-//! Each meaning has one type. If its rules differ between places, for example
-//! between a text in an item and one in an address, the fields carry
-//! conditions; there is no second type.
-//!
-//! `docs/model` shows all types in a diagram and explains which of them are
-//! entities and which are value objects.
-//!
-//! Fields of the type `Computed` are calculated; see `calculation`.
+//! The types follow the meaning of the data, not the structure of the XML. Each
+//! meaning has one type, no matter where in a document it occurs. What the version
+//! and phase of a document do not allow is still accepted;
+//! [`Document::convert`] leaves it out.
 //!
 //! Values are kept as they were read, even if the schema does not allow them.
 //! That is why required data is `Option`, numbers and dates are `String`, and
 //! value lists have a variant `Other`.
+//!
+//! Fields of the type [`Computed`](crate::Computed) are calculated by
+//! [`Document::calculate`].
+
+// `docs/architecture.md` explains the `gaeb` annotations. `docs/model` shows all types
+// in a diagram and which of them are entities and which are value objects.
 
 mod award;
 mod bill_of_quantities;

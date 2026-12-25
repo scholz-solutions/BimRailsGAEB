@@ -2,52 +2,37 @@
 
 use std::fmt;
 
-/// An error while reading, writing or transforming a GAEB document.
-#[derive(Debug)]
-#[non_exhaustive]
-pub enum Error {
-    /// The text cannot be read as XML.
-    Read(Box<dyn std::error::Error + Send + Sync>),
-    /// A required element or attribute is missing while reading.
-    Missing(String),
-    /// A value cannot be read.
-    InvalidValue(String),
-    /// The content cannot be written, or a transformation is not possible.
-    Invalid {
-        /// Where the problem is: the path of the element or attribute when
-        /// writing, e.g. `GAEB/PrjInfo/NamePrj`, or of the field in a
-        /// transformation, e.g. `award.bill_id`.
-        path: String,
-        /// What is wrong.
-        reason: String,
-    },
+/// An error while reading, writing or changing a GAEB document. Its text names the
+/// place and the problem, e.g. `GAEB/PrjInfo/NamePrj: character '\u{0}' not allowed in
+/// XML`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    /// The path of an element, attribute or field.
+    path: String,
+    reason: String,
 }
 
 impl Error {
-    pub(crate) fn invalid(name: &str, reason: impl Into<String>) -> Self {
-        Self::Invalid {
-            path: name.to_owned(),
-            reason: reason.into(),
-        }
+    pub(crate) fn new(path: impl Into<String>, reason: impl Into<String>) -> Self {
+        let (path, reason) = (path.into(), reason.into());
+        Self { path, reason }
+    }
+
+    /// Puts the element `name` in front of the path.
+    pub(crate) fn within(mut self, name: &str) -> Self {
+        self.path = match (name, self.path.as_str()) {
+            (_, "") => name.to_owned(),
+            ("" | ".", _) => self.path,
+            _ => format!("{name}/{}", self.path),
+        };
+        self
     }
 }
 
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Read(error) => write!(f, "XML error: {error}"),
-            Self::Missing(name) => write!(f, "missing: {name}"),
-            Self::InvalidValue(text) => write!(f, "invalid value: {text:?}"),
-            Self::Invalid { path, reason } => write!(f, "{path}: {reason}"),
-        }
+        write!(f, "{}: {}", self.path, self.reason)
     }
 }
 
-impl std::error::Error for Error {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Read(error) => Some(&**error),
-            _ => None,
-        }
-    }
-}
+impl std::error::Error for Error {}

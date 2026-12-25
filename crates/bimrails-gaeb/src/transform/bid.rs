@@ -3,7 +3,6 @@
 //! A bid contains only what the bidder supplies, such as the prices. The work
 //! itself is described in the tender, so an order needs both files.
 
-use super::{Transformation, Transformed};
 use crate::Error;
 use crate::model::{
     AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, MarkupItem,
@@ -11,58 +10,42 @@ use crate::model::{
 };
 use crate::node::{edit, find};
 
-/// Copies the answers of a bid (84) into the tender it answers. The same works for
-/// a time contract (84Z and 83Z).
-///
-/// These are taken from the bid:
-///
-/// - the bidder, the date of the bid, the currency and the cash discounts
-/// - prices, discounts, VAT rates, time quantities and the factors of wage
-///   changes
-/// - in a time contract, the markups and markdowns; the client sets the prices of
-///   the items, except for hourly paid work
-/// - text complements of the bidder, comments, products and sustainability
-///   indicators
-/// - quantities that the bidder had to determine
-///
-/// Everything else stays as in the tender, because the bidder must not change
-/// it. Entries that the bid does not contain stay as they are.
-///
-/// As GAEB requires, entries are matched by their ordinal numbers and text
-/// complements by their marks.
-///
-/// The document keeps its phase. Use [`Convert`](crate::Convert) to turn the
-/// result into an order (86 or 86ZR).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TakeOverBid {
-    bid: Document,
-}
-
-impl TakeOverBid {
-    /// Creates the transformation from a bid.
+impl Document {
+    /// Copies the answers of a bid (84) into this tender. The same works for
+    /// a time contract (84Z and 83Z).
+    ///
+    /// These are taken from the bid:
+    ///
+    /// - the bidder, the date of the bid, the currency and the cash discounts
+    /// - prices, discounts, VAT rates, time quantities, and the price reduction and
+    ///   factors of a wage change
+    /// - in a time contract, the markups and markdowns; the client sets the prices of
+    ///   the items, except for hourly paid work
+    /// - text complements of the bidder, comments, products, sustainability
+    ///   indicators, and the marks of items that are not offered
+    /// - quantities that the bidder had to determine
+    ///
+    /// Everything else stays as in the tender, because the bidder must not change
+    /// it. Entries that the bid does not contain stay as they are.
+    ///
+    /// As GAEB requires, entries are matched by their ordinal numbers and text
+    /// complements by their marks.
+    ///
+    /// The document keeps its phase. Use [`convert`](Self::convert) to turn the
+    /// result into an order (86 or 86ZR).
     ///
     /// # Errors
     ///
-    /// If the phase of the document is neither [`Phase::Bid`] nor
-    /// [`Phase::TimeContractBid`].
-    pub fn new(bid: Document) -> Result<Self, Error> {
-        if matches!(bid.phase, Phase::Bid | Phase::TimeContractBid) {
-            Ok(Self { bid })
-        } else {
+    /// If `bid` has another phase than [`Phase::Bid`] or [`Phase::TimeContractBid`], or
+    /// if it answers another tender: the identifiers of the bills differ, or the bid
+    /// contains something that the tender does not, such as an item or a text
+    /// complement.
+    pub fn take_over_bid(&mut self, bid: &Self) -> Result<(), Error> {
+        if !matches!(bid.phase, Phase::Bid | Phase::TimeContractBid) {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
-            Err(Error::invalid("phase", reason))
+            return Err(Error::new("phase", reason));
         }
-    }
-}
-
-impl Transformation for TakeOverBid {
-    /// # Errors
-    ///
-    /// If the bid answers another tender: the identifiers of the bills differ,
-    /// or the bid has an entry or text complement that the tender does not
-    /// have.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let bid = &self.bid;
+        let mut document = self.clone();
         document.contractor.clone_from(&bid.contractor);
         if let Some(award) = &bid.award {
             take_award(document.award.get_or_insert_default(), award)?;
@@ -78,13 +61,15 @@ impl Transformation for TakeOverBid {
             (None, Some(_)) => return Err(unknown("the bill of quantities")),
             (_, None) => {}
         }
-        Ok(document.into())
+        document.calculate();
+        *self = document;
+        Ok(())
     }
 }
 
 /// The error for something in the bid that the tender does not have.
 fn unknown(what: &str) -> Error {
-    Error::invalid(
+    Error::new(
         "bill_of_quantities",
         format!("{what} of the bid is not in the tender"),
     )
@@ -112,7 +97,7 @@ fn take_award(ours: &mut AwardInfo, theirs: &AwardInfo) -> Result<(), Error> {
         && our != their
     {
         let reason = format!("the bid is for {their:?}, not for {our:?}");
-        return Err(Error::invalid("award.bill_id", reason));
+        return Err(Error::new("award.bill_id", reason));
     }
     ours.bid_date.clone_from(&theirs.bid_date);
     ours.cash_discounts.clone_from(&theirs.cash_discounts);

@@ -43,7 +43,8 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated. The test compares every element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
-tables. The two spellings of the same file format, `jpg` and `jpeg`, count as equal.
+tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
+`jpg` and `jpeg`, count as equal.
 
 The user can also save the document in any other version and phase, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema

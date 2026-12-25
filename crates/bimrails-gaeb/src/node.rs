@@ -7,7 +7,7 @@ use crate::calc::Computed;
 use crate::rules::{Clause, Cond, Holds, Member};
 
 /// A type of the model that [`Document::edit`](crate::Document::edit) and
-/// [`Document::find`](crate::Document::find) can look for. The trait is sealed:
+/// [`Document::find_all`](crate::Document::find_all) can look for. The trait is sealed:
 /// only the types of this crate implement it.
 pub trait Part: Any + Sealed {}
 

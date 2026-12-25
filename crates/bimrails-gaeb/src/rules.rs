@@ -7,7 +7,7 @@ use crate::Version;
 #[derive(Clone, Copy)]
 pub(crate) struct Cx<'a> {
     pub(crate) version: Version,
-    /// The version whose rules decide what the phase may contain. `Convert`
+    /// The version whose rules decide what the phase may contain. `Document::convert`
     /// sets it to 3.2 for documents of 3.1, which hardly distinguishes the
     /// phases.
     pub(crate) phases_of: Version,

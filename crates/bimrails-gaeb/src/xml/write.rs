@@ -9,50 +9,38 @@ use crate::calc::{Amount, Computed};
 use crate::model::Document;
 use crate::rules::{self, Cx, Holds, holds};
 
-/// Writes a document as GAEB XML in its version and phase.
-///
-/// All quantities and amounts are calculated first, as by [`Document::calculate`].
-///
-/// The document is not validated. It can be saved while it is still incomplete,
-/// and [`read_str`](crate::read_str) reads all of it again. Use
-/// [`Convert`](crate::Convert) to leave out what the version and phase do not
-/// allow.
-///
-/// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
-/// elements as start and end tag, and sorted attributes in double quotes.
-///
-/// # Errors
-///
-/// [`Error::Invalid`] if XML cannot represent the content. This is the case for
-/// control characters, and for a repeated group that lacks its last field,
-/// because a reader would merge it with the next one.
-pub fn write_string(document: &Document) -> Result<String, Error> {
-    let mut document = document.clone();
-    document.calculate();
-    let cx = Cx::new(document.version, document.phase.code());
-    let mut root = Element::new(Document::ELEMENT);
-    document
-        .write(&mut root, &cx)
-        .map_err(|error| error.within(Document::ELEMENT))?;
-    let namespace = rules::value(Document::NAMESPACE, &cx).unwrap_or_default();
-    let namespace = namespace
-        .replace("{version}", document.version.number())
-        .replace("{phase}", cx.phase.split('.').next().unwrap_or_default());
-    Ok(tree::write(&root, &namespace))
-}
-
-impl Error {
-    /// Puts the element `name` in front of the path of an [`Error::Invalid`].
-    fn within(self, name: &str) -> Self {
-        let Self::Invalid { path, reason } = self else {
-            return self;
-        };
-        let path = match (name, path.as_str()) {
-            (_, "") => name.to_owned(),
-            ("" | ".", _) => path,
-            _ => format!("{name}/{path}"),
-        };
-        Self::Invalid { path, reason }
+impl Document {
+    /// Writes the document as GAEB XML in its version and phase.
+    ///
+    /// All quantities and amounts are calculated first, as by
+    /// [`calculate`](Self::calculate).
+    ///
+    /// The document is not validated. It can be saved while it is still incomplete,
+    /// and [`from_xml`](Self::from_xml) reads all of it again. Use
+    /// [`convert`](Self::convert) to leave out what the version and phase do not
+    /// allow.
+    ///
+    /// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
+    /// elements as start and end tag, and sorted attributes in double quotes.
+    ///
+    /// # Errors
+    ///
+    /// If XML cannot represent the content. This is the case for control characters,
+    /// and for a repeated group that lacks its last field, because a reader would merge
+    /// it with the next one.
+    pub fn to_xml(&self) -> Result<String, Error> {
+        let mut document = self.clone();
+        document.calculate();
+        let cx = Cx::new(document.version, document.phase.code());
+        let mut root = Element::new(Document::ELEMENT);
+        document
+            .write(&mut root, &cx)
+            .map_err(|error| error.within(Document::ELEMENT))?;
+        let namespace = rules::value(Document::NAMESPACE, &cx).unwrap_or_default();
+        let namespace = namespace
+            .replace("{version}", document.version.number())
+            .replace("{phase}", cx.phase.split('.').next().unwrap_or_default());
+        Ok(tree::write(&root, &namespace))
     }
 }
 
@@ -182,7 +170,7 @@ fn write_member(
         let found = groups(bindings, element.descend(above), &member.cx(cx)).len();
         if found != values.len() {
             let reason = "a group without its last field would continue in the next one";
-            return Err(named(Error::invalid("", reason), None));
+            return Err(named(Error::new("", reason), None));
         }
     }
     Ok(())
@@ -290,7 +278,7 @@ impl Write for () {
 /// Writes a text. Fails for control characters, which XML cannot represent.
 pub(crate) fn write_text(element: &mut Element, text: &str) -> Result<(), Error> {
     if let Some(c) = text.chars().find(|c| !is_xml_char(*c)) {
-        return Err(Error::invalid(
+        return Err(Error::new(
             "",
             format!("character {c:?} not allowed in XML"),
         ));

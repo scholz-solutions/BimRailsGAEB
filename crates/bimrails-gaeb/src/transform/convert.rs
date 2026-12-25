@@ -1,6 +1,6 @@
 //! Conversion to another version or phase.
 //!
-//! [`Fitting`] leaves out what the target does not allow. It reads the rules
+//! [`fit`] leaves out what the target does not allow. It reads the rules
 //! from the annotations of the model and needs no change for a new field,
 //! version or phase. The annotations do not cover content that the versions
 //! express in different ways; [`simplify`] and [`adapt`] convert that.
@@ -10,278 +10,212 @@ use std::{fmt, mem};
 
 use Piece::{Inside, Outside};
 
-use super::{Loss, Transformation, Transformed};
+use super::Loss;
 use crate::Error;
 use crate::model::{
     ComponentKind, ComponentLabel, Content, CostElement, CostEntry, Description, Document, Entry,
     MasterAgreement, MasterAgreementItem, Phase, Span, SubDescription, Table, Text, TextComplement,
     TextNode, Version, YesNo,
 };
-use crate::node::{Node, Slot, find};
+use crate::node::{Node, Slot, edit, find};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 
-/// Converts a document to another version, phase or both.
-///
-/// Content that the target does not allow is left out and reported as a
-/// [`Loss`]. This is also how one phase becomes another: a tender (83) made
-/// from a cost estimate (82) has no prices. A bid (84) made from a tender keeps
-/// the ordinal numbers, the quantities and the text complements to fill in, but
-/// not the short texts.
-///
-/// Some content is only written differently in another version or phase. It is
-/// rewritten and not reported:
-///
-/// - nested lists, lists in the long texts of a time contract, and text complements
-///   within a paragraph
-/// - formatting that an older version lacks; the text stays
-/// - the bill of quantities, which is inside the cost determination in the phases
-///   50 and 51. Out of these phases, it is moved only if there is a single one.
-/// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
-///   parts of them in 50.1 and 51.1
-/// - the reference of an individual order (86ZE) to the time contract: the
-///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
-///   ordinal number in the converted bill, such as `10.0020`. It stays empty if the
-///   ordinal number has an index or letters, which the reference cannot contain.
-///
-/// # What the caller has to do
-///
-/// `Convert` never makes up or shortens content. If the target requires more, such
-/// as the bidder of a bid, or allows less, such as a shorter name, the caller
-/// has to change the document. The same applies to [`Document::creation`],
-/// which says who wrote a file and when. An individual order, for example, needs the
-/// ordered quantities, which the time contract does not contain.
-///
-/// A reference to an entry that was left out stays as well. This can happen to
-/// items for master agreements, which only the phases 50 to 52 and those of a time
-/// contract have.
-///
-/// # Amounts
-///
-/// Amounts are calculated from what the new document contains. If the target
-/// cannot mark an item as an alternative, for example, that item counts like
-/// any other.
-///
-/// # Version 3.1
-///
-/// Version 3.1 allows nearly the same content in all phases, even prices in a
-/// tender. When a phase is given, the rules of version 3.2 decide what a
-/// document of 3.1 may contain. [`Convert::to_version`] keeps everything that
-/// 3.1 allows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Convert {
-    version: Option<Version>,
-    phase: Option<Phase>,
-}
-
-impl Convert {
-    /// Converts to a version and phase. Giving the current ones removes
-    /// everything that they do not allow.
-    #[must_use]
-    pub fn to(version: Version, phase: Phase) -> Self {
-        Self {
-            version: Some(version),
-            phase: Some(phase),
-        }
-    }
-
-    /// Converts to a version. The phase stays, with everything the version
-    /// allows in it.
-    #[must_use]
-    pub fn to_version(version: Version) -> Self {
-        Self {
-            version: Some(version),
-            phase: None,
-        }
-    }
-
-    /// Converts to a phase of the same version.
-    #[must_use]
-    pub fn to_phase(phase: Phase) -> Self {
-        Self {
-            version: None,
-            phase: Some(phase),
-        }
-    }
-}
-
-impl Transformation for Convert {
+impl Document {
+    /// Converts the document to another version, phase or both. `None` keeps the
+    /// current one. Giving the current phase removes everything it does not allow.
+    ///
+    /// Content that the target does not allow is left out and reported as a
+    /// [`Loss`]. This is also how one phase becomes another: a tender (83) made
+    /// from a cost estimate (82) has no prices. A bid (84) made from a tender keeps
+    /// the ordinal numbers, the quantities and the text complements to fill in, but
+    /// not the short texts.
+    ///
+    /// Some content is only written differently in another version or phase. It is
+    /// rewritten and not reported:
+    ///
+    /// - nested lists, lists in the long texts of a time contract, and text complements
+    ///   within a paragraph
+    /// - formatting that an older version lacks; the text stays
+    /// - the bill of quantities, which is inside the cost determination in the phases
+    ///   50 and 51. It is moved out of it only if it is the only one.
+    /// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
+    ///   parts of them in 50.1 and 51.1
+    /// - the reference of an individual order (86ZE) to the time contract: the
+    ///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
+    ///   ordinal number in the converted bill, such as `10.0020`. It stays empty if the
+    ///   ordinal number has an index or letters, which the reference cannot contain.
+    ///
+    /// # What the caller has to do
+    ///
+    /// Nothing is made up or shortened. If the target requires more, such as the bidder
+    /// of a bid, or allows less, such as a shorter name, the caller has to change the
+    /// document. The same applies to [`creation`](Self::creation), which says who wrote a
+    /// file and when. An individual order, for example, needs the ordered quantities,
+    /// which the time contract does not contain.
+    ///
+    /// A reference to an entry that was left out stays as well. This can happen to
+    /// items for master agreements, which only the phases 50 to 52 and those of a time
+    /// contract have.
+    ///
+    /// # Amounts
+    ///
+    /// Amounts are calculated from what the new document contains. If the target
+    /// cannot mark an item as an alternative, for example, that item counts like
+    /// any other.
+    ///
+    /// # Version 3.1
+    ///
+    /// Version 3.1 allows nearly the same content in all phases, even prices in a
+    /// tender. When a phase other than the bid (84) is given, the rules of version 3.2
+    /// decide what a document of 3.1 may contain. The bid has a schema of its own.
+    /// Without a phase, everything that 3.1 allows stays.
+    ///
     /// # Errors
     ///
     /// If the version does not have the phase.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let phase = self.phase.unwrap_or(document.phase);
-        let version = self.version.unwrap_or(document.version);
+    pub fn convert(
+        &mut self,
+        version: Option<Version>,
+        phase: Option<Phase>,
+    ) -> Result<Vec<Loss>, Error> {
+        let is_given = phase.is_some();
+        let version = version.unwrap_or(self.version);
+        let phase = phase.unwrap_or(self.phase);
         let mut cx = Cx::new(version, phase.code());
         if !holds(phase.allowed(), &cx) {
-            let (number, edition) = (version.number(), version.edition());
-            let reason = format!("{:?} is not in version {number} {edition}", phase.code());
-            return Err(Error::invalid("phase", reason));
+            let reason = format!("{:?} is not in version {version}", phase.code());
+            return Err(Error::new("phase", reason));
         }
         // Version 3.1 has a single schema for all phases but 84, so it does not
         // say what belongs to a phase. The schemas of 3.2 do.
-        if self.phase.is_some() && phase != Phase::Bid {
+        if is_given && phase != Phase::Bid {
             cx.phases_of = version.max(Version::V3_2);
         }
-        let is_new_order = phase == Phase::TimeContractOrder && document.phase != phase;
-        (document.version, document.phase) = (version, phase);
-        move_bill(&mut document);
-        if is_new_order && let Some(bill) = &mut document.bill_of_quantities {
+        let is_new_order = phase == Phase::TimeContractOrder && self.phase != phase;
+        (self.version, self.phase) = (version, phase);
+        move_bill(self);
+        if is_new_order && let Some(bill) = &mut self.bill_of_quantities {
             refer_to_contract(&mut bill.content, Some(""));
         }
-        if let (Some(numbers), Some(costs)) =
-            (CostNumbers::of(phase), &mut document.cost_determination)
+        if let (Some(numbers), Some(costs)) = (CostNumbers::of(phase), &mut self.cost_determination)
         {
             numbers.apply(&mut costs.content, "");
         }
-        simplify(&mut document);
-        let mut fitting = Fitting::default();
-        fitting.fit(&mut document, &Path::Document, &cx);
-        adapt(&mut document);
-        Ok(Transformed {
-            document,
-            losses: fitting.losses,
+        simplify(self);
+        let mut losses = Vec::new();
+        fit(self, &Path::Document, &cx, &mut losses);
+        adapt(self);
+        self.calculate();
+        Ok(losses)
+    }
+}
+
+/// Leaves out the parts of `node`, which is at `path`, that the version and phase
+/// do not allow, and adds them to `losses`. Returns false if it lost a part
+/// without which it makes no sense.
+fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>) -> bool {
+    // Variants do not appear in paths.
+    let is_choice = node.variant().is_some();
+    let mut fields: Vec<_> = (node.parts_mut().into_iter())
+        .map(|(member, slot)| Field {
+            path: if is_choice {
+                *path
+            } else {
+                Path::Field(path, member.name)
+            },
+            member,
+            slot,
+            is_lost: false,
+            losses: Vec::new(),
         })
-    }
-}
-
-/// Leaves out what a version and phase do not allow, and records it.
-#[derive(Default)]
-struct Fitting {
-    losses: Vec<Loss>,
-}
-
-impl Fitting {
-    /// Fits the parts of `node`, which is at `path`. Returns false if it lost a
-    /// part without which it makes no sense.
-    fn fit(&mut self, node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>) -> bool {
-        // Variants do not appear in paths.
-        let is_choice = node.variant().is_some();
-        let mut fields: Vec<_> = (node.parts_mut().into_iter())
-            .map(|(member, slot)| Field {
-                path: if is_choice {
-                    *path
-                } else {
-                    Path::Field(path, member.name)
-                },
-                member,
-                slot,
-                is_lost: false,
-            })
-            .collect();
-        let present = fields.iter().filter(|field| field.is_present());
-        let present: Vec<_> = present.map(|field| field.member.name).collect();
-        let cx = &Cx {
-            fields: &present,
-            ..*cx
-        };
-        for field in &mut fields {
-            let was_present = field.is_present();
-            let (member, path) = (field.member, &field.path);
-            let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
-            let mut is_refused = false;
-            (field.slot).retain(&mut |number, value| {
-                let path = path.of_value(member, number);
-                if free == 0 {
-                    self.lose(&path, None);
-                    return false;
-                }
-                let is_kept = self.keep(member, value, &path, cx);
-                free -= usize::from(is_kept);
-                is_refused |= !is_kept;
-                is_kept
-            });
-            // The value of a variant cannot be removed here, only the whole choice.
-            let is_variant = member.holds == Holds::Variant;
-            field.is_lost = was_present && (!field.is_present() || is_variant && is_refused);
-        }
-        while let Some(i) = conflict(&fields, cx) {
-            self.leave_out(&mut fields[i]);
-        }
-        let mut lost = fields.iter().filter(|field| field.is_lost);
-        // A choice makes no sense without the value of its variant.
-        !lost.any(|it| it.member.holds == Holds::Variant || holds(it.member.essential, cx))
-    }
-
-    /// Leaves out a whole field. This replaces the losses recorded for its
-    /// parts.
-    fn leave_out(&mut self, field: &mut Field<'_>) {
-        let (member, path) = (field.member, &field.path);
-        self.forget_parts(path);
-        (field.slot).retain(&mut |number, _| {
-            self.lose(&path.of_value(member, number), None);
-            false
-        });
-        field.is_lost = true;
-    }
-
-    /// Removes the losses recorded for the parts of the value at `path`.
-    fn forget_parts(&mut self, path: &Path<'_>) {
-        let outer = path.to_string();
-        let is_within = |loss: &Loss| {
-            let rest = loss.path.strip_prefix(&outer);
-            rest.is_some_and(|rest| rest.starts_with(['.', '[']))
-        };
-        self.losses.retain(|loss| !is_within(loss));
-    }
-
-    fn lose(&mut self, path: &Path<'_>, replacement: Option<String>) {
-        self.losses.push(Loss {
-            path: path.to_string(),
-            replacement,
-        });
-    }
-
-    /// Fits a value of the field or variant `member`. Returns false if the
-    /// value has to be left out.
-    fn keep(
-        &mut self,
-        member: &Member,
-        value: &mut dyn Node,
-        path: &Path<'_>,
-        cx: &Cx<'_>,
-    ) -> bool {
-        let mut inner = member.cx(cx);
-        if member.holds == Holds::Variant {
-            // Already decided for the field that holds the choice, see below.
-            inner.has_place = cx.has_place;
-        } else if let Some(variant) = value.variant() {
-            let node = (value as &dyn Any).downcast_ref::<TextNode>();
-            // A complement in a short text stays where it is or is left out.
-            let is_short = inner.within == "outline";
-            let moves = inner.has_place && !is_short && node.is_some_and(moves);
-            inner.has_place = moves || variant.cx(&inner).has_place;
-        }
-        // A value that always exists cannot be left out; only its parts can.
-        if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
-            self.lose(path, None);
-            return false;
-        }
-        let suits = |value: &dyn Node| {
-            holds(value.allowed(), &inner)
-                && (value.text()).is_none_or(|text| member.lists(text, cx))
-        };
-        if !suits(value) {
-            let is_replaced = value.substitute() && suits(value);
-            let text = value.text().filter(|_| is_replaced);
-            self.lose(path, text.map(str::to_owned));
-            return is_replaced;
-        }
-        if !self.fit(value, path, &inner) {
-            // The loss of a variant is that of the choice, which has the same path.
-            if member.holds != Holds::Variant {
-                self.forget_parts(path);
-                self.lose(path, None);
+        .collect();
+    let present = fields.iter().filter(|field| field.is_present());
+    let present: Vec<_> = present.map(|field| field.member.name).collect();
+    let cx = &Cx {
+        fields: &present,
+        ..*cx
+    };
+    for field in &mut fields {
+        let was_present = field.is_present();
+        let (member, path, losses) = (field.member, &field.path, &mut field.losses);
+        let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
+        let mut is_refused = false;
+        (field.slot).retain(&mut |number, value| {
+            let path = path.of_value(member, number);
+            if free == 0 {
+                losses.push(path.lost(None));
+                return false;
             }
-            return false;
-        }
-        // Without an element of its own, a struct only exists with content.
-        let is_struct = value.text().is_none() && value.variant().is_none();
-        let is_nothing = member.holds == Holds::One
-            && member.is_inline(cx)
-            && is_struct
-            && value.parts().into_iter().all(Slot::is_empty);
-        !is_nothing
+            let is_kept = keep(member, value, &path, cx, losses);
+            free -= usize::from(is_kept);
+            is_refused |= !is_kept;
+            is_kept
+        });
+        // The value of a variant cannot be removed here, only the whole choice.
+        let is_variant = member.holds == Holds::Variant;
+        field.is_lost = was_present && (!field.is_present() || is_variant && is_refused);
     }
+    while let Some(i) = conflict(&fields, cx) {
+        fields[i].leave_out();
+    }
+    let mut lost = fields.iter().filter(|field| field.is_lost);
+    // A choice makes no sense without the value of its variant.
+    let is_whole =
+        !lost.any(|it| it.member.holds == Holds::Variant || holds(it.member.essential, cx));
+    losses.extend(fields.into_iter().flat_map(|field| field.losses));
+    is_whole
+}
+
+/// Fits a value of the field or variant `member`. Returns false if the
+/// value has to be left out.
+fn keep(
+    member: &Member,
+    value: &mut dyn Node,
+    path: &Path<'_>,
+    cx: &Cx<'_>,
+    losses: &mut Vec<Loss>,
+) -> bool {
+    let mut inner = member.cx(cx);
+    if member.holds == Holds::Variant {
+        // Already decided for the field that holds the choice, see below.
+        inner.has_place = cx.has_place;
+    } else if let Some(variant) = value.variant() {
+        let node = (value as &dyn Any).downcast_ref::<TextNode>();
+        // A complement in a short text stays where it is or is left out.
+        let is_short = inner.within == "outline";
+        let moves = inner.has_place && !is_short && node.is_some_and(moves);
+        inner.has_place = moves || variant.cx(&inner).has_place;
+    }
+    // A value that always exists cannot be left out; only its parts can.
+    if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
+        losses.push(path.lost(None));
+        return false;
+    }
+    let suits = |value: &dyn Node| {
+        holds(value.allowed(), &inner) && (value.text()).is_none_or(|text| member.lists(text, cx))
+    };
+    if !suits(value) {
+        let is_replaced = value.substitute() && suits(value);
+        let text = value.text().filter(|_| is_replaced);
+        losses.push(path.lost(text.map(str::to_owned)));
+        return is_replaced;
+    }
+    let before = losses.len();
+    if !fit(value, path, &inner, losses) {
+        // The loss of a variant is that of the choice, which has the same path.
+        if member.holds != Holds::Variant {
+            losses.truncate(before);
+            losses.push(path.lost(None));
+        }
+        return false;
+    }
+    // Without an element of its own, a struct only exists with content.
+    let is_struct = value.text().is_none() && value.variant().is_none();
+    let is_nothing = member.holds == Holds::One
+        && member.is_inline(cx)
+        && is_struct
+        && value.parts().into_iter().all(Slot::is_empty);
+    !is_nothing
 }
 
 /// A field of the value being fitted.
@@ -291,12 +225,30 @@ struct Field<'a> {
     path: Path<'a>,
     /// The field had a value, which was left out.
     is_lost: bool,
+    /// What was left out of the field.
+    losses: Vec<Loss>,
 }
 
 impl Field<'_> {
     /// A field that always has a value keeps it even if it is lost.
     fn is_present(&self) -> bool {
         !self.is_lost && !self.slot.is_empty()
+    }
+
+    /// Leaves out the whole field, which replaces the losses in it.
+    fn leave_out(&mut self) {
+        let Self {
+            member,
+            path,
+            losses,
+            ..
+        } = self;
+        losses.clear();
+        self.slot.retain(&mut |number, _| {
+            losses.push(path.of_value(member, number).lost(None));
+            false
+        });
+        self.is_lost = true;
     }
 }
 
@@ -332,6 +284,13 @@ impl Path<'_> {
         match member.holds {
             Holds::Many => Path::Number(self, number),
             _ => *self,
+        }
+    }
+
+    fn lost(&self, replacement: Option<String>) -> Loss {
+        Loss {
+            path: self.to_string(),
+            replacement,
         }
     }
 }
@@ -494,7 +453,7 @@ fn simplify(document: &mut Document) {
         return;
     }
     // Before 3.2 the name of a master agreement is plain text.
-    document.edit(|agreement: &mut MasterAgreement| {
+    edit(document, &mut |agreement: &mut MasterAgreement| {
         if let Some(label) = &mut agreement.label {
             let text = plain(&label.content).trim_ascii().to_owned();
             let span = (!text.is_empty()).then(|| {
@@ -512,7 +471,7 @@ fn simplify(document: &mut Document) {
     // A free quantity (freie Menge) is always a requested quantity. 3.1 allows
     // only one of the two marks, and a bid neither.
     if document.phase != Phase::Bid {
-        document.edit(|sub: &mut SubDescription| {
+        edit(document, &mut |sub: &mut SubDescription| {
             if sub.quantity_to_be_determined == Some(YesNo::Yes) {
                 sub.quantity_requested = None;
             }
@@ -527,7 +486,7 @@ fn adapt(document: &mut Document) {
     if phase == Phase::Bid {
         // A bid has only long texts, so one is needed to hold the answers. The
         // description keeps its identifier, which links tender and bid.
-        document.edit(|description: &mut Description| {
+        edit(document, &mut |description: &mut Description| {
             description.detail.get_or_insert_default();
         });
     }
@@ -536,7 +495,7 @@ fn adapt(document: &mut Document) {
     let only_complements = phase == Phase::Bid && version <= Version::V3_2;
     if only_complements || version < Version::V3_2 {
         // Here text complements stand between texts, not inside them.
-        document.edit(|description: &mut Description| {
+        edit(document, &mut |description: &mut Description| {
             if let Some(text) = &mut description.detail {
                 let nodes = mem::take(&mut text.content).into_iter();
                 let mut nodes: Vec<_> = nodes.flat_map(split_at_complements).collect();
@@ -546,39 +505,39 @@ fn adapt(document: &mut Document) {
         });
     }
     if matches!(phase, Phase::TimeContractRequest | Phase::TimeContractAward) {
-        document.edit(simplify_long_text);
+        edit(document, &mut simplify_long_text);
     }
     if version < Version::V3_2 {
         if !only_complements {
             // A complement needs a text before and after it, even an empty one.
-            document.edit(|complement: &mut TextComplement| {
+            edit(document, &mut |complement: &mut TextComplement| {
                 complement.caption.get_or_insert_default();
                 complement.tail.get_or_insert_default();
             });
         }
         // Cells cannot contain lists, so list items become paragraphs.
-        document.edit(|node: &mut TextNode| {
+        edit(document, &mut |node: &mut TextNode| {
             if let TextNode::Cell(text) | TextNode::HeaderCell(text) = node {
                 text.content = without_lists(mem::take(&mut text.content));
             }
         });
-        document.edit(put_lists_between_items);
+        edit(document, &mut put_lists_between_items);
         return;
     }
-    document.edit(put_lists_into_items);
+    edit(document, &mut put_lists_into_items);
     // A list needs at least one item.
-    document.edit(|text: &mut Text| {
+    edit(document, &mut |text: &mut Text| {
         text.content.retain(|node| match node {
             TextNode::List(list) | TextNode::OrderedList(list) => !list.content.is_empty(),
             _ => true,
         });
     });
     // 3.1 does not record the kind of a unit price component.
-    document.edit(|label: &mut ComponentLabel| {
+    edit(document, &mut |label: &mut ComponentLabel| {
         label.kind.get_or_insert(ComponentKind::Unknown);
     });
     // Since 3.2 a free quantity is also marked as requested.
-    document.edit(|sub: &mut SubDescription| {
+    edit(document, &mut |sub: &mut SubDescription| {
         if sub.quantity_to_be_determined == Some(YesNo::Yes) {
             sub.quantity_requested = Some(YesNo::Yes);
         }

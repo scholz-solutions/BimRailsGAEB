@@ -16,8 +16,8 @@ T = TypeVar("T")
 def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Document:
     """Changes every value of one class in the document, at any depth.
 
-    Inner values are changed before the values that contain them. For example,
-    to raise all prices by 3 %::
+    Inner values are changed before the values that contain them. Calculated fields
+    are not changed. For example, to raise all prices by 3 %::
 
         def increase(price: Price) -> Price:
             if price.unit is None:
@@ -42,7 +42,8 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
 def find(document: Document, kind: type[T]) -> tuple[T, ...]:
     """Returns all values of one class in the document, at any depth.
 
-    For example, the items that still need a price::
+    Calculated fields are not searched. For the VAT of each rate, use
+    `Totals.vat_parts`. For example, the items that still need a price::
 
         [item for item in find(document, Item) if item.price is None]
 

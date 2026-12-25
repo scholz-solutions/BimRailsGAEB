@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "write_string"]
 
 @final
 class AdditionalText:
@@ -1733,11 +1733,14 @@ class Dimensions:
 @final
 class Document:
     """
-    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-    its calculation (phase 52) or quantity determination (phase 31), a time contract
-    (phases 83Z to 86ZE), an invoice (phases 89 and 89B), the costs of a construction
-    project (phases 50 and 51), or an order between a trade business and a wholesaler
-    (phases 93, 94, 96 and 97).
+    A GAEB DA XML document.
+
+    Its phase decides what it contains: a bill of quantities (80 to 87), its
+    calculation (52) or quantity determination (31), a time contract (83Z to 86ZE), an
+    invoice (89 and 89B), the costs of a construction project (50 and 51), or an order
+    between a trade business and a wholesaler (93, 94, 96 and 97).
+
+    A method that fails leaves the document as it was.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -5215,7 +5218,7 @@ class Version:
     """
     V3_1_2007: Final[Version]
     """
-    3.1, edition 2007-11 (any other than 2009-12).
+    3.1, edition 2007-11; also read for unknown editions of 3.1.
     """
     V3_1_2009: Final[Version]
     """
@@ -5227,7 +5230,7 @@ class Version:
     """
     V3_3_2021: Final[Version]
     """
-    3.3, edition 2021-05 (any other than 2023-01).
+    3.3, edition 2021-05; also read for unknown editions of 3.3.
     """
     V3_3_2023: Final[Version]
     """
@@ -5242,14 +5245,6 @@ class Version:
     def __int__(self, /) -> int: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
-    def edition(self, /) -> str:
-        """
-        The date of the edition, e.g. `2009-12`.
-        """
-    def number(self, /) -> str:
-        """
-        The version number, e.g. `3.1`.
-        """
 
 @final
 class WageChange:
@@ -5454,9 +5449,12 @@ def move_entry(document: Document, id: str, *, before: str | None = None, into: 
             the entry, or items and categories would be next to each other.
     """
 
-def read_str(text: str) -> Document:
+def read_str(data: bytes | bytearray | str) -> Document:
     """
     Reads a GAEB XML document of any version.
+
+    Give it the bytes of a file, which say themselves which encoding they have. A
+    `str` works too.
 
     Totals, VAT, the quantities of takeoffs and all other values that can be
     calculated are not taken from the file. They are calculated here and after
@@ -5469,8 +5467,8 @@ def read_str(text: str) -> Document:
     characters, which are dropped, or a `&` that is not escaped.
 
     Raises:
-        ValueError: The text is truncated, is not XML or is nested too deeply, or
-            its version or phase is missing or unknown.
+        ValueError: The file is truncated, is not XML or is nested too deeply, its
+            encoding is unknown or wrong, or its version or phase is missing or unknown.
     """
 
 def remove_entry(document: Document, id: str) -> Document:
@@ -5483,8 +5481,9 @@ def remove_entry(document: Document, id: str) -> Document:
 
 def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
     """
-    Renumbers categories, items and markup items in their current order, with as
-    many digits as the breakdown of the bill defines. Indices are removed.
+    Renumbers categories and all kinds of items in their current order, with as
+    many digits as the breakdown of the bill defines. Indices are removed. Remarks
+    and performance descriptions keep their numbers.
 
     Use it only before the bill is sent to anyone. GAEB requires the numbers of a
     tender (83) to stay the same in the bid (84), and those of an order (86) up
@@ -5512,11 +5511,6 @@ def take_over_bid(tender: Document, bid: Document) -> Document:
 
     Raises:
         ValueError: The document is not a bid, or it answers another tender.
-    """
-
-def version() -> str:
-    """
-    Returns the version of the library.
     """
 
 def write_string(document: Document) -> str:

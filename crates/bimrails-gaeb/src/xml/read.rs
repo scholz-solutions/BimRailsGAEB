@@ -7,41 +7,46 @@ use crate::calc::Computed;
 use crate::model::{Document, Phase, Version};
 use crate::rules::{Cx, Holds};
 
-/// Reads a GAEB XML document of any version.
-///
-/// Only the version and the phase are required. Elements can be in any order, and
-/// unknown ones are ignored. If an element that may occur once is repeated, the
-/// first one counts.
-///
-/// Errors in the XML are accepted if the content is still clear, e.g. control
-/// characters, which are dropped, or a `&` that is not escaped.
-///
-/// Totals, VAT, the quantities of takeoffs and all other values that can be
-/// calculated are not taken from the file but calculated, as by
-/// [`Document::calculate`].
-///
-/// White space around texts is dropped, except in formatted text, images, style
-/// sheets and rows of quantity takeoffs.
-///
-/// # Errors
-///
-/// If the text is truncated, is not XML or is nested too deeply, or the version
-/// or phase is missing or unknown.
-pub fn read_str(text: &str) -> Result<Document, Error> {
-    let root = tree::parse(text)?;
-    // They come first, because the location of other fields depends on them.
-    let version: Version = first(&root, "version")?;
-    let phase: Phase = first(&root, "phase")?;
-    let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
-    document.calculate();
-    Ok(document)
+impl Document {
+    /// Reads a GAEB XML document of any version.
+    ///
+    /// `data` is the content of a file, or its text. The encoding is that of the byte
+    /// order mark, UTF-8 if that fits, or else the one named in the XML declaration.
+    ///
+    /// Only the version and the phase are required. Elements can be in any order, and
+    /// unknown ones are ignored. If an element that may occur once is repeated, the
+    /// first one counts.
+    ///
+    /// Errors in the XML are accepted if the content is still clear, e.g. control
+    /// characters, which are dropped, or a `&` that is not escaped.
+    ///
+    /// Totals, VAT, the quantities of takeoffs and all other values that can be
+    /// calculated are not taken from the file but calculated, as by
+    /// [`calculate`](Self::calculate).
+    ///
+    /// White space around texts is dropped, except in formatted text, images, style
+    /// sheets and rows of quantity takeoffs.
+    ///
+    /// # Errors
+    ///
+    /// If the file is truncated, is not XML or is nested too deeply, its encoding is
+    /// unknown or wrong, or the version or phase is missing or unknown.
+    pub fn from_xml(data: impl AsRef<[u8]>) -> Result<Self, Error> {
+        let root = tree::parse(data.as_ref())?;
+        // They come first, because the location of other fields depends on them.
+        let version: Version = first(&root, "version")?;
+        let phase: Phase = first(&root, "phase")?;
+        let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
+        document.calculate();
+        Ok(document)
+    }
 }
 
 /// Reads a field of the document from wherever any version or phase has it.
 fn first<T: Read>(root: &Element, name: &str) -> Result<T, Error> {
     let mut bindings = Document::bindings().iter();
     let binding = bindings.find(|binding| binding.member.name == name);
-    let binding = binding.ok_or_else(|| Error::Missing(name.to_owned()))?;
+    let binding = binding.ok_or_else(|| Error::new(name, "missing"))?;
     let cx = Cx::new(Version::V3_4, "");
     match binding.find_anywhere(root, &cx).first() {
         Some(found) => T::read(found, &cx),
@@ -103,12 +108,13 @@ pub(crate) fn read_texts<T: Copy>(
     };
     let texts: Vec<_> = names.iter().map(text).collect();
     let Some(first) = texts.first().filter(|text| !text.is_empty()) else {
-        return Err(Error::Missing(names.concat()));
+        return Err(Error::new(names.join(" "), "missing"));
     };
     let exact = values.iter().find(|(own, _)| *own == texts.join(" "));
     let similar = |(own, _): &&(&str, T)| own.split(' ').next() == Some(first);
     let found = exact.or_else(|| values.iter().find(similar));
-    let (_, value) = found.ok_or_else(|| Error::InvalidValue((*first).to_owned()))?;
+    let (_, value) =
+        found.ok_or_else(|| Error::new(names[0], format!("unknown value {first:?}")))?;
     Ok(*value)
 }
 
@@ -125,7 +131,7 @@ impl<T: Read> ReadField for T {
         match binding.find(element, None, cx).first() {
             Some(found) => binding.read(found, &inner),
             None => T::read(&Element::default(), &inner)
-                .map_err(|_| Error::Missing(binding.label(cx, None))),
+                .map_err(|_| Error::new(binding.label(cx, None), "missing")),
         }
     }
 }
