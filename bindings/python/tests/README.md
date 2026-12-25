@@ -10,8 +10,11 @@ processes behind them.
 ## Running the tests
 
 ```bash
-just test  # a few minutes on four cores; the same as in CI
+just test  # a few minutes on four cores; the same as in CI for a pull request
 just fuzz  # ten times as many files
+
+# A quick check of one version and phase:
+uv run pytest bindings/python --examples 10 -k 3.4-2026-09-X83
 ```
 
 The first run downloads the official schemas from gaeb.de, because their copyright does
