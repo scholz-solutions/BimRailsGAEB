@@ -240,9 +240,9 @@ pub struct Image {
     /// Width.
     #[gaeb(path = "@width")]
     pub width: Option<String>,
-    /// Media type.
+    /// Format of the image.
     #[gaeb(path = "@Type")]
-    pub kind: Option<ImageType>,
+    pub format: Option<FileFormat>,
     /// File name.
     #[gaeb(path = "@Name")]
     pub name: Option<String>,
@@ -308,18 +308,24 @@ pub enum Frame {
     Other(String),
 }
 
-/// Media type of an image.
+/// Format of a file: an image in a text, or an attachment (role `file`).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
-pub enum ImageType {
-    /// JPEG.
-    #[gaeb(value = "image/jpeg")]
+pub enum FileFormat {
+    /// JPEG image.
+    #[gaeb(value = "@file: jpeg | image/jpeg", alias = "jpg")]
     Jpeg,
-    /// GIF.
-    #[gaeb(value = "image/gif")]
+    /// GIF image.
+    #[gaeb(value = "@file: gif | image/gif")]
     Gif,
-    /// PNG.
-    #[gaeb(value = "image/png")]
+    /// PNG image.
+    #[gaeb(value = "@file: png | image/png")]
     Png,
+    /// Bitmap image, only as an attachment.
+    #[gaeb(value = "@file: bmp | image/bmp", only = "@file")]
+    Bmp,
+    /// PDF document, only as an attachment.
+    #[gaeb(value = "@file: pdf | application/pdf", only = "@file")]
+    Pdf,
     /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
@@ -382,7 +388,7 @@ pub struct Description {
     #[gaeb(
         path = "SubmissionComment",
         since = "3.2",
-        forbidden = "83 84 85 86 87"
+        forbidden = "50 51 52 83 84 85 86 87"
     )]
     pub submission_comment: Option<Text>,
     /// Assignments to catalogues, only of performance descriptions.

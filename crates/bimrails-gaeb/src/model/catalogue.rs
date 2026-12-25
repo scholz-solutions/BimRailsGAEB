@@ -4,6 +4,7 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::Text;
+use crate::calc::{Amount, Computed};
 
 /// Assignment to an entry of a catalogue.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -122,7 +123,8 @@ pub enum AssignmentKind {
     Other(String),
 }
 
-/// A cost type of the cost approaches (Kostenart), only in catalogues.
+/// A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in the
+/// phases 50 to 52 and 80.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
@@ -137,6 +139,10 @@ pub struct CostType {
     /// Markup in percent.
     #[gaeb(path = "Markup")]
     pub markup: Option<String>,
+    /// The costs of all items for this cost type, without the markup. Not in the
+    /// XML.
+    #[gaeb()]
+    pub total: Computed<Option<Amount>>,
 }
 
 /// A sustainability indicator that items use.

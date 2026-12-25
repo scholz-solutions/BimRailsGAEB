@@ -39,11 +39,35 @@ pub(crate) struct Container {
     /// The elements that hold the texts of a value list with `texts`, separated
     /// by spaces.
     pub(crate) elements: Option<String>,
+    /// A condition and the names of the only fields that are allowed where it
+    /// holds, e.g. `31: id number`. It is short for `forbidden` on all others.
+    /// Several are separated by `|`.
+    fields: Option<String>,
 }
 
 impl Container {
     pub(crate) fn namespace(&self) -> Tokens {
         valued(self.namespace.as_deref(), |t| Ok(quote!(#t)))
+    }
+
+    /// The condition from `fields` under which the field `name` is not allowed.
+    /// `names` are the names of all fields.
+    fn forbidden(&self, name: &str, names: &[String]) -> std::result::Result<Cond, String> {
+        let Some(fields) = &self.fields else {
+            return Ok(Cond::default());
+        };
+        fields.split('|').try_fold(Cond::default(), |cond, list| {
+            let (when, fields) = list.split_once(": ").ok_or("expected a condition")?;
+            let fields: Vec<_> = fields.split_whitespace().collect();
+            if let Some(unknown) = fields.iter().find(|f| !names.iter().any(|n| n == *f)) {
+                return Err(format!("unknown field `{unknown}`"));
+            }
+            Ok(if fields.contains(&name) {
+                cond
+            } else {
+                cond.or(Cond::parse(when)?)
+            })
+        })
     }
 }
 
@@ -56,6 +80,8 @@ pub(crate) struct Field {
     /// Elements that lead to the value, e.g. `Award/DP`, `RefItem/@IDRef` or
     /// `@ID`. `.` stands for the element itself: its text, or the fields of a
     /// struct. With `*`, the values are the children, named by their variants.
+    /// Only a calculated value can have none; it is not in the XML.
+    #[darling(default)]
     path: String,
     /// Name for the use of the value here, e.g. `formatted`. Conditions inside
     /// the value test it with `@formatted`.
@@ -64,6 +90,9 @@ pub(crate) struct Field {
     raw: Flag,
     /// The elements above the value are written even without a value.
     wrapper: Flag,
+    /// Name of the element in front of which the value is written, if there is
+    /// one. Otherwise the elements have the order of the fields.
+    before: Option<String>,
     /// Condition under which the text is written without elements inside it.
     plain: Option<String>,
     #[darling(flatten)]
@@ -96,11 +125,13 @@ pub(crate) struct Variant {
     /// A text without an element is read as this variant.
     #[darling(default)]
     bare: Flag,
-    /// Text of a variant of a value list.
+    /// Text of a variant of a value list. Conditions can give it other texts, e.g.
+    /// `@file: jpeg | image/jpeg`; the last one is the text in the API.
     pub(crate) value: Option<String>,
     /// Texts of the variant if the list is spread over several `elements`.
     pub(crate) texts: Option<String>,
-    /// Another text of the first element that is read as this variant.
+    /// Another text that is read as this variant; with `texts`, of the first
+    /// element.
     pub(crate) alias: Option<String>,
     /// The variant takes every text that no other variant has. The text may be
     /// written where the condition holds.
@@ -140,19 +171,24 @@ pub(crate) struct Entry {
 
 impl Field {
     /// Makes the table entries. `names` are the names of all fields.
-    pub(crate) fn entry(&self, names: &[String]) -> Result<Entry> {
+    pub(crate) fn entry(&self, container: &Container, names: &[String]) -> Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
-        let member = self.member(names).map_err(|e| Error::new(span, e))?;
+        let member = self.member(container, names);
+        let member = member.map_err(|e| Error::new(span, e))?;
         let binding = self.binding().map_err(|e| Error::new(span, e))?;
         Ok(Entry { member, binding })
     }
 
-    fn member(&self, names: &[String]) -> Tokens {
-        let (ty, name) = (&self.ty, self.ident.as_ref().map(ToString::to_string));
-        let inline = self.path.ends_with(['.', '*']);
+    fn member(&self, container: &Container, names: &[String]) -> Tokens {
+        let name = self.ident.as_ref().map(ToString::to_string);
+        let (ty, name) = (&self.ty, name.unwrap_or_default());
+        let inline = valued(Some(&self.path), |t| {
+            let is_inline = t.ends_with(['.', '*']);
+            Ok(quote!(#is_inline))
+        })?;
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let only = self.place.cond()?;
-        let forbidden = cond(self.forbidden.as_deref())?;
+        let forbidden = cond(self.forbidden.as_deref())?.or(container.forbidden(&name, names)?);
         let values = valued(self.values.as_deref(), |t| Ok(words(t)))?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
@@ -168,8 +204,10 @@ impl Field {
     }
 
     fn binding(&self) -> Tokens {
-        let path = valued(Some(&self.path), |t| Ok(path(t)))?;
+        let own = Some(self.path.as_str()).filter(|path| !path.is_empty());
+        let path = valued(own, |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
+        let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
         let plain = cond(self.plain.as_deref())?;
         let ty = &self.ty;
         let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
@@ -177,6 +215,7 @@ impl Field {
             path: #path,
             raw: #raw,
             wrapper: #wrapper,
+            before: #before,
             plain: #plain,
             bare: false,
             present: <#value as crate::xml::read::Read>::present,
@@ -261,7 +300,7 @@ impl Variant {
         let forbidden = cond(self.forbidden.as_deref())?;
         Ok(quote!(crate::rules::Member {
             name: #name,
-            inline: false,
+            inline: &[],
             role: #role,
             holds: #holds,
             only: #only,
@@ -285,11 +324,27 @@ impl Variant {
             path: #path,
             raw: false,
             wrapper: #wrapper,
+            before: &[],
             plain: &[],
             bare: #bare,
             present: |_, _| true,
             variants: #variants,
         })
+    }
+
+    /// The texts of a variant of a value list with their conditions, and the one
+    /// that applies otherwise.
+    pub(crate) fn texts_by_place(&self) -> Result<Option<(TokenStream, Vec<String>)>> {
+        let Some(value) = &self.value else {
+            return Ok(None);
+        };
+        let rule = valued(Some(value), |text| Ok(quote!(#text)));
+        let rule = rule.map_err(|e| Error::new(self.ident.span(), e))?;
+        let texts = value.split('|').map(|part| {
+            let text = part.split_once(": ").map_or(part, |(_, text)| text);
+            text.trim().to_owned()
+        });
+        Ok(Some((rule, texts.collect())))
     }
 
     /// The variant named in the annotation `instead`.

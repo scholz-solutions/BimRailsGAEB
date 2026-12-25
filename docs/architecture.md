@@ -8,7 +8,7 @@
 
 ## One model for all versions
 
-GAEB has five editions of versions 3.1 to 3.4 with up to eight phases each, and they
+GAEB has six editions of versions 3.1 to 3.4 with up to 14 phases each, and they
 differ in many details. The library has a single set of types for all of them. Each
 field carries annotations that say where it is located in the XML and which versions
 and phases allow it:
@@ -22,6 +22,11 @@ pub currency: Option<Currency>,
 pub id: Option<String>,
 ```
 
+A subject has one type and one field, no matter how differently the versions and phases
+write it. Phase 31 for example allows only a few fields and has some of them in other
+places, and an attachment has the format `jpeg` where an image has `image/jpeg`. The
+annotations `fields`, `path`, `before` and `value` translate this.
+
 The derive macro turns the annotations into tables, which the code for reading, writing
 and converting interprets. For a new field, you therefore only add the field with its
 annotations. All annotations are documented in
@@ -33,7 +38,8 @@ annotations. All annotations are documented in
 | Module | Content |
 | --- | --- |
 | `model` | the types with their annotations; `model::calculation` defines which amount is calculated from what |
-| `calc` | arithmetic and rounding for amounts of money |
+| `calc` | arithmetic and rounding for amounts of money and quantities |
+| `takeoff` | the rules REB 23.003: calculates the rows of a quantity determination and the formulas of properties |
 | `rules` | evaluates the conditions of the annotations |
 | `node` | finds and changes values at any depth |
 | `transform` | conversions, taking over a bid, structural changes |
@@ -53,7 +59,9 @@ Neither checks whether a document is complete or fits its phase, so that people 
 unfinished work. Only the tests use the official schemas, to check the library itself.
 
 Calculated amounts have the type `Computed`. They are never read from a file, so they
-cannot contradict the rest of the document.
+cannot contradict the rest of the document. Three values are calculated but are ordinary
+fields: a measured quantity, the total of a cost element and the value of a property. A
+file may contain them without anything to calculate them from, and then they are kept.
 
 ## Python bindings
 

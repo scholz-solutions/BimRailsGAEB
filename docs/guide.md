@@ -6,6 +6,9 @@ described [at the end](#rust).
 - [Read, change and write a file](#read-change-and-write-a-file)
 - [Find and edit values](#find-and-edit-values)
 - [Amounts](#amounts)
+- [Measured quantities](#measured-quantities)
+- [Costs of a project](#costs-of-a-project)
+- [Calculation of the prices](#calculation-of-the-prices)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
@@ -86,6 +89,79 @@ Alternatives and provisional items without total count only if they are awarded.
 > library cannot take it into account. Combine the bid with its tender first, using
 > [`take_over_bid`](#from-the-tender-to-the-order).
 
+## Measured quantities
+
+A quantity determination (Mengenermittlung) shows how much of each item was built and how
+this was measured. It is a file of its own (phase 31) or part of a bill of quantities.
+Each item has rows that contain a small calculation, for example length × width of a wall.
+
+GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the
+rules REB 23.003 for electronic construction billing (Regelungen für die elektronische
+Bauabrechnung). The library calculates the quantity from them and never takes it from
+the file:
+
+```python
+for item in gaeb.find(document, gaeb.Item):
+    if item.quantity_determination is not None:
+        print(item.number, item.quantity_determination.quantity)
+```
+
+`quantity` has three decimals. It is `None` if a row does not follow the rules, for
+example because it refers to a row that does not exist or contains `3 * -4` instead of
+`3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
+calculation, the library keeps the quantity from the file or the one you set.
+
+The rows can refer to rows of other items. Attached files, such as photos and drawings,
+are in `document.bill_of_quantities.attachments`.
+
+## Costs of a project
+
+A cost determination (Kostenermittlung, phase 51) contains the costs of a construction
+project by building elements, for example by DIN 276. A construction cost catalogue
+(Baukostenkatalog, phase 50) has the same structure but belongs to no project. Both can
+contain bills of quantities whose items the elements refer to:
+
+```python
+costs = document.cost_determination
+print(costs.totals.total_net, costs.totals.total_gross)
+for element in gaeb.find(document, gaeb.CostElement):
+    print(element.number, element.total)
+```
+
+| Amount | Calculation |
+| --- | --- |
+| Element | quantity × unit price, plus the markup; without them, the sum of the elements in it |
+| Section, cost determination | sum of the content, less the discount, or the agreed lump sum |
+| Item that a reference changes (`AddItem`) | the values of the reference, and those of the item for the rest |
+| Property | result of its formula, e.g. `2.5*(3+4)` |
+
+The library keeps the total of an element or the value of a property that is in the file
+or that you set only if there is nothing to calculate it from.
+
+GAEB does not define how the unit price of an element follows from its references and
+their share in percent. The library therefore leaves both as they are.
+
+GAEB has two ways to write the numbers. In 50.1 and 51.1, every level has only its own
+part (`number`); in 50.2 and 51.2, it has the full number (`full_number`), such as
+`133.0.1`. `convert` changes one into the other. If a cost determination has a single bill
+of quantities, `convert` also turns it into a file with this bill, and back.
+
+## Calculation of the prices
+
+A calculation (Kalkulationsdaten, phase 52) is a bill of quantities with the costs behind
+the prices. The items have cost approaches (Kostenansätze), which refer to the cost types
+(Kostenarten) of the bill, such as wages or material:
+
+```python
+for kind in document.bill_of_quantities.cost_types:
+    print(kind.key, kind.total)
+for approach in gaeb.find(document, gaeb.CostApproach):
+    print(approach.cost_type, approach.cost_per_unit)
+```
+
+`total` is the sum over all items that count, each with its quantity. `cost_per_unit` is
+value × output ÷ quantity, as GAEB defines it. Neither is in the file.
+
 ## Change the structure of a bill
 
 Entries are addressed by their identifier (`id`), not by their number:
@@ -97,8 +173,10 @@ document = gaeb.remove_entry(document, other_id)
 document = gaeb.renumber(document, step=10)
 ```
 
-Without `before` or `into`, an entry goes to the end of the top level. Moving and
-inserting do not change any numbers; `renumber` assigns new ones to all entries.
+These functions work on `document.bill_of_quantities`, not on the bills in a cost
+determination. Without `before` or `into`, an entry goes to the end of the top level.
+Moving and inserting do not change any numbers; `renumber` assigns new ones to all
+entries.
 
 Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
 to stay the same in the bid, and those of an order up to the invoice.
@@ -202,8 +280,8 @@ document = await asyncio.to_thread(gaeb.read_str, xml)
 | `move_entry`, `insert_entry`, `remove_entry` | `Move`, `Insert`, `Remove` |
 | `renumber` | `Renumber` |
 
-In Rust, documents are mutable. Reading and writing calculate the amounts; after any
-other change, call `Document::calculate` if you need them.
+In Rust, documents are mutable. Reading and writing calculate the quantities and amounts.
+After any other change, call `Document::calculate` if you need them.
 
 Conversions and structural changes implement the trait `Transformation`. So do closures
 that change a document, and you can apply several steps as a slice:

@@ -1,5 +1,6 @@
 """Canonical XML from libxml2, to compare with the output of the library."""
 
+from bimrails_gaeb import Version, read_str, write_string
 from gaeb_amounts import calculated
 from gaeb_schemas import XML_SPACE, Edition
 from lxml import etree
@@ -14,6 +15,14 @@ def canonical(document: etree._Element) -> str:
     return etree.tostring(document, method="c14n").decode()
 
 
+def _remove_empty_lists(document: etree._Element) -> None:
+    """Removes lists without entries, which the library writes without an element."""
+    for empty in ["CtlgAttachment", "ECCtgy/{*}ECBody"]:
+        for node in document.findall(f".//{{*}}{empty}"):
+            if len(node) == 0:
+                next(node.iterancestors()).remove(node)
+
+
 def expected(document: etree._Element) -> str:
     """The XML that the library has to write for a document.
 
@@ -21,6 +30,10 @@ def expected(document: etree._Element) -> str:
     that `read_str` drops according to its documentation.
     """
     document = etree.fromstring(canonical(calculated(document)))
+    _remove_empty_lists(document)
+    for node in document.iterfind(".//{*}Attachment/{*}Type"):
+        # Both texts stand for the same format.
+        node.text = "jpeg" if node.text == "jpg" else node.text
     for node in document.iter():
         name = etree.QName(node).localname
         if name not in RAW_TEXT:
@@ -31,11 +44,23 @@ def expected(document: etree._Element) -> str:
     return canonical(document)
 
 
+def _kind(phase: str) -> str:
+    """The element that contains the content of a file."""
+    return {"31": "QtyDeterm", "50": "ElementalCosting", "51": "ElementalCosting"}.get(
+        phase[:2], "Award"
+    )
+
+
 def as_other(
     document: etree._Element, own: tuple[Edition, str], other: tuple[Edition, str]
 ) -> etree._Element:
     """The same content as a file of another version and phase."""
     (own_edition, own_phase), (edition, phase) = own, other
+    if _kind(own_phase) != _kind(phase):
+        # These have the same content in other places, which the library knows.
+        version = getattr(Version, edition.name)
+        moved = read_str(canonical(document)).__replace__(version=version, phase=phase)
+        return etree.fromstring(write_string(moved))
     namespace = own_edition.namespace(own_phase)
     xml = canonical(document).replace(namespace, edition.namespace(phase), 1)
     result = etree.fromstring(xml)

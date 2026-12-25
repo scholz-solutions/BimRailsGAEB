@@ -1,7 +1,7 @@
 # Model
 
 This page shows the types of the crate `bimrails-gaeb` and how they relate. The same types
-serve all versions (3.1 to 3.4) and phases (80 to 87) of GAEB DA XML.
+serve all versions (3.1 to 3.4) and phases (31, 50 to 52 and 80 to 87) of GAEB DA XML.
 
 - [Entities](#entities): the most important types and their relations
 - [Whole model](#whole-model): all types with their fields and their place in the XML
@@ -18,7 +18,9 @@ The colours in the diagrams stand for the kind of a type:
 A solid line means that the upper object contains the lower one. A dashed line is a
 reference: a foreign key (`FK`) contains the key of an entity.
 
-Fields of the type `Amount` are calculated from other fields.
+Fields of the type `Amount` are calculated from other fields. Fields without a place are
+not in the XML. The phases 31, 50 and 51 have some elements in other places; the diagrams
+show those of the phases 52 and 80 to 87.
 
 This page is written by hand. Please update it when you change the model.
 
@@ -44,6 +46,18 @@ erDiagram
     ChangeOrder:::entity {
         String number PK "CONo"
     }
+    ConsortiumMember:::entity {
+        String id PK "@ID"
+    }
+    CostDetermination:::entity {
+        String id PK "@ID"
+    }
+    CostElement:::entity {
+        String id PK "@ID"
+    }
+    CostSection:::entity {
+        String id PK "@ID"
+    }
     CostType:::entity {
         String key PK "@Key"
     }
@@ -59,6 +73,9 @@ erDiagram
         String id PK "@ID"
     }
     MarkupItem:::entity {
+        String id PK "@ID"
+    }
+    MaterialItem:::entity {
         String id PK "@ID"
     }
     PerformanceDescription:::entity {
@@ -86,19 +103,35 @@ erDiagram
     BillOfQuantities ||--o{ Item : has
     BillOfQuantities ||--o{ LotGroup : has
     BillOfQuantities ||--o{ MarkupItem : has
+    BillOfQuantities ||--o{ MaterialItem : has
     BillOfQuantities ||--o{ PerformanceDescription : has
     BillOfQuantities ||--o{ Remark : has
     BillOfQuantities ||--o{ SustainabilityIndicatorInfo : has
     Category ||--o{ Category : has
     Category ||--o{ Item : has
     Category ||--o{ MarkupItem : has
+    Category ||--o{ MaterialItem : has
     Category ||--o{ PerformanceDescription : has
     Category ||--o{ Remark : has
+    CostDetermination ||--o{ BillOfQuantities : has
+    CostDetermination ||--o{ Catalogue : has
+    CostDetermination ||--o{ ConsortiumMember : has
+    CostDetermination ||--o{ CostElement : has
+    CostDetermination ||--o{ CostSection : has
+    CostElement }o..o{ Category : refers
+    CostElement }o..o{ ConsortiumMember : refers
+    CostElement ||--o{ CostElement : has
+    CostElement }o..o{ CostElement : refers
+    CostElement ||--o| Description : has
+    CostElement }o..o{ Item : refers
+    CostSection ||--o{ CostElement : has
+    CostSection ||--o{ CostSection : has
     Description ||--o{ TextComplement : has
     Document ||--o| BillOfQuantities : has
     Document }o..o{ BillOfQuantities : refers
     Document }o..o{ Category : refers
     Document ||--o{ ChangeOrder : has
+    Document ||--o| CostDetermination : has
     Document }o..o{ Item : refers
     Document }o..o{ LotGroup : refers
     Document ||--o| Project : has
@@ -114,6 +147,7 @@ erDiagram
     MarkupItem }o..o{ Item : refers
     MarkupItem }o..o| MarkupItem : refers
     MarkupItem }o..o| PerformanceDescription : refers
+    MaterialItem ||--o| Description : has
     PerformanceDescription ||--o{ Description : has
     Remark ||--o| Description : has
     SubDescription ||--o| Description : has
@@ -121,7 +155,7 @@ erDiagram
 
 To keep the diagram readable, references to these two types are listed here instead:
 
-- `Catalogue` is referred to by `BillOfQuantities`, `Category`, `Description`, `Document`, `Item`, `LotGroup`, `MarkupItem`, `PerformanceDescription`, `Project`, `Remark`, `SubDescription`, `TextComplement`.
+- `Catalogue` is referred to by `BillOfQuantities`, `Category`, `CostDetermination`, `CostElement`, `CostSection`, `Description`, `Document`, `Item`, `LotGroup`, `MarkupItem`, `MaterialItem`, `PerformanceDescription`, `Project`, `Remark`, `SubDescription`, `TextComplement`.
 - `ChangeOrder` is referred to by `BillOfQuantities`, `Category`, `Item`, `MarkupItem`, `PerformanceDescription`, `Remark`.
 
 | Type | Key | Meaning |
@@ -130,11 +164,16 @@ To keep the diagram readable, references to these two types are listed here inst
 | `Catalogue` | `id` (`CtlgID`) | A catalogue that catalogue assignments refer to. |
 | `Category` | `id` (`@ID`) | A category, e.g. a lot, section or title. |
 | `ChangeOrder` | `number` (`CONo`) | A change order (Nachtrag). |
-| `CostType` | `key` (`@Key`) | A cost type of the cost approaches (Kostenart), only in catalogues. |
+| `ConsortiumMember` | `id` (`@ID`) | A member of a consortium (Arbeitsgemeinschaft), or a single company. |
+| `CostDetermination` | `id` (`@ID`) | The costs of a construction project (Kostenermittlung), or a construction cost catalogue (Baukostenkatalog). |
+| `CostElement` | `id` (`@ID`) | A building element, e.g. an outer wall. |
+| `CostSection` | `id` (`@ID`) | A section of a cost determination, e.g. a cost group (Kostengruppe). |
+| `CostType` | `key` (`@Key`) | A cost type of the cost approaches (Kostenart), e.g. wages. |
 | `Description` | `id` (`@ID`) | The short and long text of an item, markup item, remark, performance description or sub-description. |
 | `Item` | `id` (`@ID`) | An item (Position). |
 | `LotGroup` | `id` (`@ID`) | A lot group (Losgruppe): lots that are awarded together. |
 | `MarkupItem` | `id` (`@ID`) | A markup item (Zuschlagsposition): a markup in percent on other items. |
+| `MaterialItem` | `id` (`@ID`) | Material that is paid by its cost (Materialposition). |
 | `PerformanceDescription` | `id` (`@ID`) | A performance description (Ausführungsbeschreibung) that items refer to. |
 | `Project` | `id` (`PrjID`) | A project. |
 | `Remark` | `id` (`@ID`) | A remark (Hinweistext): text without quantity and price. |
@@ -190,6 +229,13 @@ erDiagram
         String unit "QU"
         AdditionalText[] additional_texts "AddText"
         Text outline "ArtOutline"
+    }
+    Attachment:::value {
+        String name "Name"
+        String text "Text"
+        String description "Descrip"
+        FileFormat format "Type"
+        String data "Data"
     }
     AwardInfo:::value {
         String bill_id "BoQID"
@@ -282,6 +328,11 @@ erDiagram
         String name "."
         ComponentKind kind "@Type"
     }
+    ConsortiumMember:::entity {
+        String id PK "@ID"
+        String description "Description"
+        Address address "Address"
+    }
     ContractParty:::value {
         String data_processing_number "DPNo"
         String award_number "AwardNo"
@@ -301,11 +352,55 @@ erDiagram
         String unit "CostApproachQU"
         String performance "Performance"
         String value "Value"
+        String cost_per_unit
+    }
+    CostBasis:::value {
+        String date "Date"
+        AdditionalText[] documents "AddText"
+    }
+    CostDetermination:::entity {
+        String id PK "@ID"
+        String name "ECInfo/Name"
+        String title "ECInfo/LblEC"
+        CostDeterminationKind kind "ECInfo/ECType"
+        CostMethod method "ECInfo/ECMethod"
+        String date "ECInfo/Date"
+        String price_date "ECInfo/DateOfPrice"
+        CatalogueAssignment[] catalogue_assignments "ECInfo/CtlgAssign"
+        AdditionalText[] additional_texts "ECInfo/AddText"
+    }
+    CostElement:::entity {
+        String id PK "@ID"
+        String number "@ElePart"
+        String full_number "EleNo"
+        String catalogue_id "CatID"
+        YesNo bill_element "BillElement"
+        String quantity "Qty"
+        String unit "QU"
+        String markup "Markup"
+        String total "IT"
+        Text label "Descr"
+        CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+        Text remark "Remark"
+    }
+    CostReference:::value {
+        String id FK "@IDRef"
+        ReferenceKind kind "@Type"
+        String portion "Portion"
+    }
+    CostSection:::entity {
+        String id PK "@ID"
+        String number "@ElePart"
+        String full_number "EleNo"
+        String portion "Portion"
+        Text label "Descr"
+        CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
     CostType:::entity {
         String key PK "@Key"
         String unit "CostTypeUnit"
         String markup "Markup"
+        Amount total
         Text description "CostDescription"
     }
     CpvCode:::value {
@@ -350,7 +445,7 @@ erDiagram
         String horizontal_space "@hspace"
         String vertical_space "@vspace"
         String width "@width"
-        ImageType kind "@Type"
+        FileFormat format "@Type"
         String name "@Name"
         String encoding "@Encoding"
     }
@@ -419,6 +514,7 @@ erDiagram
         String id PK "@ID"
         String number "@RNoPart"
         String index "@RNoIndex"
+        String[] items FK "RefItem/@IDRef"
         MarkupKind kind "MarkupType"
         Amount marked_total "ITMarkup"
         String markup "Markup"
@@ -445,6 +541,14 @@ erDiagram
         Text description "Descrip"
         Text label "MastAgrLbl"
         Text requester "CostResponsible"
+    }
+    MaterialItem:::entity {
+        String id PK "@ID"
+        String number "@RNoPart"
+        String index "@RNoIndex"
+        String predicted_total "PredIT"
+        String markup "BidUpDownPct"
+        CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
     NamedAddress:::value {
         String number "<Requester>: RequestIDNo | <CnstSite>: CnstSiteIDNo | NotifSiteIDNo"
@@ -490,6 +594,21 @@ erDiagram
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
         Text description "Descrip"
     }
+    ProjectItemReference:::value {
+        String bill "BoQName"
+        String number "BoQItemRNo"
+        CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+    }
+    Property:::value {
+        String id "@ID"
+        String name "Name"
+        String formula "ArithmeticQuantityApproach"
+        String value "ValueQuantityApproach"
+        String unit "QU"
+        PropertySource source "Type"
+        String cad_id "CAD_ID"
+        Text label "LblProp"
+    }
     QuantityDetermination:::value {
         String quantity "Qty"
     }
@@ -512,6 +631,9 @@ erDiagram
         String percent "QtyPcnt"
         String quantity "Qty"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+    }
+    ReferenceGroup:::value {
+        String title "Title"
     }
     Remark:::entity {
         String id PK "@ID"
@@ -645,6 +767,7 @@ erDiagram
     AwardInfo ||--o| Currency : currency
     AwardInfo ||--o| Maintenance : maintenance
     AwardInfo ||--o| MasterAgreement : master_agreement
+    BillOfQuantities ||--o{ Attachment : attachments
     BillOfQuantities ||--o{ Breakdown : breakdown
     BillOfQuantities ||--o{ Catalogue : catalogues
     BillOfQuantities ||--o{ Category : content
@@ -655,6 +778,7 @@ erDiagram
     BillOfQuantities ||--o{ Item : content
     BillOfQuantities ||--o{ LotGroup : lot_groups
     BillOfQuantities ||--o{ MarkupItem : content
+    BillOfQuantities ||--o{ MaterialItem : content
     BillOfQuantities ||--o{ PerformanceDescription : content
     BillOfQuantities ||--o| QuantityDeterminationInfo : quantity_determination
     BillOfQuantities ||--o{ Remark : content
@@ -668,17 +792,42 @@ erDiagram
     Category ||--o{ CpvCode : cpv_codes
     Category ||--o{ Item : content
     Category ||--o{ MarkupItem : content
+    Category ||--o{ MaterialItem : content
     Category ||--o{ PerformanceDescription : content
     Category ||--o{ Remark : content
     Category ||--|| Totals : totals
     ChangeOrderMark }o..o| ChangeOrder : number
     ContractParty ||--o| Insurance : insurance
     CostApproach }o..o| CostType : cost_type
+    CostDetermination ||--o{ BillOfQuantities : bills_of_quantities
+    CostDetermination ||--o{ Breakdown : breakdown
+    CostDetermination ||--o{ Catalogue : catalogues
+    CostDetermination ||--o{ ConsortiumMember : consortium_members
+    CostDetermination ||--o| CostBasis : basis
+    CostDetermination ||--o{ CostElement : content
+    CostDetermination ||--o{ CostSection : content
+    CostDetermination ||--o| Currency : currency
+    CostDetermination ||--|| Totals : totals
+    CostElement ||--o{ CostElement : elements
+    CostElement ||--o| Description : description
+    CostElement ||--o| Price : price
+    CostElement ||--o| PriceRange : price_range
+    CostElement ||--o{ Property : properties
+    CostElement ||--o{ ReferenceGroup : reference_groups
+    CostReference }o..o| Category : id
+    CostReference }o..o| CostElement : id
+    CostReference }o..o| Item : id
+    CostReference ||--o| Item : item
+    CostSection ||--o{ CostElement : content
+    CostSection ||--o{ CostSection : content
+    CostSection ||--o{ Property : properties
+    CostSection ||--|| Totals : totals
     Description ||--o| StlbBau : stlb_bau
     Document ||--o| AwardInfo : award
     Document ||--o| BillOfQuantities : bill_of_quantities
     Document ||--o| ContractParty : contractor
     Document ||--o| ContractParty : owner
+    Document ||--o| CostDetermination : cost_determination
     Document ||--o| Creation : creation
     Document ||--o| IndividualOrder : individual_order
     Document ||--o{ NamedAddress : requesters
@@ -706,15 +855,20 @@ erDiagram
     MarkupItem ||--o| Alternative : alternative
     MarkupItem ||--o| ChangeOrderMark : change_order
     MarkupItem ||--o| Description : description
+    MarkupItem }o..o{ Item : items
     MarkupItem ||--o| ItemFlags : flags
     MarkupItem ||--o{ MarkedQuantity : marked_quantities
     MarkupItem ||--o| TextSource : text_source
+    MaterialItem ||--o| Description : description
     PerformanceDescription }o..o| ChangeOrder : change_order_number
     PerformanceDescription ||--o{ Description : descriptions
     Product ||--|{ Article : articles
     Project ||--o{ Communication : communication
     Project ||--o| Currency : currency
     QuantityDetermination ||--o{ QuantityDeterminationLine : lines
+    ReferenceGroup }o..o{ ConsortiumMember : references
+    ReferenceGroup ||--o{ CostReference : references
+    ReferenceGroup ||--o{ ProjectItemReference : references
     Remark }o..o| ChangeOrder : change_order_number
     Remark ||--o| Description : description
     Site ||--o| NamedAddress : construction
@@ -744,23 +898,26 @@ erDiagram
 
 | Type | Held by | Meaning |
 |---|---|---|
-| `AdditionalText` | `Article`, `ContractParty`, `Document`, `NamedAddress`, `Product`, `Project` | An additional text. |
-| `Address` | `ContractParty`, `MasterAgreement`, `NamedAddress`, `Product`, `QuantityDeterminationInfo` | A postal address with contact data. |
+| `AdditionalText` | `Article`, `ContractParty`, `CostBasis`, `CostDetermination`, `Document`, `NamedAddress`, `Product`, `Project` | An additional text. |
+| `Address` | `ConsortiumMember`, `ContractParty`, `MasterAgreement`, `NamedAddress`, `Product`, `QuantityDeterminationInfo` | A postal address with contact data. |
 | `Alternative` | `Category`, `Item`, `MarkupItem` | Position of a category or item in a group of a base and its alternatives. |
 | `Article` | `Product` | An article of a product. |
+| `Attachment` | `BillOfQuantities` | A file that belongs to a quantity takeoff, e.g. a photo or a drawing. |
 | `AwardInfo` | `Document` | Information about the award. |
 | `Bank` | `Address` | A bank account. |
-| `Breakdown` | `BillOfQuantities` | One level of the ordinal number (Ordnungszahl). |
+| `Breakdown` | `BillOfQuantities`, `CostDetermination` | One level of the ordinal number (Ordnungszahl), or of the number of a cost element. |
 | `CashDiscount` | `AwardInfo` | A cash discount (Skonto). |
-| `CatalogueAssignment` | `Address`, `AwardInfo`, `BillOfQuantities`, `Category`, `Description`, `Item`, `LotGroup`, `MarkupItem`, `PerformanceDescription`, `Project`, `QuantityDeterminationInfo`, `QuantityDeterminationLine`, `QuantitySplit`, `Remark`, `SubDescription`, `TextComplement` | Assignment to an entry of a catalogue. |
+| `CatalogueAssignment` | `Address`, `AwardInfo`, `BillOfQuantities`, `Category`, `CostDetermination`, `CostElement`, `CostSection`, `Description`, `Item`, `LotGroup`, `MarkupItem`, `MaterialItem`, `PerformanceDescription`, `Project`, `ProjectItemReference`, `QuantityDeterminationInfo`, `QuantityDeterminationLine`, `QuantitySplit`, `Remark`, `SubDescription`, `TextComplement` | Assignment to an entry of a catalogue. |
 | `ChangeOrderMark` | `BillOfQuantities`, `Category`, `Item`, `MarkupItem` | The change order (Nachtrag) a part of a bill belongs to. |
 | `Communication` | `Project` | A question of one party and the answer of the other. |
 | `ComponentLabel` | `BillOfQuantities` | Name and kind of a unit price component. |
 | `ContractParty` | `Document` | A party of the contract: the client (Auftraggeber), or the bidder or contractor (Bieter, Auftragnehmer). |
-| `CostApproach` | `Item` | A cost approach (Kostenansatz) of a catalogue item. |
+| `CostApproach` | `Item` | A cost approach (Kostenansatz): the costs of one cost type per unit of the item. |
+| `CostBasis` | `CostDetermination` | The information that a cost determination is based on. |
+| `CostReference` | `ReferenceGroup` | A reference of a cost element to a part of the same file. |
 | `CpvCode` | `BillOfQuantities`, `Category` | A code of the Common Procurement Vocabulary. |
 | `Creation` | `Document` | When and with which software a document was created. |
-| `Currency` | `AwardInfo`, `Project` | A currency. |
+| `Currency` | `AwardInfo`, `CostDetermination`, `Project` | A currency. |
 | `Image` | `Text` | An embedded image. |
 | `IndividualOrder` | `Document` | Information about an individual order of a master agreement (Einzelauftrag). |
 | `Insurance` | `ContractParty` | Membership in the employers' liability insurance association. |
@@ -771,22 +928,25 @@ erDiagram
 | `MasterAgreement` | `AwardInfo` | A master agreement (Rahmenvertrag). |
 | `NamedAddress` | `Document`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for whom the work is done (Bedarfsträger). |
 | `PaymentDays` | `CashDiscount` | A period of payment in days. |
-| `Price` | `Item`, `SubDescription` | The unit price of an item or a sub-description. |
-| `PriceRange` | `Item` | The range of the unit price or of its wage part in a catalogue. |
+| `Price` | `CostElement`, `Item`, `SubDescription` | The unit price of an item, a sub-description or a cost element. |
+| `PriceRange` | `CostElement`, `Item` | The range of the unit price or of its wage part in a catalogue. |
 | `Product` | `Item` | An offered product. |
+| `ProjectItemReference` | `ReferenceGroup` | A reference to an item of a bill of quantities in another file. |
+| `Property` | `CostElement`, `CostSection` | A property of a section or an element, e.g. an area. |
 | `QuantityDetermination` | `Item` | The quantity determination of an item. |
 | `QuantityDeterminationInfo` | `BillOfQuantities` | Information about the quantity determination (Mengenermittlung). |
 | `QuantityDeterminationLine` | `QuantityDetermination` | A line of a quantity determination. |
 | `QuantitySplit` | `Item` | A part of the quantity of an item. |
+| `ReferenceGroup` | `CostElement` | References that belong together. |
 | `Site` | `Document` | A construction site and the place to notify about it. |
 | `Span` | `Text` | A piece of text with one style. |
 | `StlbBau` | `Description` | Key of a text of the standard text library STLB-Bau. |
 | `StlbCharacteristic` | `StlbBau` | A characteristic of an STLB-Bau text and its chosen value. |
 | `SustainabilityIndicator` | `Item` | A sustainability indicator of an item. |
 | `Table` | `Text` | A table. |
-| `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `Project`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
+| `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostElement`, `CostSection`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `Project`, `Property`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
 | `TextSource` | `Item`, `MarkupItem` | The item or performance description that the text of an item refers to. |
-| `Totals` | `BillOfQuantities`, `Category`, `LotGroup` | The totals of a bill, a category or a lot group, and the agreed discounts. |
+| `Totals` | `BillOfQuantities`, `Category`, `CostDetermination`, `CostSection`, `LotGroup` | The totals of a bill, a category, a lot group or a cost determination, and the agreed discounts. |
 | `Usage` | `Item` | Use of provided plant (Vorhalteleistung). |
 | `VatPart` | `Totals` | Net total and VAT of one VAT rate. |
 | `WageChange` | `Document` | A change of the wages (Lohnänderung) and the prices it applies to. |
@@ -800,7 +960,10 @@ A choice contains one of several types.
 |---|---|---|
 | `ComplementValue` | The value of a text complement as a number; empty if not completed yet. | `Decimal`, `Integer` |
 | `Content` | The content of a bill or category: either categories or items. | `Categories`, `Items` |
-| `Entry` | An entry of the content of a bill or category. | `Category`, `Item`, `MarkupItem`, `Remark`, `PerformanceDescription` |
+| `CostEntry` | An entry of a cost determination or of one of its sections. | `Section`, `Element`, `Dimension`, `Category` |
+| `Entry` | An entry of the content of a bill or category. | `Category`, `Item`, `MarkupItem`, `MasterAgreementItems`, `Remark`, `PerformanceDescription` |
+| `MasterAgreementItem` | An item for a master agreement (Rahmenvertrag). `MasterAgreementItems` holds a list of them. | `Hourly`, `Material`, `ClientMarkup`, `ContractorMarkup` |
+| `Reference` | What a reference of a cost element refers to. | `Item`, `ItemCategory`, `Element`, `Category`, `Dimension`, `ConsortiumMember`, `ProjectItem` |
 | `TextNode` | A part of a text. | `Text`, `Paragraph`, `Division`, `Span`, `List`, `OrderedList`, `ListItem`, `Table`, `HeaderCell`, `Cell`, `LineBreak`, `PageBreak`, `Image`, `Complement`, `Attachment` |
 | `WageChangePart` | A part of a bill a wage change applies to. | `BillOfQuantities`, `Lot`, `LotGroup`, `Item` |
 
@@ -814,28 +977,32 @@ A value list contains one of several fixed texts.
 | `Align` | Horizontal alignment. | `Left`, `Center`, `Right`, `Justify` |
 | `AlternativeBidStatus` | Status of a part of an alternative bid (Nebenangebot). | `Identical`, `Modified`, `New`, `NotApplicable` |
 | `AssignmentKind` | How the entries of a catalogue are assigned. | `Unique`, `Multi`, `Percentaged`, `Absolute`, `PercentagedOrAbsolute` |
-| `BreakdownKind` | Kind of a level of the ordinal number. | `Lot`, `Level`, `Item`, `Index` |
+| `BreakdownKind` | Kind of a level of a number. | `Lot`, `Level`, `Item`, `Index` |
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
 | `ChangeOrderPhase` | Exchange phase of a change order. | `Request`, `Bid`, `Agreement` |
 | `ChangeOrderStatus` | Status of a change order. | `Filed`, `Offered`, `FormallyAcknowledged`, `Recognised`, `ObjectionToRejection`, `Approved`, `Rejected`, `Withdrawn` |
 | `ComponentKind` | What a unit price component holds. | `Wages`, `Materials`, `Plant`, `Miscellaneous`, `Unknown` |
+| `CostDeterminationKind` | Kind of a cost determination. | `Estimate`, `Estimation`, `Determination`, `Planning`, `Another` |
+| `CostMethod` | Method of a cost determination. | `Areas`, `Comparison`, `Elements`, `Another` |
 | `CountryKind` | Kind of a country. | `EuropeanEconomicArea`, `OtherState` |
 | `DayKind` | Which days count. | `WorkingDays`, `WeekDays`, `CalendarDays` |
+| `FileFormat` | Format of a file: an image in a text, or an attachment. | `Jpeg`, `Gif`, `Png`, `Bmp`, `Pdf` |
 | `Frame` | Sides of a table frame. | `Box`, `HorizontalSides`, `Void`, `VerticalSides` |
 | `HoldOutKind` | Kind of the provision of plant. | `Base`, `Extension`, `Rent`, `Dismantling` |
-| `ImageType` | Media type of an image. | `Jpeg`, `Gif`, `Png` |
 | `MaintenanceKind` | Kind of maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
 | `PartyRole` | The role of a party in an award. | `Owner`, `Bidder`, `Contractor` |
-| `Phase` | Exchange phase of a bill of quantities. | `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
+| `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
 | `Procedure` | Kind of the award procedure (Vergabeart). | `OpenProcedure`, `ClosedProcedure`, `NegotiatedProcedure`, `NegotiatedProcedureOpen`, `CompetitiveDialogue`, `InnovationPartnership`, `OpenCall`, `SelectiveCall`, `SelectiveCallAfterCompetition`, `NegotiatedContract`, `InternationalNato` |
+| `PropertySource` | Where the value of a property comes from. | `Manual`, `Cad` |
 | `Provisional` | Kind of a provisional item. | `WithTotal`, `WithoutTotal` |
 | `QuantityKind` | Kind of a catalogue quantity. | `Absolute`, `Percent` |
 | `QuantityMethod` | Method of the quantity determination. | `Reb23003_1979`, `Reb23003_2009` |
+| `ReferenceKind` | Kind of a reference. | `Base`, `Alternative`, `Optional` |
 | `Sector` | Sector of a bidder. | `Industry`, `Crafts`, `Dealer`, `Utility`, `OtherSector` |
 | `SpecialAward` | Special kind of an award. | `Maintenance`, `MasterAgreement`, `MaintenanceMasterAgreement` |
 | `StandardLibrary` | Library of a standard text. | `StLB`, `StLK`, `StlbBauZ` |

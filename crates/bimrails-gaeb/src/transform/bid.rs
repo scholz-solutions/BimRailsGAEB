@@ -132,13 +132,13 @@ fn take_bill(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(
     take_entries(ours.content.entries_mut(), theirs.content.entries(), "")
 }
 
-/// Kind, number and index. Remarks have no number and are therefore paired in
-/// their order.
+/// Kind, number and index. Entries without a number are paired in their order.
 fn key(entry: &Entry) -> (&'static str, &str, &str) {
     let (kind, number, index) = match entry {
         Entry::Category(it) => ("category", &it.number, &None),
         Entry::Item(it) => ("item", &it.number, &it.index),
         Entry::MarkupItem(it) => ("markup item", &it.number, &it.index),
+        Entry::MasterAgreementItems(_) => ("master agreement items", &None, &None),
         Entry::Remark(_) => ("remark", &None, &None),
         Entry::PerformanceDescription(it) => ("performance description", &it.number, &None),
     };

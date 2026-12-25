@@ -33,18 +33,21 @@ mod _core {
     };
     #[pymodule_export]
     use crate::model::{
-        PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAwardInfo, PyBank,
+        PyAdditionalText, PyAddress, PyAlternative, PyArticle, PyAttachment, PyAwardInfo, PyBank,
         PyBillOfQuantities, PyBreakdown, PyCashDiscount, PyCatalogue, PyCatalogueAssignment,
         PyCategory, PyChangeOrder, PyChangeOrderMark, PyCommunication, PyComplementValue,
-        PyComponentLabel, PyContent, PyContractParty, PyCostApproach, PyCostType, PyCpvCode,
-        PyCreation, PyCurrency, PyDescription, PyDocument, PyEntry, PyImage, PyIndividualOrder,
-        PyInsurance, PyItem, PyItemFlags, PyLifeCycleStage, PyLotGroup, PyMaintenance,
-        PyMarkedQuantity, PyMarkupItem, PyMasterAgreement, PyNamedAddress, PyPaymentDays,
-        PyPerformanceDescription, PyPrice, PyPriceRange, PyProduct, PyProject,
-        PyQuantityDetermination, PyQuantityDeterminationInfo, PyQuantityDeterminationLine,
-        PyQuantitySplit, PyRemark, PySite, PySpan, PyStlbBau, PyStlbCharacteristic,
-        PySubDescription, PySustainabilityIndicator, PySustainabilityIndicatorInfo, PyTable,
-        PyText, PyTextComplement, PyTextNode, PyTextSource, PyTotals, PyUsage, PyVatPart,
-        PyVersion, PyWageChange, PyWageChangeGroup, PyWageChangePart,
+        PyComponentLabel, PyConsortiumMember, PyContent, PyContractParty, PyCostApproach,
+        PyCostBasis, PyCostDetermination, PyCostElement, PyCostEntry, PyCostReference,
+        PyCostSection, PyCostType, PyCpvCode, PyCreation, PyCurrency, PyDescription, PyDocument,
+        PyEntry, PyImage, PyIndividualOrder, PyInsurance, PyItem, PyItemFlags, PyLifeCycleStage,
+        PyLotGroup, PyMaintenance, PyMarkedQuantity, PyMarkupItem, PyMasterAgreement,
+        PyMasterAgreementItem, PyMasterAgreementItems, PyMaterialItem, PyNamedAddress,
+        PyPaymentDays, PyPerformanceDescription, PyPrice, PyPriceRange, PyProduct, PyProject,
+        PyProjectItemReference, PyProperty, PyQuantityDetermination, PyQuantityDeterminationInfo,
+        PyQuantityDeterminationLine, PyQuantitySplit, PyReference, PyReferenceGroup, PyRemark,
+        PySite, PySpan, PyStlbBau, PyStlbCharacteristic, PySubDescription,
+        PySustainabilityIndicator, PySustainabilityIndicatorInfo, PyTable, PyText,
+        PyTextComplement, PyTextNode, PyTextSource, PyTotals, PyUsage, PyVatPart, PyVersion,
+        PyWageChange, PyWageChangeGroup, PyWageChangePart,
     };
 }

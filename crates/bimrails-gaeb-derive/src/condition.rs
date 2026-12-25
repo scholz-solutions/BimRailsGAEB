@@ -5,8 +5,8 @@
 //!
 //! | Token | holds |
 //! |---|---|
-//! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.3` | in these versions |
-//! | `84`, `!84` | in this phase, not in this phase |
+//! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.4` | in these versions |
+//! | `84`, `!84` | in this phase, not in this phase; `51` means `51.1` and `51.2` |
 //! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
 //! | `+detail` | if this field of the same struct has a value |
@@ -25,7 +25,7 @@ use proc_macro2::TokenStream;
 use quote::{ToTokens, format_ident, quote};
 
 /// The versions, oldest first; each is a variant of `crate::Version`.
-const VERSIONS: [&str; 5] = ["3.1-2007", "3.1-2009", "3.2", "3.3", "3.4"];
+const VERSIONS: [&str; 6] = ["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"];
 
 #[derive(Clone, Default)]
 pub(crate) struct Clause {
@@ -47,7 +47,8 @@ struct Names {
 #[derive(Clone, Default)]
 pub(crate) struct Cond(Vec<Clause>);
 
-/// The first and last version that a name covers: `3.1` covers both editions.
+/// The first and last version that a name covers: `3.1` and `3.3` cover both
+/// of their editions.
 fn version(name: &str) -> Result<(usize, usize), String> {
     let covered = |v: &str| v == name || v.split('-').next() == Some(name);
     let first = VERSIONS.iter().position(|v| covered(v));
@@ -70,6 +71,14 @@ fn versions(token: &str) -> Result<(usize, usize), String> {
     Ok((from, to))
 }
 
+/// Whether the token is a phase, e.g. `84` or `51.1`. Versions start with a
+/// single digit.
+fn is_phase(name: &str) -> bool {
+    let (number, variant) = name.split_once('.').unwrap_or((name, "0"));
+    let is_number = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    number.len() == 2 && variant.len() == 1 && is_number(number) && is_number(variant)
+}
+
 impl Clause {
     fn parse(text: &str) -> Result<Self, String> {
         let mut clause = Self::default();
@@ -87,7 +96,7 @@ impl Clause {
                 };
                 list.push(name.to_owned());
             };
-            if name.len() == 2 && name.bytes().all(|b| b.is_ascii_digit()) {
+            if is_phase(name) {
                 add(|c| &mut c.phases, name);
             } else if let Some(role) = name.strip_prefix('@') {
                 add(|c| &mut c.roles, role);
@@ -116,6 +125,12 @@ impl Cond {
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let clauses = text.split('|').map(Clause::parse);
         Ok(Self(clauses.collect::<Result<_, _>>()?))
+    }
+
+    /// Holds where this condition or the other one does.
+    pub(crate) fn or(mut self, other: Self) -> Self {
+        self.0.extend(other.0);
+        self
     }
 
     /// Limits the condition to the versions from `since` to `until`.

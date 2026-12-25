@@ -2,14 +2,15 @@
 
 A client sends a tender, a bidder returns prices, and both rely on what is in the file.
 These tests check that they can: nothing gets lost, the amounts are right, and other
-programs accept the result. They cover the phases 80 to 87 in versions 3.1 to 3.4. The
-[domain documentation](../../../docs/gaeb-schema/processes/bill-of-quantities.md)
-explains the process behind them.
+programs accept the result. They cover all phases that the library supports, in versions
+3.1 to 3.4. The
+[domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains the
+processes behind them.
 
 ## Running the tests
 
 ```bash
-just test  # a few minutes; the same as in CI
+just test  # a few minutes on four cores; the same as in CI
 just fuzz  # ten times as many files
 ```
 
@@ -37,11 +38,16 @@ on another computer.
 
 Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
-### Nothing in the file is lost
+### Nothing in a file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
-are recalculated. The test compares every element and attribute, for files that range
-from almost empty to deeply nested ones with lots, long texts and tables.
+and measured quantities are recalculated. The test compares every element and attribute,
+for files that range from almost empty to deeply nested ones with lots, long texts and
+tables. The two spellings of the same file format, `jpg` and `jpeg`, count as equal.
+
+The user can also save the document in any other version and phase, even if it contains
+more than they allow. Nothing is missing when it is read again. If the official schema
+allows the content, the file follows it exactly.
 
 ### A truncated file is noticed
 
@@ -51,12 +57,6 @@ position.
 
 Other errors in the XML are not tested, because the library deliberately
 [reads as much as possible](../../../docs/architecture.md#modules-of-the-library).
-
-### Everything in a document is in the file
-
-A document can be saved in any version and phase, even if it is incomplete or contains
-more than they allow, and nothing is missing when it is read again. If the official
-schema allows the content, the file follows it exactly.
 
 ## Working on a file
 
@@ -68,8 +68,9 @@ Nobody fills in a bid in one go. A user can change the phase first and add the m
 data later, in any order, saving the file in between. When everything is there, the
 official schema accepts the file. The result is the same if the phase is changed last.
 
-There is one exception: if another version allows only shorter texts, the user has to
-shorten them. The library never cuts off a text.
+There are two exceptions. If another version allows only shorter texts, the user has to
+shorten them, because the library never cuts off a text. If the phase does not allow an
+entry, references to it stay, and the user has to remove them.
 
 ### A new structure keeps all the work
 
@@ -86,9 +87,20 @@ Code: [test_calculating_a_bill.py](test_calculating_a_bill.py)
 
 Totals, discounts, markups and VAT follow from the quantities, prices and rates in the
 document. The test draws bills with lots, titles, alternatives, markups, discounts and
-several VAT rates, and uses prices that lead to half cents. It compares the amounts with
-a second calculation in [gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions
-and shares no code with the library.
+several VAT rates, and uses prices that lead to half cents. In the phases 50 to 52, it
+adds cost elements, properties with formulas, cost approaches and items for master
+agreements. It compares the amounts with a second calculation in
+[gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions and shares no code with
+the library.
+
+### All quantities follow from the takeoff
+
+The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
+the file says. The schemas only require 80 characters per row, so
+[gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
+REB 23.003, and with references, subtotals and errors.
+[gaeb_quantities.py](gaeb_quantities.py) calculates them a second time with 50 digits,
+independently of the library.
 
 ## Transforming a file
 

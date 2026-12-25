@@ -39,7 +39,16 @@ FILL = st.sampled_from([1, 1, 1, 8])
 # Largest everyday quantity or price.
 EVERYDAY = 250
 # The elements that references are meant for. The schema allows any identifier.
-TARGETS = {"RefLotNo": "BoQCtgy", "RefItem": "Item"}
+TARGETS = {
+    "RefLotNo": "BoQCtgy",
+    "RefItem": "Item",
+    "BoQItemRef": "Item",
+    "BoQCtgyRef": "BoQCtgy",
+    "CostElementRef": "CostElement",
+    "CategoryElementRef": "CategoryElement",
+    "DimensionElementRef": "DimensionElement",
+    "ConsortiumMemberRef": "ConsortiumMember",
+}
 
 SIGNATURE = "{http://www.w3.org/2000/09/xmldsig#}Signature"
 
@@ -165,7 +174,7 @@ class _Builder:
         self.wanted: set[Component] = set()
         self.count = 0
         self.depth = 0
-        self.ids: dict[str, str] = {}
+        self.ids: dict[str, etree._Element] = {}
         self.keys: set[tuple[str, str]] = set()
         self.references: list[tuple[etree._Element, str]] = []
 
@@ -178,14 +187,28 @@ class _Builder:
         document = self.element(root)
         # References are filled in at the end, when all IDs exist.
         for node, name in self.references:
-            if not self.ids:
-                reject()
-            kind = TARGETS.get(etree.QName(node).localname)
-            ids = [id for id, own in self.ids.items() if own == kind]
-            if not ids or self.draw(st.integers(0, 9)) == 0:
-                ids = list(self.ids)
-            node.set(name, self.draw(st.sampled_from(ids)))
+            node.set(name, self.draw(st.sampled_from(self.targets(node))))
         return document
+
+    def targets(self, node: etree._Element) -> list[str]:
+        """The identifiers that a reference may have."""
+        # What a bill of quantities refers to is in the same bill. Only the markups
+        # among the items for master agreements refer to such an item.
+        bill = next(node.iterancestors("{*}BoQ"), None)
+        group = next(node.iterancestors("{*}MastAgrItems"), None)
+        near = {
+            id: etree.QName(it).localname
+            for id, it in self.ids.items()
+            if (bill is None or it is bill or bill in it.iterancestors("{*}BoQ"))
+            and next(it.iterancestors("{*}MastAgrItems"), group) is group
+        }
+        if not near:
+            reject()
+        kind = TARGETS.get(etree.QName(node).localname)
+        ids = [id for id, own in near.items() if own == kind]
+        if not ids or self.draw(st.integers(0, 9)) == 0:
+            return list(near)
+        return ids
 
     def is_full(self) -> bool:
         """Whether only required content may still be added."""
@@ -230,7 +253,7 @@ class _Builder:
     def attribute(self, node: etree._Element, name: str, simple: Component) -> None:
         if _is(simple, XSD_ID):
             value = f"id{len(self.ids)}"
-            self.ids[value] = etree.QName(node).localname
+            self.ids[value] = node
         elif _is(simple, XSD_IDREF):
             self.references.append((node, name))
             return

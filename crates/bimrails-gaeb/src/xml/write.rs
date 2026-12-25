@@ -1,15 +1,17 @@
 //! Writes the model as GAEB XML.
 
+use std::mem;
+
 use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
 use crate::calc::{Amount, Computed};
 use crate::model::Document;
-use crate::rules::{Cx, Holds, holds, value};
+use crate::rules::{self, Cx, Holds, holds};
 
 /// Writes a document as GAEB XML in its version and phase.
 ///
-/// All amounts are calculated first, as by [`Document::calculate`].
+/// All quantities and amounts are calculated first, as by [`Document::calculate`].
 ///
 /// The document is not validated. It can be saved while it is still incomplete,
 /// and [`read_str`](crate::read_str) reads all of it again. Use
@@ -32,10 +34,10 @@ pub fn write_string(document: &Document) -> Result<String, Error> {
     document
         .write(&mut root, &cx)
         .map_err(|error| error.within(Document::ELEMENT))?;
-    let namespace = value(Document::NAMESPACE, &cx).unwrap_or_default();
+    let namespace = rules::value(Document::NAMESPACE, &cx).unwrap_or_default();
     let namespace = namespace
         .replace("{version}", document.version.number())
-        .replace("{phase}", cx.phase);
+        .replace("{phase}", cx.phase.split('.').next().unwrap_or_default());
     Ok(tree::write(&root, &namespace))
 }
 
@@ -226,7 +228,12 @@ fn write_value(
     if holds(binding.plain, cx) {
         make_plain(&mut child);
     }
-    element.descend(wrappers).children.push(child);
+    let parent = element.descend(wrappers);
+    let next = rules::value(binding.before, cx);
+    let at = next.and_then(|name| parent.children.iter().position(|c| c.name == name));
+    parent
+        .children
+        .insert(at.unwrap_or(parent.children.len()), child);
     Ok(())
 }
 
@@ -244,13 +251,18 @@ fn prune(element: &mut Element, names: &[&'static str]) {
     }
 }
 
-/// Replaces the children of an element by their text, if all of them can be
-/// left out. Children with attributes stay, because their formatting would be
-/// lost.
+/// Replaces the only child of an element by its text, if nothing gets lost. A
+/// child with attributes stays, because they are its formatting.
 fn make_plain(element: &mut Element) {
-    let plain = |c: &Element| c.bare && c.children.is_empty();
-    if element.children.iter().all(plain) {
-        element.text = element.children.drain(..).map(|c| c.text).collect();
+    // An empty text and outer white space would be lost when reading.
+    if let [child] = &mut element.children[..]
+        && child.bare
+        && child.children.is_empty()
+        && !child.text.is_empty()
+        && child.text.trim_ascii() == child.text
+    {
+        element.text = mem::take(&mut child.text);
+        element.children.clear();
     }
 }
 

@@ -5,7 +5,6 @@ from collections.abc import Iterable
 from keyword import iskeyword
 from typing import Any, TypeAlias
 
-import pytest
 from bimrails_gaeb import (
     Address,
     Document,
@@ -22,14 +21,23 @@ from bimrails_gaeb import (
 )
 from gaeb_documents import documents
 from gaeb_schemas import (
+    BILLS,
     CASES,
-    EDITIONS,
     XML_SPACE,
     Edition,
     Schemas,
+    each_edition,
     each_version_and_phase,
 )
-from gaeb_steps import answers, can_be_answered, steps_to_a_bid, without_answers
+from gaeb_steps import (
+    answers,
+    can_be_answered,
+    steps_to_a_bid,
+    with_bill_in_place,
+    with_numbers,
+    without_answers,
+    without_empty_award,
+)
 from gaeb_xml import as_other, canonical, expected, text
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
@@ -76,6 +84,9 @@ def test_only_what_has_no_place_is_left_out(
     version = getattr(Version, edition.name)
     before = read_str(canonical(source))
     document, losses = convert(before, version=version, phase=phase)
+    document = without_empty_award(document, own[1])
+    # What only moves or is numbered in another way is not lost.
+    before = with_numbers(with_bill_in_place(before, phase), phase)
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
     # Bidders must not see the estimated prices, though version 3.1 allows them.
@@ -107,7 +118,7 @@ def test_only_what_has_no_place_is_left_out(
         assert schema.problem(canonical(more)) is not None, kept
 
 
-@pytest.mark.parametrize("edition", EDITIONS, ids=lambda e: f"{e.version}-{e.date}")
+@each_edition
 @given(data=st.data())
 def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     schemas: Schemas, edition: Edition, data: st.DataObject
@@ -119,7 +130,7 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
     # The bidder's program may use another version.
-    theirs = data.draw(st.sampled_from(EDITIONS))
+    theirs = data.draw(st.sampled_from(BILLS))
     bid, _ = convert(tender, version=getattr(Version, theirs.name), phase="84")
     for step in steps_to_a_bid(bid, data):
         bid = step(bid)
@@ -137,19 +148,19 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     assert answers(order) == answers(bid)
 
 
-@each_version_and_phase
 @given(data=st.data())
 def test_a_change_applies_everywhere_and_to_nothing_else(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
+    schemas: Schemas, data: st.DataObject
 ):
+    edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
     source = data.draw(documents(schema.root, edition.header(phase)))
-    kind, field, path = data.draw(
+    kind, field, places = data.draw(
         st.sampled_from(
             [
-                (Address, "city", "City"),
-                (Item, "quantity", "Item/Qty"),
-                (Price, "unit", "UP"),
+                (Address, "city", ["City"]),
+                (Item, "quantity", ["Item/Qty", "HourItem/Qty", "AddItem/Qty"]),
+                (Price, "unit", ["UP"]),
             ]
         )
     )
@@ -159,6 +170,7 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
         return value.__replace__(**{field: new}) if getattr(value, field) else value
 
     changed = edit(read_str(canonical(source)), kind, change)
-    for node in source.iterfind(".//{*}" + path.replace("/", "/{*}")):
-        node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
+    for place in places:
+        for node in source.iterfind(".//{*}" + place.replace("/", "/{*}")):
+            node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
     assert write_string(changed) == expected(source)

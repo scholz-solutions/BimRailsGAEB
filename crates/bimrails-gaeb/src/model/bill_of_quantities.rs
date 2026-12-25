@@ -3,18 +3,26 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description, Item,
-    MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
+    Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
+    FileFormat, Item, MarkupItem, MasterAgreementItems, SustainabilityIndicatorInfo, Text, Totals,
+    YesNo,
 };
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments"
+)]
 pub struct BillOfQuantities {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "31: BoQ/@ID | @ID")]
     pub id: Option<String>,
     /// Short name.
-    #[gaeb(path = "BoQInfo/Name")]
+    #[gaeb(
+        path = "31: BoQ/RefBoQName | BoQInfo/Name",
+        before = "31: RefBoQID",
+        forbidden = "3.2 31"
+    )]
     pub name: Option<String>,
     /// Title.
     #[gaeb(path = "BoQInfo/LblBoQ", forbidden = "84")]
@@ -32,7 +40,7 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
     pub outline_completeness: Option<TextCompleteness>,
     /// Structure of the ordinal numbers, from the top level to the item.
-    #[gaeb(path = "BoQInfo/BoQBkdn")]
+    #[gaeb(path = "31: BoQ/BoQBkdn | BoQInfo/BoQBkdn")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
     #[gaeb(path = "BoQInfo/NoUPComps", forbidden = "84", values = "0 2 3 4 5 6")]
@@ -48,29 +56,73 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/LblTime", forbidden = "84")]
     pub time_unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "BoQInfo/CtlgAssign", forbidden = "84")]
+    #[gaeb(
+        path = "31: BoQ/CtlgAssign | BoQInfo/CtlgAssign",
+        forbidden = "84 | 3.2 31"
+    )]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
     #[gaeb(path = "BoQInfo/Totals/.", forbidden = "3.2.. 83")]
     pub totals: Totals,
     /// Catalogues the assignments refer to.
-    #[gaeb(path = "BoQInfo/Ctlg", forbidden = "84")]
+    #[gaeb(
+        path = "31: BoQ/Ctlg | BoQInfo/Ctlg",
+        before = "31: CtlgAssign",
+        forbidden = "84"
+    )]
     pub catalogues: Vec<Catalogue>,
     /// Sustainability indicators used by the items.
     #[gaeb(path = "BoQInfo/CtlgSustainability", since = "3.4", forbidden = "84")]
     pub sustainability_indicators: Vec<SustainabilityIndicatorInfo>,
     /// Cost types of the cost approaches of the items.
-    #[gaeb(path = "BoQInfo/CostType", since = "3.2", forbidden = "!80")]
+    #[gaeb(
+        path = "BoQInfo/CostType",
+        since = "3.2",
+        forbidden = "!50 !51 !52 !80"
+    )]
     pub cost_types: Vec<CostType>,
     /// Information about the quantity determination.
-    #[gaeb(path = "BoQInfo/QtyDetermInfo", since = "3.2")]
+    #[gaeb(
+        path = "31: QtyDetermInfo | BoQInfo/QtyDetermInfo",
+        before = "31: DP",
+        since = "3.2",
+        forbidden = "50 51 52"
+    )]
     pub quantity_determination: Option<QuantityDeterminationInfo>,
     /// Top level content.
-    #[gaeb(path = "BoQBody")]
+    #[gaeb(path = "31: BoQ/BoQBody | BoQBody", before = "31: CtlgAssign")]
     pub content: Content,
     /// Lot groups (Losgruppen).
     #[gaeb(path = "LotGrp")]
     pub lot_groups: Vec<LotGroup>,
+    /// Files that the quantity takeoffs refer to. A text line of a takeoff
+    /// names one with `#Bild` and its name.
+    #[gaeb(
+        path = "31: BoQ/CtlgAttachment/Attachment | CtlgAttachment/Attachment",
+        since = "3.3-2023",
+        forbidden = "!31"
+    )]
+    pub attachments: Vec<Attachment>,
+}
+
+/// A file that belongs to a quantity takeoff, e.g. a photo or a drawing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct Attachment {
+    /// Name of the file.
+    #[gaeb(path = "Name")]
+    pub name: Option<String>,
+    /// Text.
+    #[gaeb(path = "Text")]
+    pub text: Option<String>,
+    /// Description.
+    #[gaeb(path = "Descrip")]
+    pub description: Option<String>,
+    /// Format of the file.
+    #[gaeb(path = "Type", role = "file")]
+    pub format: Option<FileFormat>,
+    /// The content of the file, in Base64.
+    #[gaeb(path = "Data")]
+    pub data: Option<String>,
 }
 
 /// Which texts a bill of quantities contains.
@@ -90,14 +142,15 @@ pub enum TextCompleteness {
     Other(String),
 }
 
-/// One level of the ordinal number (Ordnungszahl).
+/// One level of the ordinal number (Ordnungszahl), or of the number of a cost
+/// element (role `cost`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
-    #[gaeb(path = "Type")]
+    #[gaeb(path = "Type", role = "@cost: cost")]
     pub kind: Option<BreakdownKind>,
     /// Name of the level.
-    #[gaeb(path = "LblBoQBkdn")]
+    #[gaeb(path = "@cost: LblOutline | LblBoQBkdn")]
     pub label: Option<String>,
     /// Number of characters.
     #[gaeb(path = "Length")]
@@ -114,13 +167,13 @@ pub struct Breakdown {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.
-    #[gaeb(value = "Lot")]
+    #[gaeb(value = "Lot", only = "!@cost")]
     Lot,
-    /// Level of the bill.
-    #[gaeb(value = "BoQLevel")]
+    /// Level of the bill or of the cost determination.
+    #[gaeb(value = "@cost: CELevel | BoQLevel")]
     Level,
-    /// Item.
-    #[gaeb(value = "Item")]
+    /// Item or cost element.
+    #[gaeb(value = "@cost: Element | Item")]
     Item,
     /// Index.
     #[gaeb(value = "Index")]
@@ -271,13 +324,17 @@ pub enum Entry {
     #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
     /// A markup item (Zuschlagsposition); only in `Content::Items`.
-    #[gaeb(path = "MarkupItem", only = "<Items>")]
+    #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31")]
     MarkupItem(MarkupItem),
+    /// Items for master agreements; only in `Content::Items`. The group has no
+    /// identifier of its own.
+    #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52")]
+    MasterAgreementItems(MasterAgreementItems),
     /// A remark (Hinweistext).
-    #[gaeb(path = "Remark")]
+    #[gaeb(path = "Remark", forbidden = "31")]
     Remark(Remark),
     /// A performance description (Ausführungsbeschreibung).
-    #[gaeb(path = "PerfDescr")]
+    #[gaeb(path = "PerfDescr", forbidden = "31")]
     PerformanceDescription(PerformanceDescription),
 }
 
@@ -289,6 +346,7 @@ impl Entry {
             Self::Category(it) => &it.id,
             Self::Item(it) => &it.id,
             Self::MarkupItem(it) => &it.id,
+            Self::MasterAgreementItems(_) => &None,
             Self::Remark(it) => &it.id,
             Self::PerformanceDescription(it) => &it.id,
         };
@@ -298,6 +356,7 @@ impl Entry {
 
 /// A category, e.g. a lot, section or title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "31: id number catalogue_assignments content")]
 pub struct Category {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]

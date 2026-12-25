@@ -13,8 +13,8 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    ComponentKind, ComponentLabel, Description, Document, MasterAgreement, Phase, Span,
-    SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
+    ComponentKind, ComponentLabel, CostElement, CostEntry, Description, Document, MasterAgreement,
+    Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
 use crate::rules::{Cx, Holds, LinkKind, Member, holds};
@@ -27,10 +27,15 @@ use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 /// the ordinal numbers, the quantities and the text complements to fill in, but
 /// not the short texts.
 ///
-/// Some content is only written differently in another version, e.g. nested
-/// lists, or text complements within a paragraph. It is rewritten and not
-/// reported. Formatting that an older version lacks is simplified, and the text
-/// stays.
+/// Some content is only written differently in another version or phase. It is
+/// rewritten and not reported:
+///
+/// - nested lists, and text complements within a paragraph
+/// - formatting that an older version lacks; the text stays
+/// - the bill of quantities, which is inside the cost determination in the phases
+///   50 and 51. Out of these phases, it is moved only if there is a single one.
+/// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
+///   parts of them in 50.1 and 51.1
 ///
 /// # What the caller has to do
 ///
@@ -38,6 +43,9 @@ use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 /// as the bidder of a bid, or allows less, such as a shorter name, the caller
 /// has to change the document. The same applies to [`Document::creation`],
 /// which says who wrote a file and when.
+///
+/// A reference to an entry that was left out stays as well. This can happen to
+/// items for master agreements, which only the phases 50 to 52 have.
 ///
 /// # Amounts
 ///
@@ -97,7 +105,8 @@ impl Transformation for Convert {
         let version = self.version.unwrap_or(document.version);
         let mut cx = Cx::new(version, phase.code());
         if !holds(phase.allowed(), &cx) {
-            let reason = format!("{:?} is not in version {}", phase.code(), version.number());
+            let (number, edition) = (version.number(), version.edition());
+            let reason = format!("{:?} is not in version {number} {edition}", phase.code());
             return Err(Error::invalid("phase", reason));
         }
         // Version 3.1 has a single schema for all phases but 84, so it does not
@@ -106,6 +115,8 @@ impl Transformation for Convert {
             cx.phases_of = version.max(Version::V3_2);
         }
         (document.version, document.phase) = (version, phase);
+        move_bill(&mut document);
+        number_costs(&mut document);
         simplify(&mut document);
         let mut fitting = Fitting::default();
         fitting.fit(&mut document, &Path::Document, &cx);
@@ -208,7 +219,7 @@ impl Fitting {
         }
         let suits = |value: &dyn Node| {
             holds(value.allowed(), &inner)
-                && (value.text()).is_none_or(|text| member.lists(text, &inner))
+                && (value.text()).is_none_or(|text| member.lists(text, cx))
         };
         if !suits(value) {
             let is_replaced = value.substitute() && suits(value);
@@ -217,7 +228,13 @@ impl Fitting {
             return is_replaced;
         }
         self.fit(value, path, &inner);
-        true
+        // Without an element of its own, a struct only exists with content.
+        let is_struct = value.text().is_none() && value.variant().is_none();
+        let is_nothing = member.holds == Holds::One
+            && member.is_inline(cx)
+            && is_struct
+            && value.parts().into_iter().all(Slot::is_empty);
+        !is_nothing
     }
 }
 
@@ -292,6 +309,96 @@ fn moves(node: &TextNode) -> bool {
     is_list(node) || (may_answer && !find::<TextComplement>(node).is_empty())
 }
 
+/// Moves the bill of quantities to where the phase has it: into the cost
+/// determination or out of it.
+fn move_bill(document: &mut Document) {
+    let has_costs = matches!(
+        document.phase,
+        Phase::CostCatalogue1
+            | Phase::CostCatalogue2
+            | Phase::CostDetermination1
+            | Phase::CostDetermination2
+    );
+    if has_costs && document.bill_of_quantities.is_some() {
+        let costs = document.cost_determination.get_or_insert_default();
+        costs
+            .bills_of_quantities
+            .extend(document.bill_of_quantities.take());
+    } else if !has_costs
+        && document.bill_of_quantities.is_none()
+        && let Some(costs) = &mut document.cost_determination
+        && costs.bills_of_quantities.len() == 1
+    {
+        document.bill_of_quantities = costs.bills_of_quantities.pop();
+    }
+}
+
+/// Gives the entries of a cost determination the numbers that the phase needs:
+/// the full number (50.2 and 51.2) or only the part for each level (50.1 and
+/// 51.1).
+fn number_costs(document: &mut Document) {
+    let with_full = match document.phase {
+        Phase::CostCatalogue1 | Phase::CostDetermination1 => false,
+        Phase::CostCatalogue2 | Phase::CostDetermination2 => true,
+        _ => return,
+    };
+    if let Some(costs) = &mut document.cost_determination {
+        number_entries(&mut costs.content, "", with_full);
+    }
+}
+
+/// `above` is the full number of the level that contains the entries.
+fn number_entries(entries: &mut [CostEntry], above: &str, with_full: bool) {
+    for entry in entries {
+        match entry {
+            CostEntry::Section(it) => {
+                let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
+                number_entries(&mut it.content, &own, with_full);
+            }
+            CostEntry::Element(it) | CostEntry::Dimension(it) | CostEntry::Category(it) => {
+                number_element(it, above, with_full);
+            }
+        }
+    }
+}
+
+fn number_element(it: &mut CostElement, above: &str, with_full: bool) {
+    let own = number_entry(&mut it.number, &mut it.full_number, above, with_full);
+    for element in &mut it.elements {
+        number_element(element, &own, with_full);
+    }
+}
+
+/// Changes the numbers of one entry and returns its full number, which consists
+/// of the parts of all levels, separated by dots. A part that contradicts the
+/// full number is kept next to it, so that the conversion reports the loss.
+fn number_entry(
+    part: &mut Option<String>,
+    full: &mut Option<String>,
+    above: &str,
+    with_full: bool,
+) -> String {
+    let joined = |part: &str| match above {
+        "" => part.to_owned(),
+        _ => format!("{above}.{part}"),
+    };
+    let calculated = part.as_deref().map(joined);
+    let number = full.clone().or_else(|| calculated.clone());
+    if with_full {
+        full.clone_from(&number);
+    } else if part.is_none() {
+        let own = full.take();
+        *part = own.map(|own| {
+            let rest = (own.strip_prefix(above).filter(|_| !above.is_empty()))
+                .and_then(|rest| rest.strip_prefix('.'));
+            rest.map_or_else(|| own.clone(), str::to_owned)
+        });
+    } else if *full == calculated {
+        *full = None;
+    }
+    number.unwrap_or_else(|| above.to_owned())
+}
+
 /// Simplifies content that would otherwise be left out in versions before 3.2.
 fn simplify(document: &mut Document) {
     if document.version >= Version::V3_2 {
@@ -300,12 +407,15 @@ fn simplify(document: &mut Document) {
     // Before 3.2 the name of a master agreement is plain text.
     document.edit(|agreement: &mut MasterAgreement| {
         if let Some(label) = &mut agreement.label {
-            let text = plain(&label.content);
-            *label = Text {
-                content: vec![TextNode::Span(Span {
-                    text: text.trim_ascii().to_owned(),
+            let text = plain(&label.content).trim_ascii().to_owned();
+            let span = (!text.is_empty()).then(|| {
+                TextNode::Span(Span {
+                    text,
                     ..Span::default()
-                })],
+                })
+            });
+            *label = Text {
+                content: span.into_iter().collect(),
                 ..Text::default()
             };
         }

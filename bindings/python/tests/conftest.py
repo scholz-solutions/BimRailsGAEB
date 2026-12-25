@@ -1,7 +1,7 @@
 """Options and fixtures shared by all tests."""
 
 import pytest
-from gaeb_schemas import Schemas
+from gaeb_schemas import Schemas, download_schemas
 from hypothesis import HealthCheck, settings
 
 
@@ -26,6 +26,13 @@ def pytest_configure(config: pytest.Config) -> None:
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large],
     )
     settings.load_profile("gaeb")
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionstart(session: pytest.Session) -> None:
+    # The tests run in several processes. This one starts the others.
+    if not hasattr(session.config, "workerinput"):
+        download_schemas(session.config.cache.mkdir("gaeb-schemas"))
 
 
 @pytest.fixture(scope="session")

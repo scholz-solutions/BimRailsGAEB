@@ -8,18 +8,31 @@ from collections.abc import Callable, Iterator
 from contextlib import suppress
 from copy import deepcopy
 from fractions import Fraction
+from itertools import chain
 from math import floor
 from typing import NamedTuple
 
+from gaeb_quantities import as_quantity, determine, evaluate
 from lxml import etree
 
 Node = etree._Element
 Parts = dict[Fraction | None, Fraction]
 
 # The elements that follow an amount in the schema, to insert it at the right place.
+BEHIND_ITEM = (
+    "VAT PriceInfo TimeQu Description BidComm SumDescr SubDescr "
+    "Product AlterBidStatus CostApproach QtyDeterm Sustainability"
+)
 BEHIND = {
-    ("Item", "IT"): "VAT PriceInfo TimeQu Description BidComm SumDescr SubDescr "
-    "Product AlterBidStatus CostApproach QtyDeterm Sustainability",
+    ("Item", "IT"): BEHIND_ITEM,
+    ("AddItem", "IT"): BEHIND_ITEM,
+    ("HourItem", "IT"): "Description CtlgAssign",
+    ("CostElement", "IT"): "UPFrom UPAvg UPTo RefGroup CostElement",
+    ("Property", "ValueQuantityApproach"): "QU Type CAD_ID",
+    ("ElementalCosting", "ECInfo"): "ECBody",
+    ("BoQ", "BoQInfo"): "BoQBody",
+    ("ECInfo", "Totals"): "AddText",
+    ("ECCtgy", "Totals"): "CtlgAssign",
     ("MarkupItem", "IT"): "Description CtlgAssign AlterBidStatus",
     ("MarkupItem", "ITMarkup"): "Markup DiscountPcnt IT Description CtlgAssign "
     "AlterBidStatus",
@@ -28,7 +41,15 @@ BEHIND = {
     ("LotGrp", "Totals"): "CtlgAssign",
 }
 AGREED = {"DiscountPcnt", "DiscountAmt", "TotalLSUM", "VAT"}
+# The places of bills of quantities and of the costs of a project.
+BILLS = ["{*}Award/{*}BoQ", "{*}QtyDeterm/{*}BoQ", "{*}ElementalCosting/{*}BoQ"]
+COSTS = "{*}ElementalCosting"
 COMPONENTS = range(1, 7)
+# The element with the totals, if it is not directly in the entry.
+INFO = {"BoQ": "BoQInfo/", "ElementalCosting": "ECInfo/"}
+MASTER_MARKUPS = {"MarkupItemOWN", "MarkupItemCTR"}
+MARKUPS = {"MarkupItem", *MASTER_MARKUPS}
+ENTRIES = {"BoQCtgy", "Item", "HourItem", *MARKUPS, "ECCtgy", "CostElement"}
 
 
 class TooLargeError(Exception):
@@ -49,11 +70,8 @@ def name(node: Node) -> str:
 
 
 def text(node: Node | None, path: str) -> str | None:
-    found = (
-        None
-        if node is None
-        else node.find("/".join(f"{{*}}{p}" for p in path.split("/")))
-    )
+    steps = [step if step == "*" else f"{{*}}{step}" for step in path.split("/")]
+    found = None if node is None else node.find("/".join(steps))
     return None if found is None else (found.text or "").strip()
 
 
@@ -96,22 +114,26 @@ def add(parts: Parts, others: Parts) -> None:
 
 
 class Bill:
-    """The amounts of the bill of quantities of a file."""
+    """The amounts of a bill of quantities or a cost determination."""
 
-    def __init__(self, document: Node) -> None:
-        self.root = document.find("{*}Award/{*}BoQ")
+    def __init__(self, document: Node, root: Node) -> None:
+        phase = text(document, "*/DP")
+        self.root = root
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
-        # Only version 3.1 allows amounts in a tender.
-        self.has_amounts = self.is_3_1 or text(document, "Award/DP") != "83"
-        nodes = [] if self.root is None else self.root.iter("{*}Item", "{*}BoQCtgy")
+        # Only version 3.1 allows amounts in a tender. A quantity takeoff has none.
+        self.has_amounts = self.is_3_1 or phase not in {"83", "31"}
+        nodes = root.iter("{*}Item", "{*}HourItem", "{*}BoQCtgy")
         self.by_id = {node.get("ID"): node for node in nodes}
 
     def rate(self, node: Node | None) -> Fraction | None:
         """The VAT rate of an entry: its own, or else the inherited one."""
         if node is None:
             return None
-        own = {"Item": "VAT", "BoQ": "BoQInfo/Totals/VAT"}
-        rate = number(node, own.get(name(node), "Totals/VAT"))
+        kind = name(node)
+        own = "VAT" if kind == "Item" else f"{INFO.get(kind, '')}Totals/VAT"
+        rate = number(node, own)
+        if node is self.root:
+            return rate
         return self.rate(node.getparent()) if rate is None else rate
 
     def counts(self, node: Node) -> bool:
@@ -145,8 +167,11 @@ class Bill:
 
     def position(self, node: Node) -> Parts | None:
         """The total of an item or markup item by VAT rates."""
-        if name(node) == "Item":
+        if name(node) in {"Item", "HourItem"}:
             total = self.priced(node, self.quantity(node))
+            return None if total is None else {self.rate(node): total}
+        if name(node) == "CostElement":
+            total = self.cost(node)
             return None if total is None else {self.rate(node): total}
         markup = number(node, "Markup")
         if markup is None or not self.counts(node):
@@ -157,11 +182,45 @@ class Bill:
         discount = number(node, "DiscountPcnt")
         return split(marked, less(total, discount), self.rate(node))
 
+    def cost(self, element: Node) -> Fraction | None:
+        """The total of a cost element. A given one counts if there is no other."""
+        total, given = self.calculated_cost(element), number(element, "IT")
+        return rounded(given) if total is None and given is not None else total
+
+    def calculated_cost(self, element: Node) -> Fraction | None:
+        quantity, price = number(element, "Qty"), number(element, "UP")
+        if quantity is not None and price is not None:
+            total = rounded(quantity * price)
+        else:
+            parts = [self.cost(it) for it in element.iterfind("{*}CostElement")]
+            known = [part for part in parts if part is not None]
+            if not known:
+                return None
+            total = rounded(Fraction(sum(known)))
+        return rounded(total + rounded(total * (number(element, "Markup") or 0) / 100))
+
+    def replaced(self, item: Node) -> Fraction | None:
+        """The total of an item, of which `AddItem` replaces some values."""
+        base = self.by_id.get(next(item.iterancestors()).get("IDRef"))
+        if base is None or name(base) == "BoQCtgy" or not self.counts(base):
+            return self.priced(item, self.quantity(item))
+        both = deepcopy(base)
+        for kind in ["Qty", "LumpSumItem", "UP", "DiscountPcnt"]:
+            own = item.find(f"{{*}}{kind}")
+            if own is not None:
+                for old in both.findall(f"{{*}}{kind}"):
+                    both.remove(old)
+                both.append(deepcopy(own))
+        quantity = self.quantity(item)
+        return self.priced(both, self.quantity(base) if quantity is None else quantity)
+
     def marked(self, node: Node) -> Parts:
         """The totals of the items that a markup item applies to."""
+        if name(node) in MASTER_MARKUPS:
+            return self._listed(node, "RefItem")
         kind = text(node, "MarkupType")
         if kind == "ListInSubQty":
-            return self._listed(node)
+            return self._listed(node, "MarkupSubQty/{*}RefItem")
         marked: Parts = {}
         if kind in {"AllInCat", "IdentAsMark"}:
             items = [*self._items_above(node, kind == "IdentAsMark")]
@@ -170,12 +229,12 @@ class Bill:
                     add(marked, self.position(item) or {})
         return marked
 
-    def _listed(self, node: Node) -> Parts:
+    def _listed(self, node: Node, path: str) -> Parts:
         listed: Parts = {}
-        for it in node.iterfind("{*}MarkupSubQty"):
-            item = self.by_id.get(next(it.iterfind("{*}RefItem")).get("IDRef"))
-            if item is not None and name(item) == "Item" and self.counts(item):
-                quantity = number(it, "SubQty")
+        for reference in node.iterfind(f"{{*}}{path}"):
+            item = self.by_id.get(reference.get("IDRef"))
+            if item is not None and name(item) != "BoQCtgy" and self.counts(item):
+                quantity = number(reference.getparent(), "SubQty")
                 quantity = self.quantity(item) if quantity is None else quantity
                 total = self.priced(item, quantity)
                 add(listed, {} if total is None else {self.rate(item): total})
@@ -183,19 +242,27 @@ class Bill:
 
     @staticmethod
     def _items_above(node: Node, is_marked: bool) -> Iterator[Node]:
+        siblings = [*node.itersiblings(preceding=True)]
+        groups = [
+            reversed(it) if name(it) == "MastAgrItems" else [it] for it in siblings
+        ]
         has_items = False
-        for above in node.itersiblings(preceding=True):
+        for above in chain(*groups):
             if name(above) == "MarkupItem" and is_marked and has_items:
                 return
-            if name(above) == "Item":
+            if name(above) in {"Item", "HourItem"}:
                 has_items = True
                 if not is_marked or text(above, "MarkupIt") == "Yes":
                     yield above
 
     def entries(self, level: Node) -> list[Node]:
-        body = level.find("{*}BoQBody")
-        nodes = [] if body is None else [*body, *body.iterfind("{*}Itemlist/*")]
-        return [it for it in nodes if name(it) in {"BoQCtgy", "Item", "MarkupItem"}]
+        paths = ["BoQBody/*", "BoQBody/{*}Itemlist/*", "ECBody/*"]
+        paths.append("BoQBody/{*}Itemlist/{*}MastAgrItems/*")
+        nodes = [node for path in paths for node in level.iterfind(f"{{*}}{path}")]
+        nodes = [node for node in nodes if name(node) in ENTRIES]
+        # The order of the entries decides which rate gets a remaining cent.
+        places = {node: i for i, node in enumerate(level.iter())}
+        return sorted(nodes, key=places.__getitem__)
 
     def sums(self, level: Node) -> Sums:
         parts: Parts = {}
@@ -208,7 +275,7 @@ class Bill:
         return self._discounted(level, parts, components)
 
     def _summand(self, node: Node) -> tuple[Parts, dict[int, Fraction]]:
-        if name(node) == "BoQCtgy":
+        if name(node) in {"BoQCtgy", "ECCtgy"}:
             below = self.sums(node)
             return below.parts, below.components
         return self.position(node) or {}, self._components(node)
@@ -224,7 +291,7 @@ class Bill:
         self, level: Node, parts: Parts, components: dict[int, Fraction]
     ) -> Sums:
         total = rounded(Fraction(sum(parts.values())))
-        above = "BoQInfo/Totals" if name(level) == "BoQ" else "Totals"
+        above = f"{INFO.get(name(level), '')}Totals"
         net = number(level, f"{above}/TotalLSUM")
         if net is None:
             net = total - (number(level, f"{above}/DiscountAmt") or 0)
@@ -247,20 +314,82 @@ class Bill:
         return shares
 
 
+def bills(document: Node) -> list[Node]:
+    """The bills of quantities, and the costs of the project."""
+    nodes = [node for path in [*BILLS, COSTS] for node in document.iterfind(path)]
+    # An element that only names the phase has no content.
+    return [node for node in nodes if [name(it) for it in node] != ["DP"]]
+
+
+def costs_by_type(document: Node, bill: Node) -> list[Fraction | None]:
+    """The costs of each cost type of a bill (chapter 10.3.2)."""
+    amounts = Bill(document, bill)
+    approaches = [
+        it
+        for it in bill.iterfind(".//{*}Item/{*}CostApproach")
+        if amounts.counts(next(it.iterancestors()))
+    ]
+
+    def cost(approach: Node) -> Fraction:
+        quantity = amounts.quantity(next(approach.iterancestors()))
+        value = number(approach, "Value")
+        return rounded((value or Fraction(0)) * (quantity or Fraction(0)))
+
+    costs = []
+    for kind in bill.iterfind("{*}BoQInfo/{*}CostType"):
+        own = [it for it in approaches if it.get("Key") == kind.get("Key")]
+        total = None
+        with suppress(TooLargeError):
+            total = rounded(Fraction(sum(map(cost, own)))) if own else None
+        costs.append(total)
+    return costs
+
+
+def cost_per_unit(approach: Node) -> str | None:
+    """The value times the output, divided by the quantity (chapter 10.3.2)."""
+    value, quantity = number(approach, "Value"), number(approach, "CostApproachQty")
+    if value is None or quantity is None:
+        return None
+    cost = value * (number(approach, "Performance") or 1) / quantity
+    count = floor(abs(cost) * 1000 + Fraction(1, 2))
+    return as_quantity(-count if cost < 0 else count)
+
+
 def calculated(document: Node) -> Node:
-    """Returns a copy of the document with the correct amounts."""
-    old, new = Bill(document), deepcopy(document)
-    if old.root is None:
-        return new
+    """Returns a copy of the document with the correct quantities and amounts."""
+    new = deepcopy(document)
+    determine(new)
+    _fill_properties(new)
     # The amounts are calculated from the original, which is not changed.
-    copy = next(new.iterfind("{*}Award/{*}BoQ"))
-    nodes = [*zip(old.root.iter("*"), copy.iter("*"), strict=True)]
-    for before, node in nodes:
-        if name(node) in {"Item", "MarkupItem"}:
-            _fill_position(old, before, node)
-        elif name(node) in {"BoQ", "BoQCtgy", "LotGrp"}:
-            _fill_totals(old, before, node)
+    # Both have the same entries in the same order.
+    pairs = zip(bills(document), bills(new), strict=True)
+    for old, copy in [*pairs]:
+        amounts = Bill(document, old)
+        kinds = [f"{{*}}{kind}" for kind in FILLS]
+        # The bills in a cost determination are separate.
+        both = [
+            [node for node in root.iter(kinds) if not _is_in_other(node, root)]
+            for root in (old, copy)
+        ]
+        _fill_totals(amounts, old, copy)
+        for before, node in zip(*both, strict=True):
+            FILLS[name(node)](amounts, before, node)
     return new
+
+
+def _is_in_other(node: Node, root: Node) -> bool:
+    """Whether the node is in a bill within `root`."""
+    above = [name(it) for it in node.iterancestors()]
+    return name(root) != "BoQ" and "BoQ" in above
+
+
+def _fill_properties(document: Node) -> None:
+    for node in document.iter("{*}Property"):
+        value = evaluate(text(node, "ArithmeticQuantityApproach") or "")
+        if value is not None:
+            new = _element(node, "ValueQuantityApproach")
+            new.text = value
+            _put(node, "ValueQuantityApproach", new)
 
 
 def _put(node: Node, kind: str, new: Node | None) -> None:
@@ -302,9 +431,24 @@ def _fill_position(bill: Bill, before: Node, node: Node) -> None:
         _put(node, kind, _element(node, kind, amount) if is_known else None)
 
 
+def _fill_cost(bill: Bill, before: Node, node: Node) -> None:
+    amount = None
+    with suppress(TooLargeError):
+        if name(node) == "AddItem":
+            amount = bill.replaced(before)
+        else:
+            amount = bill.calculated_cost(before)
+            if amount is None:
+                return
+    _put(node, "IT", None if amount is None else _element(node, "IT", amount))
+
+
 def _fill_totals(bill: Bill, before: Node, node: Node) -> None:
-    if name(node) == "BoQ":
-        node = next(node.iterfind("{*}BoQInfo"))
+    entry, info = node, INFO.get(name(node), "").rstrip("/")
+    if info:
+        # An incomplete file may lack the element that contains the totals.
+        found = entry.find(f"{{*}}{info}")
+        node = _element(entry, info) if found is None else found
     totals = _element(node, "Totals")
     old = node.find("{*}Totals")
     agreed = {} if old is None else {name(it): it for it in old if name(it) in AGREED}
@@ -323,6 +467,20 @@ def _fill_totals(bill: Bill, before: Node, node: Node) -> None:
     if sums is not None:
         _add_vat(totals, sums, is_3_1=bill.is_3_1)
     _put(node, "Totals", totals if len(totals) else None)
+    if len(totals) and info and node.getparent() is None:
+        _put(entry, info, node)
+
+
+FILLS = {
+    "Item": _fill_position,
+    "HourItem": _fill_position,
+    "MarkupItem": _fill_position,
+    "BoQCtgy": _fill_totals,
+    "LotGrp": _fill_totals,
+    "ECCtgy": _fill_totals,
+    "CostElement": _fill_cost,
+    "AddItem": _fill_cost,
+}
 
 
 def _add_vat(totals: Node, sums: Sums, *, is_3_1: bool) -> None:

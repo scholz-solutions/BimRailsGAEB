@@ -3,16 +3,19 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty, Currency,
-    IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
+    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
+    CostDetermination, Currency, IndividualOrder, NamedAddress, Site, Text, WageChange, YesNo,
 };
 use crate::node::{self, Part};
 
-/// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87.
+/// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
+/// its calculation (phase 52) or quantity determination (phase 31), or the
+/// costs of a construction project (phases 50 and 51).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
-    namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}"
+    namespace = "3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
+    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
@@ -22,13 +25,13 @@ pub struct Document {
     #[gaeb(path = "GAEBInfo/.")]
     pub creation: Creation,
     /// The project.
-    #[gaeb(path = "PrjInfo")]
+    #[gaeb(path = "31: QtyDeterm/PrjInfo | PrjInfo", forbidden = "3.2 31")]
     pub project: Option<Project>,
     /// Exchange phase.
-    #[gaeb(path = "Award/DP")]
+    #[gaeb(path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | Award/DP")]
     pub phase: Phase,
     /// Information about the award.
-    #[gaeb(path = "Award/AwardInfo")]
+    #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31")]
     pub award: Option<AwardInfo>,
     /// Information about an individual order of a master agreement.
     #[gaeb(
@@ -38,13 +41,21 @@ pub struct Document {
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
-    #[gaeb(path = "Award/OWN", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "31: QtyDeterm/OWN | Award/OWN",
+        before = "31: BoQ",
+        forbidden = "84 | 3.2.. 85"
+    )]
     pub owner: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
     #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
     pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
-    #[gaeb(path = "Award/CTR", forbidden = "3.2.. 83")]
+    #[gaeb(
+        path = "31: QtyDeterm/CTR | Award/CTR",
+        before = "31: BoQ",
+        forbidden = "3.2.. 83"
+    )]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
     #[gaeb(path = "Award/.", forbidden = "84 | 3.2.. 85")]
@@ -52,9 +63,13 @@ pub struct Document {
     /// Additional texts of the award.
     #[gaeb(path = "Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
-    /// The bill of quantities.
-    #[gaeb(path = "Award/BoQ")]
+    /// The bill of quantities. Those that belong to a cost determination are in
+    /// [`CostDetermination::bills_of_quantities`].
+    #[gaeb(path = "31: QtyDeterm/. | Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
+    /// The cost determination or the construction cost catalogue.
+    #[gaeb(path = "ElementalCosting/.", only = "50 51")]
+    pub cost_determination: Option<CostDetermination>,
     /// A change of the wages and the prices it applies to.
     #[gaeb(path = "Award/WgChange")]
     pub wage_change: Option<WageChange>,
@@ -117,9 +132,12 @@ pub enum Version {
     /// 3.2, edition 2013-10.
     #[gaeb(texts = "3.2 2013-10")]
     V3_2,
-    /// 3.3, edition 2021-05.
+    /// 3.3, edition 2021-05 (any other than 2023-01).
     #[gaeb(texts = "3.3 2021-05")]
-    V3_3,
+    V3_3_2021,
+    /// 3.3, edition 2023-01, which has only phase 31.
+    #[gaeb(texts = "3.3 2023-01")]
+    V3_3_2023,
     /// 3.4, edition 2026-09.
     #[gaeb(texts = "3.4 2026-09")]
     V3_4,
@@ -143,44 +161,66 @@ impl Version {
     }
 }
 
-/// Exchange phase of a bill of quantities.
+/// Exchange phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
 pub enum Phase {
+    /// 31, quantity determination (Mengenermittlung); not in 3.1. The only phase of
+    /// 3.3 edition 2023-01.
+    #[gaeb(value = "31", since = "3.2")]
+    QuantityDetermination,
+    /// 50.1, construction cost catalogue (Baukostenkatalog) whose sections and
+    /// elements have only the part of the number for their level.
+    #[gaeb(value = "50.1", only = "3.3-2021 3.4")]
+    CostCatalogue1,
+    /// 50.2, construction cost catalogue whose sections and elements have the
+    /// full number.
+    #[gaeb(value = "50.2", only = "3.3-2021 3.4")]
+    CostCatalogue2,
+    /// 51.1, cost determination (Kostenermittlung) with numbers as in 50.1.
+    #[gaeb(value = "51.1", only = "3.3-2021 3.4")]
+    CostDetermination1,
+    /// 51.2, cost determination with numbers as in 50.2.
+    #[gaeb(value = "51.2", only = "3.3-2021 3.4")]
+    CostDetermination2,
+    /// 52, calculation of a bill of quantities (Kalkulationsdaten); not in 3.1.
+    #[gaeb(value = "52", only = "3.2..3.3-2021 3.4")]
+    Calculation,
     /// 80, catalogue (LV-Katalog); not in 3.1.
-    #[gaeb(value = "80", since = "3.2")]
+    #[gaeb(value = "80", only = "3.2..3.3-2021 3.4")]
     Catalogue,
     /// 81, description of works (Leistungsbeschreibung).
-    #[gaeb(value = "81")]
+    #[gaeb(value = "81", only = "..3.3-2021 3.4")]
     TenderSpecification,
     /// 82, cost estimate (Kostenanschlag).
-    #[gaeb(value = "82")]
+    #[gaeb(value = "82", only = "..3.3-2021 3.4")]
     CostEstimate,
     /// 83, request for bids, also called tender (Angebotsaufforderung).
-    #[gaeb(value = "83")]
+    #[gaeb(value = "83", only = "..3.3-2021 3.4")]
     RequestForBids,
     /// 84, bid (Angebotsabgabe).
-    #[gaeb(value = "84")]
+    #[gaeb(value = "84", only = "..3.3-2021 3.4")]
     Bid,
     /// 85, alternative bid (Nebenangebot).
-    #[gaeb(value = "85")]
+    #[gaeb(value = "85", only = "..3.3-2021 3.4")]
     AlternativeBid,
     /// 86, contract award, also called order (Auftragserteilung).
-    #[gaeb(value = "86")]
+    #[gaeb(value = "86", only = "..3.3-2021 3.4")]
     ContractAward,
     /// 87, order confirmation (Auftragsbestätigung); not in 3.1 edition
     /// 2007-11.
-    #[gaeb(value = "87", since = "3.1-2009")]
+    #[gaeb(value = "87", only = "3.1-2009..3.3-2021 3.4")]
     OrderConfirmation,
 }
 
 /// A project.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "31: name id")]
 pub struct Project {
     /// Short name.
-    #[gaeb(path = "NamePrj")]
+    #[gaeb(path = "31: RefPrjName | NamePrj")]
     pub name: Option<String>,
     /// Identifier.
-    #[gaeb(path = "PrjID", since = "3.3")]
+    #[gaeb(path = "31: RefPrjID | PrjID", since = "3.3")]
     pub id: Option<String>,
     /// Title.
     #[gaeb(path = "LblPrj")]

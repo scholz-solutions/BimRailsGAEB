@@ -1,17 +1,20 @@
-//! Arithmetic for amounts of money. Nothing here depends on GAEB;
-//! `model::calculation` defines which field is calculated from what.
+//! Arithmetic for amounts of money and quantities, with the rounding and the
+//! number of digits that GAEB prescribes. `model::calculation` defines which field
+//! is calculated from what.
 //!
 //! | Calculation | Function |
 //! |---|---|
 //! | quantity times price | [`Number::times`] |
+//! | quotient with three decimals | [`Number::quantity`] |
 //! | percentage, e.g. a markup or a tax | [`Amount::percent`] |
 //! | discount as a percentage or an amount | [`Reduction`] |
 //! | sum, kept separate for each tax rate | [`Parts::add`] |
 //! | the same discount for all tax rates | [`Parts::split`] |
 //! | taxes of a sum | [`Parts::taxes`] |
 //!
-//! Every step rounds to the cent, and the next one continues with the rounded
-//! value. This way the result can be checked against the printed figures.
+//! Every step with an amount rounds to the cent, and the next one continues with
+//! the rounded value. This way the result can be checked against the printed
+//! figures.
 
 use std::fmt;
 use std::ops::Deref;
@@ -92,7 +95,7 @@ impl fmt::Display for Amount {
     }
 }
 
-/// The amount cannot be calculated: an input is not a number, or a result has
+/// The result cannot be calculated: an input is not a number, or a result has
 /// more digits than GAEB allows. Everything calculated from it is unknown too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unknown;
@@ -159,6 +162,10 @@ impl Amount {
     }
 }
 
+/// GAEB allows quantities with 11 digits, including the three decimals
+/// (`tgDecimal_11_3`).
+const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
+
 /// Divides with commercial rounding, as GAEB and German tax law require: a half
 /// is rounded away from zero. The divisor must be positive.
 fn divide(dividend: i128, divisor: i128) -> i128 {
@@ -216,6 +223,30 @@ impl Number {
         })
     }
 
+    /// Returns the quotient as a quantity with three decimals. It is unknown if
+    /// the divisor is zero or a number is too long to calculate with.
+    pub(crate) fn quantity(dividend: i128, divisor: i128) -> Known<Self> {
+        // This leaves room for the factors 1000 and 2 when dividing.
+        let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
+        if divisor == 0 || !is_short(dividend) || !is_short(divisor) {
+            return Err(Unknown);
+        }
+        let digits = divide(1000 * dividend * divisor.signum(), divisor.abs());
+        let is_short = digits.abs() < QUANTITY_LIMIT;
+        is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
+    }
+
+    /// Returns `self * factor / divisor` with three decimals.
+    pub(crate) fn scaled(self, factor: Self, divisor: Self) -> Known<Self> {
+        let product = |numbers: [i128; 3]| {
+            let mut numbers = numbers.into_iter();
+            numbers.try_fold(1_i128, i128::checked_mul).ok_or(Unknown)
+        };
+        let dividend = product([self.digits, factor.digits, divisor.unit()])?;
+        let below = product([self.unit(), factor.unit(), divisor.digits])?;
+        Self::quantity(dividend, below)
+    }
+
     fn unit(self) -> i128 {
         10_i128.pow(self.scale)
     }
@@ -227,7 +258,8 @@ impl Number {
     }
 }
 
-/// Formats the number without trailing zeros, e.g. `19` for `19.00`.
+/// Formats the number with its decimals. A parsed one has no trailing zeros, e.g.
+/// `19` for `19.00`.
 impl fmt::Display for Number {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let sign = if self.digits < 0 { "-" } else { "" };

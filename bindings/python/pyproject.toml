@@ -19,7 +19,7 @@ module-name = "bimrails_gaeb._core"
 python-source = "python"
 
 [tool.pytest]
-addopts = ["-ra"]
+addopts = ["-ra", "--numprocesses=auto"]  # one after the other takes half an hour
 minversion = "9.0"
 strict = true
 testpaths = ["tests"]
