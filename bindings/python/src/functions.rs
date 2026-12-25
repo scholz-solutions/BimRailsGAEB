@@ -23,8 +23,11 @@ use crate::model::{self, PyDocument, PyEntry, PyVersion};
 /// White space around texts is dropped, except in formatted text, images,
 /// style sheets and rows of quantity takeoffs.
 ///
+/// Errors in the XML are accepted if the content is still clear, e.g. control
+/// characters, which are dropped, or a `&` that is not escaped.
+///
 /// Raises:
-///     ValueError: The text cannot be read as XML or is nested too deeply, or
+///     ValueError: The text is truncated, is not XML or is nested too deeply, or
 ///         its version or phase is missing or unknown.
 #[pyfunction]
 pub fn read_str(py: Python<'_>, text: &str) -> PyResult<PyDocument> {

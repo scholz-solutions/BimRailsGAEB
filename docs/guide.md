@@ -35,8 +35,9 @@ xml = gaeb.write_string(document)
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
 
-`read_str` accepts as much as possible, including files with small errors in the XML. It
-raises a `ValueError` only if it cannot make sense of the text.
+`read_str` accepts as much as possible, including files with small errors in the XML such
+as control characters or a `&` that is not escaped. It raises a `ValueError` if the file
+is truncated, or if its version or phase is missing or unknown.
 
 The library does not validate. You can save a document that is still incomplete, or
 that contains more than its phase allows, and read it again later.

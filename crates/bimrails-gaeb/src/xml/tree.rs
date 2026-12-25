@@ -2,7 +2,6 @@
 
 use std::borrow::Cow;
 
-use quick_xml::XmlVersion;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 
@@ -15,23 +14,6 @@ const MAX_DEPTH: usize = 64;
 /// Whether XML allows the character at all, even escaped.
 pub(crate) fn is_xml_char(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..)
-}
-
-/// First character of an XML name without colon (`[\i-[:]]`): XML 1.0
-/// 5th edition up to U+FFFF.
-fn is_name_start(c: char) -> bool {
-    matches!(c,
-        'A'..='Z' | '_' | 'a'..='z' | '\u{c0}'..='\u{d6}' | '\u{d8}'..='\u{f6}'
-        | '\u{f8}'..='\u{2ff}' | '\u{370}'..='\u{37d}' | '\u{37f}'..='\u{1fff}'
-        | '\u{200c}'..='\u{200d}' | '\u{2070}'..='\u{218f}' | '\u{2c00}'..='\u{2fef}'
-        | '\u{3001}'..='\u{d7ff}' | '\u{f900}'..='\u{fdcf}' | '\u{fdf0}'..='\u{fffd}')
-}
-
-/// Further character of an XML name without colon (`[\c-[:]]`).
-fn is_name_char(c: char) -> bool {
-    is_name_start(c)
-        || matches!(c,
-            '-' | '.' | '0'..='9' | '\u{b7}' | '\u{300}'..='\u{36f}' | '\u{203f}'..='\u{2040}')
 }
 
 /// An element, or an attribute, which is stored as a child whose name starts
@@ -107,17 +89,26 @@ impl Open {
 }
 
 /// Parses a document into its root element.
+///
+/// Errors that leave the content clear are accepted:
+///
+/// - Characters that XML forbids are dropped, also as a reference like `&#0;`.
+/// - A `&` that starts no known reference is text. The names of HTML such as
+///   `&nbsp;` are known.
+/// - Attributes may be repeated or lack the quotes.
+/// - Text outside the root element is ignored.
+///
+/// A missing or wrong end tag is an error, because the file may be truncated.
 pub(crate) fn parse(text: &str) -> Result<Element, Error> {
-    check_chars(text)?;
-    let mut reader = quick_xml::Reader::from_str(text.strip_prefix('\u{feff}').unwrap_or(text));
+    let mut reader = quick_xml::Reader::from_str(text);
     let config = reader.config_mut();
     config.expand_empty_elements = true;
-    config.check_comments = true;
+    config.allow_dangling_amp = true;
     // The first entry is an artificial parent of the root element.
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader.read_event().map_err(malformed)?;
+        let event = reader.read_event().map_err(|error| Error::Read(Box::new(error)))?;
         let Some(current) = open.last_mut() else {
             break;
         };
@@ -129,7 +120,7 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
                         "elements nested deeper than {MAX_DEPTH}"
                     )));
                 }
-                let mut element = start(&tag)?;
+                let mut element = start(&tag);
                 let prefix = tag.name().prefix().map(|p| p.into_inner().to_owned());
                 let expected = root_prefix.get_or_insert_with(|| prefix.clone());
                 if prefix.is_some() && prefix != *expected {
@@ -147,10 +138,9 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
                     parent.element.children.push(closed.element);
                 }
             }
-            Event::Text(text) if text.contains("]]>") => return Err(invalid("]]>")),
-            Event::Text(text) => current.element.text.push_str(&text.xml10_content()),
-            Event::CData(text) => current.element.text.push_str(&text.xml10_content()),
-            Event::GeneralRef(entity) => push_entity(&mut current.element.text, &entity)?,
+            Event::Text(text) => push(&mut current.element.text, &text.xml10_content()),
+            Event::CData(text) => push(&mut current.element.text, &text.xml10_content()),
+            Event::GeneralRef(entity) => push_entity(&mut current.element.text, &entity),
             Event::Eof => break,
             Event::Empty(_)
             | Event::Comment(_)
@@ -159,86 +149,66 @@ pub(crate) fn parse(text: &str) -> Result<Element, Error> {
             | Event::DocType(_) => {}
         }
     }
-    let (Some(mut holder), None) = (open.pop(), open.pop()) else {
+    let (Some(holder), None) = (open.pop(), open.pop()) else {
         return Err(Error::Missing("end tag".to_owned()));
     };
-    holder.keep_text();
-    let mut children = holder.element.children;
-    match (children.pop(), children.pop()) {
-        (Some(root), None) if !root.name.is_empty() => Ok(root),
+    let children = holder.element.children.into_iter();
+    let mut roots = children.filter(|child| !child.name.is_empty());
+    match (roots.next(), roots.next()) {
+        (Some(root), None) => Ok(root),
         (None, _) => Err(Error::Missing("root element".to_owned())),
-        _ => Err(invalid("content besides the root")),
-    }
-}
-
-fn malformed(error: impl Into<quick_xml::Error>) -> Error {
-    Error::Read(Box::new(error.into()))
-}
-
-fn invalid(text: &str) -> Error {
-    Error::InvalidValue(text.to_owned())
-}
-
-fn check_chars(text: &str) -> Result<(), Error> {
-    match text.chars().find(|c| !is_xml_char(*c)) {
-        Some(c) => Err(invalid(&c.to_string())),
-        None => Ok(()),
-    }
-}
-
-/// Checks the name of an element or attribute, with or without a prefix.
-/// Characters above U+FFFF are refused, because not every validator accepts
-/// them.
-fn check_name(name: &str) -> Result<(), Error> {
-    let is_name = |part: &str| {
-        let mut chars = part.chars();
-        chars.next().is_some_and(is_name_start) && chars.all(is_name_char)
-    };
-    if name.splitn(2, ':').all(is_name) {
-        Ok(())
-    } else {
-        Err(invalid(name))
+        (_, Some(second)) => Err(Error::InvalidValue(format!(
+            "second root element {}",
+            second.name
+        ))),
     }
 }
 
 /// The element of a start tag, with its attributes.
-fn start(tag: &BytesStart<'_>) -> Result<Element, Error> {
-    check_name(tag.name().into_inner())?;
+fn start(tag: &BytesStart<'_>) -> Element {
     let mut element = Element::new(tag.local_name().as_ref().to_owned());
-    for attribute in tag.attributes() {
-        let attribute = attribute.map_err(malformed)?;
+    for attribute in tag.html_attributes().with_checks(false).flatten() {
         let name: &str = attribute.key.as_ref();
-        check_name(name)?;
-        if attribute.value.contains('<') {
-            return Err(invalid(&attribute.value));
-        }
-        let text = attribute.normalized_value(XmlVersion::Implicit1_0);
-        let text = text.map_err(malformed)?;
-        check_chars(&text)?;
         if name == "xmlns" || name.starts_with("xmlns:") {
             continue;
         }
-        element.children.push(Element {
-            name: format!("@{name}").into(),
-            text: text.into_owned(),
-            ..Element::default()
-        });
+        let mut child = Element::new(format!("@{name}"));
+        push_attribute(&mut child.text, &attribute.value);
+        element.children.push(child);
     }
-    Ok(element)
+    element
 }
 
-/// Adds the character that a reference such as `&amp;` or `&#x41;` stands for.
-fn push_entity(text: &mut String, entity: &BytesRef<'_>) -> Result<(), Error> {
-    if let Some(c) = entity.resolve_char_ref().map_err(malformed)? {
-        check_chars(&c.to_string())?;
-        text.push(c);
-    } else if let Some(value) = resolve_predefined_entity(entity) {
-        text.push_str(value);
-    } else {
-        let name: &str = entity;
-        return Err(invalid(&format!("&{name};")));
+/// Adds the characters that XML allows.
+fn push(text: &mut String, added: &str) {
+    text.extend(added.chars().filter(|c| is_xml_char(*c)));
+}
+
+/// Adds the value of an attribute. White space in it stands for spaces, except as
+/// a reference.
+fn push_attribute(text: &mut String, value: &str) {
+    let value = value.replace("\r\n", " ").replace(['\r', '\n', '\t'], " ");
+    let mut parts = value.split('&');
+    push(text, parts.next().unwrap_or_default());
+    for part in parts {
+        if let Some((name, rest)) = part.split_once(';') {
+            push_entity(text, &BytesRef::new(name));
+            push(text, rest);
+        } else {
+            text.push('&');
+            push(text, part);
+        }
     }
-    Ok(())
+}
+
+/// Adds the text that a reference such as `&amp;` or `&#x41;` stands for.
+fn push_entity(text: &mut String, entity: &BytesRef<'_>) {
+    match (entity.resolve_char_ref(), resolve_predefined_entity(entity)) {
+        (Ok(Some(c)), _) => push(text, c.encode_utf8(&mut [0; 4])),
+        (_, Some(value)) => text.push_str(value),
+        _ if entity.starts_with('#') => {}
+        _ => push(text, &format!("&{};", &**entity)),
+    }
 }
 
 /// Writes the root element with its namespace as Canonical XML 1.0.

@@ -126,8 +126,6 @@ quantities exist in 85, not in 89.
   bidder contributions for the ordinal numbers of the tender. Only together with the
   tender does it form the complete bid. The price comparison (84P) puts exactly this
   together: one tender plus all bids.
-- **The order (86) is the agreed overall picture.** It combines work, prices and
-  contract data and is the basis for change orders and billing.
 - **The measurement (31) needs only the ordinal numbers.** It transmits measurement rows
   and refers to a BoQ via the ordinal numbers, optionally also via BoQ name and BoQ ID.
   Only 80–84 and 52 carry a BoQ ID, the contract BoQ (86) does not. That the measurement

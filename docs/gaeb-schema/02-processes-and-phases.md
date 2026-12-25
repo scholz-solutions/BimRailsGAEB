@@ -36,19 +36,7 @@ flowchart LR
     RBK["2.3 Room book"]
 ```
 
-| From | To | Interface |
-|---|---|---|
-| Quantity determination | Bill of quantities | Reference to the BoQ via ordinal numbers, optionally BoQ name and BoQ ID |
-| Quantity determination | Invoice | The invoice can contain the measurement per item |
-| Invoice | Bill of quantities | The invoice can contain a BoQ with billed quantities and audit notes |
-| Costs and calculation | Bill of quantities | Cost determinations can contain BoQs and refer to BoQ items and BoQ sections via reference groups; 52 is itself a BoQ with calculation |
-| Costs and calculation | Time contract | The BoQs in 52 and in 50.x/51.x can contain the item kinds of the time contract, 52 also framework contract and call-off order details; no reference in the schema |
-| Time contract | Bill of quantities | same BoQ structure with its own item kinds; the bid procedure uses the BoQ phases 81–84 and 86 (hence framework contract details in 81–83, 86 and 87, call-off order details in 81 and 82); no reference in the schema |
-| Trade | Bill of quantities | Articles refer to BoQ items via the ordinal numbers of customer and supplier |
-| Room book | – | no reference to other processes in the schema; only shared catalogues |
-
-Besides quantity determination, the phases 80–87 as well as 89 and 89B can also carry
-measurement information and measurements; details are in the process chapters.
+The chapter of each process describes its interfaces.
 
 ---
 
