@@ -5,7 +5,7 @@ Read, edit and write GAEB DA XML files in Python and Rust.
 [GAEB DA XML](https://www.gaeb.de) is the format in which the German construction
 industry exchanges bills of quantities (Leistungsverzeichnisse). BimRailsGAEB
 supports versions 3.1 to 3.4 and the phases 80 to 87, from the first description of
-the works to the order confirmation. It also supports the files that go with a bill:
+the works to the order confirmation, and the files that go with a bill:
 
 - the costs of a project (phase 51) and construction cost catalogues (phase 50)
 - the calculation of the prices (phase 52)
@@ -13,14 +13,12 @@ the works to the order confirmation. It also supports the files that go with a b
 - the invoice (phases 89 and 89B)
 - time contracts with given prices (phases 83Z, 84Z and 86ZR) and the individual orders
   under them (phase 86ZE)
-
-Orders of articles from a wholesaler are supported too (phases 93, 94, 96 and 97).
+- the orders of articles from a wholesaler (phases 93, 94, 96 and 97)
 
 It can:
 
 - change prices, quantities and texts, and move, add or renumber items
-- calculate totals, discounts, markups and VAT, also of cost determinations
-- calculate the measured quantities from the rows of a quantity determination
+- calculate totals, discounts, markups, VAT and measured quantities
 - convert files between versions and phases, for example a tender into a bid
 
 It does not check files against the official GAEB schemas. Phases that GAEB publishes as
@@ -44,8 +42,8 @@ bimrails-gaeb = { git = "https://github.com/scholz-solutions/BimRailsGAEB" }
 
 ## Usage
 
-This example reads a cost estimate (phase 82), raises all prices by 3 %, prints the
-new total and turns the estimate into a tender (phase 83), which contains no prices:
+This example reads a cost estimate (phase 82), raises the unit prices by 3 %, prints
+the new total and turns the estimate into a tender (phase 83), which contains no prices:
 
 ```python
 from decimal import Decimal
@@ -69,12 +67,14 @@ tender, losses = gaeb.convert(estimate, phase="83")
 Path("tender.x83").write_bytes(gaeb.to_xml(tender))
 ```
 
-`losses` lists everything that was left out, here the prices and VAT rates. The
-[user guide](docs/guide.md) covers the other functions and the Rust API.
+`losses` lists everything that was left out, here the prices and VAT rates.
+Before you send a file to anyone,
+[enter the name of your program](docs/guide.md#read-change-and-write-a-file), as GAEB
+requires.
 
 ## Documentation
 
-- [User guide](docs/guide.md): how to edit, calculate and convert files
+- [User guide](docs/guide.md): the functions with examples, also for Rust
 - [Python API](bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
   functions with their types
 - [Model](docs/model/README.md): diagram of the entities and their relations

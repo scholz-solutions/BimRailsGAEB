@@ -18,7 +18,7 @@ and phases allow it:
 #[gaeb(path = ".", forbidden = "84")]
 pub currency: Option<Currency>,
 /// Identifier.
-#[gaeb(path = "PrjID", since = "3.3")]
+#[gaeb(path = "31: RefPrjID | PrjID", since = "3.3")]
 pub id: Option<String>,
 ```
 
@@ -70,13 +70,19 @@ the places and the order of the official schema and produces Canonical XML 1.0. 
 XML cannot represent the content.
 
 The library does not validate. It also writes unfinished documents and content that the
-phase does not allow, and `Document::convert` removes the latter. Only the tests use the official
-schemas, to check the library itself.
+phase does not allow, and `Document::convert` removes the latter. Only the tests use the
+official schemas, to check the library itself.
 
 Calculated amounts have the type `Computed`. They are never read from a file, so they
 cannot contradict the rest of the document. Three values are calculated but are ordinary
 fields: a measured quantity, the total of a cost element and the value of a property. A
 file may contain them without anything to calculate them from, and then they are kept.
+
+## Breaking changes
+
+A new field or variant in the model is a breaking change, like a changed or removed name,
+because Rust users construct its structs and match its enums. `Document` and `Phase` are
+`#[non_exhaustive]`, so a new phase breaks nobody.
 
 ## Python bindings
 

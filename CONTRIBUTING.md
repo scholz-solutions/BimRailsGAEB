@@ -40,10 +40,7 @@ date.
 
 ## Tests
 
-`just test` takes a few minutes. The first run downloads the official schemas from
-gaeb.de.
-
 All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests that draw files
-from these schemas. Please do not add tests with handwritten examples. The
+from the official schemas. Please do not add tests with handwritten examples. The
 [README of the tests](bindings/python/tests/README.md) explains this rule, describes
-each test and shows how to reproduce a failure.
+each test and shows how to run a part of them and how to reproduce a failure.

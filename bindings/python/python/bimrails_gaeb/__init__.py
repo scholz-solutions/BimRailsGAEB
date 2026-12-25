@@ -1,6 +1,6 @@
 """Reads, edits and writes GAEB DA XML.
 
-`from_xml` turns a file into a `Document`, `to_xml` turns it back into XML.
+`from_xml` turns the bytes of a file into a `Document`, `to_xml` turns it back into XML.
 All objects are immutable: a change returns a new document.
 """
 
@@ -24,7 +24,7 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
     """Changes every value of one class in the document, at any depth.
 
     Inner values are changed before the values that contain them. Calculated fields
-    are not changed. For example, to raise all prices by 3 %::
+    are not changed. For example, to raise the unit prices by 3 %::
 
         def increase(price: Price) -> Price:
             if price.unit is None:
