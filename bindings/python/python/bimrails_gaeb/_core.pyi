@@ -1057,7 +1057,7 @@ class CostApproach:
     @property
     def performance(self, /) -> str | None:
         """
-        Output, e.g. in m² per hour, by which the costs are divided.
+        Output, e.g. in m² per hour. The value is already divided by it.
         """
     @property
     def quantity(self, /) -> str | None:
@@ -1215,7 +1215,7 @@ class CostElement:
     @property
     def bill_element(self, /) -> str | None:
         """
-        The element has no further references.
+        The element refers to nothing else.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -1295,9 +1295,9 @@ class CostElement:
     @property
     def total(self, /) -> str | None:
         """
-        Total with the markup. It is always calculated from the quantity and the
-        unit price, or else from the elements in this one. Only without them can
-        it be given.
+        Total with the markup, calculated from the quantity and the unit price, or
+        else from the elements in this one. A value set here is kept only if
+        there is nothing to calculate it from.
         """
     @property
     def unit(self, /) -> str | None:
@@ -1454,8 +1454,8 @@ class CostSection:
 @final
 class CostType:
     """
-    A cost type of the cost approaches (Kostenart), only in catalogues and
-    calculations.
+    A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in the
+    phases 50 to 52 and 80.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -1993,7 +1993,7 @@ class Item:
     @property
     def cost_approaches(self, /) -> tuple[CostApproach, ...]:
         """
-        Cost approaches, only in catalogues and calculations.
+        Cost approaches, only in the phases 50 to 52 and 80.
         """
     @property
     def description(self, /) -> Description | None:
@@ -3000,8 +3000,8 @@ class Property:
     @property
     def value(self, /) -> str | None:
         """
-        The value. It is always calculated from the formula. Only without a
-        formula that can be calculated can it be given.
+        Value, calculated from the formula. A value set here is kept only if there
+        is no formula that can be calculated.
         """
 
 @final
@@ -3025,9 +3025,9 @@ class QuantityDetermination:
     @property
     def quantity(self, /) -> str | None:
         """
-        The quantity. It is always calculated from the lines, and `None` if they
-        do not follow the rules. Only without lines to calculate it from can it
-        be given.
+        Quantity with three decimals, calculated from the lines. It is `None` if
+        they do not follow the rules. A value set here is kept only if no line
+        contains a calculation.
         """
 
 @final
@@ -3220,7 +3220,7 @@ class Reference:
     @final
     class ProjectItem(Reference):
         """
-        An item of a bill of quantities in another file; not in catalogues.
+        An item of a bill of quantities in another file.
         """
         __match_args__: Final = ("_0",)
         @property

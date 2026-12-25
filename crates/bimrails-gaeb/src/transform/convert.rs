@@ -27,11 +27,15 @@ use crate::rules::{Cx, Holds, LinkKind, Member, holds};
 /// the ordinal numbers, the quantities and the text complements to fill in, but
 /// not the short texts.
 ///
-/// Some content is only written differently in another version, e.g. nested
-/// lists, or text complements within a paragraph. It is rewritten and not
-/// reported. The same applies to the bill of quantities, which a cost
-/// determination contains, and to the numbers of its elements. Formatting that
-/// an older version lacks is simplified, and the text stays.
+/// Some content is only written differently in another version or phase. It is
+/// rewritten and not reported:
+///
+/// - nested lists, and text complements within a paragraph
+/// - formatting that an older version lacks; the text stays
+/// - the bill of quantities, which is inside the cost determination in the phases
+///   50 and 51. Out of these phases, it is moved only if there is a single one.
+/// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
+///   parts of them in 50.1 and 51.1
 ///
 /// # What the caller has to do
 ///
@@ -329,9 +333,9 @@ fn move_bill(document: &mut Document) {
     }
 }
 
-/// Gives the entries of a cost determination the numbers that the phase needs.
-/// The full number consists of the parts of all levels, separated by dots.
-/// `above` is the full number of the level above.
+/// Gives the entries of a cost determination the numbers that the phase needs:
+/// the full number (50.2 and 51.2) or only the part for each level (50.1 and
+/// 51.1).
 fn number_costs(document: &mut Document) {
     let with_full = match document.phase {
         Phase::CostCatalogue1 | Phase::CostDetermination1 => false,
@@ -343,6 +347,7 @@ fn number_costs(document: &mut Document) {
     }
 }
 
+/// `above` is the full number of the level that contains the entries.
 fn number_entries(entries: &mut [CostEntry], above: &str, with_full: bool) {
     for entry in entries {
         match entry {
@@ -364,7 +369,9 @@ fn number_element(it: &mut CostElement, above: &str, with_full: bool) {
     }
 }
 
-/// Changes the numbers of one entry and returns its full number.
+/// Changes the numbers of one entry and returns its full number, which consists
+/// of the parts of all levels, separated by dots. A part that contradicts the
+/// full number is kept next to it, so that the conversion reports the loss.
 fn number_entry(
     part: &mut Option<String>,
     full: &mut Option<String>,

@@ -137,12 +137,17 @@ def _expressions(draw: st.DrawFn, addresses: st.SearchStrategy[str]) -> list[str
 
 
 def formulas() -> st.SearchStrategy[str]:
-    """Expressions without rows, as in the properties of cost elements."""
-    return st.builds(
+    """Expressions without rows, as in the properties of cost elements.
+
+    Some are random signs and digits, which often break the rules.
+    """
+    valid = st.builds(
         lambda lines, end: " ".join(lines).split("=")[0] + end,
         _expressions(DECIMALS),
         st.sampled_from(["", "="]),
     )
+    parts = st.sampled_from([*"0125.,+-*/()= ", "**", "1.5", "sin", "A1", "e"])
+    return valid | st.lists(parts, max_size=6).map("".join)
 
 
 @st.composite

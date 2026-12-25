@@ -7,7 +7,6 @@ from typing import Any, TypeAlias
 
 from bimrails_gaeb import (
     Address,
-    AwardInfo,
     Document,
     Item,
     Loss,
@@ -37,6 +36,7 @@ from gaeb_steps import (
     with_bill_in_place,
     with_numbers,
     without_answers,
+    without_empty_award,
 )
 from gaeb_xml import as_other, canonical, expected, text
 from hypothesis import assume, given, note
@@ -84,9 +84,7 @@ def test_only_what_has_no_place_is_left_out(
     version = getattr(Version, edition.name)
     before = read_str(canonical(source))
     document, losses = convert(before, version=version, phase=phase)
-    if own[1] == "31" and document.award == AwardInfo():
-        # It had no element of its own there, so nothing is the same as empty.
-        document = document.__replace__(award=None)
+    document = without_empty_award(document, own[1])
     # What only moves or is numbered in another way is not lost.
     before = with_numbers(with_bill_in_place(before, phase), phase)
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")

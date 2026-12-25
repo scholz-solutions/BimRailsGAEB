@@ -2,10 +2,10 @@
 
 A client sends a tender, a bidder returns prices, and both rely on what is in the file.
 These tests check that they can: nothing gets lost, the amounts are right, and other
-programs accept the result. They cover the phases 31, 50 to 52 and 80 to 87 in
-versions 3.1 to 3.4.
-The [domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains
-the processes behind them.
+programs accept the result. They cover all phases that the library supports, in versions
+3.1 to 3.4. The
+[domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains the
+processes behind them.
 
 ## Running the tests
 
@@ -90,9 +90,9 @@ Totals, discounts, markups and VAT follow from the quantities, prices and rates 
 document. The test draws bills with lots, titles, alternatives, markups, discounts and
 several VAT rates, and uses prices that lead to half cents. In the phases 50 to 52, it
 adds cost elements, properties with formulas, cost approaches and items for master
-agreements. It compares the amounts with
-a second calculation in [gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions
-and shares no code with the library.
+agreements. It compares the amounts with a second calculation in
+[gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions and shares no code with
+the library.
 
 ### All quantities follow from the takeoff
 

@@ -65,7 +65,8 @@ pub struct CostDetermination {
     pub content: Vec<CostEntry>,
 }
 
-/// Kind of a cost determination.
+/// Kind of a cost determination. GAEB does not say which stage of DIN 276, such
+/// as Kostenschätzung or Kostenberechnung, each kind stands for.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum CostDeterminationKind {
     /// Cost estimate.
@@ -215,7 +216,7 @@ pub struct CostElement {
     /// Properties.
     #[gaeb(path = "Property")]
     pub properties: Vec<Property>,
-    /// The element has no further references.
+    /// The element refers to nothing else.
     #[gaeb(path = "BillElement", values = "Yes")]
     pub bill_element: Option<YesNo>,
     /// Quantity.
@@ -230,9 +231,9 @@ pub struct CostElement {
     /// Markup in percent.
     #[gaeb(path = "Markup")]
     pub markup: Option<String>,
-    /// Total with the markup. It is always calculated from the quantity and the
-    /// unit price, or else from the elements in this one. Only without them can
-    /// it be given.
+    /// Total with the markup, calculated from the quantity and the unit price, or
+    /// else from the elements in this one. A value set here is kept only if
+    /// there is nothing to calculate it from.
     #[gaeb(path = "IT")]
     pub total: Option<String>,
     /// Range of the unit price in a catalogue.
@@ -261,8 +262,8 @@ pub struct Property {
     /// How the value is calculated (Mengenansatz), e.g. `2.5*(3+4)`.
     #[gaeb(path = "ArithmeticQuantityApproach")]
     pub formula: Option<String>,
-    /// The value. It is always calculated from the formula. Only without a
-    /// formula that can be calculated can it be given.
+    /// Value, calculated from the formula. A value set here is kept only if there
+    /// is no formula that can be calculated.
     #[gaeb(path = "ValueQuantityApproach")]
     pub value: Option<String>,
     /// Unit, e.g. `m2`.
@@ -322,7 +323,7 @@ pub enum Reference {
     /// A member of the consortium: its identifier.
     #[gaeb(path = "ConsortiumMemberRef/@IDRef")]
     ConsortiumMember(String),
-    /// An item of a bill of quantities in another file; not in catalogues.
+    /// An item of a bill of quantities in another file.
     #[gaeb(path = "ProjectBoQItemRef", forbidden = "50")]
     ProjectItem(ProjectItemReference),
 }

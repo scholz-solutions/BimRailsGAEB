@@ -107,9 +107,9 @@ for item in gaeb.find(document, gaeb.Item):
 ```
 
 `quantity` has three decimals. It is `None` if a row does not follow the rules, for
-example because it refers to a row that does not exist. A written file then contains no
-quantity for this item. Only if there is nothing to calculate, because there are no rows
-or only text, can you enter the quantity yourself, and the one of the sender remains.
+example because it refers to a row that does not exist or contains `3 * -4` instead of
+`3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
+calculation, the library keeps the quantity from the file or the one you set.
 
 The rows can refer to rows of other items. Attached files, such as photos and drawings,
 are in `document.bill_of_quantities.attachments`.
@@ -135,8 +135,8 @@ for element in gaeb.find(document, gaeb.CostElement):
 | Item that a reference changes (`AddItem`) | the values of the reference, and those of the item for the rest |
 | Property | result of its formula, e.g. `2.5*(3+4)` |
 
-The total of an element and the value of a property can only be given if there is nothing
-to calculate them from.
+The library keeps the total of an element or the value of a property that is in the file
+or that you set only if there is nothing to calculate it from.
 
 GAEB does not define how the unit price of an element follows from its references and
 their share in percent. The library therefore leaves both as they are.
@@ -160,7 +160,7 @@ for approach in gaeb.find(document, gaeb.CostApproach):
 ```
 
 `total` is the sum over all items that count, each with its quantity. `cost_per_unit` is
-value × output ÷ quantity, as GAEB defines it. Both are not in the file.
+value × output ÷ quantity, as GAEB defines it. Neither is in the file.
 
 ## Change the structure of a bill
 
@@ -174,8 +174,9 @@ document = gaeb.renumber(document, step=10)
 ```
 
 These functions work on `document.bill_of_quantities`, not on the bills in a cost
-determination. Without `before` or `into`, an entry goes to the end of the top level. Moving and
-inserting do not change any numbers; `renumber` assigns new ones to all entries.
+determination. Without `before` or `into`, an entry goes to the end of the top level.
+Moving and inserting do not change any numbers; `renumber` assigns new ones to all
+entries.
 
 Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
 to stay the same in the bid, and those of an order up to the invoice.
@@ -279,8 +280,8 @@ document = await asyncio.to_thread(gaeb.read_str, xml)
 | `move_entry`, `insert_entry`, `remove_entry` | `Move`, `Insert`, `Remove` |
 | `renumber` | `Renumber` |
 
-In Rust, documents are mutable. Reading and writing calculate the amounts and quantities; after any
-other change, call `Document::calculate` if you need them.
+In Rust, documents are mutable. Reading and writing calculate the quantities and amounts.
+After any other change, call `Document::calculate` if you need them.
 
 Conversions and structural changes implement the trait `Transformation`. So do closures
 that change a document, and you can apply several steps as a slice:

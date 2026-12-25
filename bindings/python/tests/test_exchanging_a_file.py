@@ -4,6 +4,7 @@ import bimrails_gaeb
 import pytest
 from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
+from gaeb_steps import without_empty_award
 from gaeb_xml import as_other, canonical, expected
 from hypothesis import given, note
 from hypothesis import strategies as st
@@ -55,9 +56,7 @@ def test_everything_in_a_document_is_in_the_file(
     document = bimrails_gaeb.read_str(canonical(source)).__replace__(
         version=getattr(bimrails_gaeb.Version, edition.name), phase=phase
     )
-    if phase == "31" and document.award == bimrails_gaeb.AwardInfo():
-        # It has no element of its own here, so nothing is the same as empty.
-        document = document.__replace__(award=None)
+    document = without_empty_award(document, phase)
     written = bimrails_gaeb.write_string(document)
     assert bimrails_gaeb.read_str(written) == document
 

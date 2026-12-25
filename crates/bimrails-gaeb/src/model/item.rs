@@ -108,7 +108,7 @@ pub struct Item {
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
-    /// Cost approaches, only in catalogues and calculations.
+    /// Cost approaches, only in the phases 50 to 52 and 80.
     #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!50 !51 !52 !80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).
@@ -539,7 +539,7 @@ pub struct CostApproach {
     /// Unit, if not the one of the cost type.
     #[gaeb(path = "CostApproachQU")]
     pub unit: Option<String>,
-    /// Output, e.g. in m² per hour, by which the costs are divided.
+    /// Output, e.g. in m² per hour. The value is already divided by it.
     #[gaeb(path = "Performance")]
     pub performance: Option<String>,
     /// Costs in the currency of the bill (Kalkulationswert).
@@ -554,9 +554,9 @@ pub struct CostApproach {
 /// The quantity determination of an item.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct QuantityDetermination {
-    /// The quantity. It is always calculated from the lines, and `None` if they
-    /// do not follow the rules. Only without lines to calculate it from can it
-    /// be given.
+    /// Quantity with three decimals, calculated from the lines. It is `None` if
+    /// they do not follow the rules. A value set here is kept only if no line
+    /// contains a calculation.
     #[gaeb(path = "Qty")]
     pub quantity: Option<String>,
     /// The lines of the determination.

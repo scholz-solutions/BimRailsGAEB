@@ -12,7 +12,7 @@ from itertools import chain
 from math import floor
 from typing import NamedTuple
 
-from gaeb_quantities import determine, evaluate
+from gaeb_quantities import as_quantity, determine, evaluate
 from lxml import etree
 
 Node = etree._Element
@@ -41,6 +41,9 @@ BEHIND = {
     ("LotGrp", "Totals"): "CtlgAssign",
 }
 AGREED = {"DiscountPcnt", "DiscountAmt", "TotalLSUM", "VAT"}
+# The places of bills of quantities and of the costs of a project.
+BILLS = ["{*}Award/{*}BoQ", "{*}QtyDeterm/{*}BoQ", "{*}ElementalCosting/{*}BoQ"]
+COSTS = "{*}ElementalCosting"
 COMPONENTS = range(1, 7)
 # The element with the totals, if it is not directly in the entry.
 INFO = {"BoQ": "BoQInfo/", "ElementalCosting": "ECInfo/"}
@@ -108,11 +111,6 @@ def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
 def add(parts: Parts, others: Parts) -> None:
     for rate, amount in others.items():
         parts[rate] = rounded(parts.get(rate, Fraction(0)) + amount)
-
-
-# The places of bills of quantities and of the costs of a project.
-BILLS = ["{*}Award/{*}BoQ", "{*}QtyDeterm/{*}BoQ", "{*}ElementalCosting/{*}BoQ"]
-COSTS = "{*}ElementalCosting"
 
 
 class Bill:
@@ -347,13 +345,14 @@ def costs_by_type(document: Node, bill: Node) -> list[Fraction | None]:
     return costs
 
 
-def thousandths(number: Fraction) -> str | None:
-    """Three decimals, with half a thousandth rounded away from zero."""
-    count = floor(abs(number) * 1000 + Fraction(1, 2))
-    if count >= 10**11:
+def cost_per_unit(approach: Node) -> str | None:
+    """The value times the output, divided by the quantity (chapter 10.3.2)."""
+    value, quantity = number(approach, "Value"), number(approach, "CostApproachQty")
+    if value is None or quantity is None:
         return None
-    sign = "-" if number < 0 and count else ""
-    return f"{sign}{count // 1000}.{count % 1000:03}"
+    cost = value * (number(approach, "Performance") or 1) / quantity
+    count = floor(abs(cost) * 1000 + Fraction(1, 2))
+    return as_quantity(-count if cost < 0 else count)
 
 
 def calculated(document: Node) -> Node:

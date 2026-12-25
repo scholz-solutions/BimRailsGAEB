@@ -19,7 +19,9 @@
 //! Most numbers are written without a decimal point; the last three digits are
 //! the decimals.
 //!
-//! A quantity is unknown if its rows do not follow the rules.
+//! A quantity is unknown if its rows do not follow the rules. There is one
+//! exception: the rules allow signs and decimal points only in some of the five
+//! values, but they are read in all of them, because their meaning is clear.
 
 use std::collections::HashMap;
 use std::f64::consts::PI;
@@ -80,8 +82,7 @@ pub(crate) fn quantities(items: &[Vec<String>]) -> Vec<Option<Known<Number>>> {
 /// Calculates an expression that is not in a row. There is no result if it is not
 /// an expression.
 pub(crate) fn expression(text: &str) -> Known<Number> {
-    let (text, _) = text.split_once('=').unwrap_or((text, ""));
-    let formula = tokens(&format!("{text}=")).map_or(Formula::Unknown, Formula::Free);
+    let formula = Formula::Free(tokens(text));
     formula.value(&|_| Value::UNKNOWN).rounded()
 }
 
@@ -222,19 +223,15 @@ fn calculations(rows: &[String]) -> Vec<Calculation> {
 
 fn formula(rows: &[Row], is_complete: bool) -> Formula {
     let number = rows.first().and_then(Row::formula);
-    let found = match number.filter(|_| is_complete) {
+    match number.filter(|_| is_complete) {
         Some(FREE) => {
             // The end of a row separates tokens like a space.
             let texts: Vec<_> = rows.iter().map(|row| row.text(BODY)).collect();
-            tokens(&texts.join(" ")).map(Formula::Free)
+            Formula::Free(tokens(&texts.join(" ")))
         }
-        Some(number) => {
-            let rows = rows.iter().map(Row::cells).collect();
-            Some(Formula::Numbered(number, rows))
-        }
-        None => None,
-    };
-    found.unwrap_or(Formula::Unknown)
+        Some(number) => Formula::Numbered(number, rows.iter().map(Row::cells).collect()),
+        None => Formula::Unknown,
+    }
 }
 
 /// The results of all calculations.
@@ -384,11 +381,11 @@ enum Token {
     Sign(char),
 }
 
-/// Splits an expression into tokens, up to the sign `=`.
-fn tokens(text: &str) -> Option<Vec<Token>> {
-    let (text, _) = text.split_once('=')?;
+/// Splits an expression into tokens, up to the sign `=` if there is one.
+fn tokens(text: &str) -> Vec<Token> {
+    let (text, _) = text.split_once('=').unwrap_or((text, ""));
     let is_word = |c: char| c.is_ascii_alphanumeric() || matches!(c, ',' | '.');
-    let (mut tokens, mut rest) = (Vec::new(), text.trim_start());
+    let (mut tokens, mut rest) = (Vec::new(), text.trim_ascii_start());
     while let Some(sign) = rest.chars().next() {
         let length = rest.find(|c| !is_word(c)).unwrap_or(rest.len());
         let (word, behind) = rest.split_at(length);
@@ -404,9 +401,9 @@ fn tokens(text: &str) -> Option<Vec<Token>> {
             });
             behind
         }
-        .trim_start();
+        .trim_ascii_start();
     }
-    Some(tokens)
+    tokens
 }
 
 impl Formula {
@@ -681,18 +678,24 @@ impl Expression<'_> {
     }
 
     fn sum(&mut self, depth: usize) -> Value {
-        let mut sum = self.product(depth);
-        while let Some(sign) = self.sign(&['+', '-']) {
+        // Only here can a number have a sign. The rules forbid two signs in a row,
+        // so `3 * -4` has to be `3 * (-4)`.
+        let mut sign = self.sign(&['+', '-']);
+        let mut sum = Value::ZERO;
+        loop {
             let next = self.product(depth);
-            sum = sum + if sign == '-' { -next } else { next };
+            sum = sum + if sign == Some('-') { -next } else { next };
+            sign = self.sign(&['+', '-']);
+            if sign.is_none() {
+                return sum;
+            }
         }
-        sum
     }
 
     fn product(&mut self, depth: usize) -> Value {
-        let mut product = self.signed(depth);
+        let mut product = self.power(depth);
         while let Some(sign) = self.sign(&['*', '/']) {
-            let next = self.signed(depth);
+            let next = self.power(depth);
             product = if sign == '/' {
                 product / next
             } else {
@@ -702,20 +705,13 @@ impl Expression<'_> {
         product
     }
 
-    fn signed(&mut self, depth: usize) -> Value {
-        match self.sign(&['+', '-']) {
-            Some('-') => -self.power(depth),
-            _ => self.power(depth),
-        }
-    }
-
     fn power(&mut self, depth: usize) -> Value {
         if depth > MAX_DEPTH {
             return Value::UNKNOWN;
         }
         let base = self.operand(depth);
         match self.sign(&['^']) {
-            Some(_) => base.power(self.signed(depth + 1)),
+            Some(_) => base.power(self.power(depth + 1)),
             None => base,
         }
     }
@@ -912,25 +908,22 @@ impl Value {
 
     /// The quantity with three decimals.
     fn rounded(self) -> Known<Number> {
-        let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
-        match self {
-            Self::Exact(numerator, denominator) if is_short(numerator) && is_short(denominator) => {
-                Number::quantity(numerator, denominator)
-            }
-            _ => {
-                let thousandths = self.float() * 1000.0;
-                // A half that lost its last digits still counts as one.
-                let half = (thousandths * 2.0).round() / 2.0;
-                let is_half = (thousandths - half).abs() <= thousandths.abs() * 1e-13;
-                let rounded = if is_half { half } else { thousandths }.round();
-                // Beyond this limit there are too many digits anyway.
-                if rounded.is_nan() || rounded.abs() > 1e15 {
-                    return Err(Unknown);
-                }
-                #[expect(clippy::cast_possible_truncation, reason = "a whole number in range")]
-                Number::quantity(rounded as i128, 1000)
-            }
+        if let Self::Exact(numerator, denominator) = self
+            && let Ok(quantity) = Number::quantity(numerator, denominator)
+        {
+            return Ok(quantity);
         }
+        let thousandths = self.float() * 1000.0;
+        // A half that lost its last digits still counts as one.
+        let half = (thousandths * 2.0).round() / 2.0;
+        let is_half = (thousandths - half).abs() <= thousandths.abs() * 1e-13;
+        let rounded = if is_half { half } else { thousandths }.round();
+        // Beyond this limit there are too many digits anyway.
+        if rounded.is_nan() || rounded.abs() > 1e15 {
+            return Err(Unknown);
+        }
+        #[expect(clippy::cast_possible_truncation, reason = "a whole number in range")]
+        Number::quantity(rounded as i128, 1000)
     }
 }
 

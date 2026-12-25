@@ -8,7 +8,7 @@
 
 ## One model for all versions
 
-GAEB has six editions of versions 3.1 to 3.4 with up to nine phases each, and they
+GAEB has six editions of versions 3.1 to 3.4 with up to 14 phases each, and they
 differ in many details. The library has a single set of types for all of them. Each
 field carries annotations that say where it is located in the XML and which versions
 and phases allow it:
@@ -39,7 +39,7 @@ annotations. All annotations are documented in
 | --- | --- |
 | `model` | the types with their annotations; `model::calculation` defines which amount is calculated from what |
 | `calc` | arithmetic and rounding for amounts of money and quantities |
-| `takeoff` | calculates quantities from the rows of a quantity determination, and the formulas of properties |
+| `takeoff` | the rules REB 23.003: calculates the rows of a quantity determination and the formulas of properties |
 | `rules` | evaluates the conditions of the annotations |
 | `node` | finds and changes values at any depth |
 | `transform` | conversions, taking over a bid, structural changes |
@@ -59,9 +59,9 @@ Neither checks whether a document is complete or fits its phase, so that people 
 unfinished work. Only the tests use the official schemas, to check the library itself.
 
 Calculated amounts have the type `Computed`. They are never read from a file, so they
-cannot contradict the rest of the document. A measured quantity is calculated from its
-rows in the same way. It has no such type, because it can be given if there are no rows.
-The same applies to the total of a cost element and the value of a property.
+cannot contradict the rest of the document. Three values are calculated but are ordinary
+fields: a measured quantity, the total of a cost element and the value of a property. A
+file may contain them without anything to calculate them from, and then they are kept.
 
 ## Python bindings
 

@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 from decimal import Decimal
-from fractions import Fraction
 from itertools import count
 from typing import Any
 
@@ -40,7 +39,7 @@ from bimrails_gaeb import (
     read_str,
     write_string,
 )
-from gaeb_amounts import calculated, costs_by_type, thousandths
+from gaeb_amounts import calculated, cost_per_unit, costs_by_type
 from gaeb_schemas import Edition, each_version_and_phase, each_with_takeoffs
 from gaeb_steps import has_costs
 from gaeb_takeoffs import formulas, takeoffs
@@ -310,16 +309,10 @@ def test_all_amounts_are_right_to_the_cent(
             # The costs by type are not in the file, so they are compared here.
             totals = [kind.total for kind in bill.cost_types]
             assert totals == costs_by_type(file, node)
-    for approach in find(document, CostApproach):
-        assert _cost_per_unit(approach) == approach.cost_per_unit
-
-
-def _cost_per_unit(approach: CostApproach) -> str | None:
-    """The value times the output, divided by the quantity (chapter 10.3.2)."""
-    if approach.value is None or approach.quantity is None:
-        return None
-    cost = Fraction(approach.value) * Fraction(approach.performance or 1)
-    return thousandths(cost / Fraction(approach.quantity))
+    if phase[0] == "5" or phase == "80":
+        costs_per_unit = [it.cost_per_unit for it in find(document, CostApproach)]
+        nodes = file.iterfind(".//{*}CostApproach")
+        assert costs_per_unit == [cost_per_unit(node) for node in nodes]
 
 
 def _with_takeoff(id: str, rows: list[str]) -> Entry:

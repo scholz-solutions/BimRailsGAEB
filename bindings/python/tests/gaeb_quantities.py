@@ -4,6 +4,7 @@ It works directly on the XML, uses numbers with 50 digits and follows the rules 
 23.003, edition 2009. The numbers in parentheses are the sections of these rules.
 """
 
+import ast
 import re
 from collections.abc import Callable, Iterator
 from itertools import pairwise
@@ -64,15 +65,19 @@ class Row(NamedTuple):
         return _address(self.text[69:75])
 
 
+def _number(text: str) -> Number:
+    """Digits with an optional comma or point."""
+    # mpmath would also read texts such as `.` and `1e5`.
+    if not re.fullmatch(r"(?=.*\d)\d*[.,]?\d*", text, re.ASCII):
+        raise UnknownError
+    return mpf(text.replace(",", "."))
+
+
 def _fixed(text: str) -> Number:
     """A number whose last three digits are the decimals, or with a decimal point."""
     sign = -1 if text.startswith("-") else 1
     text = text.removeprefix("-") if sign < 0 else text.removeprefix("+")
-    if re.fullmatch(r"\d+", text, re.ASCII):
-        return sign * mpf(text) / 1000
-    if re.fullmatch(r"\d*[.,]\d*", text, re.ASCII) and len(text) > 1:
-        return sign * mpf(text.replace(",", "."))
-    raise UnknownError
+    return sign * _number(text) / (1000 if text.isdigit() else 1)
 
 
 def _is_complete(rows: list[Row]) -> bool:
@@ -200,7 +205,23 @@ def _from_stations(rows: list[Row], values: list[list[Number]]) -> Number:
     return sum((b[0] - a[0]) * (a[1] + b[1]) / 2 for a, b in pairwise(stations))
 
 
-# In Python, powers, products and sums have the same order as in the rules (2.1.4).
+def _power(base: Number, exponent: Number) -> Number:
+    # The rules forbid the exponent 1, because `125 ** 1/3` is a mistake (2.1.4).
+    if exponent == 1:
+        raise UnknownError
+    return base**exponent
+
+
+class _Powers(ast.NodeTransformer):
+    """Calculates powers with `_power`."""
+
+    def visit_BinOp(self, node: ast.BinOp) -> ast.expr:
+        self.generic_visit(node)
+        if not isinstance(node.op, ast.Pow):
+            return node
+        return ast.Call(ast.Name("power", ast.Load()), [node.left, node.right], [])
+
+
 FUNCTIONS: dict[str, Callable[[Number], Number]] = {
     "sin": _sin,
     "cos": _cos,
@@ -337,12 +358,18 @@ class Takeoff:
         return text if "=" in text else f"{text}="
 
     def _free(self, text: str) -> Number:
-        """The value of an expression, calculated by Python (2.1.4)."""
+        """The value of an expression, calculated by Python (2.1.4).
+
+        In Python, powers, products and sums have the same order as in the rules.
+        """
         text = text.split("=")[0]
         pattern = r"\s*(?:([\w.,]+)|(\*\*|[-+*/()]))"
         if not re.fullmatch(f"(?:{pattern})*\\s*", text, re.ASCII):
             raise UnknownError
-        names: dict[str, Any] = {}
+        # Two signs in a row are not allowed, only `3 * (-4)`.
+        if re.search(r"[-+*/]\s+[-+*/]|[-+/][-+*/]|\*[-+/]|\*{3}", text):
+            raise UnknownError
+        names: dict[str, Any] = {"power": _power}
         code = ""
         for word, sign in re.findall(pattern, text, re.ASCII):
             if sign:
@@ -355,9 +382,18 @@ class Takeoff:
             elif address is not None:
                 names[name] = self._meant(address)
             else:
-                names[name] = mpf(word.replace(",", "."))
+                names[name] = _number(word)
             code += f" {name} "
-        return eval(code.strip(), {"__builtins__": {}}, names)
+        tree = _Powers().visit(ast.parse(code.strip(), mode="eval"))
+        code = compile(ast.fix_missing_locations(tree), "", "eval")
+        return eval(code, {"__builtins__": {}}, names)
+
+
+def as_quantity(thousandths: int) -> str | None:
+    """A quantity with three decimals and at most the 11 digits of the schema."""
+    whole, rest = divmod(abs(thousandths), 1000)
+    sign = "-" if thousandths < 0 else ""
+    return None if whole >= 10**8 else f"{sign}{whole}.{rest:03}"
 
 
 def _rounded(quantity: Number) -> str | None:
@@ -365,11 +401,10 @@ def _rounded(quantity: Number) -> str | None:
     # Programs calculate with about 15 digits, so what is as close as this to a half
     # counts as one.
     thousandths = abs(quantity) * 1000 * (1 + mpf(10) ** -13)
-    count = int(mp.floor(thousandths + mpf("0.5")))
-    if count >= 10**11:
+    if thousandths >= 10**11:
         return None
-    sign = "-" if quantity < 0 and count else ""
-    return f"{sign}{count // 1000}.{count % 1000:03}"
+    count = int(mp.floor(thousandths + mpf("0.5")))
+    return as_quantity(-count if quantity < 0 else count)
 
 
 def evaluate(text: str) -> str | None:

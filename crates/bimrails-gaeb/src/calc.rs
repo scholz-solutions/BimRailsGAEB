@@ -1,17 +1,20 @@
-//! Arithmetic for amounts of money and quantities. Nothing here depends on GAEB;
-//! `model::calculation` defines which field is calculated from what.
+//! Arithmetic for amounts of money and quantities, with the rounding and the
+//! number of digits that GAEB prescribes. `model::calculation` defines which field
+//! is calculated from what.
 //!
 //! | Calculation | Function |
 //! |---|---|
 //! | quantity times price | [`Number::times`] |
+//! | quotient with three decimals | [`Number::quantity`] |
 //! | percentage, e.g. a markup or a tax | [`Amount::percent`] |
 //! | discount as a percentage or an amount | [`Reduction`] |
 //! | sum, kept separate for each tax rate | [`Parts::add`] |
 //! | the same discount for all tax rates | [`Parts::split`] |
 //! | taxes of a sum | [`Parts::taxes`] |
 //!
-//! Every step rounds to the cent, and the next one continues with the rounded
-//! value. This way the result can be checked against the printed figures.
+//! Every step with an amount rounds to the cent, and the next one continues with
+//! the rounded value. This way the result can be checked against the printed
+//! figures.
 
 use std::fmt;
 use std::ops::Deref;
@@ -92,7 +95,7 @@ impl fmt::Display for Amount {
     }
 }
 
-/// The amount cannot be calculated: an input is not a number, or a result has
+/// The result cannot be calculated: an input is not a number, or a result has
 /// more digits than GAEB allows. Everything calculated from it is unknown too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unknown;
@@ -220,10 +223,15 @@ impl Number {
         })
     }
 
-    /// Returns the quotient as a quantity with three decimals. The divisor must
-    /// be positive, and neither number longer than 110 bits.
+    /// Returns the quotient as a quantity with three decimals. It is unknown if
+    /// the divisor is zero or a number is too long to calculate with.
     pub(crate) fn quantity(dividend: i128, divisor: i128) -> Known<Self> {
-        let digits = divide(1000 * dividend, divisor);
+        // This leaves room for the factors 1000 and 2 when dividing.
+        let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
+        if divisor == 0 || !is_short(dividend) || !is_short(divisor) {
+            return Err(Unknown);
+        }
+        let digits = divide(1000 * dividend * divisor.signum(), divisor.abs());
         let is_short = digits.abs() < QUANTITY_LIMIT;
         is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
     }
@@ -236,11 +244,7 @@ impl Number {
         };
         let dividend = product([self.digits, factor.digits, divisor.unit()])?;
         let below = product([self.unit(), factor.unit(), divisor.digits])?;
-        let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
-        if below == 0 || !is_short(dividend) || !is_short(below) {
-            return Err(Unknown);
-        }
-        Self::quantity(dividend * below.signum(), below.abs())
+        Self::quantity(dividend, below)
     }
 
     fn unit(self) -> i128 {

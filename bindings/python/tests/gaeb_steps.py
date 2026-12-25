@@ -6,6 +6,7 @@ from typing import Any, TypeAlias
 from bimrails_gaeb import (
     Address,
     Article,
+    AwardInfo,
     Bank,
     BillOfQuantities,
     Breakdown,
@@ -135,6 +136,12 @@ def _add_texts(description: Description) -> Description:
 def has_costs(phase: str) -> bool:
     """Whether the files of a phase contain the costs of a project."""
     return phase[:2] in {"50", "51"}
+
+
+def without_empty_award(document: Document, phase: str) -> Document:
+    """In phase 31 the award has no element, so an empty one is the same as none."""
+    is_nothing = phase == "31" and document.award == AwardInfo()
+    return document.__replace__(award=None) if is_nothing else document
 
 
 def with_bill_in_place(document: Document, phase: str) -> Document:

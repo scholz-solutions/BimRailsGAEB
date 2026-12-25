@@ -168,7 +168,7 @@ To keep the diagram readable, references to these two types are listed here inst
 | `CostDetermination` | `id` (`@ID`) | The costs of a construction project (Kostenermittlung), or a construction cost catalogue (Baukostenkatalog). |
 | `CostElement` | `id` (`@ID`) | A building element, e.g. an outer wall. |
 | `CostSection` | `id` (`@ID`) | A section of a cost determination, e.g. a cost group (Kostengruppe). |
-| `CostType` | `key` (`@Key`) | A cost type of the cost approaches (Kostenart), only in catalogues and calculations. |
+| `CostType` | `key` (`@Key`) | A cost type of the cost approaches (Kostenart), e.g. wages. |
 | `Description` | `id` (`@ID`) | The short and long text of an item, markup item, remark, performance description or sub-description. |
 | `Item` | `id` (`@ID`) | An item (Position). |
 | `LotGroup` | `id` (`@ID`) | A lot group (Losgruppe): lots that are awarded together. |

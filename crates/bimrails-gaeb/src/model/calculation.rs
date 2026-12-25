@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use super::{
     Acceptance, Alternative, AlternativeBidStatus, BillOfQuantities, Category, Content,
     CostApproach, CostDetermination, CostElement, CostEntry, CostReference, CostSection, Document,
-    Entry, Item, ItemFlags, MarkedQuantity, MarkupItem, MarkupKind, MasterAgreementItem, Property,
-    Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    Entry, Item, ItemFlags, MarkupItem, MarkupKind, MasterAgreementItem, Property, Provisional,
+    QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
 use crate::takeoff;
@@ -27,8 +27,8 @@ impl Document {
     /// - VAT is a percentage of the net total of each rate. A discount on a sum
     ///   lowers the net totals of all rates in proportion.
     /// - A cost type is the sum of its cost approaches, each times the quantity
-    ///   of its item. The costs per unit of a cost approach are its value times
-    ///   the output, divided by its quantity.
+    ///   of its item. The cost per unit of a cost approach is its value times the
+    ///   output, divided by its quantity.
     /// - A [`Property`] with a formula is the result of the formula.
     /// - A [`CostElement`] is its quantity times the unit price, plus the
     ///   markup. Without them, it is the sum of the elements in it. Its total
@@ -117,6 +117,11 @@ fn number(text: Option<&String>) -> Rate {
     text.map(|text| Number::parse(text)).transpose()
 }
 
+/// The VAT rate of an entry: its own, or else the one from above.
+fn rate_or(own: Option<&String>, above: Rate) -> Rate {
+    if own.is_some() { number(own) } else { above }
+}
+
 /// A sum, split by VAT rate and by unit price component.
 #[derive(Clone, Default)]
 struct Sums {
@@ -156,20 +161,11 @@ struct Above {
 }
 
 impl Above {
-    /// The VAT rate of an entry: its own, or else the inherited one.
-    fn rate_of(&self, own: Option<&String>) -> Rate {
-        if own.is_some() {
-            number(own)
-        } else {
-            self.rate
-        }
-    }
-
     fn within(&self, it: &Category) -> Self {
         let is_out = it.not_applicable == Some(YesNo::Yes)
             || is_out(it.alternative.as_ref(), it.alternative_bid_status.as_ref());
         Self {
-            rate: self.rate_of(it.totals.vat.as_ref()),
+            rate: rate_or(it.totals.vat.as_ref(), self.rate),
             counts: self.counts && !is_out,
         }
     }
@@ -247,12 +243,22 @@ impl Priced {
     }
 }
 
-/// Items and categories by their identifiers, for the markup items and lot
-/// groups that refer to them.
+/// The items that count, by their identifiers.
+type Items = HashMap<String, Known<Priced>>;
+
+/// Finds the item that a reference means.
+fn referenced<'a>(items: &'a Items, id: Option<&String>) -> Known<Option<&'a Priced>> {
+    let found = id.and_then(|id| items.get(id.trim_ascii()));
+    found
+        .map(Result::as_ref)
+        .transpose()
+        .map_err(|unknown| *unknown)
+}
+
+/// What is needed for the entries of a bill that refer to others.
 #[derive(Default)]
 struct Index {
-    /// Only the items that count.
-    items: HashMap<String, Known<Priced>>,
+    items: Items,
     categories: HashMap<String, Known<Sums>>,
     /// The costs of the items by the keys of the cost types.
     costs: HashMap<String, Known<Amount>>,
@@ -269,7 +275,7 @@ impl BillOfQuantities {
         let sums = index.content(&mut self.content, above);
         self.totals.calculate(sums, above.rate).ok();
         for group in &mut self.lot_groups {
-            let rate = above.rate_of(group.totals.vat.as_ref());
+            let rate = rate_or(group.totals.vat.as_ref(), above.rate);
             group.totals.calculate(index.lots(&group.lots), rate).ok();
         }
         for kind in &mut self.cost_types {
@@ -307,7 +313,7 @@ impl Index {
         if !above.counts_item(it) {
             return;
         }
-        let priced = Priced::of(it, above.rate_of(it.vat.as_ref()));
+        let priced = Priced::of(it, rate_or(it.vat.as_ref(), above.rate));
         for approach in &it.cost_approaches {
             let key = approach.cost_type.as_deref().map_or("", str::trim_ascii);
             let cost = || {
@@ -367,23 +373,12 @@ impl Index {
                 sums
             }
             MasterAgreementItem::ClientMarkup(it) | MasterAgreementItem::ContractorMarkup(it) => {
-                it.calculate(self.whole(&it.items), above)
+                let items = it.items.iter().map(|id| (Some(id), None));
+                it.calculate(self.listed(items), above)
             }
             // Its total is only a prediction.
             MasterAgreementItem::Material(_) => Ok(Sums::default()),
         }
-    }
-
-    /// The sum of the items with these identifiers.
-    fn whole(&self, items: &[String]) -> Known<Sums> {
-        let mut sum = Sums::default();
-        for id in items {
-            if let Some(priced) = self.items.get(id.trim_ascii()) {
-                let priced = priced.as_ref().map_err(|unknown| *unknown)?;
-                sum.add(&priced.total(None)?.unwrap_or_default())?;
-            }
-        }
-        Ok(sum)
     }
 
     fn category(&mut self, it: &mut Category, within: Above) -> Known<Sums> {
@@ -408,16 +403,16 @@ impl Index {
         sum
     }
 
-    /// The sum of the listed items. A listed quantity replaces the quantity of
-    /// the item.
-    fn listed(&self, quantities: &[MarkedQuantity]) -> Known<Sums> {
+    /// The sum of the items with these identifiers. A quantity next to the
+    /// identifier replaces the quantity of the item.
+    fn listed<'a>(
+        &self,
+        list: impl Iterator<Item = (Option<&'a String>, Option<&'a String>)>,
+    ) -> Known<Sums> {
         let mut sum = Sums::default();
-        for it in quantities {
-            let id = it.item.as_deref().map_or("", str::trim_ascii);
-            if let Some(priced) = self.items.get(id) {
-                let priced = priced.as_ref().map_err(|unknown| *unknown)?;
-                let total = priced.total(number(it.quantity.as_ref())?)?;
-                sum.add(&total.unwrap_or_default())?;
+        for (id, quantity) in list {
+            if let Some(priced) = referenced(&self.items, id)? {
+                sum.add(&priced.total(number(quantity)?)?.unwrap_or_default())?;
             }
         }
         Ok(sum)
@@ -430,7 +425,7 @@ impl Item {
         if !above.counts_item(self) {
             return Ok(Sums::default());
         }
-        let priced = Priced::of(self, above.rate_of(self.vat.as_ref()))?;
+        let priced = Priced::of(self, rate_or(self.vat.as_ref(), above.rate))?;
         let Some(sums) = priced.total(None)? else {
             return Ok(Sums::default());
         };
@@ -480,11 +475,7 @@ impl CostDetermination {
 impl CostEntry {
     /// Calculates the entries and returns their sum. `items` are those of the
     /// bills that the entries refer to.
-    fn sum(
-        entries: &mut [Self],
-        items: &HashMap<String, Known<Priced>>,
-        rate: Rate,
-    ) -> Known<Sums> {
+    fn sum(entries: &mut [Self], items: &Items, rate: Rate) -> Known<Sums> {
         let mut sum = Ok(Sums::default());
         for entry in entries {
             match entry {
@@ -509,9 +500,8 @@ impl CostEntry {
 }
 
 impl CostSection {
-    fn calculate(&mut self, items: &HashMap<String, Known<Priced>>, above: Rate) -> Known<Sums> {
-        let own = self.totals.vat.as_ref();
-        let rate = own.map_or(above, |own| number(Some(own)));
+    fn calculate(&mut self, items: &Items, above: Rate) -> Known<Sums> {
+        let rate = rate_or(self.totals.vat.as_ref(), above);
         let sums = CostEntry::sum(&mut self.content, items, rate);
         self.totals.calculate(sums, rate)
     }
@@ -519,7 +509,7 @@ impl CostSection {
 
 impl CostElement {
     /// Calculates the element and returns its total, or `None` if it has none.
-    fn calculate(&mut self, items: &HashMap<String, Known<Priced>>) -> Known<Option<Amount>> {
+    fn calculate(&mut self, items: &Items) -> Known<Option<Amount>> {
         for group in &mut self.reference_groups {
             for reference in &mut group.references {
                 if let Reference::Item(it) = reference {
@@ -558,13 +548,11 @@ impl CostElement {
 
 impl CostReference {
     /// Calculates the total of the item with the values that replace its own.
-    fn calculate(&mut self, items: &HashMap<String, Known<Priced>>) {
+    fn calculate(&mut self, items: &Items) {
         let Some(item) = &mut self.item else { return };
-        let id = self.id.as_deref().map_or("", str::trim_ascii);
         let total = || {
             let mut priced = Priced::of(item, Ok(None))?;
-            if let Some(base) = items.get(id) {
-                let base = base.as_ref().map_err(|unknown| *unknown)?;
+            if let Some(base) = referenced(items, self.id.as_ref())? {
                 priced.quantity = priced.quantity.or(base.quantity);
                 priced.unit = priced.unit.or(base.unit);
                 let price = item.price.as_ref();
@@ -617,7 +605,10 @@ impl Marks {
         match it.kind {
             Some(MarkupKind::AllInCategory) => self.all.clone(),
             Some(MarkupKind::Marked) => self.marked.clone(),
-            Some(MarkupKind::Listed) => index.listed(&it.marked_quantities),
+            Some(MarkupKind::Listed) => {
+                let list = it.marked_quantities.iter();
+                index.listed(list.map(|it| (it.item.as_ref(), it.quantity.as_ref())))
+            }
             Some(MarkupKind::Other(_)) | None => Ok(Sums::default()),
         }
     }

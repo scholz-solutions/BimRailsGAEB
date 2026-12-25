@@ -3,9 +3,9 @@
 //!
 //! [`read_str`] turns a file into a [`Document`] and [`write_string`] turns it
 //! back into XML. The same types serve all versions (3.1 to 3.4) and the phases
-//! 31 (quantity determination), 50 to 52 (costs) and 80 to 87. [`Document::edit`] and
-//! [`Document::find`] reach values at any depth. A [`Transformation`] such as
-//! [`Convert`] makes a new document out of an old one.
+//! 31 (quantity determination), 50 to 52 (costs) and 80 to 87.
+//! [`Document::edit`] and [`Document::find`] reach values at any depth. A
+//! [`Transformation`] such as [`Convert`] makes a new document out of an old one.
 //!
 //! The library does not check documents against the GAEB schemas.
 //!

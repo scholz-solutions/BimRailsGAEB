@@ -9,7 +9,7 @@ use crate::rules::{self, Cx, Holds, holds};
 
 /// Writes a document as GAEB XML in its version and phase.
 ///
-/// All amounts are calculated first, as by [`Document::calculate`].
+/// All quantities and amounts are calculated first, as by [`Document::calculate`].
 ///
 /// The document is not validated. It can be saved while it is still incomplete,
 /// and [`read_str`](crate::read_str) reads all of it again. Use

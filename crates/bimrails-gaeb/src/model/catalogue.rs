@@ -123,8 +123,8 @@ pub enum AssignmentKind {
     Other(String),
 }
 
-/// A cost type of the cost approaches (Kostenart), only in catalogues and
-/// calculations.
+/// A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in the
+/// phases 50 to 52 and 80.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
