@@ -2054,7 +2054,7 @@ class Insurance:
 class Invoice:
     """
     An invoice (Rechnung) for construction work, or of a supplier in an
-    [`Order`](super::Order).
+    `Order`.
 
     Its amounts are not calculated, because the client defines how they follow from
     the bill of quantities.
@@ -2070,8 +2070,7 @@ class Invoice:
     @property
     def additional_texts(self, /) -> tuple[AdditionalText, ...]:
         """
-        Additional texts. Those of other invoices are in
-        [`Document::award_texts`](super::Document::award_texts).
+        Additional texts. Those of other invoices are in `Document::award_texts`.
         """
     @property
     def audit_notes(self, /) -> tuple[AuditNote, ...]:
