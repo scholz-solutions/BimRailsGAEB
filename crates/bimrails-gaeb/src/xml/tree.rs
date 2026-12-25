@@ -1,6 +1,7 @@
 //! XML as a tree of elements: parsing it, and writing it as Canonical XML 1.0.
 
 use std::borrow::Cow;
+use std::error::Error as _;
 
 use quick_xml::encoding::{self, DetectedEncoding, detect_encoding};
 use quick_xml::escape::resolve_predefined_entity;
@@ -21,7 +22,7 @@ pub(crate) fn is_xml_char(c: char) -> bool {
 /// with `@`. Names have no namespace prefix, except those of other namespaces,
 /// e.g. `MWM:OZ` from a vendor, and `xml:`. These therefore never match a GAEB
 /// name.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub(crate) struct Element {
     pub(crate) name: Cow<'static, str>,
     /// All text directly in the element.
@@ -110,9 +111,11 @@ pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader
-            .read_event()
-            .map_err(|error| Error::new("XML", error.to_string()))?;
+        let event = reader.read_event().map_err(|error| {
+            // Only the source of the error says what is wrong.
+            let reason = error.source().map(ToString::to_string);
+            Error::new("XML", reason.unwrap_or_else(|| error.to_string()))
+        })?;
         let Some(current) = open.last_mut() else {
             break;
         };

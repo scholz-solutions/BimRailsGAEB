@@ -44,7 +44,7 @@ impl Document {
 
 /// Reads a field of the document from wherever any version or phase has it.
 fn first<T: Read>(root: &Element, name: &str) -> Result<T, Error> {
-    let mut bindings = Document::bindings().iter();
+    let mut bindings = Document::BINDINGS.iter();
     let binding = bindings.find(|binding| binding.member.name == name);
     let binding = binding.ok_or_else(|| Error::new(name, "missing"))?;
     let cx = Cx::new(Version::V3_4, "");
@@ -61,7 +61,7 @@ pub(crate) trait Read: Bindings + Sized {
 
     /// Whether the element has any content of this type.
     fn present(element: &Element, cx: &Cx<'_>) -> bool {
-        let bindings = Self::bindings();
+        let bindings = Self::BINDINGS;
         let mut read = bindings
             .iter()
             .filter(|b| b.member.holds != Holds::Computed);
@@ -140,8 +140,8 @@ impl<T: Read> ReadField for Option<T> {
     type Value = T;
     fn read_field(binding: &Binding, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         let found = binding.find(element, None, cx);
-        let inner = binding.member.cx(cx);
-        found.first().map(|e| binding.read(e, &inner)).transpose()
+        let read = |e: &&Element| binding.read(e, &binding.member.cx(cx));
+        found.first().map(read).transpose()
     }
 }
 
@@ -156,11 +156,11 @@ impl<T: Read> ReadField for Vec<T> {
                 text: element.text.trim_ascii().to_owned(),
                 ..Element::default()
             };
-            let known = variant(T::bindings(), &text, &inner).is_some();
+            let known = variant(T::BINDINGS, &text, &inner).is_some();
             return known.then(|| T::read(&text, &inner)).into_iter().collect();
         }
         if matches!(path, [.., "."]) {
-            let groups = found.iter().flat_map(|e| groups(T::bindings(), e, &inner));
+            let groups = found.iter().flat_map(|e| groups(T::BINDINGS, e, &inner));
             return groups.map(|group| binding.read(&group, &inner)).collect();
         }
         found.iter().map(|e| binding.read(e, &inner)).collect()

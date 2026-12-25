@@ -12,8 +12,8 @@
 //! Fields of the type [`Computed`](crate::Computed) are calculated by
 //! [`Document::calculate`].
 
-// `docs/architecture.md` explains the `gaeb` annotations. `docs/model` shows all types
-// in a diagram and which of them are entities and which are value objects.
+// `docs/architecture.md` explains the `gaeb` annotations; `docs/model` shows the entities
+// and how they refer to each other.
 
 mod award;
 mod bill_of_quantities;

@@ -523,7 +523,7 @@ pub enum PriceSource {
     #[gaeb(value = "3")]
     NetPriceOnly,
     /// Another text. The schema allows any.
-    #[gaeb(other = "..3.4")]
+    #[gaeb(other = "3.1..")]
     Other(String),
 }
 
