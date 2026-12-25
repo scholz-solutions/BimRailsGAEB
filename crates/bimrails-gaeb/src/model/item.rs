@@ -80,7 +80,8 @@ pub struct Item {
     /// Range of the wage part of the unit price in a catalogue.
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87 89")]
     pub wage_range: Option<PriceRange>,
-    /// Total after the discount; `None` if the item does not count.
+    /// Total after the discount; `None` if the item does not count, or if its price or
+    /// quantity is missing or not a number.
     #[gaeb(path = "IT", before = "<Hourly>: CtlgAssign", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
     /// VAT rate in percent, if it differs from that of the category or bill.

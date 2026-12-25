@@ -52,9 +52,6 @@ extend-select = [
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
-[tool.ruff.lint.mccabe]
-max-complexity = 10
-
 [tool.ty.terminal]
 error-on-warning = true
 

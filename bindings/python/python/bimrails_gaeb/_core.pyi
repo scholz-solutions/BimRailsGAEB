@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find_all", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
 
 @final
 class AdditionalText:
@@ -2682,7 +2682,8 @@ class Item:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Total after the discount; `None` if the item does not count.
+        Total after the discount; `None` if the item does not count, or if its price or
+        quantity is missing or not a number.
         """
     @property
     def unit(self, /) -> str | None:
@@ -5705,6 +5706,18 @@ class Weight:
         Value.
         """
 
+def _edit(document: Document, kind: type, change: Any) -> Document:
+    """
+    Replaces every value of the class `kind` by the result of `change`. The
+    Python package wraps this function to add the types.
+    """
+
+def _find_all(document: Document, kind: type) -> tuple:
+    """
+    Returns all values of the class `kind`. The Python package wraps this function
+    to add the types.
+    """
+
 def convert(document: Document, *, version: str | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
     """
     Converts a document to another version, phase or both.
@@ -5733,18 +5746,6 @@ def convert(document: Document, *, version: str | None = None, phase: str | None
 
     Raises:
         Error: The version or phase is unknown, or the version does not have the phase.
-    """
-
-def edit(document: Document, kind: type, change: Any) -> Document:
-    """
-    Replaces every value of the class `kind` by the result of `change`. The
-    Python package wraps this function to add the types.
-    """
-
-def find_all(document: Document, kind: type) -> tuple:
-    """
-    Returns all values of the class `kind`. The Python package wraps this function
-    to add the types.
     """
 
 def from_xml(data: bytes | bytearray | str) -> Document:

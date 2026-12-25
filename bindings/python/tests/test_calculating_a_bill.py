@@ -1,7 +1,6 @@
 """The amounts of a bill of quantities. README.md explains each test."""
 
 from itertools import count
-from typing import Any
 
 from bimrails_gaeb import (
     Alternative,
@@ -33,7 +32,6 @@ from bimrails_gaeb import (
     Totals,
     edit,
     find_all,
-    from_xml,
     to_xml,
 )
 from gaeb_amounts import check_amounts, costs_by_type
@@ -41,7 +39,6 @@ from gaeb_schemas import (
     Edition,
     each_with_amounts,
     each_with_takeoffs,
-    is_invoice,
 )
 from gaeb_steps import has_costs
 from gaeb_takeoffs import GIVEN, formulas, mostly, rounded, takeoffs
@@ -247,20 +244,6 @@ NESTED_COSTS = _costs(
 )
 
 
-def _document(edition: Edition, phase: str, **content: Any) -> Document:
-    header = edition.header(phase)
-    kinds = {"3": "QtyDeterm", "5": "ElementalCosting", "8": "Award"}
-    kind = "Award" if phase == "52" else kinds[phase[0]]
-    kind = "Invoice" if is_invoice(phase) else kind
-    empty = (
-        f'<GAEB xmlns="{edition.namespace(phase)}"><GAEBInfo>'
-        f"<Version>{header['Version']}</Version>"
-        f"<VersDate>{header['VersDate']}</VersDate></GAEBInfo>"
-        f"<{kind}><DP>{phase}</DP></{kind}></GAEB>"
-    )
-    return from_xml(empty).__replace__(**content)
-
-
 def _with_ids(document: Document) -> Document:
     """Gives the items and categories the identifiers that others refer to."""
     for kind, name in [(Item, "item"), (Category, "category")]:
@@ -291,7 +274,8 @@ def test_all_amounts_are_right_to_the_cent(
     else:
         bills = CALCULATIONS if phase == "52" else BILLS
         content = {"bill_of_quantities": data.draw(bills)}
-    document = _with_ids(_document(edition, phase, **content))
+    document = Document(version=edition.name, phase=phase).__replace__(**content)
+    document = _with_ids(document)
     written = to_xml(document)
     note(written)
     file = etree.fromstring(written)
@@ -320,7 +304,7 @@ def test_all_quantities_follow_from_the_takeoff(
         takeoff = QuantityDetermination(quantity=GIVEN, lines=lines)
         entries.append(Entry.Item(Item(id=f"id{i}", quantity_determination=takeoff)))
     bill = BillOfQuantities(id="bill", name="LV", content=Content.Items(entries))
-    document = _document(edition, phase, bill_of_quantities=bill)
+    document = Document(version=edition.name, phase=phase, bill_of_quantities=bill)
 
     quantities = [quantity for _, quantity in items]
     takeoffs = find_all(document, QuantityDetermination)

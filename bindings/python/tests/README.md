@@ -75,8 +75,8 @@ Code: [test_working_on_a_file.py](test_working_on_a_file.py)
 ### A new structure keeps all the work
 
 Entries can be added, removed and moved to any place that GAEB allows. All other entries
-stay unchanged and in their place. Renumbering then gives every entry a unique number in
-ascending order. The test makes several random changes and compares the bill with a
+stay unchanged and in their place. Renumbering then gives every category and item a unique
+number in ascending order. The test makes several random changes and compares the bill with a
 simple list on which it makes the same changes.
 
 ## Calculating a bill

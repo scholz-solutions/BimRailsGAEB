@@ -50,8 +50,8 @@ Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
 def _without(document: Document, losses: Iterable[Loss]) -> Document:
     """The document after making the changes that the library reports."""
-    paths = {tuple(re.findall(r"\w+", loss.path)): loss for loss in losses}
-    return _changed(document, {path: it.replacement for path, it in paths.items()})
+    changes = {tuple(re.findall(r"\w+", it.path)): it.replacement for it in losses}
+    return _changed(document, changes)
 
 
 def _changed(value: Any, changes: Changes) -> Any:

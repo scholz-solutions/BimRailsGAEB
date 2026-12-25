@@ -10,7 +10,7 @@ from typing import TypeVar
 from bimrails_gaeb import _core
 from bimrails_gaeb._core import *
 
-__all__: list[str] = ["Error"]
+__all__: list[str] = ["Error", "edit", "find_all"]
 __all__ += _core.__all__
 
 T = TypeVar("T")
@@ -43,7 +43,7 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
         TypeError: `kind` is not a class of the model, or `change` returns a
             value of another class.
     """
-    return _core.edit(document, kind, change)
+    return _core._edit(document, kind, change)
 
 
 def find_all(document: Document, kind: type[T]) -> tuple[T, ...]:
@@ -61,4 +61,4 @@ def find_all(document: Document, kind: type[T]) -> tuple[T, ...]:
     Raises:
         TypeError: `kind` is not a class of the model.
     """
-    return _core.find_all(document, kind)
+    return _core._find_all(document, kind)

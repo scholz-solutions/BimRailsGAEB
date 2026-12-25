@@ -120,9 +120,10 @@ impl Property {
     }
 }
 
+/// The VAT rate, if there is one.
 type Rate = Known<Option<Number>>;
 
-fn number(text: Option<&String>) -> Rate {
+fn number(text: Option<&String>) -> Known<Option<Number>> {
     text.map(|text| Number::parse(text)).transpose()
 }
 

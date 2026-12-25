@@ -6,7 +6,7 @@
 //!
 //! | Role | Text | allows |
 //! |---|---|---|
-//! | none | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
+//! | none, or `multiline` | multiline text (`tgMLText`) | paragraphs, divisions, line breaks |
 //! | `formatted` | formatted text (`tgFText`) | also lists, tables, images, page breaks |
 //! | `detail` | long text of an item (`tgFTextTC`) | also text complements |
 //! | `cost` | description of a cost type | the same as without a role |
@@ -501,10 +501,10 @@ pub struct StlbCharacteristic {
 pub enum StandardLibrary {
     /// Standardleistungsbuch.
     #[gaeb(value = "StLB")]
-    StLB,
+    Stlb,
     /// Standardleistungskatalog.
     #[gaeb(value = "StLK")]
-    StLK,
+    Stlk,
     /// STLB-Bau for time contracts.
     #[gaeb(value = "STLB-BauZ")]
     StlbBauZ,

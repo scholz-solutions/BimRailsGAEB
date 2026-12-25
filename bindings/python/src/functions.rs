@@ -162,7 +162,7 @@ pub fn take_over_bid(
 
 /// Replaces every value of the class `kind` by the result of `change`. The
 /// Python package wraps this function to add the types.
-#[pyfunction]
+#[pyfunction(name = "_edit")]
 pub fn edit(
     document: &PyDocument,
     kind: &Bound<'_, PyType>,
@@ -175,7 +175,7 @@ pub fn edit(
 
 /// Returns all values of the class `kind`. The Python package wraps this function
 /// to add the types.
-#[pyfunction]
+#[pyfunction(name = "_find_all")]
 pub fn find_all<'py>(
     document: &PyDocument,
     kind: &Bound<'py, PyType>,

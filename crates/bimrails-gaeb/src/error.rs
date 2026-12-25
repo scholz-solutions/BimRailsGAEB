@@ -22,7 +22,7 @@ impl Error {
     pub(crate) fn within(mut self, name: &str) -> Self {
         self.path = match (name, self.path.as_str()) {
             (_, "") => name.to_owned(),
-            ("" | ".", _) => self.path,
+            ("", _) => self.path,
             _ => format!("{name}/{}", self.path),
         };
         self

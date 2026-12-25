@@ -102,7 +102,12 @@ def plain(text: gaeb.Text | None) -> str:
 
 
 def print_items(content: gaeb.Content | None, above: str = "") -> None:
-    for entry in content.value if content else ():
+    match content:
+        case gaeb.Content.Categories(entries) | gaeb.Content.Items(entries):
+            pass
+        case _:
+            return
+    for entry in entries:
         match entry:
             case gaeb.Entry.Category(category):
                 print_items(category.content, f"{above}{category.number}.")
@@ -145,7 +150,8 @@ Every result is rounded to the cent, with half a cent rounded away from zero. VA
 rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded, and
-dropped items never count.
+dropped items never count. An item without a quantity or a price has no amount and is
+missing from the totals without a warning.
 
 Amounts exist only in a document. An item or another part that you create or change has
 none until you put it into a document.
@@ -417,8 +423,9 @@ The field `class` is called `class_`, because `class` is a keyword in Python.
 The documentation of a field names the texts of its value list. Most lists accept other
 texts too, because a file may contain them.
 
-Objects can be pickled, for example to send them to another process. A document keeps its
-amounts, but a part on its own loses them.
+Documents and their parts can be pickled, for example to send them to another process. A
+document keeps its amounts, but a part on its own loses them. A `Loss` cannot be pickled;
+send `str(loss)` instead.
 
 ### Performance
 

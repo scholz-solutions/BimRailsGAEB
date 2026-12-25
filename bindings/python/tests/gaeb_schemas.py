@@ -283,7 +283,7 @@ class Schema(NamedTuple):
 
 
 def _root(path: Path) -> Any:
-    # `skip`, because some restrictions in the official schemas of 3.4 are invalid.
+    # `skip`, because xmlschema rejects most of the official schemas.
     return xmlschema.XMLSchema10(path, validation="skip").elements["GAEB"]
 
 

@@ -159,11 +159,9 @@ impl Number {
         if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS {
             return Err(Unknown);
         }
-        let digits = digits
-            .bytes()
-            .fold(0, |number, c| 10 * number + i128::from(c - b'0'));
         Ok(Self {
-            digits: sign * digits,
+            // Only zero has no digits left.
+            digits: sign * digits.parse::<i128>().unwrap_or_default(),
             scale: u32::try_from(fraction.len()).map_err(|_| Unknown)?,
         })
     }

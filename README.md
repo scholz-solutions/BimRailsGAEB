@@ -22,7 +22,7 @@ It can:
 - convert files between versions and phases, for example a tender into a bid
 
 It does not check files against the official GAEB schemas. Phases that GAEB publishes as
-beta are [not supported on principle](docs/gaeb-schema/README.md#beta-phases).
+beta are [not supported on principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
 
 ## Installation
 
@@ -69,32 +69,32 @@ Path("tender.x83").write_bytes(gaeb.to_xml(tender))
 
 `losses` lists everything that was left out, here the prices and VAT rates.
 Before you send a file to anyone,
-[enter the name of your program](docs/guide.md#read-change-and-write-a-file), as GAEB
+[enter the name of your program](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#read-change-and-write-a-file), as GAEB
 requires.
 
 ## Documentation
 
-- [User guide](docs/guide.md): the functions with examples, also for Rust
-- [Python API](bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
+- [User guide](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md): the functions with examples, also for Rust
+- [Python API](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
   functions with their types
-- [Model](docs/model/README.md): diagram of the entities and their relations
-- [GAEB DA XML](docs/gaeb-schema/README.md): the processes, phases and terms of the
+- [Model](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/model/README.md): diagram of the entities and their relations
+- [GAEB DA XML](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md): the processes, phases and terms of the
   standard
-- [Architecture](docs/architecture.md): how the code is organised
+- [Architecture](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/architecture.md): how the code is organised
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) explains the development setup and the rules for
+[CONTRIBUTING.md](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/CONTRIBUTING.md) explains the development setup and the rules for
 tests. Please report security problems as described in the
-[security policy](.github/SECURITY.md).
+[security policy](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/.github/SECURITY.md).
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/LICENSE-APACHE) or
   <https://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
+- MIT license ([LICENSE-MIT](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

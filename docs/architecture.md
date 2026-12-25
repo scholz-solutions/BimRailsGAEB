@@ -8,7 +8,7 @@
 
 ## One model for all versions
 
-GAEB has six editions of versions 3.1 to 3.4 with up to 22 phases each, and they
+GAEB has six editions of versions 3.1 to 3.4 with up to 24 phases each, and they
 differ in many details. The library has a single set of types for all of them. Each
 field carries annotations that say where it is located in the XML and which versions
 and phases allow it:
