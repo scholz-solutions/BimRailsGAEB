@@ -7,7 +7,7 @@ for the items of a bill of quantities.
 
 ## Phases
 
-| Phase | Name in the schema | Domain step | From → to |
+| Phase | Name in the schema | Step | From → to |
 |---|---|---|---|
 | 31 | Mengenermittlung (quantity determination) | Measurement of the executed work | Contractor ↔ client |
 
