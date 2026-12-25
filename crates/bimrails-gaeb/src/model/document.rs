@@ -4,15 +4,15 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
-    CostDetermination, Currency, IndividualOrder, NamedAddress, Order, Site, Text, WageChange,
-    YesNo,
+    CostDetermination, Currency, IndividualOrder, Invoice, NamedAddress, Order, Site, Text,
+    WageChange, YesNo,
 };
 use crate::node::{self, Part};
 
 /// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-/// its calculation (phase 52) or quantity determination (phase 31), the costs of
-/// a construction project (phases 50 and 51), or an order between a trade business
-/// and a wholesaler (phases 93, 94, 96 and 97).
+/// its calculation (phase 52) or quantity determination (phase 31), an invoice
+/// (phases 89 and 89B), the costs of a construction project (phases 50 and 51), or an
+/// order between a trade business and a wholesaler (phases 93, 94, 96 and 97).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
@@ -31,46 +31,52 @@ pub struct Document {
     pub project: Option<Project>,
     /// Exchange phase.
     #[gaeb(
-        path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | Award/DP"
+        path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | 89: Invoice/DP | Award/DP"
     )]
     pub phase: Phase,
     /// Information about the award.
-    #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31")]
+    #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31 | 89")]
     pub award: Option<AwardInfo>,
     /// Information about an individual order of a master agreement.
     #[gaeb(
         path = "Award/IndivAgrInfo",
         since = "3.2",
-        forbidden = "80 83 84 85 86 87"
+        forbidden = "80 83 84 85 86 87 89"
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
     #[gaeb(
-        path = "31: QtyDeterm/OWN | Award/OWN",
+        path = "31: QtyDeterm/OWN | 89: Invoice/OWN | Award/OWN",
         before = "31: BoQ",
         forbidden = "84 | 3.2.. 85"
     )]
     pub owner: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
-    #[gaeb(path = "Award/Requester", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "89: Invoice/Requester | Award/Requester",
+        forbidden = "84 | 3.2.. 85"
+    )]
     pub requesters: Vec<NamedAddress>,
     /// The bidder or contractor (Bieter, Auftragnehmer).
     #[gaeb(
-        path = "31: QtyDeterm/CTR | Award/CTR",
+        path = "31: QtyDeterm/CTR | 89: Invoice/CTR | Award/CTR",
         before = "31: BoQ",
         forbidden = "3.2.. 83"
     )]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
-    #[gaeb(path = "Award/.", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "89: Invoice/. | Award/.", forbidden = "84 | 3.2.. 85")]
     pub sites: Vec<Site>,
-    /// Additional texts of the award.
-    #[gaeb(path = "Award/AddText", forbidden = "84")]
+    /// Additional texts of the award or invoice.
+    #[gaeb(path = "89: Invoice/AddText | Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
     /// The bill of quantities. Those that belong to a cost determination are in
     /// [`CostDetermination::bills_of_quantities`].
-    #[gaeb(path = "31: QtyDeterm/. | Award/BoQ")]
+    #[gaeb(path = "31: QtyDeterm/. | 89: Invoice/BoQ | Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
+    /// The invoice for the work.
+    #[gaeb(path = "Invoice/.", only = "89")]
+    pub invoice: Option<Invoice>,
     /// The cost determination or the construction cost catalogue.
     #[gaeb(path = "ElementalCosting/.", only = "50 51")]
     pub cost_determination: Option<CostDetermination>,
@@ -78,7 +84,7 @@ pub struct Document {
     #[gaeb(path = "Order/.", only = "93 94 96 97")]
     pub order: Option<Order>,
     /// A change of the wages and the prices it applies to.
-    #[gaeb(path = "Award/WgChange")]
+    #[gaeb(path = "Award/WgChange", forbidden = "89")]
     pub wage_change: Option<WageChange>,
     /// Additional texts of the document.
     #[gaeb(path = "AddText", forbidden = "84")]
@@ -217,6 +223,13 @@ pub enum Phase {
     /// 2007-11.
     #[gaeb(value = "87", only = "3.1-2009..3.3-2021 3.4")]
     OrderConfirmation,
+    /// 89, invoice (Rechnung); not in 3.1.
+    #[gaeb(value = "89", only = "3.2..3.3-2021 3.4")]
+    Invoice,
+    /// 89B, information that supplements an electronic invoice of another format,
+    /// e.g. `XRechnung` (Rechnungsbegründende Unterlage); only since 3.3.
+    #[gaeb(value = "89B", only = "3.3-2021 3.4")]
+    InvoiceSupplement,
     /// 93, price inquiry of a trade business (Handel-Preisanfrage); not in 3.1
     /// edition 2009-12.
     #[gaeb(value = "93", only = "3.1-2007 3.2..3.3-2021 3.4")]
@@ -254,10 +267,10 @@ pub struct Project {
     #[gaeb(path = ".", forbidden = "84")]
     pub currency: Option<Currency>,
     /// Bidders may comment.
-    #[gaeb(path = "BidCommPerm", forbidden = "84")]
+    #[gaeb(path = "BidCommPerm", forbidden = "84 89")]
     pub bid_comments_allowed: Option<YesNo>,
     /// Alternative bids are allowed.
-    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85", values = "Yes")]
+    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85 89", values = "Yes")]
     pub alternative_bids_allowed: Option<YesNo>,
     /// Questions and answers of the parties.
     #[gaeb(path = "Communication", until = "3.1")]

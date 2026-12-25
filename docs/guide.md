@@ -162,6 +162,33 @@ for approach in gaeb.find(document, gaeb.CostApproach):
 `total` is the sum over all items that count, each with its quantity. `cost_per_unit` is
 value × output ÷ quantity, as GAEB defines it. Neither is in the file.
 
+## Invoices
+
+An invoice (Rechnung, phase 89) contains the bill of quantities with the billed quantities
+and an `Invoice` with the rest. Phase 89B supplements an electronic invoice of another
+format, such as XRechnung. It has the same bill, but only the number of that invoice, the
+issuer and the period of the work:
+
+```python
+def bill(item: gaeb.Item) -> gaeb.Item:
+    return item.__replace__(billed_quantity=measured[item.id])
+
+
+invoice, losses = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
+invoice = invoice.__replace__(
+    invoice=gaeb.Invoice(number="2026-17", kind="final account")
+)
+print(invoice.bill_of_quantities.totals.total_net)
+```
+
+The library calculates the amounts of the bill from the billed quantities. All items
+count, also alternatives and provisional items, because an invoice contains only work that
+was done.
+
+It does not calculate the `shares` that lead from the bill to the total of the invoice,
+such as retentions and earlier payments, nor the total itself. The client defines them
+freely, and GAEB prescribes no calculation.
+
 ## Orders in the trade
 
 In the phases 93, 94, 96 and 97, a trade business inquires about articles, gets a

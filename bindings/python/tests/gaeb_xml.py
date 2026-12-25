@@ -2,7 +2,7 @@
 
 from bimrails_gaeb import Version, read_str, write_string
 from gaeb_amounts import calculated
-from gaeb_schemas import XML_SPACE, Edition, is_trade
+from gaeb_schemas import XML_SPACE, Edition, is_invoice, is_trade
 from lxml import etree
 
 # `read_str` drops the white space around all texts and attributes but these.
@@ -59,6 +59,8 @@ def _kind(edition: Edition, phase: str) -> str:
     if is_trade(phase):
         # Version 3.1 has other names for some elements in it.
         return "Order 3.1" if edition.version == "3.1" else "Order"
+    if is_invoice(phase):
+        return "Invoice"
     return {"31": "QtyDeterm", "50": "ElementalCosting", "51": "ElementalCosting"}.get(
         phase[:2], "Award"
     )

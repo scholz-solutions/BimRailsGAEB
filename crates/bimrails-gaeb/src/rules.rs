@@ -66,10 +66,11 @@ impl Names {
     };
 
     fn hold(&self, name: &str) -> bool {
-        // The number of a phase stands for its variants too: `51` for `51.1`.
+        // The number of a phase stands for its variants too: `51` for `51.1`, and
+        // `89` for `89B`.
         let is_in = |names: &[&str]| {
             let mut rest = names.iter().filter_map(|own| name.strip_prefix(own));
-            rest.any(|rest| rest.is_empty() || rest.starts_with('.'))
+            rest.any(|rest| rest.is_empty() || rest == "B" || rest.starts_with('.'))
         };
         (self.any.is_empty() || is_in(self.any)) && !is_in(self.none)
     }

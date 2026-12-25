@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use super::{
     Acceptance, Alternative, AlternativeBidStatus, BillOfQuantities, Category, Content,
     CostApproach, CostDetermination, CostElement, CostEntry, CostReference, CostSection, Document,
-    Entry, Item, ItemFlags, MarkupItem, MarkupKind, MasterAgreementItem, Property, Provisional,
-    QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    Entry, Item, ItemFlags, MarkupItem, MarkupKind, MasterAgreementItem, Phase, Property,
+    Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Reduction, Tax, Unknown};
 use crate::takeoff;
@@ -19,7 +19,8 @@ impl Document {
     /// - The quantity of a [`QuantityDetermination`] is the sum of its lines, by
     ///   the rules REB 23.003 and rounded to three decimals. It stays as it
     ///   is only if there are no lines to calculate it from.
-    /// - An item is its quantity times the unit price, less the discount.
+    /// - An item is its quantity, or else its billed quantity, times the unit price,
+    ///   less the discount.
     /// - A markup item is a percentage of the items it applies to, less the
     ///   discount.
     /// - Categories, lot groups and the bill are the sums of their content,
@@ -41,7 +42,8 @@ impl Document {
     /// item.
     ///
     /// Alternatives and provisional items without total count only if they are
-    /// awarded. Dropped items never count. Neither do the predicted quantities and
+    /// awarded, but always in an invoice, which contains only work that was done.
+    /// Dropped items never count. Neither do the predicted quantities and
     /// totals of a master agreement.
     ///
     /// A result is `None` if something it depends on is not a number or does not
@@ -67,7 +69,8 @@ impl Document {
         self.edit(CostApproach::calculate);
         self.edit(Property::calculate);
         if let Some(bill) = &mut self.bill_of_quantities {
-            bill.calculate();
+            let is_invoice = matches!(self.phase, Phase::Invoice | Phase::InvoiceSupplement);
+            bill.calculate(is_invoice);
         }
         if let Some(costs) = &mut self.cost_determination {
             costs.calculate();
@@ -156,6 +159,8 @@ fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
 /// What an entry inherits from the categories above it.
 #[derive(Clone, Copy)]
 struct Above {
+    /// An invoice contains only work that was done, so every entry counts.
+    is_invoice: bool,
     rate: Rate,
     counts: bool,
 }
@@ -165,8 +170,9 @@ impl Above {
         let is_out = it.not_applicable == Some(YesNo::Yes)
             || is_out(it.alternative.as_ref(), it.alternative_bid_status.as_ref());
         Self {
+            is_invoice: self.is_invoice,
             rate: rate_or(it.totals.vat.as_ref(), self.rate),
-            counts: self.counts && !is_out,
+            counts: self.is_invoice || (self.counts && !is_out),
         }
     }
 
@@ -183,10 +189,11 @@ impl Above {
     ) -> bool {
         let is_without_total = flags.provisional == Some(Provisional::WithoutTotal)
             && flags.provisional_accepted != Some(YesNo::Yes);
-        self.counts
-            && !is_without_total
-            && flags.not_applicable != Some(YesNo::Yes)
-            && !is_out(alternative, status)
+        self.is_invoice
+            || (self.counts
+                && !is_without_total
+                && flags.not_applicable != Some(YesNo::Yes)
+                && !is_out(alternative, status))
     }
 }
 
@@ -214,7 +221,7 @@ struct Priced {
 impl Priced {
     fn of(it: &Item, rate: Rate) -> Known<Self> {
         let is_lump_sum = it.flags.lump_sum == Some(YesNo::Yes);
-        let quantity = number(it.quantity.as_ref())?;
+        let quantity = number(it.quantity.as_ref().or(it.billed_quantity.as_ref()))?;
         let price = it.price.as_ref();
         let component = |i: usize| number(price?.components[i].as_ref()).ok()?;
         Ok(Self {
@@ -265,8 +272,9 @@ struct Index {
 }
 
 impl BillOfQuantities {
-    fn calculate(&mut self) -> Index {
+    fn calculate(&mut self, is_invoice: bool) -> Index {
         let above = Above {
+            is_invoice,
             rate: number(self.totals.vat.as_ref()),
             counts: true,
         };
@@ -464,7 +472,7 @@ impl CostDetermination {
     fn calculate(&mut self) {
         let mut items = HashMap::new();
         for bill in &mut self.bills_of_quantities {
-            items.extend(bill.calculate().items);
+            items.extend(bill.calculate(false).items);
         }
         let rate = number(self.totals.vat.as_ref());
         let sums = CostEntry::sum(&mut self.content, &items, rate);

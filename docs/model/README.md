@@ -1,8 +1,8 @@
 # Model
 
 This page shows the types of the crate `bimrails-gaeb` and how they relate. The same types
-serve all versions (3.1 to 3.4) and phases (31, 50 to 52, 80 to 87, 93, 94, 96 and 97) of
-GAEB DA XML.
+serve all versions (3.1 to 3.4) and phases (31, 50 to 52, 80 to 87, 89,
+89B, 93, 94, 96 and 97) of GAEB DA XML.
 
 - [Entities](#entities): the most important types and their relations
 - [Whole model](#whole-model): all types with their fields and their place in the XML
@@ -20,9 +20,9 @@ A solid line means that the upper object contains the lower one. A dashed line i
 reference: a foreign key (`FK`) contains the key of an entity.
 
 Fields of the type `Amount` are calculated from other fields. Fields without a place are
-not in the XML. The phases 31, 50 and 51 have some elements in other places; the diagrams
-show those of the phases 52 and 80 to 87, and those of orders, which only the trade phases
-have.
+not in the XML. The phases 31, 50, 51 and 89 have some elements in other places;
+the diagrams show those of the phases 52 and 80 to 87, and those of orders and invoices,
+which only the phases for them have.
 
 This page is written by hand. Please update it when you change the model.
 
@@ -253,6 +253,11 @@ erDiagram
         String description "Descrip"
         FileFormat format "Type"
         String data "Data"
+    }
+    AuditNote:::value {
+        AuditStatus status "State"
+        String date "CheckDate"
+        String text "Annotation"
     }
     AwardInfo:::value {
         String bill_id "BoQID"
@@ -487,6 +492,31 @@ erDiagram
         String since "InsAsDate"
         String number "InsAsNo"
     }
+    Invoice:::value {
+        String number "@trade: InvoiceNo | InvoiceHeader/InvoiceNo"
+        String reference_number "InvoiceHeader/RefInvoiceNo"
+        String date "@trade: InvoiceDate | InvoiceHeader/InvoiceDate"
+        InvoiceKind kind "InvoiceHeader/InvoiceType"
+        YesNo credit_note "InvoiceHeader/CreditNote"
+        Settlement settlement "InvoiceHeader/SettlementType"
+        String sequence_number "InvoiceHeader/SequentialNo"
+        String service_start "InvoiceHeader/ServiceProvisionStartDate"
+        String service_end "InvoiceHeader/ServiceProvisionEndDate"
+        String budget_item "BudgetDept"
+        String booking_number "BookingNo"
+        String quantity_determination_note "QuantityDeterminationRemark"
+        String legal_text "StandardText"
+        String value_date "ValutaDate"
+        AdditionalText[] additional_texts "@trade: AddText"
+        String total_gross "@trade: InvoiceTotalsGross | TotalGross"
+    }
+    InvoiceShare:::value {
+        InvoiceShareKind kind "InvoiceShareType"
+        String label "Description"
+        String amount "Total"
+        String percent "Percent"
+        YesNo counterclaim "CounterClaim"
+    }
     InvoiceTotal:::value {
         String vat_percent "VATRate"
         String total "ItemTotal"
@@ -587,6 +617,8 @@ erDiagram
         String name "<Requester>: RequestName | <CnstSite>: CnstSiteName | NotifSiteName"
         AdditionalText[] additional_texts "AddText"
         Address address "Address"
+        String tax_number "TaxNo"
+        String registration_number "RegNo"
     }
     Order:::value {
         InquiryKind inquiry_kind "OrderInfo/Inquiry"
@@ -654,6 +686,17 @@ erDiagram
         String supplier_sub_number "SupplierSubNo"
         CatalogueAssignment[] supplier_assignments "SupplierCtlgAssign"
     }
+    Payment:::value {
+        String vat_amount "TotalVAT"
+        String cash_discount "DiscountAmt"
+        String cash_discount_vat "DiscountVATAmt"
+        String total_net "Total"
+        String date "PaymentDate"
+        InvoiceKind invoice_kind "InvoiceType"
+        String invoice_number "InvoiceNo"
+        String number "PaymentNo"
+        String note "PaymentNote"
+    }
     PaymentDays:::value {
         String days "@Days"
         DayKind kind "@TypeOfDays"
@@ -665,6 +708,13 @@ erDiagram
         String change_order_number FK "CONo"
         AlternativeBidStatus alternative_bid_status "AlterBidStatus"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
+    }
+    PreviousInvoice:::value {
+        String vat_amount "TotalVAT"
+        String total_net "Total"
+        String date "InvoiceDate"
+        InvoiceKind kind "InvoiceType"
+        String number "InvoiceNo"
     }
     Price:::value {
         String unit "UP"
@@ -789,14 +839,6 @@ erDiagram
         YesNo unit_price_requested "UPSpec"
         YesNo price_breakdown "UPBkdn"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
-    }
-    SupplierInvoice:::value {
-        String number "InvoiceNo"
-        String date "InvoiceDate"
-        String legal_text "StandardText"
-        String value_date "ValutaDate"
-        AdditionalText[] additional_texts "AddText"
-        String total_gross "InvoiceTotalsGross"
     }
     SustainabilityIndicator:::value {
         String key FK "@Key"
@@ -965,12 +1007,23 @@ erDiagram
     Document ||--o| CostDetermination : cost_determination
     Document ||--o| Creation : creation
     Document ||--o| IndividualOrder : individual_order
+    Document ||--o| Invoice : invoice
     Document ||--o{ NamedAddress : requesters
     Document ||--o| Order : order
     Document ||--o| Project : project
     Document ||--o{ Site : sites
     Document ||--o| WageChange : wage_change
+    Invoice ||--o{ AuditNote : audit_notes
+    Invoice ||--o{ CashDiscount : cash_discounts
+    Invoice ||--o| Currency : currency
+    Invoice ||--o{ InvoiceShare : shares
+    Invoice ||--o{ InvoiceTotal : totals
+    Invoice ||--o| NamedAddress : issuer
+    Invoice ||--o| NamedAddress : recipient
+    Invoice ||--o{ Payment : payments
+    Invoice ||--o{ PreviousInvoice : previous_invoices
     Item ||--o| Alternative : alternative
+    Item ||--o{ AuditNote : audit_notes
     Item ||--o| ChangeOrderMark : change_order
     Item ||--o{ CostApproach : cost_approaches
     Item ||--o| Description : description
@@ -989,6 +1042,7 @@ erDiagram
     LotGroup ||--|| Totals : totals
     MarkedQuantity }o..o| Item : item
     MarkupItem ||--o| Alternative : alternative
+    MarkupItem ||--o{ AuditNote : audit_notes
     MarkupItem ||--o| ChangeOrderMark : change_order
     MarkupItem ||--o| Description : description
     MarkupItem }o..o{ Item : items
@@ -1003,6 +1057,7 @@ erDiagram
     Order ||--o| Currency : currency
     Order ||--o| DueDate : delivery
     Order ||--o| DueDate : quotation_due
+    Order ||--o| Invoice : invoice
     Order ||--o| NamedAddress : customer
     Order ||--o| NamedAddress : delivery_place
     Order ||--o| NamedAddress : invoice_recipient
@@ -1011,7 +1066,6 @@ erDiagram
     Order ||--o{ OrderItem : items
     Order ||--o{ PriceModification : price_modifications
     Order ||--o{ RawMaterialPrice : raw_material_prices
-    Order ||--o| SupplierInvoice : invoice
     Order ||--o| Weight : total_weight
     OrderItem ||--o| Description : description
     OrderItem ||--o| Dimensions : dimensions
@@ -1043,9 +1097,6 @@ erDiagram
     StlbBau ||--o{ StlbCharacteristic : characteristics
     SubDescription ||--o| Description : description
     SubDescription ||--o| Price : price
-    SupplierInvoice ||--o{ CashDiscount : cash_discounts
-    SupplierInvoice ||--o| Currency : currency
-    SupplierInvoice ||--o{ InvoiceTotal : totals
     SustainabilityIndicator ||--o{ LifeCycleStage : stages
     SustainabilityIndicator }o..o| SustainabilityIndicatorInfo : key
     Text ||--o{ Image : content
@@ -1068,15 +1119,16 @@ erDiagram
 
 | Type | Held by | Meaning |
 |---|---|---|
-| `AdditionalText` | `Article`, `ContractParty`, `CostBasis`, `CostDetermination`, `Document`, `NamedAddress`, `Order`, `Product`, `Project`, `SupplierInvoice` | An additional text. |
+| `AdditionalText` | `Article`, `ContractParty`, `CostBasis`, `CostDetermination`, `Document`, `Invoice`, `NamedAddress`, `Order`, `Product`, `Project` | An additional text. |
 | `Address` | `ConsortiumMember`, `ContractParty`, `MasterAgreement`, `NamedAddress`, `OrderItem`, `Product`, `QuantityDeterminationInfo` | A postal address with contact data. |
 | `Alternative` | `Category`, `Item`, `MarkupItem` | Position of a category or item in a group of a base and its alternatives. |
 | `Article` | `Product` | An article of a product. |
 | `Attachment` | `BillOfQuantities` | A file that belongs to a quantity takeoff, e.g. a photo or a drawing. |
+| `AuditNote` | `Invoice`, `Item`, `MarkupItem` | The result of an audit (Prüfvermerk) of an invoice or one of its items. |
 | `AwardInfo` | `Document` | Information about the award. |
 | `Bank` | `Address` | A bank account. |
 | `Breakdown` | `BillOfQuantities`, `CostDetermination`, `Order` | One level of the ordinal number (Ordnungszahl), or of the number of a cost element. |
-| `CashDiscount` | `AwardInfo`, `Order`, `SupplierInvoice` | A cash discount (Skonto). |
+| `CashDiscount` | `AwardInfo`, `Invoice`, `Order` | A cash discount (Skonto). |
 | `CatalogueAssignment` | `Address`, `AwardInfo`, `BillOfQuantities`, `Category`, `CostDetermination`, `CostElement`, `CostSection`, `Description`, `Item`, `LotGroup`, `MarkupItem`, `MaterialItem`, `Order`, `OrderItem`, `OrderItemReference`, `PerformanceDescription`, `Project`, `ProjectItemReference`, `QuantityDeterminationInfo`, `QuantityDeterminationLine`, `QuantitySplit`, `Remark`, `SubDescription`, `TextComplement` | Assignment to an entry of a catalogue. |
 | `ChangeOrderMark` | `BillOfQuantities`, `Category`, `Item`, `MarkupItem` | The change order (Nachtrag) a part of a bill belongs to. |
 | `Communication` | `Project` | A question of one party and the answer of the other. |
@@ -1087,22 +1139,26 @@ erDiagram
 | `CostReference` | `ReferenceGroup` | A reference of a cost element to a part of the same file. |
 | `CpvCode` | `BillOfQuantities`, `Category` | A code of the Common Procurement Vocabulary. |
 | `Creation` | `Document` | When and with which software a document was created. |
-| `Currency` | `AwardInfo`, `CostDetermination`, `Order`, `Project`, `RawMaterialPrice`, `SupplierInvoice` | A currency. |
+| `Currency` | `AwardInfo`, `CostDetermination`, `Invoice`, `Order`, `Project`, `RawMaterialPrice` | A currency. |
 | `Dimensions` | `OrderItem` | The dimensions of an article. |
 | `DueDate` | `Order`, `OrderItem` | A date by which something is due, given as a day or a calendar week. |
 | `Image` | `Text` | An embedded image. |
 | `IndividualOrder` | `Document` | Information about an individual order of a master agreement (Einzelauftrag). |
 | `Insurance` | `ContractParty` | Membership in the employers' liability insurance association. |
-| `InvoiceTotal` | `SupplierInvoice` | The sum of the items with one VAT rate, as stated by the supplier. |
+| `Invoice` | `Document`, `Order` | An invoice (Rechnung): of construction work in the phases 89 and 89B, or of a supplier in an `Order`. |
+| `InvoiceShare` | `Invoice` | An amount that leads to the total of an invoice (Rechnungsanteil), such as the price of the work, a retention or a subtotal. |
+| `InvoiceTotal` | `Invoice` | The sum of the items with one VAT rate, as stated by the supplier. |
 | `ItemFlags` | `Item`, `MarkupItem` | Flags that say what kind of item it is. |
 | `LifeCycleStage` | `SustainabilityIndicator` | The value of an indicator in one stage of the life cycle. |
 | `Maintenance` | `AwardInfo` | Information about a maintenance award. |
 | `MarkedQuantity` | `MarkupItem` | The quantity of an item that a markup applies to. |
 | `MasterAgreement` | `AwardInfo` | A master agreement (Rahmenvertrag). |
-| `NamedAddress` | `Document`, `Order`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom the work is done (Bedarfsträger), or a party or place of an order. |
+| `NamedAddress` | `Document`, `Invoice`, `Order`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom the work is done (Bedarfsträger), a party or place of an order, or a party of an invoice. |
 | `Order` | `Document` | A transaction between a trade business and a wholesaler: a price inquiry, a quotation, a purchase order or its confirmation. |
 | `OrderItemReference` | `OrderItem` | The ordinal numbers of an article in the bills of quantities of customer and supplier. |
+| `Payment` | `Invoice` | A payment that was made (geleistete Zahlung). |
 | `PaymentDays` | `CashDiscount` | A period of payment in days. |
+| `PreviousInvoice` | `Invoice` | An invoice that was issued before (gestellte Rechnung). |
 | `Price` | `CostElement`, `Item`, `SubDescription` | The unit price of an item, a sub-description or a cost element. |
 | `PriceModification` | `Order`, `OrderItem` | A discount (Nachlass) or surcharge (Zuschlag) on an item or a whole order. |
 | `PriceRange` | `CostElement`, `Item` | The range of the unit price or of its wage part in a catalogue. |
@@ -1119,7 +1175,6 @@ erDiagram
 | `Span` | `Text` | A piece of text with one style. |
 | `StlbBau` | `Description` | Key of a text of the standard text library STLB-Bau. |
 | `StlbCharacteristic` | `StlbBau` | A characteristic of an STLB-Bau text and its chosen value. |
-| `SupplierInvoice` | `Order` | The invoice of a supplier. |
 | `SustainabilityIndicator` | `Item` | A sustainability indicator of an item. |
 | `Table` | `Text` | A table. |
 | `Text` | `AdditionalText`, `Article`, `Category`, `ChangeOrder`, `CostElement`, `CostSection`, `CostType`, `Description`, `IndividualOrder`, `Item`, `MasterAgreement`, `OrderItem`, `Project`, `Property`, `Table`, `Text`, `TextComplement` | A text or a part of it: a paragraph, division, list, list item, table row or table cell. |
@@ -1158,6 +1213,7 @@ A value list contains one of several fixed texts.
 | `Align` | Horizontal alignment. | `Left`, `Center`, `Right`, `Justify` |
 | `AlternativeBidStatus` | Status of a part of an alternative bid (Nebenangebot). | `Identical`, `Modified`, `New`, `NotApplicable` |
 | `AssignmentKind` | How the entries of a catalogue are assigned. | `Unique`, `Multi`, `Percentaged`, `Absolute`, `PercentagedOrAbsolute` |
+| `AuditStatus` | Whether an invoice or an item is approved. | `Approved`, `PartiallyApproved`, `NotApproved` |
 | `BreakdownKind` | Kind of a level of a number. | `Lot`, `Level`, `Item`, `Index` |
 | `CallOff` | Whether goods can be called off (Abrufauftrag), or how an order does it. | `Allowed`, `CallOrder`, `FromCallOrder`, `FromQuotation`, `CreateFromQuotation` |
 | `CatalogueKind` | Kind of a catalogue. | `CostGroupDin276_1981`, `CostGroupDin276_1993`, `CostGroupDin276_2006`, `CostGroupDin276_2008`, `CostGroupDin276_2018`, `Locality`, `WorkCategory`, `CostUnit`, `Bim`, `Miscellaneous` |
@@ -1174,6 +1230,8 @@ A value list contains one of several fixed texts.
 | `Frame` | Sides of a table frame. | `Box`, `HorizontalSides`, `Void`, `VerticalSides` |
 | `HoldOutKind` | Kind of the provision of plant. | `Base`, `Extension`, `Rent`, `Dismantling` |
 | `InquiryKind` | Why a customer inquires about prices. | `Project`, `ImmediateNeeds`, `Exhibition` |
+| `InvoiceKind` | Kind of an invoice. | `Interim`, `Final`, `PartialFinal`, `AdvancePayment`, `Single`, `Draft`, `Audited` |
+| `InvoiceShareKind` | Kind of an amount in an invoice. | `BasicAmount`, `PerformanceRetention`, `DefectsRetention`, `Security`, `ContractPenalty`, `ConstructionSign`, `Electricity`, `Water`, `Cleaning`, `BuildersRiskInsurance`, `ConstructionWithholdingTax`, `OtherDeduction`, `PaymentsReceived`, `PreviousInvoices`, `Outstanding`, `Subtotal`, `SmallOrderSurcharge`, `PercentageAdjustment`, `Discount`, `Vat` |
 | `MaintenanceKind` | Kind of maintenance. | `Maintenance`, `Repair`, `Modernisation`, `Warranty`, `Cancellation` |
 | `MaintenanceProcess` | How a maintenance order is processed. | `StandardContract`, `InsuranceClaim`, `FlatInspection`, `InvoiceToTenant`, `ThirdPartyBill` |
 | `MarkupKind` | Which items a markup applies to. | `AllInCategory`, `Marked`, `Listed` |
@@ -1181,7 +1239,7 @@ A value list contains one of several fixed texts.
 | `OrderItemRole` | The role of an item of an order. | `Set`, `PartOfSet`, `Article`, `LumpSum` |
 | `OrderLaw` | Who orders maintenance for whom. | `OwnerForOwner`, `OwnerForThirdParty`, `ThirdPartyForThirdParty` |
 | `PartyRole` | The role of a party in an award. | `Owner`, `Bidder`, `Contractor` |
-| `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation`, `PriceInquiry`, `PriceQuotation`, `PurchaseOrder`, `PurchaseOrderConfirmation` |
+| `Phase` | Exchange phase. | `QuantityDetermination`, `CostCatalogue1`, `CostCatalogue2`, `CostDetermination1`, `CostDetermination2`, `Calculation`, `Catalogue`, `TenderSpecification`, `CostEstimate`, `RequestForBids`, `Bid`, `AlternativeBid`, `ContractAward`, `OrderConfirmation`, `Invoice`, `InvoiceSupplement`, `PriceInquiry`, `PriceQuotation`, `PurchaseOrder`, `PurchaseOrderConfirmation` |
 | `Preference` | Why a bidder is preferred. | `WorkshopForDisabled`, `WorkshopForBlind`, `DisplacedPerson`, `Refugee`, `Persecutee`, `OtherReason` |
 | `PriceInfo` | How the price of a maintenance item is meant. | `Approximately`, `LumpSum`, `Scope`, `UpTo` |
 | `Procedure` | Kind of the award procedure (Vergabeart). | `OpenProcedure`, `ClosedProcedure`, `NegotiatedProcedure`, `NegotiatedProcedureOpen`, `CompetitiveDialogue`, `InnovationPartnership`, `OpenCall`, `SelectiveCall`, `SelectiveCallAfterCompetition`, `NegotiatedContract`, `InternationalNato` |
@@ -1191,6 +1249,7 @@ A value list contains one of several fixed texts.
 | `QuantityMethod` | Method of the quantity determination. | `Reb23003_1979`, `Reb23003_2009` |
 | `ReferenceKind` | Kind of a reference. | `Base`, `Alternative`, `Optional` |
 | `Sector` | Sector of a bidder. | `Industry`, `Crafts`, `Dealer`, `Utility`, `OtherSector` |
+| `Settlement` | Which work the invoices of a series contain. | `Accumulated`, `Periodic` |
 | `SpecialAward` | Special kind of an award. | `Maintenance`, `MasterAgreement`, `MaintenanceMasterAgreement` |
 | `StandardLibrary` | Library of a standard text. | `StLB`, `StLK`, `StlbBauZ` |
 | `Subcontracting` | Whether work is done by the bidder or by subcontractors. | `InHouse`, `LackOfCapacity`, `DespiteCapacity` |

@@ -28,7 +28,7 @@ pub struct Price {
     #[gaeb(
         path = "UP110",
         only = "<Item> <item>",
-        forbidden = "84",
+        forbidden = "84 89",
         requires = "unit"
     )]
     pub above_110: Option<String>,

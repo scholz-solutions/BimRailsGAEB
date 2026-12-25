@@ -22,6 +22,8 @@ from bimrails_gaeb import (
     Currency,
     Description,
     Document,
+    Invoice,
+    InvoiceShare,
     Item,
     LifeCycleStage,
     LotGroup,
@@ -42,7 +44,6 @@ from bimrails_gaeb import (
     Remark,
     Span,
     SubDescription,
-    SupplierInvoice,
     SustainabilityIndicator,
     Text,
     TextComplement,
@@ -53,7 +54,7 @@ from bimrails_gaeb import (
     edit,
     find,
 )
-from gaeb_schemas import is_trade
+from gaeb_schemas import is_invoice, is_trade
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -215,6 +216,20 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
     )
     costs = CostDetermination(id="costs", name="KE")
     assignment = CatalogueAssignment(catalogue_id="1", code="1")
+    place = NamedAddress(address=ADDRESS, tax_number="1")
+    invoice: dict[str, Any] = {
+        "number": "1",
+        "date": "2026-12-24",
+        "kind": "single invoice",
+        "service_start": "2026-12-01",
+        "service_end": "2026-12-24",
+        "issuer": place,
+        "recipient": place,
+        "shares": [InvoiceShare(kind="subtotal", label="", amount="1")],
+        "currency": Currency(code="EUR"),
+        "total_gross": "1",
+    }
+    new_invoice = Invoice(**invoice) if is_invoice(phase) else None
     if is_trade(phase):
         order = Order(inquiry_kind="project-inquires")
         add_content = lambda it: it.__replace__(order=it.order or order)
@@ -224,6 +239,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         lambda it: it.__replace__(contractor=it.contractor or party),
         lambda it: it.__replace__(owner=it.owner or party),
         add_content,
+        lambda it: it.__replace__(invoice=it.invoice or new_invoice),
         _every(CostDetermination, id="costs", name="KE"),
         _every(CostBasis, date="2026-12-24"),
         _every(CostSection, label=LABEL),
@@ -253,7 +269,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(LifeCycleStage, value="1"),
         _every(Order, inquiry_kind="project-inquires"),
         _every(OrderItem, quantity="1", unit="MTR"),
-        _every(SupplierInvoice, currency=Currency(code="EUR")),
+        _every(Invoice, **invoice),
         _every(RawMaterialPrice, weight=Weight(value="100", unit="KGM")),
         *[
             _every(kind, description=DESCRIPTION)
@@ -264,6 +280,9 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         lambda it: edit(it, Item, _add_leading_description),
         lambda it: edit(it, BillOfQuantities, _add_first_lot),
     ]
+    if is_invoice(phase):
+        steps.append(_every(Item, billed_quantity="1", description=DESCRIPTION))
+        steps.append(_every(Item, price=Price(unit="1")))
     if phase != "84":
         # The only texts in a bid are the answers of the bidder.
         steps.append(lambda it: edit(it, Description, _add_texts))

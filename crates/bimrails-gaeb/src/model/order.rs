@@ -10,7 +10,7 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     AdditionalText, Address, Breakdown, CashDiscount, Catalogue, CatalogueAssignment, Currency,
-    Description, NamedAddress, Text, YesNo,
+    Description, Invoice, NamedAddress, Text, YesNo,
 };
 
 /// A transaction between a trade business and a wholesaler: a price inquiry, a
@@ -129,8 +129,12 @@ pub struct Order {
     )]
     pub invoice_recipient: Option<NamedAddress>,
     /// The invoice of the supplier.
-    #[gaeb(path = "3.1: SupplierInvoiceInfo | InvoiceInfo", since = "3.2")]
-    pub invoice: Option<SupplierInvoice>,
+    #[gaeb(
+        path = "3.1: SupplierInvoiceInfo | InvoiceInfo",
+        since = "3.2",
+        role = "trade"
+    )]
+    pub invoice: Option<Invoice>,
     /// The articles.
     #[gaeb(path = "OrderItem")]
     pub items: Vec<OrderItem>,
@@ -327,50 +331,6 @@ pub struct RawMaterialShare {
     /// Current price of the material (aktuelle DEL-Notierung).
     #[gaeb(path = "CurDELQuotation")]
     pub current_price: Option<String>,
-}
-
-/// The invoice of a supplier. The schemas allow it in every trade phase, but it is
-/// meant for the trade invoice (99).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct SupplierInvoice {
-    /// Number.
-    #[gaeb(path = "InvoiceNo")]
-    pub number: Option<String>,
-    /// Date.
-    #[gaeb(path = "InvoiceDate")]
-    pub date: Option<String>,
-    /// Currency.
-    #[gaeb(path = ".", role = "iso")]
-    pub currency: Option<Currency>,
-    /// Texts required by law.
-    #[gaeb(path = "StandardText")]
-    pub legal_text: Option<String>,
-    /// Date from which on the periods of payment count (Valuta).
-    #[gaeb(path = "ValutaDate")]
-    pub value_date: Option<String>,
-    /// Additional texts.
-    #[gaeb(path = "AddText")]
-    pub additional_texts: Vec<AdditionalText>,
-    /// Sum of the items for each VAT rate.
-    #[gaeb(path = "Totals")]
-    pub totals: Vec<InvoiceTotal>,
-    /// Gross total.
-    #[gaeb(path = "InvoiceTotalsGross")]
-    pub total_gross: Option<String>,
-    /// Cash discounts (Skonto).
-    #[gaeb(path = "CashDiscount")]
-    pub cash_discounts: Vec<CashDiscount>,
-}
-
-/// The sum of the items with one VAT rate, as stated by the supplier.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct InvoiceTotal {
-    /// VAT rate in percent.
-    #[gaeb(path = "VATRate")]
-    pub vat_percent: Option<String>,
-    /// Sum of the items.
-    #[gaeb(path = "ItemTotal")]
-    pub total: Option<String>,
 }
 
 /// An article of an order.

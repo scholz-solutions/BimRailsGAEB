@@ -13,6 +13,7 @@ from math import floor
 from typing import NamedTuple
 
 from gaeb_quantities import as_quantity, determine, evaluate
+from gaeb_schemas import is_invoice
 from lxml import etree
 
 Node = etree._Element
@@ -42,7 +43,10 @@ BEHIND = {
 }
 AGREED = {"DiscountPcnt", "DiscountAmt", "TotalLSUM", "VAT"}
 # The places of bills of quantities and of the costs of a project.
-BILLS = ["{*}Award/{*}BoQ", "{*}QtyDeterm/{*}BoQ", "{*}ElementalCosting/{*}BoQ"]
+BILLS = [
+    f"{{*}}{kind}/{{*}}BoQ"
+    for kind in ("Award", "Invoice", "QtyDeterm", "ElementalCosting")
+]
 COSTS = "{*}ElementalCosting"
 COMPONENTS = range(1, 7)
 # The element with the totals, if it is not directly in the entry.
@@ -119,6 +123,8 @@ class Bill:
     def __init__(self, document: Node, root: Node) -> None:
         phase = text(document, "*/DP")
         self.root = root
+        # An invoice contains only work that was done, so every entry counts.
+        self.is_invoice = is_invoice(phase or "")
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
         # Only version 3.1 allows amounts in a tender. A quantity takeoff has none.
         self.has_amounts = self.is_3_1 or phase not in {"83", "31"}
@@ -138,7 +144,7 @@ class Bill:
 
     def counts(self, node: Node) -> bool:
         above = [it for it in node.iterancestors() if name(it) == "BoQCtgy"]
-        return not any(self._is_out(it) for it in [node, *above])
+        return self.is_invoice or not any(self._is_out(it) for it in [node, *above])
 
     def _is_out(self, node: Node) -> bool:
         accepted = text(node, "Accepted")
@@ -156,6 +162,8 @@ class Bill:
 
     def quantity(self, item: Node) -> Fraction | None:
         quantity = number(item, "Qty")
+        if quantity is None:
+            quantity = number(item, "BillQty")
         is_lump_sum = text(item, "LumpSumItem") == "Yes"
         return Fraction(1) if quantity is None and is_lump_sum else quantity
 
