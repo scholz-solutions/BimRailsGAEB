@@ -10,7 +10,7 @@ processes behind them.
 ## Running the tests
 
 ```bash
-just test  # a few minutes; the same as in CI
+just test  # about ten minutes on four cores; the same as in CI
 just fuzz  # ten times as many files
 ```
 

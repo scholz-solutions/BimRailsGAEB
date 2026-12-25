@@ -12,6 +12,7 @@ dev = [
   "maturin>=1.16,<2",
   "mpmath>=1.4.1",
   "pytest>=9.2",
+  "pytest-xdist>=3.8",
   "ty>=1.4.0",
   "types-lxml>=2026.2.16",
   "xmlschema>=4.3.2",

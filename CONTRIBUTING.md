@@ -38,7 +38,7 @@ reports it when it is out of date.
 
 ## Tests
 
-`just test` takes a few minutes. The first run downloads the official schemas from
+`just test` takes about ten minutes. The first run downloads the official schemas from
 gaeb.de.
 
 All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests that draw files

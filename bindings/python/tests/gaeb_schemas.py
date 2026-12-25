@@ -6,6 +6,7 @@ downloads them from gaeb.de and compares them with pinned checksums.
 
 import hashlib
 import io
+import os
 import re
 import urllib.request
 import zipfile
@@ -150,7 +151,11 @@ def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
         with zipfile.ZipFile(io.BytesIO(_download(path, sha256))) as archive:
             for name in archive.namelist():
                 if name.endswith(".xsd"):
-                    (folder / Path(name).name).write_bytes(archive.read(name))
+                    # The tests run in several processes. Another one must not read
+                    # a file that is only half written.
+                    part = folder / f"{Path(name).name}.{os.getpid()}"
+                    part.write_bytes(archive.read(name))
+                    part.replace(folder / Path(name).name)
         done.touch()
     # Version 3.1 has one schema for all phases but 84.
     own = [*folder.glob(f"GAEB_DA_XML_{phase}*.xsd")]
