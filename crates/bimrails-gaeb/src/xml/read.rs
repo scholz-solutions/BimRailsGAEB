@@ -134,8 +134,8 @@ impl<T: Read> ReadField for Option<T> {
     type Value = T;
     fn read_field(binding: &Binding, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         let found = binding.find(element, None, cx);
-        let inner = binding.member.cx(cx);
-        found.first().map(|e| binding.read(e, &inner)).transpose()
+        let read = |e: &&Element| binding.read(e, &binding.member.cx(cx));
+        found.first().map(read).transpose()
     }
 }
 
