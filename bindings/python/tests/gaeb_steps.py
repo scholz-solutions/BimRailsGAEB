@@ -29,7 +29,6 @@ from bimrails_gaeb import (
     MasterAgreement,
     NamedAddress,
     Order,
-    OrderInfo,
     OrderItem,
     PerformanceDescription,
     Price,
@@ -135,12 +134,6 @@ def _add_bill(bill: BillOfQuantities) -> Step:
     return add
 
 
-def _add_order(document: Document) -> Document:
-    order = document.order or Order()
-    info = order.info or OrderInfo(inquiry_kind="project-inquires")
-    return document.__replace__(order=order.__replace__(info=info))
-
-
 def _add_texts(description: Description) -> Description:
     if description.detail or description.outline:
         return description
@@ -223,7 +216,8 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
     costs = CostDetermination(id="costs", name="KE")
     assignment = CatalogueAssignment(catalogue_id="1", code="1")
     if is_trade(phase):
-        add_content = _add_order
+        order = Order(inquiry_kind="project-inquires")
+        add_content = lambda it: it.__replace__(order=it.order or order)
     else:
         add_content = _add_costs(costs) if has_costs(phase) else _add_bill(bill)
     steps: list[Step] = [
@@ -257,7 +251,7 @@ def steps_to_a_valid_file(phase: str) -> list[Step]:
         _every(WageChangeGroup, factor="1"),
         _every(SustainabilityIndicator, value="1", unit="kg"),
         _every(LifeCycleStage, value="1"),
-        _every(OrderInfo, inquiry_kind="project-inquires"),
+        _every(Order, inquiry_kind="project-inquires"),
         _every(OrderItem, quantity="1", unit="MTR"),
         _every(SupplierInvoice, currency=Currency(code="EUR")),
         _every(RawMaterialPrice, weight=Weight(value="100", unit="KGM")),

@@ -3,7 +3,8 @@
 //!
 //! [`read_str`] turns a file into a [`Document`] and [`write_string`] turns it
 //! back into XML. The same types serve all versions (3.1 to 3.4) and the phases
-//! 31 (quantity determination), 50 to 52 (costs) and 80 to 87.
+//! 31 (quantity determination), 50 to 52 (costs), 80 to 87 (bills of quantities),
+//! and 93, 94, 96 and 97 (trade).
 //! [`Document::edit`] and [`Document::find`] reach values at any depth. A
 //! [`Transformation`] such as [`Convert`] makes a new document out of an old one.
 //!

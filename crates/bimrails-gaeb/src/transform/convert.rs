@@ -17,7 +17,7 @@ use crate::model::{
     Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
-use crate::rules::{Cx, Holds, LinkKind, Member, holds, value};
+use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 
 /// Converts a document to another version, phase or both.
 ///
@@ -160,7 +160,7 @@ impl Fitting {
         for field in &mut fields {
             let was_present = field.is_present();
             let (member, path) = (field.member, &field.path);
-            let mut free = value(member.most, cx).unwrap_or(usize::MAX);
+            let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
             (field.slot).retain(&mut |number, value| {
                 let path = path.of_value(member, number);
                 if free == 0 {

@@ -18,7 +18,13 @@ def canonical(document: etree._Element) -> str:
 def _remove_empty(document: etree._Element) -> None:
     """Removes lists and references without content, which the library leaves out."""
     reference = "PriceModification/{*}Quotation"
-    for empty in ["CtlgAttachment", "ECCtgy/{*}ECBody", "RefItems", reference]:
+    for empty in [
+        "CtlgAttachment",
+        "ECCtgy/{*}ECBody",
+        "OrderInfo",
+        "RefItems",
+        reference,
+    ]:
         for node in document.findall(f".//{{*}}{empty}"):
             if len(node) == 0 and not node.attrib:
                 next(node.iterancestors()).remove(node)

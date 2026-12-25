@@ -17,9 +17,97 @@ use super::{
 /// quotation, a purchase order or its confirmation. The phase says which one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Order {
-    /// Numbers, dates and conditions.
-    #[gaeb(path = "OrderInfo")]
-    pub info: Option<OrderInfo>,
+    /// Why the customer inquires.
+    #[gaeb(path = "OrderInfo/Inquiry")]
+    pub inquiry_kind: Option<InquiryKind>,
+    /// Whether goods can be called off, or how this order does it.
+    #[gaeb(path = "OrderInfo/CallOrder")]
+    pub call_off: Option<CallOff>,
+    /// Number of the order that this one repeats (Nachbestellung).
+    #[gaeb(path = "OrderInfo/RepOrder")]
+    pub repeated_order_number: Option<String>,
+    /// Number of the price inquiry (Anfragenummer).
+    #[gaeb(path = "OrderInfo/InquiryNo")]
+    pub inquiry_number: Option<String>,
+    /// Number of the quotation (Angebotsnummer).
+    #[gaeb(path = "OrderInfo/OfferNo")]
+    pub quotation_number: Option<String>,
+    /// Number of the purchase order (Bestellnummer).
+    #[gaeb(path = "OrderInfo/PartNo")]
+    pub order_number: Option<String>,
+    /// Number of the order confirmation (Auftragsbestätigungsnummer).
+    #[gaeb(path = "OrderInfo/OrderConfNo")]
+    pub confirmation_number: Option<String>,
+    /// Date when the bids of the tender are opened (Submissionstermin).
+    #[gaeb(path = "OrderInfo/TenderDate")]
+    pub opening_date: Option<String>,
+    /// Kind of the delivery.
+    #[gaeb(path = "OrderInfo/DeliveryType")]
+    pub delivery_kind: Option<DeliveryKind>,
+    /// When to deliver.
+    #[gaeb(path = "OrderInfo/.")]
+    pub delivery: Option<DueDate>,
+    /// Until when the prices of the quotation are fixed (Preisbindungsdatum).
+    #[gaeb(path = "OrderInfo/FixedPriceDate")]
+    pub fixed_price_date: Option<String>,
+    /// Mode of shipment (Versandart): delivery, collection or drop shipment.
+    #[gaeb(path = "OrderInfo/ModeOfShipment")]
+    pub shipment: Option<String>,
+    /// Currency.
+    #[gaeb(path = "OrderInfo/.", role = "iso")]
+    pub currency: Option<Currency>,
+    /// Additional text.
+    #[gaeb(path = "OrderInfo/AddText")]
+    pub additional_text: Option<AdditionalText>,
+    /// When to answer a price inquiry, or until when the prices of a quotation
+    /// are fixed.
+    #[gaeb(path = "OrderInfo/.", role = "offer")]
+    pub quotation_due: Option<DueDate>,
+    /// Structure of the customer's ordinal numbers.
+    #[gaeb(path = "OrderInfo/CustomerBoQBkdn")]
+    pub customer_breakdown: Vec<Breakdown>,
+    /// Structure of the supplier's ordinal numbers.
+    #[gaeb(path = "OrderInfo/SupplierBoQBkdn")]
+    pub supplier_breakdown: Vec<Breakdown>,
+    /// Discounts and surcharges on the whole order.
+    #[gaeb(path = "OrderInfo/PriceModification")]
+    pub price_modifications: Vec<PriceModification>,
+    /// VAT rate in percent.
+    #[gaeb(path = "OrderInfo/VAT")]
+    pub vat: Option<String>,
+    /// Cash discounts (Skonto).
+    #[gaeb(path = "OrderInfo/CashDiscount")]
+    pub cash_discounts: Vec<CashDiscount>,
+    /// Prices of raw materials (DEL-Notierungen).
+    #[gaeb(path = "OrderInfo/Quotation")]
+    pub raw_material_prices: Vec<RawMaterialPrice>,
+    /// Special period of payment (Sonderzahlungsziel).
+    #[gaeb(path = "OrderInfo/SpecialPayTime")]
+    pub special_payment_period: Option<String>,
+    /// Catalogues the assignments refer to.
+    #[gaeb(path = "OrderInfo/Ctlg")]
+    pub catalogues: Vec<Catalogue>,
+    /// Number of the project or commission of the customer.
+    #[gaeb(path = "OrderInfo/CustomerReferenceNo", since = "3.2")]
+    pub customer_reference: Option<String>,
+    /// Number of the transaction at the supplier (Vorgangsnummer).
+    #[gaeb(path = "OrderInfo/SupplierReferenceNo", since = "3.2")]
+    pub supplier_reference: Option<String>,
+    /// Number of the delivery note (Lieferschein).
+    #[gaeb(path = "OrderInfo/DeliveryNo", since = "3.2")]
+    pub delivery_note_number: Option<String>,
+    /// Date of the delivery note.
+    #[gaeb(path = "OrderInfo/DeliveryNoteVoucherDate", since = "3.2")]
+    pub delivery_note_date: Option<String>,
+    /// Weight of all items.
+    #[gaeb(path = "OrderInfo/.", role = "total", since = "3.2")]
+    pub total_weight: Option<Weight>,
+    /// Actual date of the delivery.
+    #[gaeb(path = "OrderInfo/ProvisionDate", since = "3.2")]
+    pub actual_delivery_date: Option<String>,
+    /// Assignments to catalogues.
+    #[gaeb(path = "OrderInfo/CtlgAssign", since = "3.3")]
+    pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// The supplier (Lieferant), a wholesaler or manufacturer.
     #[gaeb(path = "SupplierInfo", role = "trade")]
     pub supplier: Option<NamedAddress>,
@@ -46,102 +134,6 @@ pub struct Order {
     /// The articles.
     #[gaeb(path = "OrderItem")]
     pub items: Vec<OrderItem>,
-}
-
-/// Numbers, dates and conditions of an order.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct OrderInfo {
-    /// Why the customer inquires.
-    #[gaeb(path = "Inquiry")]
-    pub inquiry_kind: Option<InquiryKind>,
-    /// Whether goods can be called off, or how this order does it.
-    #[gaeb(path = "CallOrder")]
-    pub call_off: Option<CallOff>,
-    /// Number of the order that this one repeats (Nachbestellung).
-    #[gaeb(path = "RepOrder")]
-    pub repeated_order_number: Option<String>,
-    /// Number of the price inquiry (Anfragenummer).
-    #[gaeb(path = "InquiryNo")]
-    pub inquiry_number: Option<String>,
-    /// Number of the quotation (Angebotsnummer).
-    #[gaeb(path = "OfferNo")]
-    pub quotation_number: Option<String>,
-    /// Number of the purchase order (Bestellnummer).
-    #[gaeb(path = "PartNo")]
-    pub order_number: Option<String>,
-    /// Number of the order confirmation (Auftragsbestätigungsnummer).
-    #[gaeb(path = "OrderConfNo")]
-    pub confirmation_number: Option<String>,
-    /// Date when the bids of the tender are opened (Submissionstermin).
-    #[gaeb(path = "TenderDate")]
-    pub opening_date: Option<String>,
-    /// Kind of the delivery.
-    #[gaeb(path = "DeliveryType")]
-    pub delivery_kind: Option<DeliveryKind>,
-    /// When to deliver.
-    #[gaeb(path = ".")]
-    pub delivery: Option<DueDate>,
-    /// Until when the prices of the quotation are fixed (Preisbindungsdatum).
-    #[gaeb(path = "FixedPriceDate")]
-    pub fixed_price_date: Option<String>,
-    /// Mode of shipment (Versandart): delivery, collection or drop shipment.
-    #[gaeb(path = "ModeOfShipment")]
-    pub shipment: Option<String>,
-    /// Currency.
-    #[gaeb(path = ".", role = "iso")]
-    pub currency: Option<Currency>,
-    /// Additional text.
-    #[gaeb(path = "AddText")]
-    pub additional_text: Option<AdditionalText>,
-    /// When to answer a price inquiry, or until when the prices of a quotation
-    /// are fixed.
-    #[gaeb(path = ".", role = "offer")]
-    pub quotation_due: Option<DueDate>,
-    /// Structure of the customer's ordinal numbers.
-    #[gaeb(path = "CustomerBoQBkdn")]
-    pub customer_breakdown: Vec<Breakdown>,
-    /// Structure of the supplier's ordinal numbers.
-    #[gaeb(path = "SupplierBoQBkdn")]
-    pub supplier_breakdown: Vec<Breakdown>,
-    /// Discounts and surcharges on the whole order.
-    #[gaeb(path = "PriceModification")]
-    pub price_modifications: Vec<PriceModification>,
-    /// VAT rate in percent.
-    #[gaeb(path = "VAT")]
-    pub vat: Option<String>,
-    /// Cash discounts (Skonto).
-    #[gaeb(path = "CashDiscount")]
-    pub cash_discounts: Vec<CashDiscount>,
-    /// Prices of raw materials (DEL-Notierungen).
-    #[gaeb(path = "Quotation")]
-    pub raw_material_prices: Vec<RawMaterialPrice>,
-    /// Special period of payment (Sonderzahlungsziel).
-    #[gaeb(path = "SpecialPayTime")]
-    pub special_payment_period: Option<String>,
-    /// Catalogues the assignments refer to.
-    #[gaeb(path = "Ctlg")]
-    pub catalogues: Vec<Catalogue>,
-    /// Number of the project or commission of the customer.
-    #[gaeb(path = "CustomerReferenceNo", since = "3.2")]
-    pub customer_reference: Option<String>,
-    /// Number of the transaction at the supplier (Vorgangsnummer).
-    #[gaeb(path = "SupplierReferenceNo", since = "3.2")]
-    pub supplier_reference: Option<String>,
-    /// Number of the delivery note (Lieferschein).
-    #[gaeb(path = "DeliveryNo", since = "3.2")]
-    pub delivery_note_number: Option<String>,
-    /// Date of the delivery note.
-    #[gaeb(path = "DeliveryNoteVoucherDate", since = "3.2")]
-    pub delivery_note_date: Option<String>,
-    /// Weight of all items.
-    #[gaeb(path = ".", role = "total", since = "3.2")]
-    pub total_weight: Option<Weight>,
-    /// Actual date of the delivery.
-    #[gaeb(path = "ProvisionDate", since = "3.2")]
-    pub actual_delivery_date: Option<String>,
-    /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", since = "3.3")]
-    pub catalogue_assignments: Vec<CatalogueAssignment>,
 }
 
 /// Why a customer inquires about prices.
@@ -294,7 +286,7 @@ pub struct RawMaterialPrice {
     pub weight: Option<Weight>,
     /// Weights of the material (Gewichtsanteile).
     #[gaeb(path = "3.2: WeigthPart | WeightPart", since = "3.2")]
-    pub shares: Vec<WeightShare>,
+    pub shares: Vec<RawMaterialShare>,
 }
 
 /// A weight.
@@ -308,19 +300,32 @@ pub struct Weight {
     pub unit: Option<String>,
 }
 
-/// The weight of a raw material in a quantity of an article, e.g. 144 kg of copper
-/// in 1000 m of cable.
+/// The weight of a raw material in a quantity of an article (Rohstoffanteil), e.g.
+/// 144 kg of copper in 1000 m of cable.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct WeightShare {
+#[gaeb(fields = "!@metal: weight quantity unit")]
+pub struct RawMaterialShare {
+    /// Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
+    #[gaeb(
+        path = "Resource",
+        values = "3.2: AL PB CR AU CD CU MG NI PL AG W ZN SN | AL PB CR AU CD CU MG NI PL AG W ZN SN CUZN"
+    )]
+    pub material: Option<String>,
     /// The weight.
     #[gaeb(path = ".")]
-    pub weight: Weight,
+    pub weight: Option<Weight>,
     /// Quantity of the article.
     #[gaeb(path = "@metal: BaseValue | Base")]
     pub quantity: Option<String>,
     /// Unit of the quantity.
     #[gaeb(path = "@metal: BU | UnitBase")]
     pub unit: Option<String>,
+    /// Base price of the material (Basis-DEL-Notierung).
+    #[gaeb(path = "BaseDELQuotation")]
+    pub base_price: Option<String>,
+    /// Current price of the material (aktuelle DEL-Notierung).
+    #[gaeb(path = "CurDELQuotation")]
+    pub current_price: Option<String>,
 }
 
 /// The invoice of a supplier. The schemas allow it in every trade phase, but it is
@@ -494,7 +499,7 @@ pub struct OrderItem {
     pub cash_discount_allowed: Option<YesNo>,
     /// The raw materials in the article.
     #[gaeb(path = "MetalResources", since = "3.2", role = "metal")]
-    pub raw_materials: Vec<RawMaterial>,
+    pub raw_materials: Vec<RawMaterialShare>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
@@ -624,24 +629,4 @@ pub struct Dimensions {
     /// Length.
     #[gaeb(path = "Length")]
     pub length: Option<String>,
-}
-
-/// A raw material in an article (Rohstoffanteil) and the prices it is based on.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct RawMaterial {
-    /// Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
-    #[gaeb(
-        path = "Resource",
-        values = "3.2: AL PB CR AU CD CU MG NI PL AG W ZN SN | AL PB CR AU CD CU MG NI PL AG W ZN SN CUZN"
-    )]
-    pub material: Option<String>,
-    /// Weight in the article.
-    #[gaeb(path = ".")]
-    pub share: WeightShare,
-    /// Base price of the material (Basis-DEL-Notierung).
-    #[gaeb(path = "BaseDELQuotation")]
-    pub base_price: Option<String>,
-    /// Current price of the material (aktuelle DEL-Notierung).
-    #[gaeb(path = "CurDELQuotation")]
-    pub current_price: Option<String>,
 }
