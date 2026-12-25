@@ -9,6 +9,8 @@ described [at the end](#rust).
 - [Measured quantities](#measured-quantities)
 - [Costs of a project](#costs-of-a-project)
 - [Calculation of the prices](#calculation-of-the-prices)
+- [Invoices](#invoices)
+- [Orders in the trade](#orders-in-the-trade)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
@@ -185,9 +187,8 @@ The library calculates the amounts of the bill from the billed quantities. All i
 count, also alternatives and provisional items, because an invoice contains only work that
 was done.
 
-It does not calculate the `shares` that lead from the bill to the total of the invoice,
-such as retentions and earlier payments, nor the total itself. The client defines them
-freely, and GAEB prescribes no calculation.
+You have to fill in the total of the invoice and the `shares` that lead to it, such as
+retentions and earlier payments. The client defines how they are calculated.
 
 ## Orders in the trade
 

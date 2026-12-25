@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "PreviousInvoice", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
 
 @final
 class AdditionalText:
@@ -2053,15 +2053,15 @@ class Insurance:
 @final
 class Invoice:
     """
-    An invoice (Rechnung): of construction work in the phases 89 and 89B, or of a
-    supplier in an [`Order`](super::Order).
+    An invoice (Rechnung) for construction work, or of a supplier in an
+    [`Order`](super::Order).
 
-    The amounts are those that the issuer states. Only the amounts of the bill of
-    quantities are calculated.
+    Its amounts are not calculated, because the client defines how they follow from
+    the bill of quantities.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, number: str | None = None, reference_number: str | None = None, date: str | None = None, kind: str | None = None, credit_note: str | None = None, settlement: str | None = None, sequence_number: str | None = None, service_start: str | None = None, service_end: str | None = None, issuer: NamedAddress | None = None, recipient: NamedAddress | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., budget_item: str | None = None, booking_number: str | None = None, quantity_determination_note: str | None = None, shares: SupportsGetItem[int, InvoiceShare] = ..., currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., totals: SupportsGetItem[int, InvoiceTotal] = ..., cash_discounts: SupportsGetItem[int, CashDiscount] = ..., payments: SupportsGetItem[int, Payment] = ..., previous_invoices: SupportsGetItem[int, PreviousInvoice] = ..., total_gross: str | None = None) -> Invoice: ...
+    def __new__(cls, /, *, number: str | None = None, reference_number: str | None = None, date: str | None = None, kind: str | None = None, credit_note: str | None = None, settlement: str | None = None, sequence_number: str | None = None, service_start: str | None = None, service_end: str | None = None, issuer: NamedAddress | None = None, recipient: NamedAddress | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., budget_item: str | None = None, booking_number: str | None = None, quantity_determination_note: str | None = None, shares: SupportsGetItem[int, InvoiceShare] = ..., currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., totals: SupportsGetItem[int, InvoiceTotal] = ..., cash_discounts: SupportsGetItem[int, CashDiscount] = ..., payments: SupportsGetItem[int, Payment] = ..., previous_invoices: SupportsGetItem[int, Invoice] = ..., vat_amount: str | None = None, total_net: str | None = None, total_gross: str | None = None) -> Invoice: ...
     def __replace__(self, /, **changes) -> Invoice:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2134,7 +2134,7 @@ class Invoice:
         Payments received so far.
         """
     @property
-    def previous_invoices(self, /) -> tuple[PreviousInvoice, ...]:
+    def previous_invoices(self, /) -> tuple[Invoice, ...]:
         """
         Invoices issued before this one.
         """
@@ -2176,13 +2176,17 @@ class Invoice:
     @property
     def shares(self, /) -> tuple[InvoiceShare, ...]:
         """
-        The amounts that lead to the total, in the order of their calculation. The
-        client defines which ones there are.
+        The amounts that lead to the total, in the order of their calculation.
         """
     @property
     def total_gross(self, /) -> str | None:
         """
         Gross total.
+        """
+    @property
+    def total_net(self, /) -> str | None:
+        """
+        Net total of a previous invoice.
         """
     @property
     def totals(self, /) -> tuple[InvoiceTotal, ...]:
@@ -2193,6 +2197,11 @@ class Invoice:
     def value_date(self, /) -> str | None:
         """
         Date from which on the periods of payment count (Valuta).
+        """
+    @property
+    def vat_amount(self, /) -> str | None:
+        """
+        VAT of a previous invoice.
         """
 
 @final
@@ -2295,7 +2304,7 @@ class Item:
     @property
     def billed_quantity(self, /) -> str | None:
         """
-        Billed quantity (Rechnungsmenge). It replaces the quantity in an invoice.
+        Quantity in an invoice (Rechnungsmenge).
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -2974,10 +2983,8 @@ class MaterialItem:
 @final
 class NamedAddress:
     """
-    A named place or party with its address: a construction site
-    (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom
-    the work is done (Bedarfsträger), a party or place of an order, or a party of an
-    invoice.
+    A place or party with its address, e.g. a construction site (Ausführungsort),
+    a party for whom the work is done (Bedarfsträger) or a supplier.
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -3624,45 +3631,6 @@ class PerformanceDescription:
         """
 
 @final
-class PreviousInvoice:
-    """
-    An invoice that was issued before (gestellte Rechnung).
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, vat_amount: str | None = None, total_net: str | None = None, date: str | None = None, kind: str | None = None, number: str | None = None) -> PreviousInvoice: ...
-    def __replace__(self, /, **changes) -> PreviousInvoice:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def date(self, /) -> str | None:
-        """
-        Date.
-        """
-    @property
-    def kind(self, /) -> str | None:
-        """
-        Kind.
-        """
-    @property
-    def number(self, /) -> str | None:
-        """
-        Number.
-        """
-    @property
-    def total_net(self, /) -> str | None:
-        """
-        Net total.
-        """
-    @property
-    def vat_amount(self, /) -> str | None:
-        """
-        VAT.
-        """
-
-@final
 class Price:
     """
     The unit price of an item, a sub-description or a cost element.
@@ -4048,7 +4016,7 @@ class QuantityDeterminationInfo:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, method: str | None = None, order: str | None = None, project: str | None = None, start: str | None = None, end: str | None = None, creator: Address | None = None, checker: Address | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationInfo: ...
+    def __new__(cls, /, *, id: str | None = None, method: str | None = None, order: str | None = None, project: str | None = None, service_start: str | None = None, service_end: str | None = None, creator: Address | None = None, checker: Address | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationInfo: ...
     def __replace__(self, /, **changes) -> QuantityDeterminationInfo:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -4068,11 +4036,6 @@ class QuantityDeterminationInfo:
     def creator(self, /) -> Address | None:
         """
         Address of the creator.
-        """
-    @property
-    def end(self, /) -> str | None:
-        """
-        End of the work.
         """
     @property
     def id(self, /) -> str | None:
@@ -4095,9 +4058,14 @@ class QuantityDeterminationInfo:
         Name of the construction project or section.
         """
     @property
-    def start(self, /) -> str | None:
+    def service_end(self, /) -> str | None:
         """
-        Start of the work.
+        Last day of the work.
+        """
+    @property
+    def service_start(self, /) -> str | None:
+        """
+        First day of the work.
         """
 
 @final

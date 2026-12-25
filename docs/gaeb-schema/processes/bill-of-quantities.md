@@ -35,8 +35,7 @@ flowchart LR
 | 80 Universal BoQ data (phase name in the schema: LV Katalog) | almost everything that can occur in the BoQ phases (see [information flow](#information-flow-across-the-phases)) | – |
 | 84P Price comparison (Preisspiegel) *(beta)* | Comparison of all bids for one tender (see [price comparison](#price-comparison-84p-beta)) | – |
 
-The directions and the order in the diagram are inferred from the domain; GAEB itself
-only defines which content a phase has. 31 and 89 in the diagram belong to the processes
+31 and 89 in the diagram belong to the processes
 [quantity determination](quantity-determination.md) and [invoice](invoice.md).
 
 ## Phase transitions
@@ -57,11 +56,10 @@ phases (matrix in the next section):
 
 ## Information flow across the phases
 
-All phases of the award talk about **the same bill of quantities**. No phase invents a
-new model; each phase is a **domain view** of the shared BoQ and contains only what is
-transmitted in this step.
+All phases of the award are about **the same bill of quantities**. Each contains only what
+is transmitted in this step.
 
-Phase 80 ("universal BoQ data") is the widest view: it contains almost everything that
+Phase 80 ("universal BoQ data") contains almost everything that
 can occur in the BoQ phases. Excluded are the flag "not offered" (only 84), audit notes
 (only 89 and 89B) and all time contract parts (framework contract and call-off order
 details, time contract item kinds, mark-up/mark-down). Framework contract details also
@@ -124,8 +122,6 @@ quantities exist in 85, not in 89.
 
 ### What this means in domain terms
 
-- **The tender (83) is price-free.** It contains everything the bidder needs to
-  calculate, but no prices.
 - **The bid (84) is a response, not a complete BoQ.** It contains prices, quantities and
   bidder contributions for the ordinal numbers of the tender. Only together with the
   tender does it form the complete bid. The price comparison (84P) puts exactly this
@@ -140,8 +136,6 @@ quantities exist in 85, not in 89.
   the commercial frame: invoice kind, sequence number of the billing (e.g. 3rd interim
   invoice), retentions, payments made, audit notes. It contains no award or contract
   data (dates, order, warranty), only the parties.
-- **Pre-tender estimate (82) and description of works (81) differ only in meaning**, not
-  in content; both may carry prices.
 
 ## Breakdown of the work
 

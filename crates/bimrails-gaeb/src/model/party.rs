@@ -171,10 +171,8 @@ pub struct Site {
     pub notification: Option<NamedAddress>,
 }
 
-/// A named place or party with its address: a construction site
-/// (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom
-/// the work is done (Bedarfsträger), a party or place of an order, or a party of an
-/// invoice.
+/// A place or party with its address, e.g. a construction site (Ausführungsort),
+/// a party for whom the work is done (Bedarfsträger) or a supplier.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
     fields = "@trade: address number tax_number registration_number | @invoice: address tax_number"

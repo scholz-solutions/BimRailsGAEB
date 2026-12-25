@@ -7,10 +7,13 @@ structure of the XML.
 It covers the whole standard. The library supports only the
 [bill of quantities](processes/bill-of-quantities.md) (80 to 87), the
 [quantity determination](processes/quantity-determination.md) (31),
-[costs and calculation](processes/costs-and-calculation.md) (50 to 52) and
-[trade](processes/trade.md) (93, 94, 96 and 97).
+[costs and calculation](processes/costs-and-calculation.md) (50 to 52), the
+[invoice](processes/invoice.md) (89 and 89B) and [trade](processes/trade.md) (93, 94, 96
+and 97).
 
-The source is version 3.4 of the official schemas from gaeb.de (2026-09). For the
+The source is version 3.4 of the official schemas from gaeb.de (2026-09). They only define
+the content of each phase. Who sends a file to whom, and in which order the phases follow
+each other, is inferred from the domain. For the
 invitation to tender (83), versions 3.2 and 3.3 have the same domain structure. They only
 lack some fields, have more mandatory fields and check the format of the IBAN less
 strictly.
@@ -76,31 +79,6 @@ Some terms in this documentation differ from the names in the library:
 | Vorhalteleistung | provision of equipment | `Usage` |
 | Kostenansatz | cost rate | `CostApproach` |
 | freie Menge | free quantity | `quantity_to_be_determined` |
-
-## Domain patterns at a glance
-
-1. **One transaction, many steps.** A business transaction (e.g. an award) consists of
-   one or more phases. All phases of a transaction talk about the same subject. Each
-   phase contains only the part it needs.
-2. **The work is structured hierarchically.** Bill of quantities → sections (e.g. lots,
-   divisions, titles; no lots in the time contract) → items. The ordinal number is the
-   domain address of each item; measurement and trade articles refer to BoQ items
-   through it.
-3. **An item is work × quantity × price.** On top come properties that determine how
-   the item counts in the contract (contingency, alternative, lump sum, …).
-4. **Whoever knows something supplies it.** The client describes the work, the bidder
-   supplies the prices, the contractor the billed quantities. The phases mirror these
-   responsibilities.
-5. **Settings apply to the whole.** Ordinal number scheme, unit price components,
-   catalogues and time unit are set once for the bill of quantities, the currency for
-   the project or award, and in cost determination and trade for the transaction. They
-   then apply to all items.
-6. **Everything can be classified.** Almost every subject can be assigned to catalogues
-   (cost groups, trades, sustainability). This allows evaluations across the work
-   breakdown.
-7. **Changes and variants are part of the model.** Change orders with status, base and
-   alternative items, alternative bids and contingency items are built in and not a
-   special case.
 
 ---
 

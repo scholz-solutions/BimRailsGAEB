@@ -1,4 +1,4 @@
-//! Prices and totals.
+//! Prices, totals and terms of payment.
 
 use bimrails_gaeb_derive::Gaeb;
 
@@ -8,8 +8,7 @@ use crate::calc::{Amount, Computed};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Currency {
     /// ISO 4217 code.
-    // An order has it in an attribute. The schemas also allow the code as text there,
-    // so this is read too: a place that depends on `+` is not the only one.
+    // An order has it in an attribute. The schemas also allow the code as text there.
     #[gaeb(path = "@iso +code: Cur/@ISO | Cur")]
     pub code: Option<String>,
     /// Name.
@@ -106,4 +105,46 @@ pub struct VatPart {
     /// VAT rate in percent.
     #[gaeb(path = "@VATPcnt")]
     pub vat_percent: Computed<Option<String>>,
+}
+
+/// A cash discount (Skonto).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct CashDiscount {
+    /// Period of payment in days.
+    #[gaeb(path = "CashDiscDays", excludes = "date")]
+    pub days: Option<PaymentDays>,
+    /// Date of payment.
+    #[gaeb(path = "CashDiscDate")]
+    pub date: Option<String>,
+    /// Discount in percent.
+    #[gaeb(path = "DiscountPcnt")]
+    pub percent: Option<String>,
+}
+
+/// A period of payment in days.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+pub struct PaymentDays {
+    /// Number of days.
+    #[gaeb(path = "@Days")]
+    pub days: Option<String>,
+    /// Which days count.
+    #[gaeb(path = "@TypeOfDays")]
+    pub kind: Option<DayKind>,
+}
+
+/// Which days count.
+#[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+pub enum DayKind {
+    /// Working days.
+    #[gaeb(value = "work days")]
+    WorkingDays,
+    /// Week days.
+    #[gaeb(value = "week days")]
+    WeekDays,
+    /// Calendar days.
+    #[gaeb(value = "calendar days")]
+    CalendarDays,
+    /// A value outside the schema.
+    #[gaeb(other)]
+    Other(String),
 }

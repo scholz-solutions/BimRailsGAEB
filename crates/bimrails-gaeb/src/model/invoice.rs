@@ -4,27 +4,33 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{AdditionalText, CashDiscount, Currency, NamedAddress, YesNo};
 
-/// An invoice (Rechnung): of construction work in the phases 89 and 89B, or of a
-/// supplier in an [`Order`](super::Order).
+/// An invoice (Rechnung) for construction work, or of a supplier in an
+/// [`Order`](super::Order).
 ///
-/// The amounts are those that the issuer states. Only the amounts of the bill of
-/// quantities are calculated.
+/// Its amounts are not calculated, because the client defines how they follow from
+/// the bill of quantities.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "89B: reference_number service_start service_end issuer | @trade: number date currency legal_text value_date additional_texts totals cash_discounts total_gross"
+    fields = "89B: reference_number service_start service_end issuer | @previous: number date kind vat_amount total_net | @trade: number date currency legal_text value_date additional_texts totals cash_discounts total_gross"
 )]
 pub struct Invoice {
     /// Number.
-    #[gaeb(path = "@trade: InvoiceNo | InvoiceHeader/InvoiceNo")]
+    #[gaeb(path = "@trade @previous: InvoiceNo | InvoiceHeader/InvoiceNo")]
     pub number: Option<String>,
     /// Number of the electronic invoice that a file of phase 89B belongs to.
     #[gaeb(path = "InvoiceHeader/RefInvoiceNo", only = "89B")]
     pub reference_number: Option<String>,
     /// Date.
-    #[gaeb(path = "@trade: InvoiceDate | InvoiceHeader/InvoiceDate")]
+    #[gaeb(
+        path = "@trade @previous: InvoiceDate | InvoiceHeader/InvoiceDate",
+        before = "@previous: InvoiceNo"
+    )]
     pub date: Option<String>,
     /// Kind.
-    #[gaeb(path = "InvoiceHeader/InvoiceType")]
+    #[gaeb(
+        path = "@previous: InvoiceType | InvoiceHeader/InvoiceType",
+        before = "@previous: InvoiceNo"
+    )]
     pub kind: Option<InvoiceKind>,
     /// Whether it is a credit note (Gutschrift).
     #[gaeb(path = "InvoiceHeader/CreditNote", values = "Yes")]
@@ -59,8 +65,7 @@ pub struct Invoice {
     /// Note about an enclosed quantity determination.
     #[gaeb(path = "QuantityDeterminationRemark")]
     pub quantity_determination_note: Option<String>,
-    /// The amounts that lead to the total, in the order of their calculation. The
-    /// client defines which ones there are.
+    /// The amounts that lead to the total, in the order of their calculation.
     #[gaeb(path = "InvoiceShare")]
     pub shares: Vec<InvoiceShare>,
     /// Currency.
@@ -86,8 +91,18 @@ pub struct Invoice {
     #[gaeb(path = "PaymentMade")]
     pub payments: Vec<Payment>,
     /// Invoices issued before this one.
-    #[gaeb(path = "InvoiceMadeOut")]
-    pub previous_invoices: Vec<PreviousInvoice>,
+    #[gaeb(path = "InvoiceMadeOut", role = "previous")]
+    pub previous_invoices: Vec<Invoice>,
+    /// VAT of a previous invoice.
+    #[gaeb(
+        path = "TotalVAT",
+        only = "@previous",
+        before = "@previous: InvoiceDate"
+    )]
+    pub vat_amount: Option<String>,
+    /// Net total of a previous invoice.
+    #[gaeb(path = "Total", only = "@previous", before = "@previous: InvoiceDate")]
+    pub total_net: Option<String>,
     /// Gross total.
     #[gaeb(
         path = "@trade: InvoiceTotalsGross | TotalGross",
@@ -290,26 +305,6 @@ pub struct Payment {
     /// Note.
     #[gaeb(path = "PaymentNote")]
     pub note: Option<String>,
-}
-
-/// An invoice that was issued before (gestellte Rechnung).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct PreviousInvoice {
-    /// VAT.
-    #[gaeb(path = "TotalVAT")]
-    pub vat_amount: Option<String>,
-    /// Net total.
-    #[gaeb(path = "Total")]
-    pub total_net: Option<String>,
-    /// Date.
-    #[gaeb(path = "InvoiceDate")]
-    pub date: Option<String>,
-    /// Kind.
-    #[gaeb(path = "InvoiceType")]
-    pub kind: Option<InvoiceKind>,
-    /// Number.
-    #[gaeb(path = "InvoiceNo")]
-    pub number: Option<String>,
 }
 
 /// The sum of the items with one VAT rate, as stated by the supplier.

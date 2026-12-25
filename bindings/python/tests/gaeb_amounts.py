@@ -123,7 +123,7 @@ class Bill:
     def __init__(self, document: Node, root: Node) -> None:
         phase = text(document, "*/DP")
         self.root = root
-        # An invoice contains only work that was done, so every entry counts.
+        # Everything in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase or "")
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
         # Only version 3.1 allows amounts in a tender. A quantity takeoff has none.

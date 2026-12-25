@@ -209,19 +209,6 @@ prices and texts are described by the process
 [bill of quantities](processes/bill-of-quantities.md); the other processes name their
 deviations.
 
-## 1.4 The basic pattern
-
-Across all transactions the same pattern repeats, at every level:
-
-| Level | Header / frame | Content |
-|---|---|---|
-| Document | Exchange information, project | Transaction |
-| Transaction | Phase, transaction frame, parties | Subject |
-| Bill of quantities | Settings for the BoQ | Sections and items |
-| Section | Label, flags, total | Subsections or items |
-
-The frame always applies to the whole content below it.
-
 ---
 
 ← [Contents](README.md) · [2. Processes and phases](02-processes-and-phases.md) →

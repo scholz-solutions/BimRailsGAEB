@@ -19,8 +19,7 @@ flowchart LR
 
 Delivery note (98) and invoice (99) are still beta, so the library
 [does not support them](../README.md#beta-phases). For version 3.1, gaeb.de has trade
-schemas only in edition 2007-11, not in 2009-12. The order in the diagram is inferred
-from the domain.
+schemas only in edition 2007-11, not in 2009-12.
 
 ## Phase transitions
 

@@ -10,10 +10,9 @@ the works to the order confirmation. It also supports the files that go with a b
 - the costs of a project (phase 51) and construction cost catalogues (phase 50)
 - the calculation of the prices (phase 52)
 - the quantity determination (phase 31), which records the work that was carried out
-- the invoice (phase 89), and the supplement to an electronic invoice (phase 89B)
+- the invoice (phases 89 and 89B)
 
-And it supports the trade phases 93, 94, 96 and 97, in which a trade business orders
-articles from a wholesaler, from the price inquiry to the order confirmation.
+Orders of articles from a wholesaler are supported too (phases 93, 94, 96 and 97).
 
 It can:
 

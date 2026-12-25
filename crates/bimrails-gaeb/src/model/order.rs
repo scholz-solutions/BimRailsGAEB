@@ -235,8 +235,7 @@ pub struct PriceModification {
     pub name: Option<String>,
     /// Identifier of the raw material price it depends on.
     // By mistake, the schema of 3.1 declares it as an identifier of its own, which
-    // cannot refer to anything. Many programs write `IDRef` instead, so this is
-    // read too: a place that depends on `+` is not the only one.
+    // cannot refer to anything. Many programs write `IDRef` instead.
     #[gaeb(
         path = "3.1 +raw_material_price: Quotation/@ID | Quotation/@IDRef",
         since = "3.2"

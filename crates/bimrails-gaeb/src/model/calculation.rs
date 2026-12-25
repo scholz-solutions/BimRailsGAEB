@@ -42,9 +42,9 @@ impl Document {
     /// item.
     ///
     /// Alternatives and provisional items without total count only if they are
-    /// awarded, but always in an invoice, which contains only work that was done.
-    /// Dropped items never count. Neither do the predicted quantities and
-    /// totals of a master agreement.
+    /// awarded, and dropped items never do. In an invoice everything counts,
+    /// because it contains only work that was done. The predicted quantities and
+    /// totals of a master agreement do not count.
     ///
     /// A result is `None` if something it depends on is not a number or does not
     /// follow the rules, or if it has more digits than GAEB allows.
@@ -69,8 +69,10 @@ impl Document {
         self.edit(CostApproach::calculate);
         self.edit(Property::calculate);
         if let Some(bill) = &mut self.bill_of_quantities {
-            let is_invoice = matches!(self.phase, Phase::Invoice | Phase::InvoiceSupplement);
-            bill.calculate(is_invoice);
+            bill.calculate(match self.phase {
+                Phase::Invoice | Phase::InvoiceSupplement => Counting::All,
+                _ => Counting::Awarded,
+            });
         }
         if let Some(costs) = &mut self.cost_determination {
             costs.calculate();
@@ -156,13 +158,20 @@ fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
     }
 }
 
+/// Which entries count.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Counting {
+    All,
+    /// Those that are awarded, or need no award.
+    Awarded,
+    Nothing,
+}
+
 /// What an entry inherits from the categories above it.
 #[derive(Clone, Copy)]
 struct Above {
-    /// An invoice contains only work that was done, so every entry counts.
-    is_invoice: bool,
     rate: Rate,
-    counts: bool,
+    counting: Counting,
 }
 
 impl Above {
@@ -170,9 +179,11 @@ impl Above {
         let is_out = it.not_applicable == Some(YesNo::Yes)
             || is_out(it.alternative.as_ref(), it.alternative_bid_status.as_ref());
         Self {
-            is_invoice: self.is_invoice,
             rate: rate_or(it.totals.vat.as_ref(), self.rate),
-            counts: self.is_invoice || (self.counts && !is_out),
+            counting: match self.counting {
+                Counting::Awarded if is_out => Counting::Nothing,
+                inherited => inherited,
+            },
         }
     }
 
@@ -189,11 +200,15 @@ impl Above {
     ) -> bool {
         let is_without_total = flags.provisional == Some(Provisional::WithoutTotal)
             && flags.provisional_accepted != Some(YesNo::Yes);
-        self.is_invoice
-            || (self.counts
-                && !is_without_total
-                && flags.not_applicable != Some(YesNo::Yes)
-                && !is_out(alternative, status))
+        match self.counting {
+            Counting::All => true,
+            Counting::Awarded => {
+                !is_without_total
+                    && flags.not_applicable != Some(YesNo::Yes)
+                    && !is_out(alternative, status)
+            }
+            Counting::Nothing => false,
+        }
     }
 }
 
@@ -272,11 +287,10 @@ struct Index {
 }
 
 impl BillOfQuantities {
-    fn calculate(&mut self, is_invoice: bool) -> Index {
+    fn calculate(&mut self, counting: Counting) -> Index {
         let above = Above {
-            is_invoice,
             rate: number(self.totals.vat.as_ref()),
-            counts: true,
+            counting,
         };
         let mut index = Index::default();
         index.add_items(&self.content, above);
@@ -344,7 +358,7 @@ impl Index {
                 Entry::Category(it) => {
                     let within = above.within(it);
                     let sums = self.category(it, within);
-                    if within.counts {
+                    if within.counting != Counting::Nothing {
                         add(&mut sum, &sums);
                     }
                 }
@@ -472,7 +486,7 @@ impl CostDetermination {
     fn calculate(&mut self) {
         let mut items = HashMap::new();
         for bill in &mut self.bills_of_quantities {
-            items.extend(bill.calculate(false).items);
+            items.extend(bill.calculate(Counting::Awarded).items);
         }
         let rate = number(self.totals.vat.as_ref());
         let sums = CostEntry::sum(&mut self.content, &items, rate);

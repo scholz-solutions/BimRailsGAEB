@@ -59,7 +59,7 @@ pub struct Item {
         excludes = "billed_quantity; <Hourly>: quantity"
     )]
     pub predicted_quantity: Option<String>,
-    /// Billed quantity (Rechnungsmenge). It replaces the quantity in an invoice.
+    /// Quantity in an invoice (Rechnungsmenge).
     #[gaeb(path = "BillQty", forbidden = "84 | 3.2.. 83 85 86 87")]
     pub billed_quantity: Option<String>,
     /// Unit, e.g. `m2`.

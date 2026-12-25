@@ -493,10 +493,10 @@ erDiagram
         String number "InsAsNo"
     }
     Invoice:::value {
-        String number "@trade: InvoiceNo | InvoiceHeader/InvoiceNo"
+        String number "@trade @previous: InvoiceNo | InvoiceHeader/InvoiceNo"
         String reference_number "InvoiceHeader/RefInvoiceNo"
-        String date "@trade: InvoiceDate | InvoiceHeader/InvoiceDate"
-        InvoiceKind kind "InvoiceHeader/InvoiceType"
+        String date "@trade @previous: InvoiceDate | InvoiceHeader/InvoiceDate"
+        InvoiceKind kind "@previous: InvoiceType | InvoiceHeader/InvoiceType"
         YesNo credit_note "InvoiceHeader/CreditNote"
         Settlement settlement "InvoiceHeader/SettlementType"
         String sequence_number "InvoiceHeader/SequentialNo"
@@ -508,6 +508,8 @@ erDiagram
         String legal_text "StandardText"
         String value_date "ValutaDate"
         AdditionalText[] additional_texts "@trade: AddText"
+        String vat_amount "TotalVAT"
+        String total_net "Total"
         String total_gross "@trade: InvoiceTotalsGross | TotalGross"
     }
     InvoiceShare:::value {
@@ -709,13 +711,6 @@ erDiagram
         AlternativeBidStatus alternative_bid_status "AlterBidStatus"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
     }
-    PreviousInvoice:::value {
-        String vat_amount "TotalVAT"
-        String total_net "Total"
-        String date "InvoiceDate"
-        InvoiceKind kind "InvoiceType"
-        String number "InvoiceNo"
-    }
     Price:::value {
         String unit "UP"
         String above_110 "UP110"
@@ -773,8 +768,8 @@ erDiagram
         QuantityMethod method "MethodDescription"
         String order "OrdDescr"
         String project "ProjDescr"
-        String start "ServiceProvisionStartDate"
-        String end "ServiceProvisionEndDate"
+        String service_start "ServiceProvisionStartDate"
+        String service_end "ServiceProvisionEndDate"
         Address checker "Profiler"
         Address creator "Creator"
         CatalogueAssignment[] catalogue_assignments "CtlgAssign"
@@ -1016,12 +1011,12 @@ erDiagram
     Invoice ||--o{ AuditNote : audit_notes
     Invoice ||--o{ CashDiscount : cash_discounts
     Invoice ||--o| Currency : currency
+    Invoice ||--o{ Invoice : previous_invoices
     Invoice ||--o{ InvoiceShare : shares
     Invoice ||--o{ InvoiceTotal : totals
     Invoice ||--o| NamedAddress : issuer
     Invoice ||--o| NamedAddress : recipient
     Invoice ||--o{ Payment : payments
-    Invoice ||--o{ PreviousInvoice : previous_invoices
     Item ||--o| Alternative : alternative
     Item ||--o{ AuditNote : audit_notes
     Item ||--o| ChangeOrderMark : change_order
@@ -1145,7 +1140,7 @@ erDiagram
 | `Image` | `Text` | An embedded image. |
 | `IndividualOrder` | `Document` | Information about an individual order of a master agreement (Einzelauftrag). |
 | `Insurance` | `ContractParty` | Membership in the employers' liability insurance association. |
-| `Invoice` | `Document`, `Order` | An invoice (Rechnung): of construction work in the phases 89 and 89B, or of a supplier in an `Order`. |
+| `Invoice` | `Document`, `Invoice`, `Order` | An invoice (Rechnung) for construction work, or of a supplier in an `Order`. |
 | `InvoiceShare` | `Invoice` | An amount that leads to the total of an invoice (Rechnungsanteil), such as the price of the work, a retention or a subtotal. |
 | `InvoiceTotal` | `Invoice` | The sum of the items with one VAT rate, as stated by the supplier. |
 | `ItemFlags` | `Item`, `MarkupItem` | Flags that say what kind of item it is. |
@@ -1153,12 +1148,11 @@ erDiagram
 | `Maintenance` | `AwardInfo` | Information about a maintenance award. |
 | `MarkedQuantity` | `MarkupItem` | The quantity of an item that a markup applies to. |
 | `MasterAgreement` | `AwardInfo` | A master agreement (Rahmenvertrag). |
-| `NamedAddress` | `Document`, `Invoice`, `Order`, `Site` | A named place or party with its address: a construction site (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom the work is done (Bedarfsträger), a party or place of an order, or a party of an invoice. |
+| `NamedAddress` | `Document`, `Invoice`, `Order`, `Site` | A place or party with its address, e.g. a construction site (Ausführungsort), a party for whom the work is done (Bedarfsträger) or a supplier. |
 | `Order` | `Document` | A transaction between a trade business and a wholesaler: a price inquiry, a quotation, a purchase order or its confirmation. |
 | `OrderItemReference` | `OrderItem` | The ordinal numbers of an article in the bills of quantities of customer and supplier. |
 | `Payment` | `Invoice` | A payment that was made (geleistete Zahlung). |
 | `PaymentDays` | `CashDiscount` | A period of payment in days. |
-| `PreviousInvoice` | `Invoice` | An invoice that was issued before (gestellte Rechnung). |
 | `Price` | `CostElement`, `Item`, `SubDescription` | The unit price of an item, a sub-description or a cost element. |
 | `PriceModification` | `Order`, `OrderItem` | A discount (Nachlass) or surcharge (Zuschlag) on an item or a whole order. |
 | `PriceRange` | `CostElement`, `Item` | The range of the unit price or of its wage part in a catalogue. |

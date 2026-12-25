@@ -243,12 +243,12 @@ pub struct QuantityDeterminationInfo {
     /// Name of the construction project or section.
     #[gaeb(path = "ProjDescr")]
     pub project: Option<String>,
-    /// Start of the work.
+    /// First day of the work.
     #[gaeb(path = "ServiceProvisionStartDate")]
-    pub start: Option<String>,
-    /// End of the work.
+    pub service_start: Option<String>,
+    /// Last day of the work.
     #[gaeb(path = "ServiceProvisionEndDate")]
-    pub end: Option<String>,
+    pub service_end: Option<String>,
     /// Address of the creator.
     #[gaeb(path = "Creator")]
     pub creator: Option<Address>,

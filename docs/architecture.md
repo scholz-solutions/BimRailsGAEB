@@ -58,7 +58,8 @@ a module or type when its parts change for different reasons, not because of its
   `BillOfQuantities` contains those of `BoQInfo`. An element that only groups fields in
   the XML gets no type of its own.
 - **Together:** a subject that occurs in several places has one type with conditions, such
-  as `Invoice` for construction work and for the goods of a supplier.
+  as `Invoice` for construction work, for the goods of a supplier and for an earlier
+  invoice that another one lists.
 - **Apart:** `VatPart` and `InvoiceTotal` both hold a total for a VAT rate. The library
   calculates the first, and the supplier states the second.
 

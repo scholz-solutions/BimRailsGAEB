@@ -166,6 +166,12 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
+        let mut number_item = |(own, index): (&mut Option<String>, &mut Option<String>)| {
+            items += u64::from(self.step);
+            *own = Some(number(items, self.items, "items")?);
+            *index = None;
+            Ok(())
+        };
         for entry in content.entries_mut() {
             match entry {
                 Entry::Category(category) => {
@@ -176,28 +182,15 @@ impl Levels<'_> {
                         categories: below.unwrap_or_default(),
                         ..self
                     };
-                    category
-                        .content
-                        .as_mut()
-                        .map_or(Ok(()), |c| below.number(c))?;
-                }
-                Entry::Item(item) => {
-                    items += u64::from(self.step);
-                    item.number = Some(number(items, self.items, "items")?);
-                    item.index = None;
-                }
-                Entry::MarkupItem(item) => {
-                    items += u64::from(self.step);
-                    item.number = Some(number(items, self.items, "items")?);
-                    item.index = None;
-                }
-                Entry::MasterAgreementItems(group) => {
-                    for item in &mut group.items {
-                        items += u64::from(self.step);
-                        let (own, index) = number_of(item);
-                        *own = Some(number(items, self.items, "items")?);
-                        *index = None;
+                    if let Some(content) = &mut category.content {
+                        below.number(content)?;
                     }
+                }
+                Entry::Item(it) => number_item((&mut it.number, &mut it.index))?,
+                Entry::MarkupItem(it) => number_item((&mut it.number, &mut it.index))?,
+                Entry::MasterAgreementItems(group) => {
+                    let mut items = group.items.iter_mut().map(number_of);
+                    items.try_for_each(&mut number_item)?;
                 }
                 Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
