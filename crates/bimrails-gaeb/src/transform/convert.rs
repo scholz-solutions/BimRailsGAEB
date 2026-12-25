@@ -407,12 +407,15 @@ fn simplify(document: &mut Document) {
     // Before 3.2 the name of a master agreement is plain text.
     document.edit(|agreement: &mut MasterAgreement| {
         if let Some(label) = &mut agreement.label {
-            let text = plain(&label.content);
-            *label = Text {
-                content: vec![TextNode::Span(Span {
-                    text: text.trim_ascii().to_owned(),
+            let text = plain(&label.content).trim_ascii().to_owned();
+            let span = (!text.is_empty()).then(|| {
+                TextNode::Span(Span {
+                    text,
                     ..Span::default()
-                })],
+                })
+            });
+            *label = Text {
+                content: span.into_iter().collect(),
                 ..Text::default()
             };
         }

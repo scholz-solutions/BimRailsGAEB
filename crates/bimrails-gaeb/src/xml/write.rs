@@ -1,5 +1,7 @@
 //! Writes the model as GAEB XML.
 
+use std::mem;
+
 use super::binding::{Binding, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
@@ -249,13 +251,18 @@ fn prune(element: &mut Element, names: &[&'static str]) {
     }
 }
 
-/// Replaces the children of an element by their text, if all of them can be
-/// left out. Children with attributes stay, because their formatting would be
-/// lost.
+/// Replaces the only child of an element by its text, if nothing gets lost. A
+/// child with attributes stays, because they are its formatting.
 fn make_plain(element: &mut Element) {
-    let plain = |c: &Element| c.bare && c.children.is_empty();
-    if element.children.iter().all(plain) {
-        element.text = element.children.drain(..).map(|c| c.text).collect();
+    // An empty text and outer white space would be lost when reading.
+    if let [child] = &mut element.children[..]
+        && child.bare
+        && child.children.is_empty()
+        && !child.text.is_empty()
+        && child.text.trim_ascii() == child.text
+    {
+        element.text = mem::take(&mut child.text);
+        element.children.clear();
     }
 }
 

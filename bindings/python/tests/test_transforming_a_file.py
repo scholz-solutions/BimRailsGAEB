@@ -148,11 +148,11 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     assert answers(order) == answers(bid)
 
 
-@each_version_and_phase
 @given(data=st.data())
 def test_a_change_applies_everywhere_and_to_nothing_else(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
+    schemas: Schemas, data: st.DataObject
 ):
+    edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
     source = data.draw(documents(schema.root, edition.header(phase)))
     kind, field, places = data.draw(

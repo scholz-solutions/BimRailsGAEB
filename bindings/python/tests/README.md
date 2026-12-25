@@ -10,7 +10,7 @@ processes behind them.
 ## Running the tests
 
 ```bash
-just test  # about ten minutes on four cores; the same as in CI
+just test  # a few minutes on four cores; the same as in CI
 just fuzz  # ten times as many files
 ```
 
@@ -38,12 +38,16 @@ on another computer.
 
 Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
-### Nothing in the file is lost
+### Nothing in a file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated. The test compares every element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
 tables. The two spellings of the same file format, `jpg` and `jpeg`, count as equal.
+
+The user can also save the document in any other version and phase, even if it contains
+more than they allow. Nothing is missing when it is read again. If the official schema
+allows the content, the file follows it exactly.
 
 ### A truncated file is noticed
 
@@ -53,12 +57,6 @@ position.
 
 Other errors in the XML are not tested, because the library deliberately
 [reads as much as possible](../../../docs/architecture.md#modules-of-the-library).
-
-### Everything in a document is in the file
-
-A document can be saved in any version and phase, even if it is incomplete or contains
-more than they allow, and nothing is missing when it is read again. If the official
-schema allows the content, the file follows it exactly.
 
 ## Working on a file
 
@@ -70,8 +68,9 @@ Nobody fills in a bid in one go. A user can change the phase first and add the m
 data later, in any order, saving the file in between. When everything is there, the
 official schema accepts the file. The result is the same if the phase is changed last.
 
-There is one exception: if another version allows only shorter texts, the user has to
-shorten them. The library never cuts off a text.
+There are two exceptions. If another version allows only shorter texts, the user has to
+shorten them, because the library never cuts off a text. If the phase does not allow an
+entry, references to it stay, and the user has to remove them.
 
 ### A new structure keeps all the work
 

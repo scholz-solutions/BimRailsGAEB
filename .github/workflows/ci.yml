@@ -235,7 +235,11 @@ jobs:
           key: gaeb-schemas-${{ hashFiles('bindings/python/tests/gaeb_schemas.py') }}
       - name: Run tests
         if: github.event_name != 'push' || steps.schemas.outputs.cache-hit != 'true'
-        run: uv run --no-sync pytest bindings/python
+        run: uv run --no-sync pytest bindings/python --examples "$EXAMPLES"
+        env:
+          # The rules are in the Rust code, which is the same for all versions of
+          # Python. So one version gets the full number of random documents.
+          EXAMPLES: ${{ matrix.python == '3.11' && '100' || '10' }}
 
   # No scheduled run: Dependabot alerts report new vulnerabilities in existing
   # dependencies (the GitHub Advisory Database imports RustSec).

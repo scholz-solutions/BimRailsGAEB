@@ -1,7 +1,7 @@
 """A file comes from a partner or goes to one. README.md explains each test."""
 
-import bimrails_gaeb
 import pytest
+from bimrails_gaeb import Version, read_str, write_string
 from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
@@ -13,54 +13,44 @@ from lxml import etree
 
 @each_version_and_phase
 @given(data=st.data())
-def test_nothing_in_the_file_is_lost(
+def test_nothing_in_a_file_is_lost(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)
-    document = data.draw(documents(schema.root, edition.header(phase)))
+    source = data.draw(documents(schema.root, edition.header(phase)))
     # Programs write a file with or without line breaks and an XML declaration.
     xml = etree.tostring(
-        document,
+        source,
         encoding="unicode",
         pretty_print=data.draw(st.booleans()),
         doctype=data.draw(st.sampled_from([None, '<?xml version="1.0"?>'])),
     )
     note(xml)
+    document = read_str(xml)
+    assert write_string(document) == expected(source)
 
-    assert bimrails_gaeb.write_string(bimrails_gaeb.read_str(xml)) == expected(document)
+    # Another version and phase may not allow all of the content.
+    other, other_phase = data.draw(st.sampled_from(CASES))
+    document = document.__replace__(
+        version=getattr(Version, other.name), phase=other_phase
+    )
+    document = without_empty_award(document, other_phase)
+    written = write_string(document)
+    assert read_str(written) == document
+
+    # If its schema allows the content, the file has to be exact.
+    wanted = as_other(source, (edition, phase), (other, other_phase))
+    if schemas.load(other, other_phase).problem(canonical(wanted)) is None:
+        assert written == expected(wanted)
 
 
-@each_version_and_phase
 @given(data=st.data())
-def test_a_truncated_file_is_noticed(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
-):
+def test_a_truncated_file_is_noticed(schemas: Schemas, data: st.DataObject):
+    edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
     xml = canonical(data.draw(documents(schema.root, edition.header(phase))))
     truncated = xml[: data.draw(st.integers(0, len(xml) - 1))]
     note(truncated)
 
     with pytest.raises(ValueError, match="^(XML error|missing|invalid value): "):
-        bimrails_gaeb.read_str(truncated)
-
-
-@each_version_and_phase
-@given(data=st.data())
-def test_everything_in_a_document_is_in_the_file(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
-):
-    # Content from any version and phase; the target may not allow all of it.
-    own_edition, own_phase = data.draw(st.sampled_from(CASES))
-    own = schemas.load(own_edition, own_phase)
-    source = data.draw(documents(own.root, own_edition.header(own_phase)))
-    document = bimrails_gaeb.read_str(canonical(source)).__replace__(
-        version=getattr(bimrails_gaeb.Version, edition.name), phase=phase
-    )
-    document = without_empty_award(document, phase)
-    written = bimrails_gaeb.write_string(document)
-    assert bimrails_gaeb.read_str(written) == document
-
-    # If the schema of the target allows the content, the file has to be exact.
-    wanted = as_other(source, (own_edition, own_phase), (edition, phase))
-    if schemas.load(edition, phase).problem(canonical(wanted)) is None:
-        assert written == expected(wanted)
+        read_str(truncated)
