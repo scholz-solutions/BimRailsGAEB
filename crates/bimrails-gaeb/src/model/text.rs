@@ -383,15 +383,17 @@ pub struct Description {
     #[gaeb(path = "CompleteText/DetailTxt", role = "parts")]
     pub detail: Option<Text>,
     /// The short text is of the standard text library A.
+    // Time contracts have a single place for short texts. `+outline` only matters for
+    // reading: without the text in that place, the others are tried too.
     #[gaeb(
-        path = "+detail: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
+        path = "Z +outline: CompleteText/OutlineText/OutlTSA | +detail: CompleteText/OutlineText/OutlTSA | OutlineText/OutlTSA",
         forbidden = "84",
         requires = "outline"
     )]
     pub outline_standard_text_a: Option<YesNo>,
     /// Short text.
     #[gaeb(
-        path = "+detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
+        path = "Z +outline: CompleteText/OutlineText/OutlTxt | +detail: CompleteText/OutlineText/OutlTxt | OutlineText/OutlTxt",
         role = "parts",
         forbidden = "84"
     )]
