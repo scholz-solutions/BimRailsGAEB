@@ -41,7 +41,8 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 ### Nothing in a file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
-and measured quantities are recalculated. The test compares every element and attribute,
+and measured quantities are recalculated, so the test checks the amounts by the rules
+[below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
 tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
 `jpg` and `jpeg`, count as equal.
@@ -93,18 +94,22 @@ Totals, discounts, markups and VAT follow from the quantities, prices and rates 
 document. The test draws bills with lots, titles, alternatives, markups, discounts and
 several VAT rates, and uses prices that lead to half cents. In the phases 50 to 52, it
 adds cost elements, properties with formulas, cost approaches and items for master
-agreements. It compares the amounts with a second calculation in
-[gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions and shares no code with
-the library. The trade phases are left out, because their files have no calculated amounts.
+agreements. The trade phases and time contracts are left out, because their files have no
+calculated amounts.
+
+[gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
+to follow from the figures next to it and one level below it. A discount lowers the net
+amounts of all VAT rates in proportion. GAEB does not say which rate gets a cent that is
+left over, so the test accepts any.
 
 ### All quantities follow from the takeoff
 
 The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
 the file says. The schemas only require 80 characters per row, so
 [gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
-REB 23.003, and with references, subtotals and errors.
-[gaeb_quantities.py](gaeb_quantities.py) calculates them a second time with 50 digits,
-independently of the library.
+REB 23.003, and with references, subtotals and errors. It draws each row together with a
+function for its result and calculates with 50 digits. So the test never has to read a row
+and cannot misunderstand one in the same way as the library.
 
 ## Transforming a file
 

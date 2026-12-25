@@ -4,6 +4,9 @@ import pytest
 from gaeb_schemas import Schemas, download_schemas
 from hypothesis import HealthCheck, settings
 
+# Shows the values if one of its checks fails, as in a test.
+pytest.register_assert_rewrite("gaeb_amounts")
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(

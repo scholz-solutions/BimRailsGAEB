@@ -1,7 +1,7 @@
 """Canonical XML from libxml2, to compare with the output of the library."""
 
 from bimrails_gaeb import from_xml, to_xml
-from gaeb_amounts import calculated
+from gaeb_amounts import AGREED, name
 from gaeb_schemas import XML_SPACE, Edition, is_invoice, is_trade
 from lxml import etree
 
@@ -30,13 +30,51 @@ def _remove_empty(document: etree._Element) -> None:
                 next(node.iterancestors()).remove(node)
 
 
-def expected(document: etree._Element) -> bytes:
-    """The XML that the library has to write for a document.
+def _is_given(node: etree._Element) -> bool:
+    """Whether an amount is one that the library does not calculate."""
+    if name(node) in AGREED:
+        return True
+    above = next(node.iterancestors())
+    has_price = None not in (above.find("{*}Qty"), above.find("{*}UP"))
+    has_parts = above.find("{*}CostElement") is not None
+    return name(above) == "CostElement" and not has_price and not has_parts
 
-    This is Canonical XML 1.0 with the correct amounts, and without the white space
-    that `from_xml` drops according to its documentation.
+
+def _remove_amounts(document: etree._Element) -> None:
+    paths = [
+        "{*}IT",
+        "{*}ITMarkup",
+        "{*}Totals/{*}*",
+        "{*}Property[{*}ArithmeticQuantityApproach]/{*}ValueQuantityApproach",
+        "{*}QtyDeterm[{*}QDetermItem]/{*}Qty",
+    ]
+    for node in [it for path in paths for it in document.iterfind(f".//{path}")]:
+        if not _is_given(node):
+            next(node.iterancestors()).remove(node)
+    # Without its amounts, one of these can be empty.
+    for node in [*document.iter("{*}Totals"), *document.iter("{*}ECInfo")]:
+        if len(node) == 0:
+            next(node.iterancestors()).remove(node)
+
+
+def without_amounts(xml: bytes) -> bytes:
+    """The XML without the values that the library calculates.
+
+    `gaeb_amounts.py` checks the amounts, and `gaeb_takeoffs.py` the quantities.
     """
-    document = etree.fromstring(canonical(calculated(document)))
+    document = etree.fromstring(xml)
+    _remove_amounts(document)
+    return canonical(document)
+
+
+def expected(document: etree._Element) -> bytes:
+    """The XML that the library has to write for a document, without amounts.
+
+    This is Canonical XML 1.0 without the white space that `from_xml` drops according to
+    its documentation.
+    """
+    document = etree.fromstring(canonical(document))
+    _remove_amounts(document)
     _remove_empty(document)
     for node in document.iterfind(".//{*}Attachment/{*}Type"):
         # Both texts stand for the same format.
@@ -45,11 +83,10 @@ def expected(document: etree._Element) -> bytes:
         # A currency without a code is the same as one with an empty code.
         node.set("ISO", node.get("ISO", ""))
     for node in document.iter():
-        name = etree.QName(node).localname
-        if name not in RAW_TEXT:
+        if name(node) not in RAW_TEXT:
             node.text = (node.text or "").strip(XML_SPACE)
         for key, value in node.items():
-            if (name, key) not in RAW_ATTRIBUTES:
+            if (name(node), key) not in RAW_ATTRIBUTES:
                 node.set(key, value.strip(XML_SPACE))
     return canonical(document)
 
@@ -80,8 +117,8 @@ def as_other(
     xml = canonical(document).decode()
     xml = xml.replace(namespace, edition.namespace(phase), 1)
     result = etree.fromstring(xml)
-    for name, text in edition.header(phase).items():
-        next(result.iter(f"{{*}}{name}")).text = text
+    for kind, text in edition.header(phase).items():
+        next(result.iter(f"{{*}}{kind}")).text = text
     return result
 
 

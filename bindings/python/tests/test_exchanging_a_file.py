@@ -4,10 +4,11 @@ import re
 
 import pytest
 from bimrails_gaeb import Error, from_xml, to_xml
+from gaeb_amounts import check_amounts
 from gaeb_documents import documents
 from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
-from gaeb_xml import as_other, canonical, expected
+from gaeb_xml import as_other, canonical, expected, without_amounts
 from hypothesis import given, note
 from hypothesis import strategies as st
 from lxml import etree
@@ -33,7 +34,10 @@ def test_nothing_in_a_file_is_lost(
         xml = xml.encode(encoding, "xmlcharrefreplace")
     note(xml)
     document = from_xml(xml)
-    assert to_xml(document) == expected(source)
+    written = to_xml(document)
+    assert written == canonical(etree.fromstring(written))
+    assert without_amounts(written) == expected(source)
+    check_amounts(etree.fromstring(written))
 
     # Another version and phase may not allow all of the content.
     other, other_phase = data.draw(st.sampled_from(CASES))
@@ -45,7 +49,7 @@ def test_nothing_in_a_file_is_lost(
     # If its schema allows the content, the file has to be exact.
     wanted = as_other(source, (edition, phase), (other, other_phase))
     if schemas.load(other, other_phase).problem(canonical(wanted)) is None:
-        assert written == expected(wanted)
+        assert without_amounts(written) == expected(wanted)
 
 
 @given(data=st.data())
