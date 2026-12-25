@@ -11,7 +11,7 @@ use super::{
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments"
+    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments | Z: id name title date breakdown catalogue_assignments catalogues sustainability_indicators content"
 )]
 pub struct BillOfQuantities {
     /// Identifier within the file.
@@ -21,7 +21,7 @@ pub struct BillOfQuantities {
     #[gaeb(
         path = "31: BoQ/RefBoQName | BoQInfo/Name",
         before = "31: RefBoQID",
-        forbidden = "3.2 31"
+        forbidden = "3.2 31 | 84Z"
     )]
     pub name: Option<String>,
     /// Title.
@@ -34,7 +34,7 @@ pub struct BillOfQuantities {
     #[gaeb(path = "BoQInfo/.", forbidden = "84 | 3.2.. 85 89")]
     pub change_order: Option<ChangeOrderMark>,
     /// Date.
-    #[gaeb(path = "BoQInfo/Date", forbidden = "84")]
+    #[gaeb(path = "BoQInfo/Date", forbidden = "84 83Z 86ZR")]
     pub date: Option<String>,
     /// Which texts the bill contains.
     #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84")]
@@ -58,7 +58,7 @@ pub struct BillOfQuantities {
     /// Assignments to catalogues.
     #[gaeb(
         path = "31: BoQ/CtlgAssign | BoQInfo/CtlgAssign",
-        forbidden = "84 | 3.2 31"
+        forbidden = "84 86ZE | 3.2 31"
     )]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
@@ -68,11 +68,15 @@ pub struct BillOfQuantities {
     #[gaeb(
         path = "31: BoQ/Ctlg | BoQInfo/Ctlg",
         before = "31: CtlgAssign",
-        forbidden = "84"
+        forbidden = "84 86ZE"
     )]
     pub catalogues: Vec<Catalogue>,
     /// Sustainability indicators used by the items.
-    #[gaeb(path = "BoQInfo/CtlgSustainability", since = "3.4", forbidden = "84")]
+    #[gaeb(
+        path = "BoQInfo/CtlgSustainability",
+        since = "3.4",
+        forbidden = "84 83Z 86ZE"
+    )]
     pub sustainability_indicators: Vec<SustainabilityIndicatorInfo>,
     /// Cost types of the cost approaches of the items.
     #[gaeb(
@@ -147,7 +151,7 @@ pub enum TextCompleteness {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Breakdown {
     /// Kind of the level.
-    #[gaeb(path = "Type", role = "@cost: cost")]
+    #[gaeb(path = "Type", role = "@cost: cost", essential = "Z")]
     pub kind: Option<BreakdownKind>,
     /// Name of the level.
     #[gaeb(path = "@cost: LblOutline | LblBoQBkdn")]
@@ -156,10 +160,10 @@ pub struct Breakdown {
     #[gaeb(path = "Length")]
     pub length: Option<String>,
     /// Whether only digits are allowed.
-    #[gaeb(path = "Num")]
+    #[gaeb(path = "Num", values = "Z: Yes")]
     pub numeric: Option<YesNo>,
     /// Alignment of alphanumeric parts.
-    #[gaeb(path = "Alignment", values = "left right")]
+    #[gaeb(path = "Alignment", forbidden = "Z", values = "left right")]
     pub alignment: Option<Align>,
 }
 
@@ -167,7 +171,7 @@ pub struct Breakdown {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum BreakdownKind {
     /// Lot.
-    #[gaeb(value = "Lot", only = "!@cost")]
+    #[gaeb(value = "Lot", only = "!@cost !Z", instead = "Level")]
     Lot,
     /// Level of the bill or of the cost determination.
     #[gaeb(value = "@cost: CELevel | BoQLevel")]
@@ -176,7 +180,7 @@ pub enum BreakdownKind {
     #[gaeb(value = "@cost: Element | Item")]
     Item,
     /// Index.
-    #[gaeb(value = "Index")]
+    #[gaeb(value = "Index", only = "!Z")]
     Index,
     /// A value outside the schema.
     #[gaeb(other)]
@@ -324,17 +328,17 @@ pub enum Entry {
     #[gaeb(path = "Item", only = "<Items>")]
     Item(Item),
     /// A markup item (Zuschlagsposition); only in `Content::Items`.
-    #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31")]
+    #[gaeb(path = "MarkupItem", only = "<Items>", forbidden = "31 Z")]
     MarkupItem(MarkupItem),
     /// Items for master agreements; only in `Content::Items`. The group has no
     /// identifier of its own.
-    #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52")]
+    #[gaeb(path = "MastAgrItems", only = "<Items>", forbidden = "!50 !51 !52 !Z")]
     MasterAgreementItems(MasterAgreementItems),
     /// A remark (Hinweistext).
-    #[gaeb(path = "Remark", forbidden = "31")]
+    #[gaeb(path = "Remark", forbidden = "31 84Z 86ZE")]
     Remark(Remark),
     /// A performance description (Ausführungsbeschreibung).
-    #[gaeb(path = "PerfDescr", forbidden = "31")]
+    #[gaeb(path = "PerfDescr", forbidden = "31 Z")]
     PerformanceDescription(PerformanceDescription),
 }
 
@@ -356,7 +360,9 @@ impl Entry {
 
 /// A category, e.g. a lot, section or title.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "31: id number catalogue_assignments content")]
+#[gaeb(
+    fields = "31: id number catalogue_assignments content | Z: id number label catalogue_assignments content markup_requested markup"
+)]
 pub struct Category {
     /// Identifier within the file.
     #[gaeb(path = "@ID")]
@@ -365,7 +371,7 @@ pub struct Category {
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
     /// Title.
-    #[gaeb(path = "LblTx", forbidden = "84")]
+    #[gaeb(path = "LblTx", forbidden = "84 86ZE")]
     pub label: Option<Text>,
     /// Codes of the Common Procurement Vocabulary.
     #[gaeb(path = "CPVCode", forbidden = "84 | 3.2.. 85")]
@@ -380,7 +386,7 @@ pub struct Category {
     #[gaeb(path = "NotApplBoQ", forbidden = "84 | 3.2.. 85 89")]
     pub not_applicable: Option<YesNo>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84")]
+    #[gaeb(path = "CtlgAssign", forbidden = "84 86ZE")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Sub-categories or items.
     #[gaeb(path = "BoQBody")]
@@ -391,6 +397,14 @@ pub struct Category {
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
+    /// Bidders are asked for a markup or markdown on the given prices of the items
+    /// in the category.
+    #[gaeb(path = "BidUpDownReq", only = "83Z")]
+    pub markup_requested: Option<YesNo>,
+    /// Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
+    /// percent.
+    #[gaeb(path = "BidUpDownPct", only = "84Z 86ZR")]
+    pub markup: Option<String>,
 }
 
 /// Position of a category or item in a group of a base and its alternatives.
@@ -451,10 +465,10 @@ pub struct Remark {
     #[gaeb(path = "Description")]
     pub description: Option<Description>,
     /// Number of the change order (Nachtrag).
-    #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "CONo", forbidden = "84 Z | 3.2.. 85")]
     pub change_order_number: Option<String>,
     /// Status in an alternative bid.
-    #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
+    #[gaeb(path = "AlterBidStatus", forbidden = "84 Z | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]

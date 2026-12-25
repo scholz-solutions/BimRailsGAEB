@@ -44,7 +44,9 @@ impl Document {
     /// Alternatives and provisional items without total count only if they are
     /// awarded, and dropped items never do. In an invoice everything counts,
     /// because it contains only work that was done. The predicted quantities and
-    /// totals of a master agreement do not count.
+    /// totals of a master agreement do not count. The markup or markdown of a bid on
+    /// a time contract is not applied, because no file has it together with
+    /// quantities.
     ///
     /// A result is `None` if something it depends on is not a number or does not
     /// follow the rules, or if it has more digits than GAEB allows.

@@ -6,7 +6,8 @@
 //! | Token | holds |
 //! |---|---|
 //! | `3.1`, `3.1-2007`, `3.2..`, `..3.2`, `3.2..3.4` | in these versions |
-//! | `84`, `!84` | in this phase, not in this phase; `51` means `51.1` and `51.2`, and `89` also `89B` |
+//! | `84`, `!84` | in this phase, not in this phase; the number also stands for its variants: `51` for `51.1` and `51.2`, `89` for `89B`, `84` for `84Z` |
+//! | `Z`, `!Z` | in the phases of a time contract, `83Z` to `86ZE`, not in them |
 //! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
 //! | `+detail` | if this field of the same struct has a value |
@@ -71,13 +72,12 @@ fn versions(token: &str) -> Result<(usize, usize), String> {
     Ok((from, to))
 }
 
-/// Whether the token is a phase, e.g. `84`, `51.1` or `89B`. Versions start with a
-/// single digit.
+/// Whether the token is a phase, e.g. `84`, `51.1`, `89B` or `86ZR`, or `Z` for all
+/// phases of a time contract. Versions start with a single digit.
 fn is_phase(name: &str) -> bool {
-    let number = name.strip_suffix('B').unwrap_or(name);
-    let (number, variant) = number.split_once('.').unwrap_or((number, "0"));
-    let is_number = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
-    number.len() == 2 && variant.len() == 1 && is_number(number) && is_number(variant)
+    let variant = name.trim_start_matches(|c: char| c.is_ascii_digit());
+    let is_variant = matches!(variant, "" | ".1" | ".2" | "B" | "Z" | "ZR" | "ZE");
+    name == "Z" || (name.len() - variant.len() == 2 && is_variant)
 }
 
 impl Clause {

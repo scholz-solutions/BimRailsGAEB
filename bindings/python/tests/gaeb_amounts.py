@@ -13,7 +13,7 @@ from math import floor
 from typing import NamedTuple
 
 from gaeb_quantities import as_quantity, determine, evaluate
-from gaeb_schemas import is_invoice
+from gaeb_schemas import is_invoice, is_time_contract
 from lxml import etree
 
 Node = etree._Element
@@ -126,8 +126,10 @@ class Bill:
         # Everything in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase or "")
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
-        # Only version 3.1 allows amounts in a tender. A quantity takeoff has none.
-        self.has_amounts = self.is_3_1 or phase not in {"83", "31"}
+        # Only version 3.1 allows amounts in a tender. Quantity takeoffs and time
+        # contracts have none.
+        has_none = phase in {"83", "31"} or is_time_contract(phase or "")
+        self.has_amounts = self.is_3_1 or not has_none
         nodes = root.iter("{*}Item", "{*}HourItem", "{*}BoQCtgy")
         self.by_id = {node.get("ID"): node for node in nodes}
 

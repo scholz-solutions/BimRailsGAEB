@@ -42,7 +42,7 @@ from gaeb_schemas import (
     each_version_and_phase,
     is_trade,
 )
-from gaeb_steps import steps_to_a_valid_file, with_missing_numbers
+from gaeb_steps import steps_to_a_valid_file, with_missing_numbers, with_references
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
@@ -60,6 +60,8 @@ def test_each_phase_can_be_reached_step_by_step(
     )
     # The full number of an element contains those of its sections.
     source = with_missing_numbers(source)
+    # The references of an order come from the bill as it was before the first step.
+    source = with_references(source, phase)
     version = getattr(Version, edition.name)
     note(f"from {own_edition.version} {own_phase}")
 

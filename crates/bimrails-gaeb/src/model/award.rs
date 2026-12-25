@@ -7,7 +7,9 @@ use super::{Address, CashDiscount, CatalogueAssignment, Currency, PartyRole, Tex
 
 /// Information about the award.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "31: bill_id")]
+#[gaeb(
+    fields = "31: bill_id | 83Z: procedure currency opening_date opening_time award_period_end submission_place master_agreement catalogue_assignments | 84Z: bid_date | 86ZR: procedure currency bid_date master_agreement | 86ZE: construction_start construction_end contract_number contract_date"
+)]
 pub struct AwardInfo {
     /// Identifier of the bill of quantities, a GUID.
     #[gaeb(
@@ -17,7 +19,7 @@ pub struct AwardInfo {
     )]
     pub bill_id: Option<String>,
     /// Kind of the procedure (Vergabeart).
-    #[gaeb(path = "Cat", forbidden = "84 | 3.2.. 85 86 87")]
+    #[gaeb(path = "Cat", forbidden = "84 | 3.2.. 85 86 87 !86ZR")]
     pub procedure: Option<Procedure>,
     /// Special kind of the award.
     #[gaeb(path = "SpecialType", forbidden = "84 | 3.2.. 85 86 87")]
@@ -98,22 +100,22 @@ pub struct AwardInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum Procedure {
     /// Open procedure (offenes Verfahren).
-    #[gaeb(value = "OpenProc")]
+    #[gaeb(value = "OpenProc", only = "!Z")]
     OpenProcedure,
     /// Closed procedure (nicht offenes Verfahren).
-    #[gaeb(value = "ClosedProc")]
+    #[gaeb(value = "ClosedProc", only = "!Z")]
     ClosedProcedure,
     /// Negotiated procedure (Verhandlungsverfahren).
-    #[gaeb(value = "NegProc")]
+    #[gaeb(value = "NegProc", only = "!Z")]
     NegotiatedProcedure,
     /// Negotiated procedure after a public competition.
-    #[gaeb(value = "NegProcOpen", since = "3.2")]
+    #[gaeb(value = "NegProcOpen", only = "3.2.. !Z")]
     NegotiatedProcedureOpen,
     /// Competitive dialogue (wettbewerblicher Dialog).
-    #[gaeb(value = "CompetDialog", since = "3.2")]
+    #[gaeb(value = "CompetDialog", only = "3.2.. !Z")]
     CompetitiveDialogue,
     /// Innovation partnership.
-    #[gaeb(value = "InnovationPartnership", since = "3.3")]
+    #[gaeb(value = "InnovationPartnership", only = "3.3.. !Z")]
     InnovationPartnership,
     /// Public call for bids (öffentliche Ausschreibung).
     #[gaeb(value = "OpenCall")]
@@ -128,7 +130,7 @@ pub enum Procedure {
     #[gaeb(value = "NegCont")]
     NegotiatedContract,
     /// International NATO call for bids.
-    #[gaeb(value = "IntNATO")]
+    #[gaeb(value = "IntNATO", only = "!Z")]
     InternationalNato,
     /// A value outside the schema.
     #[gaeb(other)]
@@ -357,6 +359,9 @@ pub enum Urgency {
 
 /// A master agreement (Rahmenvertrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "Z: bidding_up_down label number description start end date minimum_value minimum_markup awarding_agency requester"
+)]
 pub struct MasterAgreement {
     /// Bidders offer a markup or markdown on given prices (Auf- und
     /// Abgebotsverfahren).
@@ -381,7 +386,7 @@ pub struct MasterAgreement {
     #[gaeb(path = "MastAgrEnd")]
     pub end: Option<String>,
     /// Date of the agreement.
-    #[gaeb(path = "MastAgrDate")]
+    #[gaeb(path = "MastAgrDate", forbidden = "83Z")]
     pub date: Option<String>,
     /// Version of the agreement.
     #[gaeb(path = "MastAgrVers")]

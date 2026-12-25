@@ -1,8 +1,9 @@
 """The official GAEB DA XML schemas of the phases 31, 50 to 52, 80 to 89 and
-93 to 97.
+93 to 97, including those of time contracts (83Z to 86ZE).
 
 The trade phases 93, 94, 96 and 97 have the same schema in each version, so one of them
-is enough for each version. The invoice phases 89 and 89B are the same in 3.3 and 3.4.
+is enough for each version. The invoice phases 89 and 89B are the same in 3.3 and 3.4,
+and those of time contracts nearly are.
 
 They are under copyright and therefore not part of the repository. The first run
 downloads them from gaeb.de and compares them with pinned checksums.
@@ -32,6 +33,11 @@ def is_invoice(phase: str) -> bool:
 def is_trade(phase: str) -> bool:
     """Whether the files of a phase contain an order between customer and supplier."""
     return phase[0] == "9"
+
+
+def is_time_contract(phase: str) -> bool:
+    """Whether the files of a phase contain a time contract."""
+    return "Z" in phase
 
 
 class Edition(NamedTuple):
@@ -93,16 +99,26 @@ EDITIONS = [
             "2019/04/Rechnung_3.2_2013-10.zip": "0250a104e048ee48249f3e457f598bf7fa5e215f01397a20cd5ead74da1775c4",
         },
     ),
+    # Only the files of time contracts have this edition of 3.2.
+    Edition(
+        "3.2",
+        "2014-03",
+        "83Z 84Z 86ZR 86ZE",
+        {
+            "2019/04/Zeitvertrag_3.2_2014-03.zip": "7b99e84c7726eaa7ac67cf4100b9058f9a853475a200e906aefd7687efb2beed"
+        },
+    ),
     Edition(
         "3.3",
         "2021-05",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 89B 96",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 83Z 86ZE 89B 96",
         {
             "2021/06/2021-05_Handel.zip": "7b9a8d2decd1a80fee8a0ec749f09bbd856c6ffa64ec757f7267405e3f51b60f",
             "2021/06/2021-05_Kosten_und_Kalkulation.zip": "41fc1b1f0b999ffcf2c6d2766167cbacc7c0ba7f7d400d269be087e0a7898b70",
             "2021/06/2021-05_Leistungsverzeichnis.zip": "d4f19a79c46119ba6a7bbca1067bc2a26ccadb60d1b5fd8a82725f45b491e203",
             "2021/06/2021-05_Mengenermittlung.zip": "88e796ec1c26419edf4446dab24953a83b449c0983297ae9c7e25ca3500888f0",
             "2021/06/2021-05_Rechnung.zip": "fe54f6da6ccf5da36bb78bd07a97d5d7fe14d03c515459a4e9f45316595e91f1",
+            "2021/06/2021-05_Zeitvertrag.zip": "169335068c52cb9159546eb125cb5984ccfca1a73fbbd218d9ea85f1c000ff42",
         },
     ),
     Edition(
@@ -116,20 +132,21 @@ EDITIONS = [
     Edition(
         "3.4",
         "2026-09",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 89 97",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 84Z 86ZR 89 97",
         {
             "2026/12/2026-09_Handel.zip": "3e6c53ecda0cde3f2a377af9a7c72c25f551ab5fcf383bda766a3487a2b2c9cd",
             "2026/12/2026-09_Kosten_und_Kalkulation.zip": "6e1ec6f3e8ec2d54f055d33399d10273c2f8d952c319210081f65a3d1429cbda",
             "2026/12/2026-09_Leistungsverzeichnis.zip": "68fab5432252165b2f94e7fa6ea9ba5478f58c6aafe2f41d465e7322853f0987",
             "2026/12/2026-09_Mengenermittlung.zip": "ef2a0e4860c172a269cc35e30e2729f5c0239ba71adb7466b661f76f65265b89",
             "2026/12/2026-09_Rechnung.zip": "58574da0b9f821a4dc6c5df3ee72386b282578d873f93d2ac0fefb97054b35f4",
+            "2026/12/2026-09_Zeitvertrag.zip": "c025b3d14a98a2bb3ff93744548e280ed7d9d03956ad438b9597875729fbe002",
         },
     ),
 ]
 
 
 # The editions with bills of quantities. One edition has only quantity takeoffs.
-BILLS = [edition for edition in EDITIONS if "83" in edition.phases]
+BILLS = [edition for edition in EDITIONS if "83" in edition.phases.split()]
 
 # All supported versions and phases, but only one trade phase for each version.
 CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
@@ -142,11 +159,20 @@ def _each(cases: list[tuple[Edition, str]]) -> pytest.MarkDecorator:
 
 # Runs a test once per version and phase.
 each_version_and_phase = _each(CASES)
-# Orders have no calculated amounts.
-each_with_amounts = _each([(e, p) for e, p in CASES if not is_trade(p)])
-# Neither version 3.1 nor costs, calculations and orders have quantity takeoffs.
+# Runs a test once per version and phase in which a client asks for bids.
+each_tender = _each([(e, p) for e, p in CASES if p in {"83", "83Z"}])
+# Orders and time contracts have no calculated amounts.
+each_with_amounts = _each(
+    [(e, p) for e, p in CASES if not is_trade(p) and not is_time_contract(p)]
+)
+# Neither version 3.1 nor costs, calculations, orders and time contracts have
+# quantity takeoffs.
 each_with_takeoffs = _each(
-    [(e, p) for e, p in CASES if e.version != "3.1" and p[0] not in "59"]
+    [
+        (e, p)
+        for e, p in CASES
+        if e.version != "3.1" and p[0] not in "59" and not is_time_contract(p)
+    ]
 )
 # Runs a test once per edition with bills of quantities.
 each_edition = pytest.mark.parametrize(

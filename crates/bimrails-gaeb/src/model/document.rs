@@ -10,14 +10,15 @@ use super::{
 use crate::node::{self, Part};
 
 /// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-/// its calculation (phase 52) or quantity determination (phase 31), an invoice
-/// (phases 89 and 89B), the costs of a construction project (phases 50 and 51), or an
-/// order between a trade business and a wholesaler (phases 93, 94, 96 and 97).
+/// its calculation (phase 52) or quantity determination (phase 31), a time contract
+/// (phases 83Z to 86ZE), an invoice (phases 89 and 89B), the costs of a construction
+/// project (phases 50 and 51), or an order between a trade business and a wholesaler
+/// (phases 93, 94, 96 and 97).
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[gaeb(
     root = "GAEB",
     namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space"
+    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order owner contractor sites bill_of_quantities"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard.
@@ -41,14 +42,14 @@ pub struct Document {
     #[gaeb(
         path = "Award/IndivAgrInfo",
         since = "3.2",
-        forbidden = "80 83 84 85 86 87 89"
+        forbidden = "80 83 84 85 86 !86ZE | 87 89"
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
     #[gaeb(
         path = "31: QtyDeterm/OWN | 89: Invoice/OWN | Award/OWN",
         before = "31: BoQ",
-        forbidden = "84 | 3.2.. 85"
+        forbidden = "84 !Z | 3.2.. 85"
     )]
     pub owner: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
@@ -61,7 +62,7 @@ pub struct Document {
     #[gaeb(
         path = "31: QtyDeterm/CTR | 89: Invoice/CTR | Award/CTR",
         before = "31: BoQ",
-        forbidden = "3.2.. 83"
+        forbidden = "3.2.. 83 | 86ZE"
     )]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
@@ -142,8 +143,8 @@ pub enum Version {
     /// 3.1, edition 2009-12; also read for version 3.0.
     #[gaeb(texts = "3.1 2009-12", alias = "3.0")]
     V3_1_2009,
-    /// 3.2, edition 2013-10.
-    #[gaeb(texts = "3.2 2013-10")]
+    /// 3.2, edition 2013-10; the files of a time contract name the edition 2014-03.
+    #[gaeb(texts = "Z: 3.2 2014-03 | 3.2 2013-10")]
     V3_2,
     /// 3.3, edition 2021-05 (any other than 2023-01).
     #[gaeb(texts = "3.3 2021-05")]
@@ -219,6 +220,20 @@ pub enum Phase {
     /// 86, contract award, also called order (Auftragserteilung).
     #[gaeb(value = "86", only = "..3.3-2021 3.4")]
     ContractAward,
+    /// 83Z, request for bids on a time contract with given prices (Zeitvertragsarbeiten,
+    /// Auf- und Abgebotsverfahren); not in 3.1.
+    #[gaeb(value = "83Z", only = "3.2..3.3-2021 3.4")]
+    TimeContractRequest,
+    /// 84Z, bid on a time contract: a markup or markdown on the given prices; not in
+    /// 3.1.
+    #[gaeb(value = "84Z", only = "3.2..3.3-2021 3.4")]
+    TimeContractBid,
+    /// 86ZR, award of a time contract (Rahmenauftrag); not in 3.1.
+    #[gaeb(value = "86ZR", only = "3.2..3.3-2021 3.4")]
+    TimeContractAward,
+    /// 86ZE, individual order under a time contract (Einzelauftrag); not in 3.1.
+    #[gaeb(value = "86ZE", only = "3.2..3.3-2021 3.4")]
+    TimeContractOrder,
     /// 87, order confirmation (Auftragsbestätigung); not in 3.1 edition
     /// 2007-11.
     #[gaeb(value = "87", only = "3.1-2009..3.3-2021 3.4")]

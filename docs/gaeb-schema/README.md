@@ -8,6 +8,7 @@ It covers the whole standard. The library supports only the
 [bill of quantities](processes/bill-of-quantities.md) (80 to 87), the
 [quantity determination](processes/quantity-determination.md) (31),
 [costs and calculation](processes/costs-and-calculation.md) (50 to 52), the
+[time contract](processes/time-contract.md) (83Z, 84Z, 86ZR and 86ZE), the
 [invoice](processes/invoice.md) (89 and 89B) and [trade](processes/trade.md) (93, 94, 96
 and 97).
 

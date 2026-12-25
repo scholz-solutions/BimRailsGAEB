@@ -248,7 +248,7 @@ for loss in losses:
 `convert` leaves out what the target does not allow and lists it in `losses`. You can
 give only a version, only a phase, or both.
 
-It never adds anything. If the new phase requires more, such as the client of an order,
+It never makes anything up. If the new phase requires more, such as the client of an order,
 you have to add it, and you should also update `document.creation`. Texts that are too
 long for an older version are not shortened either.
 
@@ -276,6 +276,15 @@ order, losses = gaeb.convert(priced_tender, phase="86")
 `take_over_bid` copies everything the bidder may fill in, for example prices, products
 and text complements. The rest stays as in the tender. It raises a `ValueError` if the
 bid belongs to another tender.
+
+The same steps lead from the request for bids on a time contract (83Z) through the bid
+(84Z) to the award (86ZR). There the client gives the prices, and the bidder sets the
+`markup` of an item or category, in percent and negative for a markdown.
+
+An individual order (86ZE) refers to the items of the time contract and contains the
+ordered quantities. `convert` turns the ordinal number of each item into the reference,
+`description.catalogue_number`, which stays the same when you renumber the order. You
+remove the items that are not ordered and add the quantities.
 
 ## Work on a bid over several days
 

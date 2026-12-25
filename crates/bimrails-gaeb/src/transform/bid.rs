@@ -6,18 +6,21 @@
 use super::{Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, PartyRole, Phase,
-    SubDescription, TextComplement, YesNo,
+    AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, MarkupItem,
+    MasterAgreementItem, PartyRole, Phase, SubDescription, TextComplement, YesNo,
 };
 use crate::node::{edit, find};
 
-/// Copies the answers of a bid (84) into the tender it answers.
+/// Copies the answers of a bid (84) into the tender it answers. The same works for
+/// a time contract (84Z and 83Z).
 ///
 /// These are taken from the bid:
 ///
 /// - the bidder, the date of the bid, the currency and the cash discounts
 /// - prices, discounts, VAT rates, time quantities and the factors of wage
 ///   changes
+/// - in a time contract, the markups and markdowns; the client sets the prices of
+///   the items, except for hourly paid work
 /// - text complements of the bidder, comments, products and sustainability
 ///   indicators
 /// - quantities that the bidder had to determine
@@ -29,7 +32,7 @@ use crate::node::{edit, find};
 /// complements by their marks.
 ///
 /// The document keeps its phase. Use [`Convert`](crate::Convert) to turn the
-/// result into an order (86).
+/// result into an order (86 or 86ZR).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TakeOverBid {
     bid: Document,
@@ -40,9 +43,10 @@ impl TakeOverBid {
     ///
     /// # Errors
     ///
-    /// If the phase of the document is not [`Phase::Bid`].
+    /// If the phase of the document is neither [`Phase::Bid`] nor
+    /// [`Phase::TimeContractBid`].
     pub fn new(bid: Document) -> Result<Self, Error> {
-        if bid.phase == Phase::Bid {
+        if matches!(bid.phase, Phase::Bid | Phase::TimeContractBid) {
             Ok(Self { bid })
         } else {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
@@ -167,6 +171,7 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
         match (our, their) {
             (Entry::Category(our), Entry::Category(it)) => {
                 our.totals.clone_from(&it.totals);
+                our.markup.clone_from(&it.markup);
                 let mut none = Content::default();
                 let ours = our.content.as_mut().unwrap_or(&mut none);
                 let theirs = it.content.as_ref().map_or_default(Content::entries);
@@ -174,9 +179,10 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
             }
             (Entry::Item(our), Entry::Item(it)) => take_item(our, it, &name())?,
             (Entry::MarkupItem(our), Entry::MarkupItem(it)) => {
-                our.markup.clone_from(&it.markup);
-                our.discount_percent.clone_from(&it.discount_percent);
-                take_texts(&mut our.description, &it.description, &name())?;
+                take_markup_item(our, it, &name())?;
+            }
+            (Entry::MasterAgreementItems(our), Entry::MasterAgreementItems(it)) => {
+                take_agreement_items(&mut our.items, &it.items, above)?;
             }
             (Entry::Remark(our), Entry::Remark(it)) => {
                 take_texts(&mut our.description, &it.description, &name())?;
@@ -190,9 +196,60 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], above: &str) -> Result<(),
     Ok(())
 }
 
+/// Like [`take_entries`], for the items for master agreements.
+fn take_agreement_items(
+    ours: &mut [MasterAgreementItem],
+    theirs: &[MasterAgreementItem],
+    above: &str,
+) -> Result<(), Error> {
+    let key = |item: &MasterAgreementItem| {
+        let (kind, number, index) = match item {
+            MasterAgreementItem::Hourly(it) => ("hourly item", &it.number, &it.index),
+            MasterAgreementItem::Material(it) => ("material item", &it.number, &it.index),
+            MasterAgreementItem::ClientMarkup(it) => ("client markup", &it.number, &it.index),
+            MasterAgreementItem::ContractorMarkup(it) => {
+                ("contractor markup", &it.number, &it.index)
+            }
+        };
+        let number = text(number.as_ref()).to_owned();
+        (kind, number, text(index.as_ref()).to_owned())
+    };
+    let name = |item: &MasterAgreementItem| {
+        let (kind, number, index) = key(item);
+        format!("{kind} {above}{number}{index}")
+    };
+    for (our, their) in pair(ours, theirs, key, name)? {
+        let name = || name(their);
+        match (our, their) {
+            (MasterAgreementItem::Hourly(our), MasterAgreementItem::Hourly(it)) => {
+                take_item(our, it, &name())?;
+            }
+            (MasterAgreementItem::Material(our), MasterAgreementItem::Material(it)) => {
+                our.markup.clone_from(&it.markup);
+            }
+            (
+                MasterAgreementItem::ContractorMarkup(our),
+                MasterAgreementItem::ContractorMarkup(it),
+            ) => take_markup_item(our, it, &name())?,
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn take_markup_item(ours: &mut MarkupItem, theirs: &MarkupItem, name: &str) -> Result<(), Error> {
+    ours.markup.clone_from(&theirs.markup);
+    ours.discount_percent.clone_from(&theirs.discount_percent);
+    take_texts(&mut ours.description, &theirs.description, name)
+}
+
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
     ours.flags.not_offered.clone_from(&theirs.flags.not_offered);
-    ours.price.clone_from(&theirs.price);
+    // Where the client asks for a markup, the price is that of the client.
+    if ours.markup_requested.is_none() {
+        ours.price.clone_from(&theirs.price);
+    }
+    ours.markup.clone_from(&theirs.markup);
     ours.time_quantity.clone_from(&theirs.time_quantity);
     ours.bidder_comments.clone_from(&theirs.bidder_comments);
     if theirs.vat.is_some() {

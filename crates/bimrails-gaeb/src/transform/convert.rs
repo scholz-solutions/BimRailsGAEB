@@ -13,8 +13,9 @@ use Piece::{Inside, Outside};
 use super::{Loss, Transformation, Transformed};
 use crate::Error;
 use crate::model::{
-    ComponentKind, ComponentLabel, CostElement, CostEntry, Description, Document, MasterAgreement,
-    Phase, Span, SubDescription, Table, Text, TextComplement, TextNode, Version, YesNo,
+    ComponentKind, ComponentLabel, Content, CostElement, CostEntry, Description, Document, Entry,
+    MasterAgreement, MasterAgreementItem, Phase, Span, SubDescription, Table, Text, TextComplement,
+    TextNode, Version, YesNo,
 };
 use crate::node::{Node, Slot, find};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
@@ -30,22 +31,29 @@ use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 /// Some content is only written differently in another version or phase. It is
 /// rewritten and not reported:
 ///
-/// - nested lists, and text complements within a paragraph
+/// - nested lists, lists in the long texts of a time contract, and text complements
+///   within a paragraph
 /// - formatting that an older version lacks; the text stays
 /// - the bill of quantities, which is inside the cost determination in the phases
 ///   50 and 51. Out of these phases, it is moved only if there is a single one.
 /// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
 ///   parts of them in 50.1 and 51.1
+/// - the reference of an individual order (86ZE) to the time contract: the
+///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
+///   ordinal number in the converted bill, such as `10.0020`. It stays empty if the
+///   ordinal number has an index or letters, which the reference cannot contain.
 ///
 /// # What the caller has to do
 ///
-/// `Convert` never adds or shortens content. If the target requires more, such
+/// `Convert` never makes up or shortens content. If the target requires more, such
 /// as the bidder of a bid, or allows less, such as a shorter name, the caller
 /// has to change the document. The same applies to [`Document::creation`],
-/// which says who wrote a file and when.
+/// which says who wrote a file and when. An individual order, for example, needs the
+/// ordered quantities, which the time contract does not contain.
 ///
 /// A reference to an entry that was left out stays as well. This can happen to
-/// items for master agreements, which only the phases 50 to 52 have.
+/// items for master agreements, which only the phases 50 to 52 and those of a time
+/// contract have.
 ///
 /// # Amounts
 ///
@@ -114,8 +122,12 @@ impl Transformation for Convert {
         if self.phase.is_some() && phase != Phase::Bid {
             cx.phases_of = version.max(Version::V3_2);
         }
+        let is_new_order = phase == Phase::TimeContractOrder && document.phase != phase;
         (document.version, document.phase) = (version, phase);
         move_bill(&mut document);
+        if is_new_order && let Some(bill) = &mut document.bill_of_quantities {
+            refer_to_contract(&mut bill.content, Some(""));
+        }
         if let (Some(numbers), Some(costs)) =
             (CostNumbers::of(phase), &mut document.cost_determination)
         {
@@ -166,6 +178,7 @@ impl Fitting {
             let was_present = field.is_present();
             let (member, path) = (field.member, &field.path);
             let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
+            let mut is_refused = false;
             (field.slot).retain(&mut |number, value| {
                 let path = path.of_value(member, number);
                 if free == 0 {
@@ -174,15 +187,19 @@ impl Fitting {
                 }
                 let is_kept = self.keep(member, value, &path, cx);
                 free -= usize::from(is_kept);
+                is_refused |= !is_kept;
                 is_kept
             });
-            field.is_lost = was_present && !field.is_present();
+            // The value of a variant cannot be removed here, only the whole choice.
+            let is_variant = member.holds == Holds::Variant;
+            field.is_lost = was_present && (!field.is_present() || is_variant && is_refused);
         }
         while let Some(i) = conflict(&fields, cx) {
             self.leave_out(&mut fields[i]);
         }
         let mut lost = fields.iter().filter(|field| field.is_lost);
-        !lost.any(|field| holds(field.member.essential, cx))
+        // A choice makes no sense without the value of its variant.
+        !lost.any(|it| it.member.holds == Holds::Variant || holds(it.member.essential, cx))
     }
 
     /// Leaves out a whole field. This replaces the losses recorded for its
@@ -229,7 +246,9 @@ impl Fitting {
             inner.has_place = cx.has_place;
         } else if let Some(variant) = value.variant() {
             let node = (value as &dyn Any).downcast_ref::<TextNode>();
-            let moves = inner.has_place && node.is_some_and(moves);
+            // A complement in a short text stays where it is or is left out.
+            let is_short = inner.within == "outline";
+            let moves = inner.has_place && !is_short && node.is_some_and(moves);
             inner.has_place = moves || variant.cx(&inner).has_place;
         }
         // A value that always exists cannot be left out; only its parts can.
@@ -248,8 +267,11 @@ impl Fitting {
             return is_replaced;
         }
         if !self.fit(value, path, &inner) {
-            self.forget_parts(path);
-            self.lose(path, None);
+            // The loss of a variant is that of the choice, which has the same path.
+            if member.holds != Holds::Variant {
+                self.forget_parts(path);
+                self.lose(path, None);
+            }
             return false;
         }
         // Without an element of its own, a struct only exists with content.
@@ -420,6 +442,52 @@ fn move_bill(document: &mut Document) {
     }
 }
 
+/// Gives the items their ordinal numbers as references to the time contract.
+/// `above` is the number of the category that contains them, with a dot at the end,
+/// or `None` if a reference cannot contain it.
+fn refer_to_contract(content: &mut Content, above: Option<&str>) {
+    let full = |number: &Option<String>| {
+        let own = number.as_deref()?.trim_ascii();
+        let is_number = !own.is_empty() && own.bytes().all(|c| c.is_ascii_digit());
+        is_number.then_some(format!("{}{own}", above?))
+    };
+    let refer = |description: &mut Option<Description>, number, index: &Option<String>| {
+        let reference = full(number).filter(|_| index.is_none());
+        if reference.is_some() || description.is_some() {
+            description.get_or_insert_default().catalogue_number = reference;
+        }
+    };
+    for entry in content.entries_mut() {
+        match entry {
+            Entry::Category(it) => {
+                let above = full(&it.number).map(|number| number + ".");
+                if let Some(content) = &mut it.content {
+                    refer_to_contract(content, above.as_deref());
+                }
+            }
+            Entry::Item(it) => refer(&mut it.description, &it.number, &it.index),
+            Entry::MasterAgreementItems(group) => {
+                for item in &mut group.items {
+                    match item {
+                        MasterAgreementItem::Hourly(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                        MasterAgreementItem::Material(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                        MasterAgreementItem::ClientMarkup(it)
+                        | MasterAgreementItem::ContractorMarkup(it) => {
+                            refer(&mut it.description, &it.number, &it.index);
+                        }
+                    }
+                }
+            }
+            // An individual order has no other entries.
+            Entry::MarkupItem(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
+        }
+    }
+}
+
 /// Simplifies content that would otherwise be left out in versions before 3.2.
 fn simplify(document: &mut Document) {
     if document.version >= Version::V3_2 {
@@ -477,6 +545,9 @@ fn adapt(document: &mut Document) {
             }
         });
     }
+    if matches!(phase, Phase::TimeContractRequest | Phase::TimeContractAward) {
+        document.edit(simplify_long_text);
+    }
     if version < Version::V3_2 {
         if !only_complements {
             // A complement needs a text before and after it, even an empty one.
@@ -512,6 +583,26 @@ fn adapt(document: &mut Document) {
             sub.quantity_requested = Some(YesNo::Yes);
         }
     });
+}
+
+/// Rewrites a long text for a time contract, which has neither lists nor text
+/// complements within a paragraph or outside of a text.
+fn simplify_long_text(description: &mut Description) {
+    let Some(detail) = &mut description.detail else {
+        return;
+    };
+    for node in &mut detail.content {
+        if let TextNode::Complement(_) = node {
+            let content = vec![mem::replace(node, TextNode::LineBreak)];
+            *node = TextNode::Text(Text {
+                content,
+                ..Text::default()
+            });
+        } else if let TextNode::Text(text) = node {
+            let nodes = without_lists(mem::take(&mut text.content)).into_iter();
+            text.content = nodes.flat_map(split_at_complements).collect();
+        }
+    }
 }
 
 /// Moves lists out of list items: before 3.2 a nested list follows the item.

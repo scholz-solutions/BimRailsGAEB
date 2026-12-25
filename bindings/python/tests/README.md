@@ -127,6 +127,7 @@ the library does not add it.
 A bid contains prices but hardly any descriptions, so the client has to combine it with
 the tender. The order then has exactly the prices, products and texts of the bidder, and
 everything else is as in the tender. The bidder may use another version than the client.
+In a time contract, the bidder sets markups instead of most prices.
 
 ### A change applies everywhere and to nothing else
 
@@ -141,5 +142,5 @@ and compares the results.
 - **Whether a field has the right name.** The schemas say what is allowed, not what it
   means.
 - **Speed**, because tests with time limits fail at random on slow machines.
-- **Digital signatures and other processes**, such as time contracts. The library does not
+- **Digital signatures and other processes**, such as the room book. The library does not
   support them.

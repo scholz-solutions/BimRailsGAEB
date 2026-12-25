@@ -135,8 +135,9 @@ pub(crate) struct Variant {
     /// Text of a variant of a value list. Conditions can give it other texts, e.g.
     /// `@file: jpeg | image/jpeg`; the last one is the text in the API.
     pub(crate) value: Option<String>,
-    /// Texts of the variant if the list is spread over several `elements`.
-    pub(crate) texts: Option<String>,
+    /// Texts of the variant if the list is spread over several `elements`, separated
+    /// by spaces. They can have conditions like `value`.
+    texts: Option<String>,
     /// Another text that is read as this variant; with `texts`, of the first
     /// element.
     pub(crate) alias: Option<String>,
@@ -351,7 +352,7 @@ impl Variant {
     /// The texts of a variant of a value list with their conditions, and the one
     /// that applies otherwise.
     pub(crate) fn texts_by_place(&self) -> Result<Option<(TokenStream, Vec<String>)>> {
-        let Some(value) = &self.value else {
+        let Some(value) = self.value.as_ref().or(self.texts.as_ref()) else {
             return Ok(None);
         };
         let rule = valued(Some(value), |text| Ok(quote!(#text)));

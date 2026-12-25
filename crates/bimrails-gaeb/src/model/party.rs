@@ -7,9 +7,10 @@ use super::{AdditionalText, CatalogueAssignment};
 /// A party of the contract: the client (Auftraggeber), or the bidder or
 /// contractor (Bieter, Auftragnehmer).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "Z <owner>: address award_number account_number | Z <contractor>: address")]
 pub struct ContractParty {
     /// Address.
-    #[gaeb(path = "Address")]
+    #[gaeb(path = "Address", forbidden = "84Z 86ZE <owner>")]
     pub address: Option<Address>,
     /// Number for data processing (DV-Nummer).
     #[gaeb(path = "DPNo")]
@@ -20,7 +21,7 @@ pub struct ContractParty {
     /// Account number of the party in the books of the other one: the debtor
     /// number of the client (Debitorennummer) or the creditor number of the
     /// contractor (Kreditorennummer).
-    #[gaeb(path = "<owner>: AcctRecNo | AcctsPayNo")]
+    #[gaeb(path = "<owner>: AcctRecNo | AcctsPayNo", forbidden = "83Z 84Z")]
     pub account_number: Option<String>,
     /// Number of the bidder.
     #[gaeb(path = "BidderNo", only = "<contractor>", forbidden = "3.2.. 84")]
@@ -167,7 +168,7 @@ pub struct Site {
     #[gaeb(path = "CnstSite")]
     pub construction: NamedAddress,
     /// The place to notify (Benachrichtigungsort).
-    #[gaeb(path = "NotifSite")]
+    #[gaeb(path = "NotifSite", forbidden = "Z")]
     pub notification: Option<NamedAddress>,
 }
 
@@ -175,7 +176,7 @@ pub struct Site {
 /// a party for whom the work is done (Bedarfsträger) or a supplier.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "@trade: address number tax_number registration_number | @invoice: address tax_number"
+    fields = "@trade: address number tax_number registration_number | @invoice: address tax_number | Z: address number name | 86ZE: address"
 )]
 pub struct NamedAddress {
     /// Address.

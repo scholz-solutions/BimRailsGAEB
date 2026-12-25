@@ -705,7 +705,7 @@ class Category:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None) -> Category: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None, markup_requested: str | None = None, markup: str | None = None) -> Category: ...
     def __replace__(self, /, **changes) -> Category:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -750,6 +750,18 @@ class Category:
     def label(self, /) -> Text | None:
         """
         Title.
+        """
+    @property
+    def markup(self, /) -> str | None:
+        """
+        Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
+        percent.
+        """
+    @property
+    def markup_requested(self, /) -> str | None:
+        """
+        Bidders are asked for a markup or markdown on the given prices of the items
+        in the category.
         """
     @property
     def not_applicable(self, /) -> str | None:
@@ -1630,7 +1642,8 @@ class Description:
     @property
     def catalogue_number(self, /) -> str | None:
         """
-        Number in the catalogue the text comes from.
+        Number in the catalogue the text comes from. In an individual order (86ZE),
+        it is the ordinal number in the bill of the time contract.
         """
     @property
     def detail(self, /) -> Text | None:
@@ -1721,9 +1734,10 @@ class Dimensions:
 class Document:
     """
     A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-    its calculation (phase 52) or quantity determination (phase 31), an invoice
-    (phases 89 and 89B), the costs of a construction project (phases 50 and 51), or an
-    order between a trade business and a wholesaler (phases 93, 94, 96 and 97).
+    its calculation (phase 52) or quantity determination (phase 31), a time contract
+    (phases 83Z to 86ZE), an invoice (phases 89 and 89B), the costs of a construction
+    project (phases 50 and 51), or an order between a trade business and a wholesaler
+    (phases 93, 94, 96 and 97).
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
@@ -2274,7 +2288,7 @@ class Item:
     """
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ...) -> Item: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ..., markup_requested: str | None = None, markup: str | None = None) -> Item: ...
     def __replace__(self, /, **changes) -> Item:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2345,6 +2359,17 @@ class Item:
         """
         The text is the leading description of the sub-descriptions
         (Leitbeschreibung).
+        """
+    @property
+    def markup(self, /) -> str | None:
+        """
+        Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
+        percent.
+        """
+    @property
+    def markup_requested(self, /) -> str | None:
+        """
+        Bidders are asked for a markup or markdown on the given unit price.
         """
     @property
     def number(self, /) -> str | None:
@@ -5198,7 +5223,7 @@ class Version:
     """
     V3_2: Final[Version]
     """
-    3.2, edition 2013-10.
+    3.2, edition 2013-10; the files of a time contract name the edition 2014-03.
     """
     V3_3_2021: Final[Version]
     """
@@ -5365,8 +5390,9 @@ def convert(document: Document, *, version: Version | None = None, phase: str | 
     everything that the phase does not allow. Without `phase`, only the version
     decides.
 
-    Content is never added. If the target requires more, such as the bidder of a
-    bid, the caller has to add it.
+    Nothing is made up. If the target requires more, such as the bidder of a bid,
+    the caller has to add it. What the document already contains is used: the items
+    of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 
     Amounts are calculated from what the new document contains. A bid (84), for
     example, does not say which items are alternatives, so they count like any

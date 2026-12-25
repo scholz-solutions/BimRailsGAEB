@@ -15,7 +15,8 @@ orders individual works from it. According to the GAEB technical documentation (
   sets the unit prices; the bidders offer a **percentage mark-up or mark-down** on them
   or leave them unchanged. It has its own phases 83Z, 84Z, 86ZR and 86ZE.
 
-This chapter describes the time contract's own phases.
+This chapter describes the time contract's own phases. Their schemas of version 3.2 have
+an edition of their own, 2014-03 instead of 2013-10.
 
 ## Phases
 
@@ -87,6 +88,10 @@ A time contract has its own item kinds:
 
 In the individual order both kinds of markup refer to the items they apply to.
 
+None of the four phases contains totals. According to the technical documentation, an
+individual order names the contract sum, the VAT and the total of each item, but the
+schema has no place for them.
+
 ### Deviations from the bill of quantities
 
 The time contract uses the BoQ structure from
@@ -95,6 +100,7 @@ not everything the process [bill of quantities](bill-of-quantities.md) describes
 
 - no lots and lot groups; the breakdown has only category and item level
 - no performance descriptions; remarks only in 83Z and 86ZR
+- long texts without lists, tables and images; text complements only of the client
 - its own item kinds named above instead of the item kinds of the BoQ
 
 ## Interfaces to other processes
