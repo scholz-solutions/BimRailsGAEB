@@ -19,11 +19,7 @@ const MAX_DIGITS: usize = 17;
 
 /// A calculated field. It cannot be set, and its value in a file is ignored.
 /// [`Document::calculate`](crate::Document::calculate) fills it.
-///
-/// Two `Computed` values always compare equal, because they add nothing to the
-/// fields they are calculated from. A document therefore equals itself before
-/// and after the calculation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Computed<T>(T);
 
 impl<T> Computed<T> {
@@ -43,40 +39,6 @@ impl<T> Deref for Computed<T> {
 
     fn deref(&self) -> &T {
         &self.0
-    }
-}
-
-impl<T> PartialEq for Computed<T> {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
-
-impl<T> Eq for Computed<T> {}
-
-/// A discount, or an agreed amount instead of the calculated one.
-#[derive(Clone, Copy)]
-pub(crate) enum Reduction {
-    None,
-    Percent(Number),
-    Amount(Amount),
-    /// Replaces the amount, e.g. by a lump sum.
-    To(Amount),
-}
-
-impl Reduction {
-    /// A reduction by a percentage, or none if there is no percentage.
-    pub(crate) fn percent(percent: Option<Number>) -> Self {
-        percent.map_or(Self::None, Self::Percent)
-    }
-
-    pub(crate) fn apply(self, amount: Amount) -> Known<Amount> {
-        match self {
-            Self::None => Ok(amount),
-            Self::Percent(percent) => amount.less_percent(percent),
-            Self::Amount(reduction) => amount.minus(reduction),
-            Self::To(agreed) => Ok(agreed),
-        }
     }
 }
 
@@ -129,8 +91,11 @@ impl Amount {
         Self::from_cents(divide(product, 100 * percent.unit()))
     }
 
-    /// Returns the amount reduced by `percent` percent.
-    pub(crate) fn less_percent(self, percent: Number) -> Known<Self> {
+    /// Returns the amount reduced by `percent` percent, if there is a percentage.
+    pub(crate) fn less_percent(self, percent: Option<Number>) -> Known<Self> {
+        let Some(percent) = percent else {
+            return Ok(self);
+        };
         let whole = 100 * percent.unit();
         let product = i128::from(self.0) * (whole - percent.digits);
         Self::from_cents(divide(product, whole))

@@ -18,6 +18,8 @@ from lxml import etree
 
 Node = etree._Element
 Parts = dict[Fraction | None, Fraction]
+# The sum of each unit price component, or `None` where it is unknown.
+Components = dict[int, Fraction | None]
 
 # The elements that follow an amount in the schema, to insert it at the right place.
 BEHIND_ITEM = (
@@ -66,7 +68,7 @@ class Sums(NamedTuple):
     total: Fraction
     net: Fraction
     parts: Parts
-    components: dict[int, Fraction]
+    components: Components
 
 
 def name(node: Node) -> str:
@@ -117,6 +119,14 @@ def add(parts: Parts, others: Parts) -> None:
         parts[rate] = rounded(parts.get(rate, Fraction(0)) + amount)
 
 
+def _known_sum(*amounts: Fraction | None) -> Fraction | None:
+    """The sum of the amounts, or `None` if one is unknown or it is too large."""
+    known = [amount for amount in amounts if amount is not None]
+    with suppress(TooLargeError):
+        return rounded(Fraction(sum(known))) if len(known) == len(amounts) else None
+    return None
+
+
 class Bill:
     """The amounts of a bill of quantities or a cost determination."""
 
@@ -163,9 +173,9 @@ class Bill:
         )
 
     def quantity(self, item: Node) -> Fraction | None:
-        quantity = number(item, "Qty")
-        if quantity is None:
-            quantity = number(item, "BillQty")
+        kinds = ["BillQty", "Qty"] if self.is_invoice else ["Qty", "BillQty"]
+        given = [number(item, kind) for kind in kinds]
+        quantity = given[1] if given[0] is None else given[0]
         is_lump_sum = text(item, "LumpSumItem") == "Yes"
         return Fraction(1) if quantity is None and is_lump_sum else quantity
 
@@ -276,15 +286,15 @@ class Bill:
 
     def sums(self, level: Node) -> Sums:
         parts: Parts = {}
-        components: dict[int, Fraction] = {}
+        components: Components = {}
         for node in self._summands(level):
             net, shares = self._summand(node)
             add(parts, net)
             for i, share in shares.items():
-                components[i] = rounded(components.get(i, Fraction(0)) + share)
+                components[i] = _known_sum(components.get(i, Fraction(0)), share)
         return self._discounted(level, parts, components)
 
-    def _summand(self, node: Node) -> tuple[Parts, dict[int, Fraction]]:
+    def _summand(self, node: Node) -> tuple[Parts, Components]:
         if name(node) in {"BoQCtgy", "ECCtgy"}:
             below = self.sums(node)
             return below.parts, below.components
@@ -297,9 +307,7 @@ class Bill:
         lots = [self.by_id[id] for id in ids if id in self.by_id]
         return [lot for lot in lots if name(lot) == "BoQCtgy"]
 
-    def _discounted(
-        self, level: Node, parts: Parts, components: dict[int, Fraction]
-    ) -> Sums:
+    def _discounted(self, level: Node, parts: Parts, components: Components) -> Sums:
         total = rounded(Fraction(sum(parts.values())))
         above = f"{INFO.get(name(level), '')}Totals"
         net = number(level, f"{above}/TotalLSUM")
@@ -308,16 +316,18 @@ class Bill:
             net = less(net, number(level, f"{above}/DiscountPcnt"))
         if total:
             components = {
-                i: rounded(part * net / total) for i, part in components.items()
+                i: None if part is None else _known_sum(part * net / total)
+                for i, part in components.items()
             }
         return Sums(total, net, split(parts, net, self.rate(level)), components)
 
-    def _components(self, node: Node) -> dict[int, Fraction]:
+    def _components(self, node: Node) -> Components:
         quantity = None if name(node) != "Item" else self.quantity(node)
         prices = {i: number(node, f"UPComp{i}") for i in COMPONENTS}
-        shares = {}
+        shares: Components = {}
         for i, price in prices.items():
             if price is not None and quantity is not None:
+                shares[i] = None
                 with suppress(TooLargeError):
                     share = rounded(quantity * price)
                     shares[i] = less(share, number(node, "DiscountPcnt"))
@@ -498,9 +508,10 @@ def _add_vat(totals: Node, sums: Sums, *, is_3_1: bool) -> None:
     vat = Fraction(sum(taxes.values()))
     if not is_3_1:
         totals.append(_element(totals, "TotalNet", sums.net))
-        if sums.components:
+        known = {i: it for i, it in sums.components.items() if it is not None}
+        if known:
             components = _element(totals, "TotalNetUpComp")
-            for i, amount in sorted(sums.components.items()):
+            for i, amount in sorted(known.items()):
                 components.append(_element(totals, f"UpComp{i}", amount))
             totals.append(components)
         for rate, tax in taxes.items():
