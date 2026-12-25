@@ -21,7 +21,7 @@ pub(crate) fn is_xml_char(c: char) -> bool {
 /// with `@`. Names have no namespace prefix, except those of other namespaces,
 /// e.g. `MWM:OZ` from a vendor, and `xml:`. These therefore never match a GAEB
 /// name.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Default)]
 pub(crate) struct Element {
     pub(crate) name: Cow<'static, str>,
     /// All text directly in the element.

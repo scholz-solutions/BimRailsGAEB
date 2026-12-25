@@ -59,7 +59,9 @@ impl Node for String {
 pub(crate) trait Slot {
     fn values(&self) -> Vec<&dyn Node>;
 
-    fn is_empty(&self) -> bool;
+    fn is_empty(&self) -> bool {
+        self.values().is_empty()
+    }
 
     /// Calls `keep` with the index of each value and the value, and removes
     /// those for which it returns false. A field that always has a value keeps
@@ -81,10 +83,6 @@ impl<T: Node> Slot for T {
         vec![self]
     }
 
-    fn is_empty(&self) -> bool {
-        false
-    }
-
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
         keep(0, self);
     }
@@ -99,10 +97,6 @@ impl<T: Node> Slot for Option<T> {
         self.iter().map(|value| value as &dyn Node).collect()
     }
 
-    fn is_empty(&self) -> bool {
-        self.is_none()
-    }
-
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
         self.take_if(|value| !keep(0, value));
     }
@@ -115,10 +109,6 @@ impl<T: Node> Field for Vec<T> {
 impl<T: Node> Slot for Vec<T> {
     fn values(&self) -> Vec<&dyn Node> {
         self.iter().map(|value| value as &dyn Node).collect()
-    }
-
-    fn is_empty(&self) -> bool {
-        self.is_empty()
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
@@ -137,10 +127,6 @@ impl<T: Node, const N: usize> Slot for [Option<T>; N] {
         values.map(|value| value as &dyn Node).collect()
     }
 
-    fn is_empty(&self) -> bool {
-        self.iter().all(Option::is_none)
-    }
-
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
         for (number, value) in self.iter_mut().enumerate() {
             value.take_if(|value| !keep(number, value));
@@ -156,10 +142,6 @@ impl<T> Field for Computed<T> {
 impl<T> Slot for Computed<T> {
     fn values(&self) -> Vec<&dyn Node> {
         Vec::new()
-    }
-
-    fn is_empty(&self) -> bool {
-        true
     }
 
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
