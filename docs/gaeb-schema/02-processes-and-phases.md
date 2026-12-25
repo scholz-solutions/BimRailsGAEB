@@ -19,6 +19,9 @@ phases, the transitions between them and its interfaces to other processes.
 | [2.6 Invoice](processes/invoice.md) | 89, 89B | Billing of the executed work |
 | [2.7 Trade](processes/trade.md) | 93–99 (98, 99 *beta*) | Exchange of articles between trade business and wholesaler |
 
+The library does not support phases marked *beta*, see
+[beta phases](README.md#beta-phases).
+
 ## Interfaces between the processes
 
 ```mermaid

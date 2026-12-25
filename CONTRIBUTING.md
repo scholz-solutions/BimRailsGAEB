@@ -32,6 +32,9 @@ just fmt    # format everything
 just check  # run everything that CI runs
 ```
 
+Please do not add phases that GAEB publishes only as beta. The
+[domain documentation](docs/gaeb-schema/README.md#beta-phases) explains why.
+
 If you change the types of the model or their documentation, update
 [docs/model/README.md](docs/model/README.md) too. It is written by hand, and no check
 reports it when it is out of date.

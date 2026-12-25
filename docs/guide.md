@@ -162,6 +162,33 @@ for approach in gaeb.find(document, gaeb.CostApproach):
 `total` is the sum over all items that count, each with its quantity. `cost_per_unit` is
 value × output ÷ quantity, as GAEB defines it. Neither is in the file.
 
+## Orders in the trade
+
+In the phases 93, 94, 96 and 97, a trade business inquires about articles, gets a
+quotation, orders and gets a confirmation. These files have no bill of quantities but an
+order with a flat list of articles. All four phases have the same content, so a quotation
+is the inquiry with prices:
+
+```python
+inquiry = gaeb.read_str(Path("inquiry.x93").read_text(encoding="utf-8"))
+
+
+def offer(item: gaeb.OrderItem) -> gaeb.OrderItem:
+    return item.__replace__(net_price=prices[item.article_number])
+
+
+quotation = gaeb.edit(inquiry, gaeb.OrderItem, offer)
+quotation, losses = gaeb.convert(quotation, phase="94")
+```
+
+Keep the `id` and the `references` of the articles: with them, the other side finds the
+items of its own file and of its bill of quantities.
+
+The library calculates no totals of an order, because GAEB does not define whether a net
+price is for one unit or for the whole item. The
+[domain documentation](gaeb-schema/processes/trade.md#prices) explains this. `convert`
+does not turn a bill of quantities into an order either.
+
 ## Change the structure of a bill
 
 Entries are addressed by their identifier (`id`), not by their number:

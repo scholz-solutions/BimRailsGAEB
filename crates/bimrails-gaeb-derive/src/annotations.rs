@@ -103,6 +103,13 @@ pub(crate) struct Field {
     forbidden: Option<String>,
     /// The allowed texts, separated by spaces.
     values: Option<String>,
+    /// How many values are allowed, if some version allows more than another, e.g.
+    /// `3.1: 1`.
+    most: Option<String>,
+    /// Condition under which the struct makes no sense without this field. If a
+    /// conversion has to leave out the field, it leaves out the whole struct,
+    /// which must be in an `Option` or `Vec`.
+    essential: Option<String>,
     /// Fields of which one must have a value if this one has; for the syntax see
     /// [`links`](Self::links).
     requires: Option<String>,
@@ -190,6 +197,11 @@ impl Field {
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?.or(container.forbidden(&name, names)?);
         let values = valued(self.values.as_deref(), |t| Ok(words(t)))?;
+        let most = valued(self.most.as_deref(), |t| {
+            let most: usize = t.parse().map_err(|_| format!("`{t}` is not a number"))?;
+            Ok(quote!(#most))
+        })?;
+        let essential = cond(self.essential.as_deref())?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
             name: #name,
@@ -199,6 +211,8 @@ impl Field {
             only: #only,
             forbidden: #forbidden,
             values: #values,
+            most: #most,
+            essential: #essential,
             links: &[#(#links),*],
         }))
     }
@@ -306,6 +320,8 @@ impl Variant {
             only: #only,
             forbidden: #forbidden,
             values: &[],
+            most: &[],
+            essential: &[],
             links: &[],
         }))
     }

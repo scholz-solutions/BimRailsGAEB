@@ -2,6 +2,7 @@
 extend-exclude = ["*.lock", "target/", ".venv/"]
 
 [default.extend-words]
+handel = "handel"
 gaeb = "gaeb"
 # Names from the GAEB XML schema.
 absolut = "absolut"
@@ -9,4 +10,8 @@ certific = "certific"
 accpt = "accpt"
 thi = "thi"
 ser = "ser"
+ofrom = "ofrom"
+custumer = "custumer"
+articel = "articel"
+weigth = "weigth"
 wrk = "wrk"

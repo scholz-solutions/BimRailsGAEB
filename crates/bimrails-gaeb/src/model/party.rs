@@ -172,15 +172,19 @@ pub struct Site {
 }
 
 /// A named place or party with its address: a construction site
-/// (Ausführungsort), a place to notify (Benachrichtigungsort) or a party for
-/// whom the work is done (Bedarfsträger).
+/// (Ausführungsort), a place to notify (Benachrichtigungsort), a party for whom
+/// the work is done (Bedarfsträger), or a party or place of an order.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
+#[gaeb(fields = "@trade: address number tax_number registration_number")]
 pub struct NamedAddress {
     /// Address.
     #[gaeb(path = "Address")]
     pub address: Option<Address>,
     /// Identifying number.
-    #[gaeb(path = "<requesters>: RequestIDNo | <construction>: CnstSiteIDNo | NotifSiteIDNo")]
+    #[gaeb(
+        path = "@trade: IDNo | <requesters>: RequestIDNo | <construction>: CnstSiteIDNo | NotifSiteIDNo",
+        before = "@trade: Address"
+    )]
     pub number: Option<String>,
     /// Name, e.g. from the register of properties.
     #[gaeb(path = "<requesters>: RequestName | <construction>: CnstSiteName | NotifSiteName")]
@@ -188,6 +192,12 @@ pub struct NamedAddress {
     /// Additional texts.
     #[gaeb(path = "AddText")]
     pub additional_texts: Vec<AdditionalText>,
+    /// Tax number (Steuernummer) of a supplier.
+    #[gaeb(path = "TaxNo", only = "3.2.. <supplier>")]
+    pub tax_number: Option<String>,
+    /// Registration number of a supplier, e.g. for electrical waste (WEEE).
+    #[gaeb(path = "RegNo", only = "3.2.. <supplier>")]
+    pub registration_number: Option<String>,
 }
 
 /// A postal address with contact data.

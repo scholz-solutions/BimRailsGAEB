@@ -478,7 +478,7 @@ pub struct StlbCharacteristic {
     #[gaeb(path = "ChVIdent")]
     pub value: Option<String>,
     /// The characteristic is part of the short text.
-    #[gaeb(path = "OutlTextPart", values = "Yes")]
+    #[gaeb(path = "OutlTextPart", forbidden = "3.1 93 94 96 97", values = "Yes")]
     pub in_outline: Option<YesNo>,
 }
 

@@ -40,6 +40,7 @@ from gaeb_schemas import (
     Schemas,
     each_edition,
     each_version_and_phase,
+    is_trade,
 )
 from gaeb_steps import steps_to_a_valid_file, with_missing_numbers
 from gaeb_xml import canonical
@@ -77,13 +78,12 @@ def test_each_phase_can_be_reached_step_by_step(
     target = re.fullmatch(r"reference '(.*)' to no ID", problem or "")
     if target and f' ID="{target[1]}"' in write_string(work):
         problem = None
-    # Two problems are accepted: another version may allow only shorter texts or
+    # Two problems are accepted: another schema may allow only shorter texts or
     # other values, and a price in the billions may give a total too many digits.
     is_limit = re.search(r"\[facet|is not a valid value", problem or "")
     is_too_large = any(it.total is None for it in find(document, Totals))
-    assert problem is None or is_too_large or (is_limit and own_edition != edition), (
-        problem
-    )
+    is_other = (edition, is_trade(phase)) != (own_edition, is_trade(own_phase))
+    assert problem is None or is_too_large or (is_limit and is_other), problem
 
     # It does not matter whether the phase is changed first or last.
     other, _ = convert(source, version=version, phase=phase)

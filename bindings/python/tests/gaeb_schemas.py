@@ -1,4 +1,8 @@
-"""The official GAEB DA XML schemas of the phases 31, 50 to 52 and 80 to 87.
+"""The official GAEB DA XML schemas of the phases 31, 50 to 52, 80 to 87 and
+93 to 97.
+
+The trade phases 93, 94, 96 and 97 have the same schema in each version, so one of them
+is enough for each version.
 
 They are under copyright and therefore not part of the repository. The first run
 downloads them from gaeb.de and compares them with pinned checksums.
@@ -18,6 +22,11 @@ from lxml import etree
 from xmlschema.validators import XsdFacet
 
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
+
+
+def is_trade(phase: str) -> bool:
+    """Whether the files of a phase contain an order between customer and supplier."""
+    return phase[0] == "9"
 
 
 class Edition(NamedTuple):
@@ -40,7 +49,10 @@ class Edition(NamedTuple):
 
     def namespace(self, phase: str) -> str:
         """The namespace of the files of a phase."""
-        name = "200407" if self.version == "3.1" else f"DA{phase[:2]}/{self.version}"
+        if self.version == "3.1":
+            name = "200706" if is_trade(phase) else "200407"
+        else:
+            name = f"DA{phase[:2]}/{self.version}"
         return f"http://www.gaeb.de/GAEB_DA_XML/{name}"
 
 
@@ -48,10 +60,11 @@ EDITIONS = [
     Edition(
         "3.1",
         "2007-11",
-        "81 82 83 84 85 86",
+        "81 82 83 84 85 86 93",
         {
             "2022/11/schema_gaeb-da-xml-3.1_20-11-2007_X81-X83_u_X85-X88.zip": "ec84698441a94f2e88fde9e746f95e3cf9dd005bd775e83a99444e366195bdc6",
             "2022/11/schema_gaeb-da-xml-3.1_20-11-2007_X84.zip": "29a75aba2c1a425e0baaee7985a2bd04b9a039f86e8f08d6759ebe5f892b84e1",
+            "2022/11/schema_gaeb-da-xml-3.1_20-11-2007_X93_X94_X96_X97.zip": "15d29cdf43d50ea9ab337c5f8e8c62dc709658282fad7b165e4f6ada15561348",
         },
     ),
     Edition(
@@ -66,8 +79,9 @@ EDITIONS = [
     Edition(
         "3.2",
         "2013-10",
-        "31 52 80 81 82 83 84 85 86 87",
+        "31 52 80 81 82 83 84 85 86 87 94",
         {
+            "2019/04/Handel.zip": "571dba986fe7b8d9aca05ae24ab0956e72cf070a7dcb61a4ecc034d4406e647d",
             "2019/04/Kalkulation_3.2_2013-10.zip": "7fa4ee0701c5faef5b7a84c833161984bc2a7845173b3e9010f178713e8d3081",
             "2019/04/Leistungsverzeichnis.zip": "b655e955db75df43c82f49bea0a4246c19f25bcb2ad01186a6a14ffdae03fe76",
             "2019/04/Mengenermittlung_3.2_2013-10.zip": "f360a10886d164d7b4ddf297d3327b9e70a9b1194e50f76c4e59f88cf02d9267",
@@ -76,8 +90,9 @@ EDITIONS = [
     Edition(
         "3.3",
         "2021-05",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 96",
         {
+            "2021/06/2021-05_Handel.zip": "7b9a8d2decd1a80fee8a0ec749f09bbd856c6ffa64ec757f7267405e3f51b60f",
             "2021/06/2021-05_Kosten_und_Kalkulation.zip": "41fc1b1f0b999ffcf2c6d2766167cbacc7c0ba7f7d400d269be087e0a7898b70",
             "2021/06/2021-05_Leistungsverzeichnis.zip": "d4f19a79c46119ba6a7bbca1067bc2a26ccadb60d1b5fd8a82725f45b491e203",
             "2021/06/2021-05_Mengenermittlung.zip": "88e796ec1c26419edf4446dab24953a83b449c0983297ae9c7e25ca3500888f0",
@@ -94,8 +109,9 @@ EDITIONS = [
     Edition(
         "3.4",
         "2026-09",
-        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87",
+        "31 50.1 50.2 51.1 51.2 52 80 81 82 83 84 85 86 87 97",
         {
+            "2026/12/2026-09_Handel.zip": "3e6c53ecda0cde3f2a377af9a7c72c25f551ab5fcf383bda766a3487a2b2c9cd",
             "2026/12/2026-09_Kosten_und_Kalkulation.zip": "6e1ec6f3e8ec2d54f055d33399d10273c2f8d952c319210081f65a3d1429cbda",
             "2026/12/2026-09_Leistungsverzeichnis.zip": "68fab5432252165b2f94e7fa6ea9ba5478f58c6aafe2f41d465e7322853f0987",
             "2026/12/2026-09_Mengenermittlung.zip": "ef2a0e4860c172a269cc35e30e2729f5c0239ba71adb7466b661f76f65265b89",
@@ -107,7 +123,7 @@ EDITIONS = [
 # The editions with bills of quantities. One edition has only quantity takeoffs.
 BILLS = [edition for edition in EDITIONS if "83" in edition.phases]
 
-# All supported versions and phases.
+# All supported versions and phases, but only one trade phase for each version.
 CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
 
 
@@ -118,9 +134,11 @@ def _each(cases: list[tuple[Edition, str]]) -> pytest.MarkDecorator:
 
 # Runs a test once per version and phase.
 each_version_and_phase = _each(CASES)
-# Version 3.1 has no quantity takeoffs, and neither have costs and calculations.
+# Orders have no calculated amounts.
+each_with_amounts = _each([(e, p) for e, p in CASES if not is_trade(p)])
+# Neither version 3.1 nor costs, calculations and orders have quantity takeoffs.
 each_with_takeoffs = _each(
-    [(e, p) for e, p in CASES if e.version != "3.1" and p[0] != "5"]
+    [(e, p) for e, p in CASES if e.version != "3.1" and p[0] not in "59"]
 )
 # Runs a test once per edition with bills of quantities.
 each_edition = pytest.mark.parametrize(
@@ -158,14 +176,19 @@ def download_schemas(folder: Path) -> None:
             with zipfile.ZipFile(io.BytesIO(_download(path, sha256))) as archive:
                 for name in archive.namelist():
                     if name.endswith(".xsd"):
-                        (own / Path(name).name).write_bytes(archive.read(name))
+                        # The trade schema of 3.1 lacks the type of this factor.
+                        factor = b'name="Multiplicator"'
+                        fixed = factor + b' type="tgDecimal_6_4"/>'
+                        xsd = archive.read(name).replace(factor + b"/>", fixed)
+                        (own / Path(name).name).write_bytes(xsd)
             done.touch()
 
 
 def _schema_path(edition: Edition, phase: str, folder: Path) -> Path:
     folder /= edition.date
-    # Version 3.1 has one schema for all phases but 84.
-    own = [*folder.glob(f"GAEB_DA_XML_{phase}*.xsd")]
+    # Version 3.1 has one schema for the trade phases, and one for all others but 84.
+    name = "Order" if edition.version == "3.1" and is_trade(phase) else phase
+    own = [*folder.glob(f"GAEB_DA_XML_{name}*.xsd")]
     return (own or [*folder.glob("GAEB_DA_XML[ .]*xsd")])[0]
 
 
