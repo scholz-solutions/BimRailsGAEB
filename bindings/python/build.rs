@@ -176,13 +176,13 @@ fn methods(fields: &[Ident], given: &[Ident]) -> TokenStream {
     }
 }
 
-/// The name of a field in Python. Keywords get a trailing underscore, as in PEP
-/// 8.
+/// The name of a field in Python. A keyword gets a trailing underscore, as in PEP 8.
 fn python_name(field: &Field) -> Option<Ident> {
     let name = field.ident.as_ref()?;
-    Some(match name.to_string().as_str() {
-        keyword @ ("class" | "from") => format_ident!("{keyword}_"),
-        _ => name.clone(),
+    Some(if name == "class" {
+        format_ident!("class_")
+    } else {
+        name.clone()
     })
 }
 

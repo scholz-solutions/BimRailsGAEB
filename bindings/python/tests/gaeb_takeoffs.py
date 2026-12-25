@@ -12,6 +12,7 @@ from itertools import chain, pairwise
 from operator import add, mul, sub, truediv
 from typing import Any, NamedTuple, TypeAlias
 
+from hypothesis import reject
 from hypothesis import strategies as st
 from mpmath import mp, mpc, mpf
 
@@ -163,6 +164,9 @@ def _figures(draw: st.DrawFn) -> Calculation:
     )
 
 
+# The library calculates roots and angles with 15 digits. If the difference of larger
+# numbers is small, it has no correct decimals.
+PRECISE = 10**10
 SIGNS = {"+": add, "-": sub, "*": mul, "/": truediv}
 
 
@@ -181,7 +185,10 @@ def _joined(first: Term, others: list[tuple[str, Term]]) -> Term:
     def value(results: Results) -> Number:
         total = first.value(results)
         for sign, term in others:
-            total = SIGNS[sign](total, term.value(results))
+            number = term.value(results)
+            if sign in "+-" and max(abs(total), abs(number)) > PRECISE:
+                reject()
+            total = SIGNS[sign](total, number)
         return total
 
     texts = [f" {sign} {term.text}" for sign, term in others]
