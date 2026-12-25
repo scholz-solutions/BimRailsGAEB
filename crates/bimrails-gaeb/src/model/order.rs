@@ -308,7 +308,8 @@ pub struct RawMaterialShare {
     /// Symbol of the metal, e.g. `CU` for copper or `CUZN` for brass.
     #[gaeb(
         path = "Resource",
-        values = "3.2: AL PB CR AU CD CU MG NI PL AG W ZN SN | AL PB CR AU CD CU MG NI PL AG W ZN SN CUZN"
+        values = "3.2: AL PB CR AU CD CU MG NI PL AG W ZN SN | AL PB CR AU CD CU MG NI PL AG W ZN SN CUZN",
+        essential = "@metal"
     )]
     pub material: Option<String>,
     /// The weight.

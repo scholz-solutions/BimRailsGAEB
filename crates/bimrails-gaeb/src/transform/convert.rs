@@ -135,8 +135,9 @@ struct Fitting {
 }
 
 impl Fitting {
-    /// Fits the parts of `node`, which is at `path`.
-    fn fit(&mut self, node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>) {
+    /// Fits the parts of `node`, which is at `path`. Returns false if it lost a
+    /// part without which it makes no sense.
+    fn fit(&mut self, node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>) -> bool {
         // Variants do not appear in paths.
         let is_choice = node.variant().is_some();
         let mut fields: Vec<_> = (node.parts_mut().into_iter())
@@ -176,23 +177,30 @@ impl Fitting {
         while let Some(i) = conflict(&fields, cx) {
             self.leave_out(&mut fields[i]);
         }
+        let mut lost = fields.iter().filter(|field| field.is_lost);
+        !lost.any(|field| holds(field.member.essential, cx))
     }
 
     /// Leaves out a whole field. This replaces the losses recorded for its
     /// parts.
     fn leave_out(&mut self, field: &mut Field<'_>) {
         let (member, path) = (field.member, &field.path);
+        self.forget_parts(path);
+        (field.slot).retain(&mut |number, _| {
+            self.lose(&path.of_value(member, number), None);
+            false
+        });
+        field.is_lost = true;
+    }
+
+    /// Removes the losses recorded for the parts of the value at `path`.
+    fn forget_parts(&mut self, path: &Path<'_>) {
         let outer = path.to_string();
         let is_within = |loss: &Loss| {
             let rest = loss.path.strip_prefix(&outer);
             rest.is_some_and(|rest| rest.starts_with(['.', '[']))
         };
         self.losses.retain(|loss| !is_within(loss));
-        (field.slot).retain(&mut |number, _| {
-            self.lose(&path.of_value(member, number), None);
-            false
-        });
-        field.is_lost = true;
     }
 
     fn lose(&mut self, path: &Path<'_>, replacement: Option<String>) {
@@ -235,7 +243,11 @@ impl Fitting {
             self.lose(path, text.map(str::to_owned));
             return is_replaced;
         }
-        self.fit(value, path, &inner);
+        if !self.fit(value, path, &inner) {
+            self.forget_parts(path);
+            self.lose(path, None);
+            return false;
+        }
         // Without an element of its own, a struct only exists with content.
         let is_struct = value.text().is_none() && value.variant().is_none();
         let is_nothing = member.holds == Holds::One
