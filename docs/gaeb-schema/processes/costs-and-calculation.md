@@ -1,91 +1,25 @@
-# 2.2 Costs and calculation (50.1, 50.2, 51.1, 51.2, 52)
+# Costs and calculation (50.1, 50.2, 51.1, 51.2, 52)
 
-## Purpose
-
-The process covers the costs of a construction project and the prices of a bill of
-quantities:
-
-- **50 Construction cost catalogue**: object-neutral "collections of construction price
-  information on building components and building elements", which can be described by
-  partial works. Phase numbers ending in 0 are reserved for project-independent
-  information.
-- **51 Cost determination**: project-related cost determination, "e.g. according to
-  DIN 276", exchanged in one of four stages depending on the planning status (see
-  [phase transitions](#phase-transitions)).
-- **52 Calculation data**: the calculation of a bill of quantities, i.e. how its prices
-  come about.
-
-Source: GAEB technical documentation DA XML 3.4 (2026-09), sections 3.3 and 10.
-Quotations are translated from German.
-
-## Phases
+This process covers the costs of a construction project and the prices of a bill of
+quantities. The schemas provide no reference between the phases.
 
 | Phase | Content |
 |---|---|
-| 50.1 / 50.2 Object-neutral construction cost catalogue (with / without breakdown information) | Construction price information on building components and building elements, without project reference |
-| 51.1 / 51.2 Project-related cost determination (with / without breakdown information) | Cost determination for a project in one of [four stages](#the-stages-of-cost-determination-51) |
-| 52 Calculation data | Bill of quantities with calculation data (costs per cost type and item); according to the technical documentation for bidding consortia in the bid phase and for catalogues with standard costs from construction databases |
+| 50 Construction cost catalogue (Baukostenkatalog) | Prices of building components and elements, independent of a project. The elements can be described by items of a BoQ. |
+| 51 Cost determination (Kostenermittlung) | The costs of a project, e.g. according to DIN 276, the German standard for building costs, in one of [four stages](#the-stages-of-a-cost-determination) |
+| 52 Calculation data (Kalkulationsdaten) | How the prices of a BoQ come about. The members of a consortium exchange them while they prepare a bid, and databases provide standard costs in this way. |
 
-## Phase transitions
+Phases 50 and 51 have two variants, which differ in the numbers of sections and elements:
 
-### The stages of cost determination (51)
+- **.1**: each has only the part of the number for its own level; the full number results
+  together with the levels above. This is common for numbers such as 1 / 1.1 / 1.1.1.
+- **.2**: each has the full number. This is common for the cost groups of DIN 276, such as
+  300 / 310 / 314.
 
-The development of costs from estimate to final statement happens within phase 51.
-According to the technical documentation, "depending on the respective planning status
-[…] four stages of cost determination can arise and be exchanged":
+## Cost determination (50, 51)
 
-```mermaid
-flowchart LR
-    EST["Kostenschätzung<br/>(rough estimate)"] --> CALC["Kostenberechnung<br/>(cost calculation)"]
-    CALC --> PRE["Kostenanschlag<br/>(cost estimate)"]
-    PRE --> FIN["Kostenfeststellung<br/>(final cost statement)"]
-```
-
-| Stage | Purpose according to the GAEB technical documentation | HOAI (German fee regulation for architects and engineers), annex 10.1 (buildings and interiors), basic service |
-|---|---|---|
-| Kostenschätzung (rough estimate) | for decisions in preliminary planning | work stage 2 preliminary planning: "Kostenschätzung according to DIN 276" |
-| Kostenberechnung (cost calculation) | detailed determination of the expected costs | work stage 3 design planning: "cost calculation according to DIN 276 and comparison with the Kostenschätzung" |
-| Kostenanschlag (cost estimate) | basis for the award decision and cost control during construction | no term in annex 10.1; it corresponds to work stage 6/7 "determining the costs on the basis of bills of quantities priced by the planner" (assignment inferred) |
-| Kostenfeststellung (final cost statement) | determination of the costs actually incurred on the basis of the checked final invoice | work stage 8 site supervision: "final cost statement, for example according to DIN 276" |
-
-Notes:
-
-- The technical documentation names DIN 276 and the planning status, not the HOAI. The
-  HOAI column comes from the HOAI itself.
-- "Kostenanschlag" appears in the HOAI only in annex 14 (structural design, work stage 7,
-  special service "contributing to the Kostenanschlag according to DIN 276 …") and annex
-  15 (technical equipment, work stage 8, "cost control … compared with the contract prices
-  and the Kostenanschlag").
-- For the eligible costs, § 4 (1) HOAI refers to DIN 276-1:2008-12. The schema names
-  DIN 276 only as a catalogue type (cost groups, editions 1981 to 2018).
-- The stage is not a phase of its own. It can be given via the optional "kind" of the
-  cost determination; neither the schema nor the technical documentation maps its
-  English values (cost estimate, cost estimation, cost determination, cost planning,
-  other) to the four stages.
-
-### Variants .1 and .2
-
-- **.1 (with breakdown information)**: Each element carries only the identifier of its
-  own level; the full identifier results together with the parent levels. According to
-  the technical documentation common for numeric structures similar to the ordinal
-  number (1 / 1.1 / 1.1.1).
-- **.2 (without breakdown information)**: Each element carries the full identifier.
-  According to the technical documentation common for structures similar to DIN 276
-  (300 / 310 / 314).
-- In the schema 50.1 also allows no sub-elements; 50.2, 51.1 and 51.2 allow them.
-
-### Construction cost catalogue, cost determination and calculation
-
-- **50 Construction cost catalogue** is project-neutral.
-- **51 Project-related cost determination** relates to a project and can additionally
-  refer to items of an **existing project BoQ**.
-- **52 Calculation data** is always based on an existing bill of quantities.
-- The schema provides no reference between 50, 51 and 52.
-
-## Cost determination (50.1, 50.2, 51.1, 51.2)
-
-Cost determination looks at the building not by work but by **costs**: broken down into
-cost sections and cost elements, which are linked to BoQ items as needed.
+A cost determination looks at the building not by work but by **costs**. It consists of cost
+sections and cost elements, which are linked to BoQ items as needed.
 
 ```mermaid
 flowchart TB
@@ -98,55 +32,56 @@ flowchart TB
     CS2 --> CAT["Category element"]
 ```
 
-GAEB does not describe the meaning of dimension and category elements; the table only
-lists which information they carry.
-
-| Term | Meaning |
+| Term | Content |
 |---|---|
-| Cost determination | Kind (named in English in the schema: cost estimate, cost estimation, cost determination, cost planning, other), method (area method, object comparison, element method, other), price level, information status with the underlying documents |
+| Cost determination | Kind, method (by area, by comparison with other buildings, by elements, other), price level, information status with the underlying documents |
 | Cost section | Breakdown level, e.g. cost group; with share and total |
-| Cost element | cost-bearing element with quantity, unit, unit price, markup, total amount; for catalogue data a price range from/mean/to |
+| Cost element | Element with quantity, unit, unit price, markup and total; for catalogue data a price range from/mean/to |
 | Dimension element | Element with quantity, unit and markup, without price |
 | Category element | Element with markup, without quantity and price |
-| Property | named value with a quantity formula (formula and value), possibly with a reference to a CAD object |
-| Reference group | Link of a cost element to BoQ items, BoQ categories (trade/work area for budgeting) or other elements, each optionally with a percentage share and kind of reference (base, alternative, optional); for BoQ items, item values can be overridden; to consortium members |
+| Property | Named value with a formula and its result, possibly with a reference to a CAD object |
+
+GAEB does not explain what dimension and category elements are for.
+
+A cost determination can contain several BoQs. A cost element can refer to their items and
+categories, to other elements and to members of a consortium. All but the last can have a
+share in percent and a kind (base, alternative, optional). A reference to an item can also
+replace values of the item. Only in 51, an element can refer to an item of the project's BoQ
+in another file, by the BoQ name and the ordinal number.
+
+### The stages of a cost determination
+
+The planning status decides which of four stages a cost determination has. All of them use
+phase 51.
+
+| Stage | Purpose |
+|---|---|
+| Kostenschätzung (rough estimate) | for decisions in preliminary planning |
+| Kostenberechnung (cost calculation) | detailed determination of the expected costs |
+| Kostenanschlag (cost estimate) | basis for the award decision and cost control during construction |
+| Kostenfeststellung (final cost statement) | determination of the costs actually incurred on the basis of the checked final invoice |
+
+The cost determination has no field for the stage. Its optional kind seems to be meant for
+it, but GAEB does not say which of the English values (cost estimate, cost estimation, cost
+determination, cost planning, other) stands for which stage.
+
+The Kostenanschlag exists twice: as a stage of cost determination, broken down by costs, and
+as [phase 82](bill-of-quantities.md#phases), a BoQ with estimated prices, broken down by
+work.
 
 ## Calculation (52)
 
 The calculation is a bill of quantities that shows **how the prices come about**:
 
-- **Cost types** are defined for the BoQ, according to the technical documentation main
-  cost types (allocation areas), e.g. wages, material, plant, subcontractors. Each has a
-  key, a label, a unit and a markup in percent.
-- Each item receives **cost approaches**. Each refers to a cost type and can contain
-  quantity, unit, output (e.g. m²/h) and calculation value. According to technical
-  documentation 3.3 (2023-01): calculation value = quantity × cost per unit / output.
+- **Cost types** are defined once for the BoQ, e.g. wages, material, plant, subcontractors.
+  Each has a key, a label, a unit and a markup in percent.
+- Each item can have any number of **cost approaches**. Each refers to a cost type and can
+  contain quantity, unit, output (e.g. m²/h) and calculation value:
+  calculation value = quantity × cost per unit / output.
 - Markup items have no cost approaches.
 
-According to the technical documentation, costs are exchanged accumulated per main cost
-type plus markup and allocation costs. Calculation data can only be imported into an
-existing bill of quantities.
+A receiver can only import calculation data into a BoQ that it already has.
 
-Cost types and cost approaches are not limited to the calculation (52). The universal BoQ
-data (80) and the bills of quantities within a cost determination (50.x, 51.x) can carry
-them as well.
-
-All other content of the bill of quantities (breakdown, item kinds, quantities, prices,
-texts) is described by the process [bill of quantities](bill-of-quantities.md). The BoQs
-in 52 and in 50.x/51.x can also carry the item kinds of the
-[time contract](time-contract.md), 52 also master agreement and individual order details.
-
-## Interfaces to other processes
-
-| To | What | How |
-|---|---|---|
-| [Bill of quantities](bill-of-quantities.md) | Bills of quantities within the cost determination | A cost determination (50.x, 51.x) can itself contain several BoQs |
-| [Bill of quantities](bill-of-quantities.md) | Reference of cost elements to BoQ items and BoQ categories | Reference groups (50.x, 51.x) |
-| [Bill of quantities](bill-of-quantities.md) | Reference to items of an existing project BoQ | only in 51.x, via BoQ name and ordinal number |
-| [Bill of quantities](bill-of-quantities.md) | Kostenanschlag (cost estimate) | It exists twice: as a stage of cost determination (51, broken down by costs) and as phase 82 (BoQ with estimated prices, broken down by work). According to the technical documentation both serve the award decision and cost control during execution. Whether a project BoQ that 51.x refers to is such a phase 82 file is not defined by the schema |
-| [Bill of quantities](bill-of-quantities.md) | Calculation of a BoQ | 52 is itself a BoQ, extended by cost types and cost approaches |
-| [Time contract](time-contract.md) | Time contract item kinds | The BoQs in 52 and in 50.x/51.x can contain the item kinds of the time contract, 52 also master agreement and individual order details |
-
----
-
-← [2.1 Quantity determination](quantity-determination.md) · [Contents](../README.md) · [2.3 Room book](room-book.md) →
+Cost types and cost approaches also exist in the universal BoQ data (80) and in the BoQs of a
+cost determination (50, 51). The BoQs of 50 to 52 can also contain the item kinds of the
+[time contract](time-contract.md).

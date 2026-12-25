@@ -34,9 +34,9 @@ just check  # run all hooks and tests
 Please do not add phases that GAEB publishes only as beta. The
 [domain documentation](docs/gaeb-schema/README.md#beta-phases) explains why.
 
-If you change the types of the model or their documentation, update
-[docs/model/README.md](docs/model/README.md) too. It is written by hand, and no check
-reports it when it is out of date.
+If you add an entity or a reference to the model, update the diagram in
+[docs/model/README.md](docs/model/README.md) too. No check reports it when it is out of
+date.
 
 ## Tests
 
