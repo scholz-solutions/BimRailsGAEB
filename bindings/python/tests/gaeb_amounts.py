@@ -362,7 +362,7 @@ def cost_per_unit(approach: Node) -> str | None:
         return None
     cost = value * (number(approach, "Performance") or 1) / quantity
     count = floor(abs(cost) * 1000 + Fraction(1, 2))
-    return as_quantity(-count if cost < 0 else count)
+    return as_quantity(-count if cost < 0 else count, 13)
 
 
 def calculated(document: Node) -> Node:

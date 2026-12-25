@@ -389,22 +389,23 @@ class Takeoff:
         return eval(code, {"__builtins__": {}}, names)
 
 
-def as_quantity(thousandths: int) -> str | None:
-    """A quantity with three decimals and at most the 11 digits of the schema."""
+def as_quantity(thousandths: int, length: int = 11) -> str | None:
+    """A number with three decimals and at most `length` digits, as in the schema."""
     whole, rest = divmod(abs(thousandths), 1000)
     sign = "-" if thousandths < 0 else ""
-    return None if whole >= 10**8 else f"{sign}{whole}.{rest:03}"
+    return None if whole >= 10 ** (length - 3) else f"{sign}{whole}.{rest:03}"
 
 
-def _rounded(quantity: Number) -> str | None:
+def _rounded(quantity: Number, length: int = 11) -> str | None:
     """Three decimals, with half a thousandth rounded away from zero (2.4)."""
     # Programs calculate with about 15 digits, so what is as close as this to a half
     # counts as one.
-    thousandths = abs(quantity) * 1000 * (1 + mpf(10) ** -13)
-    if thousandths >= 10**11:
+    thousandths = abs(quantity) * 1000
+    thousandths += min(thousandths * mpf(10) ** -13, mpf("0.01"))
+    if thousandths >= 10**length:
         return None
     count = int(mp.floor(thousandths + mpf("0.5")))
-    return as_quantity(-count if quantity < 0 else count)
+    return as_quantity(-count if quantity < 0 else count, length)
 
 
 def evaluate(text: str) -> str | None:
@@ -417,7 +418,7 @@ def evaluate(text: str) -> str | None:
         is_number = not isinstance(value, mpc) and mp.isfinite(value)
     except (UnknownError, SyntaxError, TypeError, ValueError, ArithmeticError):
         return None
-    return _rounded(value) if is_number else None
+    return _rounded(value, 13) if is_number else None
 
 
 def determine(document: Node) -> None:

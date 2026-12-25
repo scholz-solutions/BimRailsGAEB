@@ -1,6 +1,6 @@
 //! Calculates quantities from the rows of a quantity takeoff (Aufmaß) by the
-//! official rules REB 23.003 (Regelungen für die elektronische Bauabrechnung).
-//! Nothing here depends on the model.
+//! official rules REB 23.003 (Regelungen für die elektronische Bauabrechnung),
+//! edition 2009. Nothing here depends on the model.
 //!
 //! A row has 80 characters in fixed columns:
 //!
@@ -19,10 +19,11 @@
 //! Most numbers are written without a decimal point; the last three digits are
 //! the decimals.
 //!
-//! A quantity is unknown if its rows do not follow the rules. There is one
-//! exception: the rules allow signs and decimal points only in some of the five
-//! values, but they are read in all of them, because their meaning is clear.
+//! A quantity is unknown if its rows do not follow the rules, unless their meaning
+//! is clear all the same: any of the five values can have a sign and a decimal
+//! point, the signs between them can include parentheses, and `^` is read like `**`.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::ops::{Add, Div, Mul, Neg, Range, Sub};
@@ -59,12 +60,13 @@ impl Address {
     }
 }
 
-/// Calculates the quantity of each item from its rows. An item gets `None` if
-/// its rows contain no calculation, only texts for example.
+/// Calculates the quantity of each item from its rows, with up to 11 digits
+/// (`tgDecimal_11_3`). An item gets `None` if its rows contain no calculation, only
+/// texts for example.
 ///
 /// All items are needed at once, because a row can use the results of another
 /// item.
-pub(crate) fn quantities(items: &[Vec<String>]) -> Vec<Option<Known<Number>>> {
+pub(crate) fn quantities(items: &[Vec<&str>]) -> Vec<Option<Known<Number>>> {
     let (mut all, mut ranges) = (Vec::new(), Vec::new());
     for rows in items {
         let start = all.len();
@@ -72,18 +74,18 @@ pub(crate) fn quantities(items: &[Vec<String>]) -> Vec<Option<Known<Number>>> {
         ranges.push(start..all.len());
     }
     let results = Results::of(&all, &ranges);
-    let quantity = |range: Range<usize>| {
+    let quantity = |range: &Range<usize>| {
         let is_calculated = all[range.clone()].iter().any(|it| it.formula.is_some());
-        is_calculated.then(|| results.sum(range).rounded())
+        is_calculated.then(|| results.sum(&counted(&all, range.clone())).rounded(11))
     };
-    ranges.iter().cloned().map(quantity).collect()
+    ranges.iter().map(quantity).collect()
 }
 
-/// Calculates an expression that is not in a row. There is no result if it is not
-/// an expression.
+/// Calculates an expression that is not in a row, with up to 13 digits
+/// (`tgDecimal_13_3`). There is no result if it is not an expression.
 pub(crate) fn expression(text: &str) -> Known<Number> {
     let formula = Formula::Free(tokens(text));
-    formula.value(&|_| Value::UNKNOWN).rounded()
+    formula.value(&|_| Value::UNKNOWN).rounded(13)
 }
 
 /// A row, split into its columns.
@@ -123,14 +125,12 @@ impl Row {
         self.text(29..31).parse().ok()
     }
 
-    fn cells(&self) -> Cells {
+    fn cells(&self) -> Cells<Operand> {
         VALUES.map(|columns| {
             let sign = self.columns[columns.end];
             let text = self.text(columns);
-            Cell {
-                operand: (!text.is_empty()).then(|| Operand::parse(&text, DECIMALS)),
-                sign,
-            }
+            let operand = (!text.is_empty()).then(|| Operand::parse(&text, DECIMALS));
+            (operand, sign)
         })
     }
 
@@ -154,7 +154,7 @@ impl Row {
         match self.formula() {
             Some(FREE) => self.text(BODY).contains('='),
             Some(0) if std::ptr::eq(self, first) && self.is_single_value() => true,
-            Some(0 | 21..=23 | 25 | 30..=32) => self.cells().iter().any(|cell| cell.sign == '='),
+            Some(0 | 21..=23 | 25 | 30..=32) => self.cells().iter().any(|(_, sign)| *sign == '='),
             _ => true,
         }
     }
@@ -162,8 +162,7 @@ impl Row {
     /// A single value needs no sign `=` behind it.
     fn is_single_value(&self) -> bool {
         let [first, others @ ..] = self.cells();
-        let is_empty = |cell: &Cell| cell.operand.is_none() && cell.sign == ' ';
-        first.operand.is_some() && first.sign == ' ' && others.iter().all(is_empty)
+        matches!(first, (Some(_), ' ')) && others.iter().all(|cell| matches!(cell, (None, ' ')))
     }
 }
 
@@ -174,6 +173,8 @@ struct Calculation {
     /// - `H`: an auxiliary value, which is not part of any sum
     /// - `Z`: the row stands for the subtotal instead of its own result
     /// - `P`: the row stands for the sum of the item so far
+    ///
+    /// Others, such as `S` for an estimate, change nothing.
     mark: char,
     factor: Value,
     /// `None` if there is only a mark for a sum.
@@ -181,15 +182,8 @@ struct Calculation {
     address: Option<Address>,
 }
 
-impl Calculation {
-    /// Whether the result is part of sums.
-    fn counts(&self) -> bool {
-        self.mark != 'H'
-    }
-}
-
 /// Puts the rows of an item in order and combines them to calculations.
-fn calculations(rows: &[String]) -> Vec<Calculation> {
+fn calculations(rows: &[&str]) -> Vec<Calculation> {
     let rows = rows.iter().map(|text| Row::parse(text));
     let mut rows: Vec<_> = rows.filter(Row::counts).collect();
     if rows.iter().all(|row| row.address.is_some()) {
@@ -238,6 +232,11 @@ fn formula(rows: &[Row], is_complete: bool) -> Formula {
 struct Results<'a> {
     calculations: &'a [Calculation],
     values: Vec<State>,
+    /// What each address stands for: a single result, or the results to add up. If
+    /// an address occurs twice, it is unknown which one is meant.
+    meanings: HashMap<Address, Option<Vec<usize>>>,
+    /// The values behind the addresses that are used, to add them up only once.
+    sums: HashMap<Address, Value>,
 }
 
 #[derive(Clone, Copy)]
@@ -251,14 +250,11 @@ enum State {
 impl<'a> Results<'a> {
     /// `items` are the ranges of the calculations of each item.
     fn of(calculations: &'a [Calculation], items: &[Range<usize>]) -> Self {
-        // What each address stands for: a single result or a sum. If an address
-        // occurs twice, it is unknown which one is meant.
-        let mut meanings: HashMap<Address, Option<Range<usize>>> = HashMap::new();
+        let mut meanings = HashMap::new();
         for item in items {
             for number in item.clone() {
                 if let Some(address) = calculations[number].address {
                     let meaning = summands(calculations, item.start, number);
-                    let meaning = meaning.unwrap_or(number..number + 1);
                     (meanings.entry(address))
                         .and_modify(|meaning| *meaning = None)
                         .or_insert(Some(meaning));
@@ -268,38 +264,33 @@ impl<'a> Results<'a> {
         let mut results = Self {
             calculations,
             values: vec![State::New; calculations.len()],
+            meanings,
+            sums: HashMap::new(),
         };
         for number in 0..calculations.len() {
-            results.calculate(number, &meanings);
+            results.calculate(number);
         }
         results
     }
 
-    /// Calculates a result after all others that it depends on. This does not
-    /// call itself, because long chains would need too much memory.
-    fn calculate(&mut self, number: usize, meanings: &HashMap<Address, Option<Range<usize>>>) {
-        let meaning = |address: &Address| meanings.get(address).cloned().flatten();
+    /// Calculates a result after all others that it depends on. This is not
+    /// recursive, because a long chain would overflow the stack.
+    fn calculate(&mut self, number: usize) {
         let mut waiting = vec![number];
         while let Some(&number) = waiting.last() {
             let it = &self.calculations[number];
-            let needed = || it.formula.iter().flat_map(Formula::addresses);
+            let needed = it.formula.iter().flat_map(Formula::addresses);
             match self.values[number] {
                 State::New => {
                     self.values[number] = State::Open;
-                    let all = self.calculations;
-                    let others = needed().filter_map(|address| meaning(&address));
-                    let others = others.flat_map(|range| {
-                        let is_single = range.len() == 1;
-                        range.filter(move |i| is_single || all[*i].counts())
-                    });
+                    let others =
+                        needed.flat_map(|it| self.meaning(it).into_iter().flatten().copied());
                     waiting.extend(others.filter(|i| matches!(self.values[*i], State::New)));
                 }
                 State::Open => {
-                    let result = |address: Address| {
-                        meaning(&address).map_or(Value::UNKNOWN, |range| self.meant(range))
-                    };
+                    needed.for_each(|address| self.add_up(address));
                     let formula = it.formula.as_ref();
-                    let value = formula.map_or(Value::ZERO, |it| it.value(&result));
+                    let value = formula.map_or(Value::ZERO, |it| it.value(&|it| self.sums[&it]));
                     self.values[number] = State::Done(it.factor * value);
                     waiting.pop();
                 }
@@ -310,63 +301,61 @@ impl<'a> Results<'a> {
         }
     }
 
-    /// The result of a calculation. It is unknown if the calculation is still
-    /// open, because then it depends on itself.
-    fn value(&self, number: usize) -> Value {
-        match self.values[number] {
+    /// Adds up what the address stands for.
+    fn add_up(&mut self, address: Address) {
+        if !self.sums.contains_key(&address) {
+            let sum = self.meaning(address).map(|numbers| self.sum(numbers));
+            self.sums.insert(address, sum.unwrap_or(Value::UNKNOWN));
+        }
+    }
+
+    fn meaning(&self, address: Address) -> Option<&Vec<usize>> {
+        self.meanings.get(&address)?.as_ref()
+    }
+
+    /// The sum of these results. It is unknown if one of them is still open, because
+    /// then it depends on itself.
+    fn sum(&self, numbers: &[usize]) -> Value {
+        let values = numbers.iter().map(|number| match self.values[*number] {
             State::Done(value) => value,
             State::New | State::Open => Value::UNKNOWN,
-        }
-    }
-
-    /// The value behind an address. An auxiliary value counts only here.
-    fn meant(&self, range: Range<usize>) -> Value {
-        if range.len() == 1 {
-            self.value(range.start)
-        } else {
-            self.sum(range)
-        }
-    }
-
-    fn sum(&self, range: Range<usize>) -> Value {
-        let summands = range.filter(|i| self.calculations[*i].counts());
-        summands.fold(Value::ZERO, |sum, i| sum + self.value(i))
+        });
+        values.fold(Value::ZERO, |sum, value| sum + value)
     }
 }
 
-/// The calculations whose sum the calculation `number` stands for, if it is
-/// marked as a sum. `start` is the first calculation of its item.
-fn summands(calculations: &[Calculation], start: usize, number: usize) -> Option<Range<usize>> {
+/// The calculations in the range that are part of sums. The mark `H` stands for an
+/// auxiliary value, which counts only where its address is used.
+fn counted(calculations: &[Calculation], range: Range<usize>) -> Vec<usize> {
+    range.filter(|i| calculations[*i].mark != 'H').collect()
+}
+
+/// The calculations whose sum the address of the calculation `number` stands for.
+/// `start` is the first calculation of its item.
+fn summands(calculations: &[Calculation], start: usize, number: usize) -> Vec<usize> {
     let it = &calculations[number];
     if !matches!(it.mark, 'Z' | 'P') {
-        return None;
+        return vec![number];
     }
     let ends = |above: &Calculation| match it.mark {
         'Z' => above.index != it.index || matches!(above.mark, 'Z' | 'P'),
         _ => above.mark == 'P',
     };
-    let first = calculations[start..number].iter().rposition(ends);
-    let first = first.map_or(start, |i| start + i + 1);
-    Some(first..number + 1)
+    let last = calculations[start..number].iter().rposition(ends);
+    let first = last.map_or(start, |i| start + i + 1);
+    counted(calculations, first..number + 1)
 }
 
 // The formulas: section 2.5.1 of the rules numbers them, and section 2.1.4
 // describes free expressions.
 
-/// A place for a value in a row, and the sign behind it.
-#[derive(Clone, Copy)]
-struct Cell {
-    operand: Option<Operand>,
-    sign: char,
-}
-
-/// The five places of a row.
-type Cells = [Cell; 5];
+/// The five places for a value in a row, each with the sign behind it.
+type Cells<T> = [(Option<T>, char); 5];
 
 /// What a calculation consists of.
 enum Formula {
     /// One of the numbered formulas with its rows.
-    Numbered(u8, Vec<Cells>),
+    Numbered(u8, Vec<Cells<Operand>>),
     /// A free expression.
     Free(Vec<Token>),
     /// The rows do not follow the rules.
@@ -407,25 +396,14 @@ fn tokens(text: &str) -> Vec<Token> {
 }
 
 impl Formula {
-    /// The addresses of the results that the formula uses.
+    /// The addresses of the results that the formula uses: those it asks for.
     fn addresses(&self) -> Vec<Address> {
-        let operands: Vec<_> = match self {
-            Self::Numbered(_, rows) => (rows.iter().flatten())
-                .filter_map(|cell| cell.operand)
-                .collect(),
-            Self::Free(tokens) => (tokens.iter())
-                .filter_map(|token| match token {
-                    Token::Operand(operand) => Some(*operand),
-                    _ => None,
-                })
-                .collect(),
-            Self::Unknown => Vec::new(),
-        };
-        let address = |operand| match operand {
-            Operand::Result(address) => Some(address),
-            Operand::Number(_) => None,
-        };
-        operands.into_iter().filter_map(address).collect()
+        let addresses = RefCell::new(Vec::new());
+        self.value(&|address| {
+            addresses.borrow_mut().push(address);
+            Value::UNKNOWN
+        });
+        addresses.into_inner()
     }
 
     /// Calculates the formula. `result` returns the result with an address.
@@ -436,13 +414,10 @@ impl Formula {
         };
         match self {
             Self::Numbered(number, rows) => {
-                let rows = rows.iter().map(|cells| Operands {
-                    values: cells.map(|cell| cell.operand.map(value)),
-                    signs: cells.map(|cell| cell.sign),
-                });
-                let rows: Vec<_> = rows.collect();
+                let row = |cells: &Cells<Operand>| cells.map(|(it, sign)| (it.map(value), sign));
+                let rows: Vec<_> = rows.iter().map(row).collect();
                 // Some formulas do not use every value, but all have to be right.
-                let mut values = rows.iter().flat_map(|row| row.values).flatten();
+                let mut values = rows.iter().flatten().filter_map(|(value, _)| *value);
                 if values.any(Value::is_unknown) {
                     return Value::UNKNOWN;
                 }
@@ -458,13 +433,7 @@ impl Formula {
     }
 }
 
-/// A row with the values of its operands.
-struct Operands {
-    values: [Option<Value>; 5],
-    signs: [char; 5],
-}
-
-fn numbered(number: u8, rows: &[Operands]) -> Value {
+fn numbered(number: u8, rows: &[Cells<Value>]) -> Value {
     match number {
         0 => chain(rows),
         21 => path(rows, |(y, z), (next_y, next_z)| {
@@ -498,9 +467,9 @@ fn numbered(number: u8, rows: &[Operands]) -> Value {
     clippy::many_single_char_names,
     reason = "the rules number the values, and each formula names them differently"
 )]
-fn figure(number: u8, row: &Operands) -> Value {
-    let [a, b, c, d, e] = row.values.map(|value| value.unwrap_or(Value::UNKNOWN));
-    let [_, _, c_or_1, d_or_1, _] = row.values.map(|value| value.unwrap_or(Value::ONE));
+fn figure(number: u8, row: &Cells<Value>) -> Value {
+    let [a, b, c, d, e] = row.map(|(value, _)| value.unwrap_or(Value::UNKNOWN));
+    let [_, _, c_or_1, d_or_1, _] = row.map(|(value, _)| value.unwrap_or(Value::ONE));
     let (two, whole) = (Value::TWO, Value::whole);
     // The number of values, and the result.
     let (count, value) = match number {
@@ -547,7 +516,7 @@ fn figure(number: u8, row: &Operands) -> Value {
         }
         // The hypotenuse, or another side
         20 => {
-            let other = match row.signs[0] {
+            let other = match row[0].1 {
                 '+' => b.squared(),
                 '-' => -b.squared(),
                 _ => Value::UNKNOWN,
@@ -563,42 +532,31 @@ fn figure(number: u8, row: &Operands) -> Value {
         _ => (0, Value::UNKNOWN),
     };
     // Further values mean that something else was intended.
-    if row.values[count..].iter().any(Option::is_some) {
+    if row[count..].iter().any(|(value, _)| value.is_some()) {
         return Value::UNKNOWN;
     }
     value
 }
 
 /// The values with the signs behind them, up to the sign `=`.
-fn values(rows: &[Operands]) -> Vec<(Option<Value>, char)> {
-    let cells = (rows.iter()).flat_map(|row| row.values.into_iter().zip(row.signs));
-    let end = cells.clone().position(|(_, sign)| sign == '=');
-    cells.take(end.map_or(usize::MAX, |end| end + 1)).collect()
+fn values(rows: &[Cells<Value>]) -> impl Iterator<Item = (Option<Value>, char)> {
+    let mut is_over = false;
+    let cells = rows.iter().flatten().copied();
+    cells.take_while(move |(_, sign)| !std::mem::replace(&mut is_over, *sign == '='))
 }
 
-/// Values connected by signs. Products come before sums.
-fn chain(rows: &[Operands]) -> Value {
-    let (mut sum, mut product, mut sign) = (Value::ZERO, Value::ZERO, '+');
-    for (value, next) in values(rows) {
-        // The places behind the last value of a row are empty.
-        if value.is_none() && next == ' ' {
-            continue;
-        }
-        let value = value.unwrap_or(Value::UNKNOWN);
-        match sign {
-            '+' => (sum, product) = (sum + product, value),
-            '-' => (sum, product) = (sum + product, -value),
-            '*' => product = product * value,
-            '/' => product = product / value,
-            _ => return Value::UNKNOWN,
-        }
-        sign = next;
-    }
-    sum + product
+/// Values connected by signs, which is an expression in columns.
+fn chain(rows: &[Cells<Value>]) -> Value {
+    let tokens = values(rows).flat_map(|(value, sign)| {
+        let value = value.map(|value| Token::Operand(Operand::Number(value)));
+        let sign = (!matches!(sign, ' ' | '=')).then_some(Token::Sign(sign));
+        value.into_iter().chain(sign)
+    });
+    Formula::Free(tokens.collect()).value(&|_| Value::UNKNOWN)
 }
 
-fn mean(rows: &[Operands], part: impl Fn(Value) -> Value) -> Value {
-    let values = values(rows).into_iter().filter_map(|(value, _)| value);
+fn mean(rows: &[Cells<Value>], part: impl Fn(Value) -> Value) -> Value {
+    let values = values(rows).filter_map(|(value, _)| value);
     let (sum, count) = values.fold((Value::ZERO, 0), |(sum, count), value| {
         (sum + part(value), count + 1)
     });
@@ -610,11 +568,10 @@ type Point = (Value, Value);
 /// Adds up the parts between neighbouring points. A row has the coordinates of
 /// one or two points; the sign `-` behind them interrupts the line. The first
 /// value of the last row is an additional factor.
-fn path(rows: &[Operands], part: impl Fn(Point, Point) -> Value) -> Value {
+fn path(rows: &[Cells<Value>], part: impl Fn(Point, Point) -> Value) -> Value {
     let (mut sum, mut last): (_, Option<Point>) = (Value::ZERO, None);
     for row in rows {
-        let [_, y1, z1, y2, z2] = row.values;
-        let [_, _, first, _, second] = row.signs;
+        let [_, (y1, _), (z1, first), (y2, _), (z2, second)] = *row;
         for (y, z, sign) in [(y1, z1, first), (y2, z2, second)] {
             let point = match (y, z) {
                 (None, None) => continue,
@@ -630,14 +587,17 @@ fn path(rows: &[Operands], part: impl Fn(Point, Point) -> Value) -> Value {
             }
         }
     }
-    let factor = rows.last().and_then(|row| row.values[0]);
+    let factor = rows.last().and_then(|row| row[0].0);
     sum * factor.unwrap_or(Value::ONE)
 }
 
 /// Adds up the volumes between neighbouring stations: their distance times the
 /// mean of their areas. The first value of a row is the station.
-fn stations(rows: &[Operands], area: impl Fn([Option<Value>; 5]) -> Value) -> Value {
-    let station = |row: &Operands| (row.values[0].unwrap_or(Value::UNKNOWN), area(row.values));
+fn stations(rows: &[Cells<Value>], area: impl Fn([Option<Value>; 5]) -> Value) -> Value {
+    let station = |row: &Cells<Value>| {
+        let values = row.map(|(value, _)| value);
+        (values[0].unwrap_or(Value::UNKNOWN), area(values))
+    };
     let stations: Vec<_> = rows.iter().map(station).collect();
     let parts = stations.windows(2).map(|pair| {
         let [(from, first), (to, second)] = [pair[0], pair[1]];
@@ -780,22 +740,20 @@ impl Value {
         let power = u32::try_from(decimals).ok().filter(|_| is_number);
         match (digits.parse(), power) {
             (Ok(digits), Some(power)) => Self::fraction(digits, 10_i128.pow(power)),
-            _ => Self::UNKNOWN,
+            _ => None,
         }
+        .unwrap_or(Self::UNKNOWN)
     }
 
-    fn fraction(numerator: i128, denominator: i128) -> Self {
+    /// The reduced fraction, or `None` if there is none or it does not fit.
+    fn fraction(numerator: i128, denominator: i128) -> Option<Self> {
         let (mut divisor, mut rest) = (numerator.unsigned_abs(), denominator.unsigned_abs());
         while rest != 0 {
             (divisor, rest) = (rest, divisor % rest);
         }
-        match i128::try_from(divisor) {
-            Ok(divisor) if divisor > 0 && denominator != 0 => {
-                let divisor = divisor * denominator.signum();
-                Self::Exact(numerator / divisor, denominator / divisor)
-            }
-            _ => Self::UNKNOWN,
-        }
+        let divisor = i128::try_from(divisor).ok()? * denominator.signum();
+        let numerator = numerator.checked_div(divisor)?;
+        Some(Self::Exact(numerator, denominator.checked_div(divisor)?))
     }
 
     fn near(number: f64) -> Self {
@@ -819,13 +777,14 @@ impl Value {
     fn with(
         self,
         other: Self,
-        exact: impl Fn((i128, i128), (i128, i128)) -> Option<(i128, i128)>,
+        exact: impl Fn([i128; 4]) -> Option<(i128, i128)>,
         near: impl Fn(f64, f64) -> f64,
     ) -> Self {
         if let (Self::Exact(a, b), Self::Exact(c, d)) = (self, other)
-            && let Some((numerator, denominator)) = exact((a, b), (c, d))
+            && let Some((numerator, denominator)) = exact([a, b, c, d])
+            && let Some(value) = Self::fraction(numerator, denominator)
         {
-            return Self::fraction(numerator, denominator);
+            return value;
         }
         Self::near(near(self.float(), other.float()))
     }
@@ -852,8 +811,7 @@ impl Value {
         }
     }
 
-    /// An angle in gon, multiplied by pi and divided by 200, which gives
-    /// radians.
+    /// Converts an angle from gon to radians.
     fn radians(self) -> Self {
         Self::near(self.float() * PI / Self::HALF_TURN)
     }
@@ -898,32 +856,36 @@ impl Value {
                 150 => Some(-1),
                 _ => None,
             },
-            "asin" if number.abs() <= 1 => Some(100 * number),
-            "acos" if number.abs() <= 1 => Some(100 - 100 * number),
-            "atan" if number.abs() <= 1 => Some(50 * number),
+            "asin" if (-1..=1).contains(&number) => Some(100 * number),
+            "acos" if (-1..=1).contains(&number) => Some(100 - 100 * number),
+            "atan" if (-1..=1).contains(&number) => Some(50 * number),
             _ => None,
         };
         result.map(Self::whole)
     }
 
-    /// The quantity with three decimals.
-    fn rounded(self) -> Known<Number> {
+    /// The number with three decimals and at most `length` digits.
+    fn rounded(self, length: u32) -> Known<Number> {
         if let Self::Exact(numerator, denominator) = self
-            && let Ok(quantity) = Number::quantity(numerator, denominator)
+            && let Ok(quantity) = Number::quantity(numerator, denominator, length)
         {
             return Ok(quantity);
         }
         let thousandths = self.float() * 1000.0;
-        // A half that lost its last digits still counts as one.
+        // A half that lost its last digits still counts as one. In a long number, the
+        // relative tolerance alone would include other fractions.
+        let tolerance = (thousandths.abs() * 1e-13).min(0.01);
         let half = (thousandths * 2.0).round() / 2.0;
-        let is_half = (thousandths - half).abs() <= thousandths.abs() * 1e-13;
+        let is_half = (thousandths - half).abs() <= tolerance;
         let rounded = if is_half { half } else { thousandths }.round();
-        // Beyond this limit there are too many digits anyway.
-        if rounded.is_nan() || rounded.abs() > 1e15 {
+        if rounded.is_nan() {
             return Err(Unknown);
         }
-        #[expect(clippy::cast_possible_truncation, reason = "a whole number in range")]
-        Number::quantity(rounded as i128, 1000)
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "one out of range is too long"
+        )]
+        Number::quantity(rounded as i128, 1000, length)
     }
 }
 
@@ -931,7 +893,7 @@ impl Add for Value {
     type Output = Self;
 
     fn add(self, other: Self) -> Self {
-        let exact = |(a, b): (i128, i128), (c, d): (i128, i128)| {
+        let exact = |[a, b, c, d]: [i128; 4]| {
             let sum = a.checked_mul(d)?.checked_add(c.checked_mul(b)?)?;
             Some((sum, b.checked_mul(d)?))
         };
@@ -943,10 +905,7 @@ impl Neg for Value {
     type Output = Self;
 
     fn neg(self) -> Self {
-        match self {
-            Self::Exact(numerator, denominator) => Self::Exact(-numerator, denominator),
-            Self::Near(number) => Self::Near(-number),
-        }
+        self * Self::whole(-1)
     }
 }
 
@@ -962,9 +921,7 @@ impl Mul for Value {
     type Output = Self;
 
     fn mul(self, other: Self) -> Self {
-        let exact = |(a, b): (i128, i128), (c, d): (i128, i128)| {
-            Some((a.checked_mul(c)?, b.checked_mul(d)?))
-        };
+        let exact = |[a, b, c, d]: [i128; 4]| Some((a.checked_mul(c)?, b.checked_mul(d)?));
         self.with(other, exact, |a, b| a * b)
     }
 }
@@ -974,9 +931,7 @@ impl Div for Value {
 
     /// Dividing by zero gives an unknown value.
     fn div(self, other: Self) -> Self {
-        let exact = |(a, b): (i128, i128), (c, d): (i128, i128)| {
-            Some((a.checked_mul(d)?, b.checked_mul(c)?))
-        };
+        let exact = |[a, b, c, d]: [i128; 4]| Some((a.checked_mul(d)?, b.checked_mul(c)?));
         self.with(other, exact, |a, b| a / b)
     }
 }

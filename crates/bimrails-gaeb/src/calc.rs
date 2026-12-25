@@ -13,10 +13,6 @@ use std::ops::Deref;
 /// decimals (`tgDecimal_13_2`).
 const AMOUNT_LIMIT: i128 = 10_i128.pow(13);
 
-/// Quantities in thousandths are below this: GAEB allows 11 digits, including the
-/// three decimals (`tgDecimal_11_3`).
-const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
-
 /// Longer numbers are not read, so that the product of two numbers and 100 fits
 /// into an `i128`. GAEB allows at most 16 digits.
 const MAX_DIGITS: usize = 17;
@@ -213,16 +209,17 @@ impl Number {
         })
     }
 
-    /// Returns the quotient as a quantity with three decimals. It is unknown if
-    /// the divisor is zero or a number is too long to calculate with.
-    pub(crate) fn quantity(dividend: i128, divisor: i128) -> Known<Self> {
+    /// Returns the quotient with three decimals. It is unknown if the divisor is
+    /// zero, a number is too long to calculate with, or the result has more than
+    /// `length` digits, including the decimals.
+    pub(crate) fn quantity(dividend: i128, divisor: i128, length: u32) -> Known<Self> {
         // This leaves room for the factors 1000 and 2 when dividing.
         let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
         if divisor == 0 || !is_short(dividend) || !is_short(divisor) {
             return Err(Unknown);
         }
         let digits = divide(1000 * dividend * divisor.signum(), divisor.abs());
-        let is_short = digits.abs() < QUANTITY_LIMIT;
+        let is_short = digits.abs() < 10_i128.pow(length);
         is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
     }
 
@@ -234,7 +231,7 @@ impl Number {
         };
         let dividend = product([self.digits, factor.digits, divisor.unit()])?;
         let below = product([self.unit(), factor.unit(), divisor.digits])?;
-        Self::quantity(dividend, below)
+        Self::quantity(dividend, below, 13)
     }
 
     fn unit(self) -> i128 {

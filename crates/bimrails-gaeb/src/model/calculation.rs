@@ -83,11 +83,8 @@ impl Document {
 
     fn determine_quantities(&mut self) {
         let items = self.find::<QuantityDetermination>().into_iter();
-        let rows = |it: &QuantityDetermination| {
-            let rows = it.lines.iter().filter_map(|line| line.takeoff.clone());
-            rows.collect::<Vec<_>>()
-        };
-        let items: Vec<_> = items.map(rows).collect();
+        let rows = items.map(|it| it.lines.iter().filter_map(|line| line.takeoff.as_deref()));
+        let items: Vec<Vec<_>> = rows.map(Iterator::collect).collect();
         // `find` and `edit` return the items in the same order.
         let mut quantities = takeoff::quantities(&items).into_iter();
         self.edit(|it: &mut QuantityDetermination| {
