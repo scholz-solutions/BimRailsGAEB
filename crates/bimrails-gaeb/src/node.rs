@@ -6,9 +6,10 @@ use std::any::Any;
 use crate::calc::Computed;
 use crate::rules::{Clause, Cond, Holds, Member};
 
-/// A type of the model: a [`Document`](crate::Document) or a part of one. The functions
-/// [`edit`](crate::edit) and [`find_all`](crate::find_all) search it and look for it. The
-/// trait is sealed: only the types of this crate implement it.
+/// A type of the model: a [`Document`](crate::Document) or a part of one.
+///
+/// [`edit`](crate::edit) and [`find_all`](crate::find_all) find values of these types
+/// inside each other. Only the types of this crate can implement the trait.
 #[expect(private_bounds, reason = "this seals the trait")]
 pub trait Part: Node {}
 

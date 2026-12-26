@@ -67,8 +67,8 @@ pub fn from_xml(py: Python<'_>, data: File) -> PyResult<PyDocument> {
 ///
 /// The document is not validated. It can be saved while it is still incomplete,
 /// and `from_xml` reads all of it again. Use `convert` to leave out what the
-/// version and phase do not allow. The file of a bid (84) never contains what has no
-/// place in it.
+/// version and phase do not allow. For a bid (84) this happens here, because `convert`
+/// keeps such content.
 ///
 /// Raises:
 ///     Error: XML cannot represent the content, e.g. a control character.
@@ -128,9 +128,9 @@ impl PyLoss {
 /// are amounts become percentages, so that a partial invoice contains only a part of
 /// them.
 ///
-/// The file of a bid (84) cannot contain, for example, which items are alternatives. The
-/// document keeps what has no place in the file, because its amounts depend on it. It is
-/// reported here, but only `to_xml` leaves it out.
+/// A bid (84) keeps what its file cannot contain, for example which items are
+/// alternatives, because its amounts depend on it. It is reported here, and `to_xml`
+/// leaves it out.
 ///
 /// Args:
 ///     document: The document. It is not changed.
@@ -277,8 +277,8 @@ pub fn insert_entry(
 /// It also disappears from the lists that name it: the lots of a lot group, the items
 /// of a markup item, the base items of an extended use, and the parts of a wage change.
 /// A lot group or a wage change with nothing left to apply to is removed too. A
-/// `TextSource` that names the entry stays: the text of that item is incomplete now,
-/// which nobody would notice without the reference.
+/// `TextSource` that names the entry stays, because it shows that the text of its item is
+/// incomplete.
 ///
 /// Raises:
 ///     Error: The entry does not exist.

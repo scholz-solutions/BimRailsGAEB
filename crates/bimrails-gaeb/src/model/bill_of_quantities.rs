@@ -378,6 +378,19 @@ impl Entry {
         id.as_deref()
     }
 
+    /// Whether the entry is marked as dropped (entfällt).
+    pub(crate) fn is_dropped(&self) -> bool {
+        let mark = match self {
+            Self::Category(it) => &it.not_applicable,
+            Self::Item(it) | Self::Hourly(it) => &it.flags.not_applicable,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &it.flags.not_applicable
+            }
+            Self::Material(_) | Self::Remark(_) | Self::PerformanceDescription(_) => return false,
+        };
+        *mark == Some(YesNo::Yes)
+    }
+
     /// The full ordinal number, if this kind of entry has one.
     pub(crate) fn full_number(&self) -> Option<&str> {
         let number = match self {
@@ -405,9 +418,8 @@ pub struct Category {
     /// The part of the ordinal number for this level.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
-    /// Full ordinal number, such as `01.02`: the numbers of the categories above and the
-    /// own one, separated by dots. Levels without a number are left out. `None` without
-    /// an own number. Not in the XML.
+    /// Full ordinal number, such as `01.02`. It joins the numbers of the categories above
+    /// and the own one. `None` without an own number. Not in the XML.
     #[gaeb()]
     pub full_number: Computed<Option<String>>,
     /// Title.

@@ -32,10 +32,9 @@ impl Document {
     /// [`Loss`]. This is also how one phase becomes another: a tender (83) made
     /// from a cost estimate (82) has no prices.
     ///
-    /// The file of a bid (84) contains the ordinal numbers, the quantities and the
-    /// answers of the bidder, but not, for example, the short texts and which items are
-    /// alternatives. The document keeps what has no place in the file, because its amounts
-    /// depend on it. It is reported here, but only [`to_xml`](Self::to_xml) leaves it out.
+    /// A bid (84) keeps such content, because its amounts depend on it: the file does not
+    /// say, for example, which items are alternatives. It is reported here, and
+    /// [`to_xml`](Self::to_xml) leaves it out.
     ///
     /// GAEB has special rules for these losses:
     ///
@@ -89,10 +88,6 @@ impl Document {
     /// [`remove_entry`](Self::remove_entry). Only a text that has it as its source keeps the
     /// reference.
     ///
-    /// # Amounts
-    ///
-    /// Amounts are calculated from what the new document contains.
-    ///
     /// # Version 3.1
     ///
     /// Version 3.1 allows nearly the same content in all phases, even prices in a
@@ -125,12 +120,10 @@ impl Document {
         if (version, phase) != (self.version, self.phase) {
             forget_program(&mut self.creation, phase, &mut losses);
         }
+        // The user may have assigned to a field since the last calculation.
+        self.calculate();
         let is_new_phase = self.phase != phase;
-        let is_new_invoice = is_invoice(phase) && !is_invoice(self.phase);
-        if is_new_invoice || !is_new_phase {
-            // The user may have assigned to a field since the last calculation.
-            self.calculate();
-        }
+        let is_new_invoice = phase.is_invoice() && !self.phase.is_invoice();
         (self.version, self.phase) = (version, phase);
         move_bill(self);
         if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
@@ -146,7 +139,7 @@ impl Document {
             numbers.apply(&mut costs.content, "");
         }
         // First, because these markups do not apply to hourly work.
-        if !is_time_contract(phase) {
+        if !phase.is_time_contract() {
             edit(self, &mut |bill: &mut BillOfQuantities| {
                 markups_to_discounts(&mut bill.content, Ok(None));
             });
@@ -178,8 +171,8 @@ impl Document {
 /// do not allow, and adds them to `losses`. Returns false if it lost a part
 /// without which it makes no sense.
 ///
-/// A bid (84) keeps what has no place in its file, because its amounts depend on it. The
-/// writer leaves it out.
+/// In a bid (84), content without a place counts as lost but stays, because the amounts
+/// depend on it.
 fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>) -> bool {
     let is_choice = node.variant().is_some();
     let mut fields: Vec<_> = (node.parts_mut().into_iter())
@@ -201,7 +194,7 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
         let was_present = field.is_present();
         let (member, path, losses) = (field.member, &field.path, &mut field.losses);
         let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
-        let (mut is_kept, mut is_refused, mut is_misplaced) = (false, false, false);
+        let mut fits_any = false;
         (field.slot).retain(&mut |number, value| {
             let path = path.of_value(member, number);
             if free == 0 {
@@ -212,19 +205,14 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
             // A value that always exists cannot be left out; only its parts can.
             if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
                 losses.push(path.lost(None));
-                is_misplaced = true;
                 return cx.phase == Phase::Bid.code();
             }
             let fits = keep(member, value, &path, &inner, cx, losses);
             free -= usize::from(fits);
-            is_kept |= fits;
-            is_refused |= !fits;
+            fits_any |= fits;
             fits
         });
-        // The value of a variant cannot be removed here, only the whole choice.
-        let is_variant = member.holds == Holds::Variant;
-        let is_left_out = !field.is_present() || is_misplaced && !is_kept;
-        field.is_lost = was_present && (is_left_out || is_variant && is_refused);
+        field.is_lost = was_present && !fits_any && member.holds != Holds::Always;
     }
     while let Some(i) = conflict(&fields, cx) {
         fields[i].leave_out();
@@ -517,7 +505,7 @@ fn forget_program(creation: &mut Creation, phase: Phase, losses: &mut Vec<Loss>)
         ("software", &mut creation.software),
         ("converter", &mut creation.converter),
     ];
-    let optional = (programs.into_iter().filter(|_| !is_time_contract(phase)))
+    let optional = (programs.into_iter().filter(|_| !phase.is_time_contract()))
         .chain([("certificate", &mut creation.certificate)]);
     let path = Path::Field(&Path::Document, "creation");
     for (name, value) in optional {
@@ -527,26 +515,10 @@ fn forget_program(creation: &mut Creation, phase: Phase, losses: &mut Vec<Loss>)
     }
 }
 
-fn is_time_contract(phase: Phase) -> bool {
-    phase.code().contains('Z')
-}
-
-fn is_invoice(phase: Phase) -> bool {
-    matches!(phase, Phase::Invoice | Phase::InvoiceSupplement)
-}
-
-/// Whether the node is an entry of a bill that is marked as dropped (entfällt).
+/// Whether the node is an entry that is marked as dropped (entfällt).
 fn is_dropped(node: &dyn Node) -> bool {
     let node: &dyn Any = node;
-    let mark = match node.downcast_ref() {
-        Some(Entry::Category(it)) => &it.not_applicable,
-        Some(Entry::Item(it) | Entry::Hourly(it)) => &it.flags.not_applicable,
-        Some(Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it)) => {
-            &it.flags.not_applicable
-        }
-        _ => return false,
-    };
-    *mark == Some(YesNo::Yes)
+    node.downcast_ref().is_some_and(Entry::is_dropped)
 }
 
 /// Replaces the discounts that are amounts by percentages of the totals, as GAEB
@@ -670,8 +642,6 @@ fn replace_agreement_item(entry: &mut Entry) {
 /// Gives the items their full numbers as references to the time contract, as far as
 /// a reference can contain them.
 fn refer_to_contract(document: &mut Document) {
-    // The numbers can be out of date.
-    document.calculate();
     let Some(bill) = &mut document.bill_of_quantities else {
         return;
     };

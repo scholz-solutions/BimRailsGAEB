@@ -23,10 +23,9 @@ pub struct Item {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
-    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-    /// numbers of the categories above, that of the item and the index, separated by
-    /// dots. Levels without a number are left out. `None` without an own number. Not in
-    /// the XML.
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
     #[gaeb()]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
@@ -164,10 +163,9 @@ pub struct MarkupItem {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
-    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-    /// numbers of the categories above, that of the item and the index, separated by
-    /// dots. Levels without a number are left out. `None` without an own number. Not in
-    /// the XML.
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
     #[gaeb()]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
@@ -237,10 +235,9 @@ pub struct MaterialItem {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
-    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-    /// numbers of the categories above, that of the item and the index, separated by
-    /// dots. Levels without a number are left out. `None` without an own number. Not in
-    /// the XML.
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
     #[gaeb()]
     pub full_number: Computed<Option<String>>,
     /// The total that the client expects.

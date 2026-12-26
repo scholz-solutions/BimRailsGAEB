@@ -152,11 +152,12 @@ rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded. The base
 item then no longer counts. Dropped items and those of a rejected or withdrawn change order
-do not count either. In an [invoice](#invoices), everything that is billed counts. An item without a quantity or a price has no amount and is missing from the
-totals without a warning.
+do not count either. In an [invoice](#invoices), everything that is billed counts. An item
+without a quantity or a price has no amount and is missing from the totals without a
+warning.
 
-Amounts and full numbers exist only in a document. An item or another part that you create or change has
-none until you put it into a document.
+Amounts and full numbers exist only in a document. An item or another part that you create
+or change has none until you put it into a document.
 
 There are no sums by catalogue, for example by cost group of DIN 276. If you add up the
 items by their `catalogue_assignments`, note that the quantity of an item can be divided
@@ -248,14 +249,14 @@ bid, losses = gaeb.convert(work, phase="84")
 In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
 price. A bid also has to name the bidder (`contractor`).
 
-You can still change prices in `bid`. It keeps the information which items are alternatives
-or provisional and what a markup item applies to, so its totals stay right. Only the file
-does not contain this, nor the short texts. `losses` lists what `to_xml` will leave out, so
-save a draft of `work` and not of `bid`.
+You can still change prices in `bid`, and its totals stay right. Its file, however, lacks
+the short texts and does not say which items are alternatives or provisional, or what a
+markup item applies to. `losses` lists everything that `to_xml` will leave out. So save a
+draft of `work` and not of `bid`.
 
-If you read a bid from its file, it therefore has the totals that the bidder states. Before
-you change anything in it, combine it with the tender as shown below. Otherwise every item
-with a quantity and a price counts in the new totals, but no markup item.
+A bid that you read from its file has the totals that the bidder states. Before you change
+anything in it, combine it with the tender as shown below. Otherwise every item with a
+quantity and a price counts in the new totals, but no markup item.
 
 For the order, the client needs both the tender and the bid:
 
@@ -286,9 +287,9 @@ order](#from-the-tender-to-the-order). In phases other than those of a time cont
 `convert` makes the markup part of the discount: a markup of 20 % is a discount of -20 %.
 
 An individual order (86ZE) refers to the items of the time contract and contains the
-ordered quantities, but no prices. `convert` turns the ordinal number of each item into the reference,
-`description.catalogue_number`, which stays the same when you renumber the order. You
-remove the items that are not ordered and add the quantities.
+ordered quantities, but no prices. `convert` turns the ordinal number of each item into the
+reference, `description.catalogue_number`, which stays the same when you renumber the order.
+You remove the items that are not ordered and add the quantities.
 
 ## Invoices
 
@@ -357,10 +358,10 @@ def row(expression: str, address: str) -> str:
 line = gaeb.QuantityDeterminationLine(takeoff=row("2.5*3.0=", "0001A0"))
 ```
 
-The calculated quantity has three decimals. It is `None` if a row does not follow the rules, for example
-because it refers to a row that does not exist or contains `3 * -4` instead of
-`3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
-calculation, the library keeps the quantity from the file or the one you set.
+The calculated quantity has three decimals. It is `None` if a row does not follow the
+rules, for example because it refers to a row that does not exist or contains `3 * -4`
+instead of `3 * (-4)`. A written file then contains no quantity for this item. If no row
+contains a calculation, the library keeps the quantity from the file or the one you set.
 
 The library uses the edition of 2009, which rounds only the result. A file can also name
 the edition of 1979. Other programs may round every row of it, so that the last decimal
@@ -478,7 +479,7 @@ totals that the bidder states: send its XML instead. A `Loss` cannot be pickled;
 ### Performance
 
 Reading a field copies its value. In a loop, store large values such as
-`document.bill_of_quantities` in a variable first.
+`document.bill_of_quantities` in a variable.
 
 Reading, writing and converting release the GIL, so other threads can run in the
 meantime. In `asyncio`, use a thread to avoid blocking the event loop:

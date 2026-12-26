@@ -71,8 +71,8 @@ impl Document {
     /// It also disappears from the lists that name it: the lots of a lot group, the
     /// items of a markup item, the base items of an extended use, and the parts of a
     /// wage change. A lot group or a wage change with nothing left to apply to is
-    /// removed too. A [`TextSource`] that names the entry stays: the text of that item
-    /// is incomplete now, which nobody would notice without the reference.
+    /// removed too. A [`TextSource`] that names the entry stays, because it shows that the
+    /// text of its item is incomplete.
     ///
     /// # Errors
     ///

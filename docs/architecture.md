@@ -73,17 +73,19 @@ The library does not validate. It also writes unfinished documents and content t
 phase does not allow, and `Document::convert` removes the latter. Only the tests use the
 official schemas, to check the library itself.
 
-The bid (84) is different, because it is an answer and not a complete bill: its schema has
-no marks for alternatives and the like, on which the sums depend. So `convert` reports them
-as losses but keeps them in the document, and `Document::to_xml` leaves them out.
-
 Calculated amounts and the full ordinal numbers have the type `Computed`. They are not
-read from a file, so they cannot contradict the rest of the document. The exception is a
-bid (84) that was read: without the marks, only the sums in the file are right. They stay
-until something changes that they depend on. Three values are
+read from a file, so they cannot contradict the rest of the document. Three values are
 calculated but are ordinary fields: a measured quantity, the total of a cost element and
 the value of a property. A file may contain them without anything to calculate them from,
 and then they are kept.
+
+The bid (84) is an exception to both rules. Its schema has no marks for alternatives and
+the like, on which the sums depend:
+
+- `Document::convert` reports the marks as losses but keeps them in the document, and
+  `Document::to_xml` leaves them out.
+- In a bid that was read from a file, only the sums in the file are right. They stay until
+  something changes that they depend on.
 
 ## Breaking changes
 

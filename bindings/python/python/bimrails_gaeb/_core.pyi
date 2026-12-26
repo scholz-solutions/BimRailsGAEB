@@ -816,9 +816,8 @@ class Category:
     @property
     def full_number(self, /) -> str | None:
         """
-        Full ordinal number, such as `01.02`: the numbers of the categories above and the
-        own one, separated by dots. Levels without a number are left out. `None` without
-        an own number. Not in the XML.
+        Full ordinal number, such as `01.02`. It joins the numbers of the categories above
+        and the own one. `None` without an own number. Not in the XML.
         """
     @property
     def id(self, /) -> str | None:
@@ -2584,10 +2583,9 @@ class Item:
     @property
     def full_number(self, /) -> str | None:
         """
-        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-        numbers of the categories above, that of the item and the index, separated by
-        dots. Levels without a number are left out. `None` without an own number. Not in
-        the XML.
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
         """
     @property
     def id(self, /) -> str | None:
@@ -3036,10 +3034,9 @@ class MarkupItem:
     @property
     def full_number(self, /) -> str | None:
         """
-        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-        numbers of the categories above, that of the item and the index, separated by
-        dots. Levels without a number are left out. `None` without an own number. Not in
-        the XML.
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
         """
     @property
     def id(self, /) -> str | None:
@@ -3229,10 +3226,9 @@ class MaterialItem:
     @property
     def full_number(self, /) -> str | None:
         """
-        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`: the
-        numbers of the categories above, that of the item and the index, separated by
-        dots. Levels without a number are left out. `None` without an own number. Not in
-        the XML.
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
         """
     @property
     def id(self, /) -> str | None:
@@ -5114,11 +5110,11 @@ class Text:
     A text or a part of it: a paragraph, division, list, list item, table row
     or table cell.
 
-    Converted to a string, it has only what a reader needs. Paragraphs, divisions, list
-    items and table rows are lines of their own. List items start with `- ` or their
-    number, and a tab separates the cells of a row. A text complement consists of its
-    caption, answer and tail and does not start a new line. Styles, images and
-    attachments are left out, and so are empty lines at the start and end.
+    The string has one line for each paragraph, division, list item and table row. List
+    items start with `- ` or their number, and a tab separates the cells of a row. A text
+    complement consists of its caption, answer and tail and does not start a new line.
+    Styles, images and attachments are left out, and so are empty lines at the start and
+    end.
     """
     def __copy__(self, /) -> Text: ...
     def __deepcopy__(self, /, _memo: Any) -> Text: ...
@@ -5780,9 +5776,9 @@ def convert(document: Document, *, version: str | None = None, phase: str | None
     are amounts become percentages, so that a partial invoice contains only a part of
     them.
 
-    The file of a bid (84) cannot contain, for example, which items are alternatives. The
-    document keeps what has no place in the file, because its amounts depend on it. It is
-    reported here, but only `to_xml` leaves it out.
+    A bid (84) keeps what its file cannot contain, for example which items are
+    alternatives, because its amounts depend on it. It is reported here, and `to_xml`
+    leaves it out.
 
     Args:
         document: The document. It is not changed.
@@ -5880,8 +5876,8 @@ def remove_entry(document: Document, id: str) -> Document:
     It also disappears from the lists that name it: the lots of a lot group, the items
     of a markup item, the base items of an extended use, and the parts of a wage change.
     A lot group or a wage change with nothing left to apply to is removed too. A
-    `TextSource` that names the entry stays: the text of that item is incomplete now,
-    which nobody would notice without the reference.
+    `TextSource` that names the entry stays, because it shows that the text of its item is
+    incomplete.
 
     Raises:
         Error: The entry does not exist.
@@ -5928,8 +5924,8 @@ def to_xml(document: Document) -> bytes:
 
     The document is not validated. It can be saved while it is still incomplete,
     and `from_xml` reads all of it again. Use `convert` to leave out what the
-    version and phase do not allow. The file of a bid (84) never contains what has no
-    place in it.
+    version and phase do not allow. For a bid (84) this happens here, because `convert`
+    keeps such content.
 
     Raises:
         Error: XML cannot represent the content, e.g. a control character.

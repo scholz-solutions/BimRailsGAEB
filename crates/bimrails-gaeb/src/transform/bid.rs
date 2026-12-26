@@ -5,8 +5,8 @@
 
 use crate::Error;
 use crate::model::{
-    AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, MarkupItem,
-    PartyRole, Phase, SubDescription, TextComplement, Totals, WageChange, YesNo,
+    AwardInfo, BillOfQuantities, Content, Description, Document, Entry, Item, PartyRole, Phase,
+    SubDescription, TextComplement, Totals, WageChange, YesNo,
 };
 use crate::node::{edit, find};
 
@@ -219,7 +219,9 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], phase: Phase) -> Result<()
             }
             (Entry::MarkupItem(our), Entry::MarkupItem(it))
             | (Entry::ContractorMarkup(our), Entry::ContractorMarkup(it)) => {
-                take_markup_item(our, it, &name)?;
+                our.markup.clone_from(&it.markup);
+                our.discount_percent.clone_from(&it.discount_percent);
+                take_texts(&mut our.description, &it.description, &name)?;
             }
             (Entry::Material(our), Entry::Material(it)) => our.markup.clone_from(&it.markup),
             (Entry::Remark(our), Entry::Remark(it)) => {
@@ -233,12 +235,6 @@ fn take_entries(ours: &mut [Entry], theirs: &[Entry], phase: Phase) -> Result<()
         }
     }
     Ok(())
-}
-
-fn take_markup_item(ours: &mut MarkupItem, theirs: &MarkupItem, name: &str) -> Result<(), Error> {
-    ours.markup.clone_from(&theirs.markup);
-    ours.discount_percent.clone_from(&theirs.discount_percent);
-    take_texts(&mut ours.description, &theirs.description, name)
 }
 
 fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {

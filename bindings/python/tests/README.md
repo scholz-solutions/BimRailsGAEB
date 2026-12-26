@@ -148,8 +148,8 @@ longer than allowed.
 A bid contains prices but hardly any descriptions, so the client has to combine it with
 the tender. The order then has exactly the prices, products and texts of the bidder, and
 everything else is as in the tender. The bidder may use another version than the client,
-and write the ordinal numbers with more leading zeros.
-In a time contract, the bidder sets markups instead of most prices.
+and write the ordinal numbers with more leading zeros. In a time contract, the bidder sets
+markups instead of most prices.
 
 ### A change applies everywhere and to nothing else
 

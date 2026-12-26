@@ -177,9 +177,9 @@ impl Document {
 
 /// Changes every value of type `T` in a document or a part of one, at any depth.
 ///
-/// This includes `within` itself. Otherwise it does the same as [`Document::edit`], which
-/// also calculates the amounts and full numbers. Any other part has neither afterwards,
-/// until they are calculated in a document.
+/// This includes `within` itself. For a document, it does the same as
+/// [`Document::edit`]. A part has no amounts and no full numbers afterwards, because only
+/// a document can calculate them.
 ///
 /// # Examples
 ///
@@ -211,8 +211,9 @@ pub fn edit<T: Part>(within: &mut dyn Part, mut change: impl FnMut(&mut T)) {
     node::forget(within);
 }
 
-/// Returns all values of type `T` in a document or a part of one, at any depth. This
-/// includes `within` itself. Otherwise it does the same as [`Document::find_all`].
+/// Returns all values of type `T` in a document or a part of one, at any depth.
+///
+/// This includes `within` itself. The order is that of [`Document::find_all`].
 #[must_use]
 pub fn find_all<T: Part>(within: &dyn Part) -> Vec<&T> {
     node::find(within)
@@ -367,6 +368,16 @@ pub enum Phase {
     /// 3.1 edition 2009-12.
     #[gaeb(value = "97", only = "3.1-2007 3.2..3.3-2021 3.4")]
     PurchaseOrderConfirmation,
+}
+
+impl Phase {
+    pub(crate) fn is_time_contract(self) -> bool {
+        self.code().contains('Z')
+    }
+
+    pub(crate) fn is_invoice(self) -> bool {
+        matches!(self, Self::Invoice | Self::InvoiceSupplement)
+    }
 }
 
 /// A project.

@@ -28,11 +28,11 @@ use super::{CatalogueAssignment, PartyRole, YesNo};
 /// A text or a part of it: a paragraph, division, list, list item, table row
 /// or table cell.
 ///
-/// Converted to a string, it has only what a reader needs. Paragraphs, divisions, list
-/// items and table rows are lines of their own. List items start with `- ` or their
-/// number, and a tab separates the cells of a row. A text complement consists of its
-/// caption, answer and tail and does not start a new line. Styles, images and
-/// attachments are left out, and so are empty lines at the start and end.
+/// The string has one line for each paragraph, division, list item and table row. List
+/// items start with `- ` or their number, and a tab separates the cells of a row. A text
+/// complement consists of its caption, answer and tail and does not start a new line.
+/// Styles, images and attachments are left out, and so are empty lines at the start and
+/// end.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Text {
     /// Style sheet of a short or long text.

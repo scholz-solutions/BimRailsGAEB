@@ -59,25 +59,27 @@ impl Document {
     /// The predicted quantities and totals of a master agreement do not count.
     ///
     /// It also fills in the full number of every category and item, such as
-    /// [`Item::full_number`].
+    /// [`Item::full_number`]. Levels without a number are left out of it.
     ///
-    /// The file of a bid (84) does not say which entries count. So a bid that was read
-    /// from a file keeps the sums that the bidder states, and its VAT and net and gross
-    /// totals follow from them. If they no longer fit the prices, quantities,
-    /// discounts and VAT rates, or if an entry is inserted, moved or removed, everything is
-    /// calculated again. Then every item with a quantity and a price counts, and nothing
-    /// else, not even a markup item. To avoid this, take the bid over into its tender with
-    /// [`take_over_bid`](Self::take_over_bid) first. Use [`edit`](Self::edit),
-    /// [`insert_entry`](Self::insert_entry) and [`remove_entry`](Self::remove_entry) to
-    /// change a bid: they notice every such change. This method cannot tell, for example,
-    /// that an entry is missing.
-    ///
-    /// Any other result is `None` if something it depends on is not a number or does
+    /// Any result is `None` if something it depends on is not a number or does
     /// not follow the rules, or if it has more digits than GAEB allows.
     ///
     /// [`from_xml`](Self::from_xml), [`to_xml`](Self::to_xml) and every method that
     /// changes the document do this too. Call it only to see the new results after you
     /// assigned to a field directly.
+    ///
+    /// # Bids that were read from a file
+    ///
+    /// The file of a bid (84) does not say which entries count, so the sums that the bidder
+    /// states stay, and VAT and the net and gross totals follow from them. If the sums do
+    /// not fit the prices, quantities, discounts and VAT rates, everything is calculated
+    /// again. Then every item with a quantity and a price counts, but no markup item. To
+    /// avoid this, take the bid over into its tender with
+    /// [`take_over_bid`](Self::take_over_bid) first.
+    ///
+    /// Change a bid only with [`edit`](Self::edit) and the methods for entries, such as
+    /// [`remove_entry`](Self::remove_entry). After a direct change, this method cannot tell,
+    /// for example, that an entry is missing.
     ///
     /// # Examples
     ///
@@ -102,9 +104,10 @@ impl Document {
         });
         if let Some(bill) = &mut self.bill_of_quantities {
             let stated = (self.phase == Phase::Bid).then(|| bill.clone());
-            bill.calculate(match self.phase {
-                Phase::Invoice | Phase::InvoiceSupplement => Counting::All,
-                _ => Counting::Awarded,
+            bill.calculate(if self.phase.is_invoice() {
+                Counting::All
+            } else {
+                Counting::Awarded
             });
             if let Some(stated) = stated.filter(|it| it.sums() != bill.sums() && it.is_consistent())
             {
@@ -127,13 +130,13 @@ impl Document {
     /// Like [`calculate`](Self::calculate), but keeps the sums of a bid without a
     /// comparison with its prices.
     pub(crate) fn complete(&mut self) {
-        self.state();
+        self.total_all_items();
         self.calculate();
     }
 
     /// Calculates the total of each item of a bid, also of those that do not count,
-    /// because the file does not say which these are. The sums stay.
-    pub(crate) fn state(&mut self) {
+    /// because its file does not say which these are. The sums stay.
+    pub(crate) fn total_all_items(&mut self) {
         if let (Phase::Bid, Some(bill)) = (self.phase, &mut self.bill_of_quantities) {
             bill.calculate(Counting::Stated);
         }
@@ -266,11 +269,12 @@ fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
 /// Which entries count.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Counting {
+    /// Those that are billed.
     All,
     /// Those that are awarded, or need no award.
     Awarded,
-    /// Like `Awarded`, but a bid does not say which these are. So the sums in it
-    /// count, and only what follows from them is calculated.
+    /// All, because the file of a bid does not say which are awarded. The sums in it
+    /// stay, and only what follows from them is calculated.
     Stated,
     Nothing,
 }
@@ -325,32 +329,33 @@ impl Above<'_> {
     }
 
     fn counts(&self, entry: &Entry) -> bool {
-        if self.counting == Counting::Stated {
-            return true;
+        match self.counting {
+            Counting::Stated => return true,
+            Counting::All => {
+                // Only an item can lack a billed quantity.
+                let is_billed = |it: &Item| it.billed_quantity.is_some();
+                return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
+            }
+            Counting::Awarded | Counting::Nothing => {}
         }
-        if self.counting == Counting::All {
-            // Only an item can lack a billed quantity.
-            let is_billed = |it: &Item| it.billed_quantity.is_some();
-            return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
-        }
-        let (alternative, change_order, status, is_dropped) = match entry {
+        let (alternative, change_order, status, is_optional) = match entry {
             Entry::Category(it) => (
                 &it.alternative,
                 &it.change_order,
                 &it.alternative_bid_status,
-                it.not_applicable == Some(YesNo::Yes),
+                false,
             ),
             Entry::Item(it) | Entry::Hourly(it) => (
                 &it.alternative,
                 &it.change_order,
                 &it.alternative_bid_status,
-                it.flags.is_dropped(),
+                it.flags.is_optional(),
             ),
             Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => (
                 &it.alternative,
                 &it.change_order,
                 &it.alternative_bid_status,
-                it.flags.is_dropped(),
+                it.flags.is_optional(),
             ),
             // They have no amounts.
             Entry::Material(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {
@@ -358,7 +363,8 @@ impl Above<'_> {
             }
         };
         let change_order = change_order.as_ref().and_then(|it| it.status.as_ref());
-        !is_dropped
+        !entry.is_dropped()
+            && !is_optional
             && *status != Some(AlternativeBidStatus::NotApplicable)
             && !matches!(
                 change_order,
@@ -382,11 +388,10 @@ impl Above<'_> {
 }
 
 impl ItemFlags {
-    /// Whether the item is dropped, or provisional and not awarded.
-    fn is_dropped(&self) -> bool {
-        let is_without_total = self.provisional == Some(Provisional::WithoutTotal)
-            && self.provisional_awarded != Some(YesNo::Yes);
-        is_without_total || self.not_applicable == Some(YesNo::Yes)
+    /// Whether the item is provisional without total and not awarded.
+    fn is_optional(&self) -> bool {
+        self.provisional == Some(Provisional::WithoutTotal)
+            && self.provisional_awarded != Some(YesNo::Yes)
     }
 }
 
