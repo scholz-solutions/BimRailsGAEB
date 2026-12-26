@@ -75,23 +75,20 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 
 /// Generates a class that wraps a struct of the model. Calculated fields are
-/// read-only; the constructor of the document calculates them.
+/// read-only, and the constructor does not take them.
 fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
     let (name, docs) = (&item.ident, docs(&item.attrs));
     let (class, python) = (format_ident!("Py{name}"), name.to_string());
     let getters = item.fields.iter().map(|f| getter(f, enums));
-    let (calculated, given): (Vec<_>, Vec<_>) =
-        item.fields.iter().partition(|f| is_computed(&f.ty));
-    let calculated = calculated.iter().map(|f| &f.ident);
+    let given = item.fields.iter().filter(|f| !is_computed(&f.ty));
+    let given: Vec<_> = given.collect();
     let fields: Vec<_> = given.iter().map(|f| &f.ident).collect();
     let types: Vec<_> = given.iter().map(|f| &f.ty).collect();
     let names: Vec<_> = given.iter().filter_map(|f| python_name(f)).collect();
     let all_names: Vec<_> = item.fields.iter().filter_map(python_name).collect();
     let methods = methods(&all_names, &names);
-    let defaults = given.iter().map(|f| default(&f.ty, enums));
-    let is_document = name == "Document";
-    let calculate = is_document.then(|| quote!(object.calculate();));
-    let empty = if is_document {
+    let defaults = given.iter().map(|f| default(&f.ty));
+    let empty = if name == "Document" {
         quote!(#name::new(Bridge::from_python(version.clone())?, Bridge::from_python(phase.clone())?))
     } else {
         quote!(#name::default())
@@ -105,7 +102,9 @@ fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
             fn new(#(#names: <#types as Bridge>::Object),*) -> PyResult<Self> {
                 let mut object = #empty;
                 #(object.#fields = Bridge::from_python(#names)?;)*
-                #calculate
+                // The amounts in the fields can be wrong in their new place. This calculates
+                // those of a document and removes those of any other part.
+                edit(&mut object, |_: &mut #name| {});
                 Ok(Self(object))
             }
 
@@ -119,6 +118,13 @@ fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
             }
         }
     });
+    let text = (name == "Text").then(|| {
+        quote! {
+            fn __str__(&self) -> String {
+                self.0.to_string()
+            }
+        }
+    });
     quote! {
         #(#docs)*
         #[pyclass(frozen, eq, from_py_object, name = #python, module = "bimrails_gaeb")]
@@ -129,6 +135,7 @@ fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
         impl #class {
             #(#getters)*
             #new
+            #text
             #methods
         }
 
@@ -139,11 +146,8 @@ fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
                 #class(self)
             }
 
-            /// Drops the calculated values, because they can be wrong in the new place.
             fn from_python(value: #class) -> PyResult<Self> {
-                let mut value = value.0;
-                #(value.#calculated = Computed::default();)*
-                Ok(value)
+                Ok(value.0)
             }
         }
     }
@@ -232,10 +236,10 @@ fn is_computed(ty: &Type) -> bool {
 }
 
 /// The default value of a constructor parameter, if the field may be missing.
-fn default(ty: &Type, enums: &Enums) -> Option<TokenStream> {
-    match names(ty).first()? {
-        name if name == "Option" && !matches!(ty, Type::Array(_)) => Some(quote!(= None)),
-        name if name == "String" || enums.contains_key(name) => None,
+fn default(ty: &Type) -> Option<TokenStream> {
+    match names(ty).first()?.as_str() {
+        "Option" if !matches!(ty, Type::Array(_)) => Some(quote!(= None)),
+        "String" | "Version" | "Phase" => None,
         _ => Some(quote!(= <#ty as Default>::default().to_python())),
     }
 }
@@ -313,7 +317,8 @@ fn choice(item: &ItemEnum) -> TokenStream {
     }
 }
 
-/// Generates the module, and `functions`, which takes a class of the model.
+/// Generates the module, and `functions`, which returns those for the class of the model
+/// that `is` accepts. `kind` is for the error if there is none.
 fn module(names: &[&Ident]) -> TokenStream {
     let classes: Vec<_> = names.iter().map(|name| format_ident!("Py{name}")).collect();
     quote! {
@@ -329,10 +334,13 @@ fn module(names: &[&Ident]) -> TokenStream {
             };
         }
 
-        pub fn functions<'py>(kind: &Bound<'py, PyType>) -> PyResult<Functions<'py>> {
+        pub fn functions<'py>(
+            kind: &Bound<'py, PyType>,
+            is: impl Fn(&Bound<'py, PyType>) -> bool,
+        ) -> PyResult<Functions<'py>> {
             let py = kind.py();
             let all = [#((py.get_type::<#classes>(), Functions::of::<#names>())),*];
-            let found = all.into_iter().find(|(class, _)| kind.is(class));
+            let found = all.into_iter().find(|(class, _)| is(class));
             found.map(|(_, functions)| functions).ok_or_else(|| {
                 PyTypeError::new_err(format!("{kind} is no class of the model"))
             })

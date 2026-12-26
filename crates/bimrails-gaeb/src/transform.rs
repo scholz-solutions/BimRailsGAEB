@@ -19,7 +19,8 @@ pub struct Loss {
     /// The path of the value in the old document, e.g.
     /// `project.catalogue_assignments[1]`. Indices start at 0.
     pub path: String,
-    /// The value it was replaced by, or `None` if it was left out.
+    /// The value it was replaced by, or `None` if it was left out. A discount that became
+    /// a percentage ends with ` %`.
     pub replacement: Option<String>,
 }
 

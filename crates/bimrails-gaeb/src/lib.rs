@@ -16,12 +16,13 @@
 //! use bimrails_gaeb::model::Creation;
 //! use bimrails_gaeb::{Document, Error, Phase};
 //!
-//! fn order(tender: &[u8], bid: &[u8]) -> Result<String, Error> {
+//! fn order(tender: &[u8], bid: &[u8], today: &str) -> Result<String, Error> {
 //!     let mut document = Document::from_xml(tender)?;
 //!     document.take_over_bid(&Document::from_xml(bid)?)?;
 //!     document.convert(None, Some(Phase::ContractAward))?;
-//!     // GAEB requires the name of the program that writes the file.
+//!     // GAEB requires the date and the name of the program that writes the file.
 //!     document.creation = Creation {
+//!         date: Some(today.to_owned()),
 //!         software: Some("My program".to_owned()),
 //!         ..Creation::default()
 //!     };
@@ -44,6 +45,6 @@ mod xml;
 
 pub use calc::{Amount, Computed};
 pub use error::Error;
-pub use model::{Document, Phase, Version};
+pub use model::{Document, Phase, Version, edit, find_all};
 pub use node::Part;
 pub use transform::{Loss, Place};

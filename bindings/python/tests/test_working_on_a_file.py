@@ -20,7 +20,9 @@ from bimrails_gaeb import (
     Span,
     Text,
     TextNode,
+    TextSource,
     Totals,
+    Usage,
     edit,
     find_all,
     from_xml,
@@ -35,6 +37,14 @@ from gaeb_schemas import Edition, Schemas, each_bill
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
+from lxml import etree
+
+# How the test calls new entries whose identifiers the library chooses. No identifier
+# contains a space.
+COPY = "copy of "
+NEW = "new entry"
+# The references of a text to its source.
+SOURCES = {"RefRNo", "RefPerfNo"}
 
 
 class Row(NamedTuple):
@@ -44,6 +54,11 @@ class Row(NamedTuple):
     id: str
     kind: str
     number: str
+
+    def renamed(self, names: dict[str, str]) -> "Row":
+        """The entry with other identifiers."""
+        above = tuple(names.get(id, id) for id in self.above)
+        return self._replace(above=above, id=names.get(self.id, self.id))
 
 
 def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
@@ -66,20 +81,72 @@ def _bill(document: Document) -> list[Row]:
 
 
 def _parts(document: Document) -> dict[str | None, Any]:
-    """The entries of the bill by identifier, without their place and number."""
+    """The entries of the bill by identifier, without place, number and references."""
+    document = edit(document, TextSource, lambda it: TextSource(kind=it.kind))
+    document = edit(document, Usage, lambda it: it.__replace__(base_items=()))
+    document = edit(
+        document,
+        MarkupItem,
+        lambda it: it.__replace__(items=(), marked_quantities=()),
+    )
     parts: dict[str | None, Any] = {}
     entries: tuple[Any, ...] = find_all(document, Entry)
     for entry in entries:
-        value = entry.value
+        id = entry.value.id
+        value = entry.value.__replace__(id=None)
         if isinstance(value, Category):
             value = value.__replace__(content=None, number=None)
         elif isinstance(value, Item | MarkupItem | MaterialItem):
             value = value.__replace__(number=None, index=None)
-        parts[value.id] = type(entry)(value)
+        parts[id] = type(entry)(value)
     return parts
 
 
-def _new_entry(id: str, kind: str) -> Entry:
+class Link(NamedTuple):
+    """A reference in the file, and the entry or lot group that contains it."""
+
+    owner: str
+    element: str
+    target: str
+    quantity: str
+
+    def renamed(self, names: dict[str, str]) -> "Link":
+        """The reference with other identifiers."""
+        owner = names.get(self.owner, self.owner)
+        return self._replace(owner=owner, target=names.get(self.target, self.target))
+
+
+def _links(document: Document) -> list[Link]:
+    links: list[Link] = []
+    for node in etree.fromstring(to_xml(document)).iterfind(".//{*}*[@IDRef]"):
+        above = [*node.iterancestors()]
+        owner = next((it.get("ID", "") for it in above if it.get("ID")), "")
+        quantity = above[0].findtext("{*}SubQty", "")
+        element = etree.QName(node).localname
+        links.append(Link(owner, element, node.get("IDRef", ""), quantity))
+    return sorted(links)
+
+
+def _changed_links(links: list[Link], old: set[str], new: set[str]) -> list[Link]:
+    """The references after the bill with the entries `old` got the entries `new`."""
+    names = {id: COPY + id for id in old if COPY + id in new}
+    links = [*links, *(it.renamed(names) for it in links if it.owner in names)]
+    gone = old - new
+    # A lot group disappears with its last lot.
+    lots: dict[str, set[str]] = {}
+    for link in links:
+        if link.element == "RefLotNo" and link.owner:
+            lots.setdefault(link.owner, set()).add(link.target)
+    while more := {id for id, own in lots.items() if own <= gone} - gone:
+        gone |= more
+    return sorted(
+        it
+        for it in links
+        if it.owner not in gone and (it.target not in gone or it.element in SOURCES)
+    )
+
+
+def _new_entry(id: str | None, kind: str) -> Entry:
     span = TextNode.Span(Span(text="Mauerwerk"))
     title = Text(content=[TextNode.Paragraph(Text(content=[span]))])
     if kind == "Category":
@@ -149,20 +216,28 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     ids = st.sampled_from([row.id for row in rows] or ["none"])
     where = data.draw(st.sampled_from(["before", "into", "into", "end"]))
     place = {} if where == "end" else {where: data.draw(ids)}
-    kind = data.draw(st.sampled_from(["insert", "insert", "move", "move", "remove"]))
+    kind = data.draw(st.sampled_from(["insert", "copy", "move", "remove"]))
     if kind == "insert":
         kinds = ["Category", "Item"]
         if document.phase == "52":
             kinds.append("Hourly")
         kind = data.draw(st.sampled_from(kinds))
-        row = Row((), new_id, kind.replace("Hourly", "Item"), "1")
+        given = data.draw(st.sampled_from([new_id, None]))
+        row = Row((), given or NEW, kind.replace("Hourly", "Item"), "1")
         note(f"insert {row} {place}")
-        new = _new_entry(new_id, kind)
+        new = _new_entry(given, kind)
         apply = partial(insert_entry, document, new, **place)
         return Change(apply, _moved(rows, [row], place))
     id = data.draw(ids)
     note(f"{kind} {id} {place}")
     entry = [row for row in rows if id in (*row.above, row.id)]
+    if kind == "copy" and entry:
+        names = {row.id: COPY + row.id for row in entry}
+        copy = [row.renamed(names) for row in entry]
+        entries: tuple[Any, ...] = find_all(document, Entry)
+        new = next(it for it in entries if it.value.id == id)
+        apply = partial(insert_entry, document, new, **place)
+        return Change(apply, _moved(rows, copy, place))
     rest = [row for row in rows if row not in entry]
     if kind == "move":
         apply = partial(move_entry, document, id, **place)
@@ -176,9 +251,21 @@ def test_a_new_structure_keeps_all_the_work(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)
-    source = data.draw(documents(schema.root, edition.header(phase)))
+    source = data.draw(documents(schemas, edition, phase))
     document = from_xml(canonical(source))
-    assume(document.bill_of_quantities is not None)
+    bill = document.bill_of_quantities
+    assume(bill is not None)
+    if bill and data.draw(st.booleans()):
+        # The user starts a new bill, to which the old wage change does not refer.
+        bill = BillOfQuantities(
+            id=bill.id,
+            name=bill.name,
+            title=bill.title,
+            date=bill.date,
+            text_completeness=bill.text_completeness,
+            breakdown=bill.breakdown,
+        )
+        document = document.__replace__(bill_of_quantities=bill, wage_change=None)
 
     for count in range(data.draw(st.integers(3, 12))):
         change = _any_change(document, f"new{count}", data)
@@ -186,25 +273,39 @@ def test_a_new_structure_keeps_all_the_work(
             with pytest.raises(Error, match="^bill_of_quantities: "):
                 change.apply()
             continue
-        before = _parts(document)
+        old, parts, links = _bill(document), _parts(document), _links(document)
         document = change.apply()
-        assert _bill(document) == change.wanted
-        after = _parts(document)
-        assert all(after[id] == before[id] for id in after.keys() & before.keys())
+        rows = _bill(document)
+        # Entries keep their identifiers. Those without one and copies get a new one.
+        names = {it.id: new.id for it, new in zip(rows, change.wanted, strict=True)}
+        assert all(name == id or " " in name for id, name in names.items())
+        assert [row.renamed(names) for row in rows] == change.wanted
+        for id, part in _parts(document).items():
+            original = names[id or ""].removeprefix(COPY)
+            assert part == parts.get(original, part)
+        # References never lead to a removed entry, except for the source of a text.
+        wanted = _changed_links(links, {row.id for row in old}, set(names.values()))
+        assert sorted(it.renamed(names) for it in _links(document)) == wanted
 
     # The new numbers are unique and ascend from top to bottom.
     depth = max((len(row.above) for row in _bill(document)), default=0)
     assume(depth <= 5)
-    parts = _parts(document)
+    parts, links = _parts(document), _links(document)
     document = renumber(
         _with_levels(document, depth + 1), step=data.draw(st.integers(1, 100))
     )
     assert _parts(document) == parts
+    assert _links(document) == links
     numbers = _numbers(document)
     assert numbers == sorted(set(numbers))
 
-    # The file is valid, except for references to removed entries, and for totals that
+    # The file is valid, except for texts whose source was removed, and for totals that
     # are missing because they would have too many digits.
-    problem = schema.problem(to_xml(document))
+    file = etree.fromstring(to_xml(document))
+    known = {node.get("ID") for node in file.iter()}
+    for node in file.findall(".//{*}*[@IDRef]"):
+        if etree.QName(node).localname in SOURCES and node.get("IDRef") not in known:
+            next(node.iterancestors()).remove(node)
+    problem = schema.problem(canonical(file))
     is_too_large = any(it.total is None for it in find_all(document, Totals))
-    assert problem is None or problem.endswith("to no ID") or is_too_large, problem
+    assert problem is None or is_too_large, problem

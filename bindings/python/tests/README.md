@@ -4,7 +4,7 @@ A client sends a tender, a bidder returns prices, and both rely on what is in th
 These tests check that they can: nothing gets lost, the amounts are right, and other
 programs accept the result. They cover all phases that the library supports, in versions
 3.1 to 3.4. The
-[domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains the
+[domain documentation](../../../docs/gaeb-schema/01-processes-and-phases.md) explains the
 processes behind them.
 
 ## Running the tests
@@ -45,11 +45,17 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated, so the test checks the amounts by the rules
-[below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
-for files that range from almost empty to deeply nested ones with lots, long texts and
-tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
-`jpg` and `jpeg`, count as equal, lists without any content may be missing, and
-neighbouring groups of items for master agreements may be merged.
+[below](#all-amounts-are-right-to-the-cent). A missing quantity that follows from a total and
+a unit price is added.
+The test compares every other element and attribute, for files that range from almost empty
+to deeply nested ones with lots, long texts and tables, in UTF-8, UTF-16 or Windows-1252.
+The full number of each category and item has to consist of the numbers in the file. The two
+spellings of the same file format, `jpg` and `jpeg`, count as equal, lists without any
+content may be missing, and neighbouring groups of items for master agreements may be
+merged.
+
+Without its format, each text of an item has the same words in the same lines and cells
+as in the file, with the marks of list items and the answers of text complements.
 
 The user can also save the document in any other version and phase, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema
@@ -74,10 +80,12 @@ Code: [test_working_on_a_file.py](test_working_on_a_file.py)
 
 ### A new structure keeps all the work
 
-Entries can be added, removed and moved to any place that GAEB allows. All other entries
-stay unchanged and in their place. Renumbering then gives every category and item a unique
-number in ascending order. The test makes several random changes and compares the bill with a
-simple list on which it makes the same changes.
+Entries can be added, copied, removed and moved to any place that GAEB allows, in the bill
+of a file or in a new one. All other entries stay unchanged and in their place. Every entry
+has an identifier of its own, and a reference never leads to a wrong entry or to none, except
+for that of a text to a source that was removed. Renumbering then gives every category and
+item a unique number in ascending order. The test makes several random changes and compares
+the bill with a simple list on which it makes the same changes.
 
 ## Calculating a bill
 
@@ -86,16 +94,23 @@ Code: [test_calculating_a_bill.py](test_calculating_a_bill.py)
 ### All amounts are right to the cent
 
 Totals, discounts, markups and VAT follow from the quantities, prices and rates in the
-document. The test draws bills with lots, titles, alternatives, markups, discounts and
-several VAT rates, and uses prices that lead to half cents. In the phases 50 to 52, it
-adds cost elements, properties with formulas, cost approaches and items for master
+document. The test draws bills with lots, titles, alternatives, change orders, markups,
+discounts and several VAT rates, and uses prices that lead to half cents. In the phases 50
+to 52, it adds cost elements, properties with formulas, cost approaches and items for master
 agreements. The trade phases and time contracts are left out, because their files have no
-calculated amounts.
+calculated amounts. The test therefore puts the markups of a time contract into other files.
+
+An order (86) also becomes an invoice. A discount that was agreed as an amount then has the
+same share of the total, and so has the markup of a time contract, which becomes a discount.
+
+A bid (84) made from a bill has the same amounts, also after a change of a price, a
+quantity, a discount or the structure. Its file lacks the marks for alternatives and the
+like, but only the items that count have a total in it. So the amounts are the same after
+the file is read, and also after another price is entered or the bid is combined with the
+tender.
 
 [gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
-to follow from the figures next to it and one level below it. A discount lowers the net
-amounts of all VAT rates in proportion. GAEB does not say which rate gets a cent that is
-left over, so the test accepts any.
+to follow from the figures next to it and one level below it.
 
 ### All quantities follow from the takeoff
 
@@ -114,12 +129,17 @@ Code: [test_transforming_a_file.py](test_transforming_a_file.py)
 
 A file converted to another version or phase contains everything that is allowed there and
 nothing else, and the library reports everything it leaves out. In particular, a tender
-never contains prices, because bidders must not see the client's estimate. The result is
-the same if the user has already changed the phase.
+never contains prices, because bidders must not see the client's estimate, and an entry
+that the client has dropped does not come back as a normal one. The new file does not name
+the program and the certificate of the old one. Apart from these names and the discounts of
+a new invoice, the result is the same if the user has already changed the phase. This is
+not checked for an invoice that becomes a bid, because other entries count in it.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
-schemas of version 3.1 are too permissive for this second check.
+schemas of version 3.1 are too permissive for this second check. It also leaves out two
+losses that all schemas allow but other rules of GAEB require: the names of the old program,
+and the discounts of an invoice, which have to be percentages.
 
 If the new file needs more than the old one contains, such as the client of an order,
 the library does not add it. The test therefore uses the official schema in a form in
@@ -130,14 +150,15 @@ longer than allowed.
 
 A bid contains prices but hardly any descriptions, so the client has to combine it with
 the tender. The order then has exactly the prices, products and texts of the bidder, and
-everything else is as in the tender. The bidder may use another version than the client.
-In a time contract, the bidder sets markups instead of most prices.
+everything else is as in the tender. The bidder may use another version than the client,
+and write the ordinal numbers with more leading zeros. In a time contract, the bidder sets
+markups instead of most prices.
 
 ### A change applies everywhere and to nothing else
 
 A change to all prices, quantities or cities reaches every one of them, on every level of
-the bill, and changes nothing else. The test makes the same change directly in the XML
-and compares the results.
+the bill, and changes nothing else. The same applies to a change in a single category or
+item. The test makes the same change directly in the XML and compares the results.
 
 ## What is not tested
 

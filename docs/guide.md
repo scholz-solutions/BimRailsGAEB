@@ -10,7 +10,6 @@ the same functions.
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
-- [Work on a bid over several days](#work-on-a-bid-over-several-days)
 - [Time contracts](#time-contracts)
 - [Invoices](#invoices)
 - [Measured quantities](#measured-quantities)
@@ -38,7 +37,7 @@ Path("copy.x82").write_bytes(gaeb.to_xml(document))
 ```
 
 GAEB requires `creation` to name the program that writes the file, not the one that wrote
-the file you read. The library does not change it, so set it before you write.
+the file you read. `convert` removes the old names; you have to set the new ones.
 
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
@@ -73,58 +72,59 @@ def remove_discount(price: gaeb.Price) -> gaeb.Price:
 document = gaeb.edit(document, gaeb.Price, remove_discount)
 ```
 
+Both also take a part of a document, such as a category or a single item. This example
+fills in one text complement (Textergänzung) of one item:
+
+```python
+answer = gaeb.Text(content=(gaeb.TextNode.Span(gaeb.Span(text="Muster AG")),))
+
+
+def fill_in(complement: gaeb.TextComplement) -> gaeb.TextComplement:
+    return complement.__replace__(body=answer) if complement.mark == "1" else complement
+
+
+def complete(item: gaeb.Item) -> gaeb.Item:
+    return gaeb.edit(item, gaeb.TextComplement, fill_in) if item.id == item_id else item
+
+
+document = gaeb.edit(document, gaeb.Item, complete)
+```
+
 Quantities, prices, percentages and dates are `str`, exactly as in the file, because a
 file may contain something else than a number. Use `Decimal` to calculate with them.
 
 ## Walk through a bill
 
-A bill of quantities is a tree: categories, such as lots and titles, contain other
-categories or items. Each entry has only its own part of the ordinal number
-(Ordnungszahl), and a text is a tree of paragraphs. This example prints the full number
-and the short text of each item:
+This example prints the full ordinal number (Ordnungszahl) and the short text of each item:
 
 ```python
-def plain(text: gaeb.Text | None) -> str:
-    words = ""
-    for node in text.content if text else ():
-        match node:
-            case gaeb.TextNode.Span(span):
-                words += span.text
-            case (
-                gaeb.TextNode.Text(part)
-                | gaeb.TextNode.Paragraph(part)
-                | gaeb.TextNode.Division(part)
-            ):
-                words += plain(part) + "\n"
-            case gaeb.TextNode.LineBreak():
-                words += "\n"
-    return words.strip()
+for item in gaeb.find_all(document, gaeb.Item):
+    text = item.description and item.description.outline
+    print(item.full_number, text or "")  # e.g. "01.02.0010 Concrete wall"
+```
 
+`number` is only the part of the item itself, such as `0010`. Use `full_number` to match
+the items of two files or of a price list, because the `id` can be different in every file.
 
-def print_items(content: gaeb.Content | None, above: str = "") -> None:
-    match content:
-        case gaeb.Content.Categories(entries) | gaeb.Content.Items(entries):
-            pass
-        case _:
-            return
-    for entry in entries:
-        match entry:
-            case gaeb.Entry.Category(category):
-                print_items(category.content, f"{above}{category.number}.")
-            case gaeb.Entry.Item(item):
-                text = item.description and item.description.outline
-                print(f"{above}{item.number}", plain(text))
+`str` turns a text into readable lines: one for each paragraph, list item and table row,
+with tabs between the cells. It leaves out images and formatting. To keep them, go through
+`text.content`.
 
+A bill is a tree. Its categories, such as lots and titles, contain other categories or
+items:
 
-print_items(document.bill_of_quantities.content)
+```python
+for entry in document.bill_of_quantities.content.value:
+    match entry:
+        case gaeb.Entry.Category(category):
+            print(category.full_number, category.title or "", category.totals.total_net)
+        case gaeb.Entry.Item(item):
+            print(item.full_number, item.total)
 ```
 
 An `Entry` can also be a `MarkupItem` (Zuschlagsposition), a `Remark` or a
 `PerformanceDescription`. Bills for master agreements also have the entries `Hourly`,
 `Material`, `ClientMarkup` and `ContractorMarkup`.
-
-A long text (`description.detail`) can contain lists, tables, images and text complements
-(Textergänzungen) too.
 
 ## Amounts
 
@@ -141,7 +141,7 @@ example because a price is not a number.
 
 | Amount | Calculation |
 | --- | --- |
-| Item | quantity × unit price, less the discount |
+| Item | quantity × unit price, less the discount; in an invoice, the billed quantity |
 | Markup item | percentage of the items it applies to, less the discount |
 | Category, lot group, bill | sum of the content, less the discount, or the agreed lump sum |
 | VAT | percentage of the net total for each VAT rate |
@@ -149,23 +149,24 @@ example because a price is not a number.
 Every result is rounded to the cent, with half a cent rounded away from zero. VAT is
 rounded once per rate and not per item.
 
-Alternatives and provisional items without total count only if they are awarded, and
-dropped items never count. An item without a quantity or a price has no amount and is
-missing from the totals without a warning.
+Alternatives and provisional items without total count only if they are awarded. The base
+item then no longer counts. Dropped items and those of a rejected or withdrawn change order
+do not count either. In an [invoice](#invoices), everything that is billed counts. An item
+without a quantity or a price has no amount and is missing from the totals without a
+warning.
 
-Amounts exist only in a document. An item or another part that you create or change has
-none until you put it into a document.
+Amounts and full numbers exist only in a document. An item or another part that you create
+or change has none until you put it into a document.
 
-> [!IMPORTANT]
-> Do not rely on the totals of a bid (84) if the tender contains alternatives,
-> provisional items or markup items. A bid does not say which items these are, so the
-> library cannot take it into account. Combine the bid with its tender first, using
-> [`take_over_bid`](#from-the-tender-to-the-order).
+There are no sums by catalogue, for example by cost group of DIN 276. If you add up the
+items by their `catalogue_assignments`, note that the quantity of an item can be divided
+between several cost groups (`quantity_splits`).
 
 ## Change the structure of a bill
 
-Entries are addressed by their identifier (`id`), not by their number. GAEB requires each
-`id` to be unique in the file and to start with a letter or an underscore:
+Entries are addressed by their identifier (`id`), not by their number. An inserted entry
+gets a new one if it has none or if the document already uses it, for example because the
+entry is a copy. If you choose one, it has to start with a letter or an underscore:
 
 ```python
 words = gaeb.TextNode.Span(gaeb.Span(text="Concrete wall"))
@@ -189,8 +190,17 @@ determination. Without `before` or `into`, an entry goes to the end of the top l
 Moving and inserting do not change any numbers; `renumber` assigns new ones to all
 categories and items.
 
+`remove_entry` also removes the references to the entry, for example those of a lot group
+or a markup item. If another item takes its text from the removed one (`text_source`), that
+reference stays, and you have to give the item a text of its own.
+
 Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
-to stay the same in the bid, and those of an order up to the invoice.
+to stay the same in the bid, and those of an order up to the invoice. For a change order
+(Nachtrag), insert the items with a free `number` of your own and
+`change_order=gaeb.ChangeOrderMark(number="1", status="Approved")`.
+
+An entry from another bill keeps its `catalogue_assignments`. Check that these catalogues
+mean the same in your bill.
 
 ## Convert to another version or phase
 
@@ -201,6 +211,10 @@ for loss in losses:
 ```
 
 `convert` leaves out or replaces what the target does not allow and lists it in `losses`.
+This includes the names of the programs that wrote the old file. An item or category that
+is marked as dropped is left out as a whole if the target does not have this mark. Only a
+bid (84) keeps it, because it has the same items as the tender.
+
 You can give only a version, only a phase, or both. The versions are `3.1-2007`,
 `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` and `3.4`. In 3.1 and 3.3, the year of the
 edition is part of the name.
@@ -211,61 +225,70 @@ shortened either.
 
 ## From the tender to the order
 
-A bid (84) contains prices, but hardly any descriptions. For the order, the client
-therefore needs both the tender and the bid:
+The bidder enters the prices in the tender (83) and turns it into a bid (84):
 
 ```python
-# The bidder turns the tender into a bid and adds the prices.
-bid, losses = gaeb.convert(tender, phase="84")
-
-
 def add_price(item: gaeb.Item) -> gaeb.Item:
-    return item.__replace__(price=gaeb.Price(unit=prices[item.id]))
+    price = prices.get(item.full_number)
+    return item.__replace__(price=gaeb.Price(unit=price)) if price else item
 
 
-bid = gaeb.edit(bid, gaeb.Item, add_price)
-
-# The client copies the prices into the tender and turns it into the order.
-priced_tender = gaeb.take_over_bid(tender, bid)
-order, losses = gaeb.convert(priced_tender, phase="86")
-```
-
-`take_over_bid` copies everything the bidder may fill in, for example prices, products
-and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
-bid belongs to another tender.
-
-## Work on a bid over several days
-
-After `convert`, a bid no longer contains the short texts of the tender. If the bidder
-wants to see them while working on the prices, change only the phase and convert at the
-end:
-
-```python
-work = tender.__replace__(phase="84")
-work = gaeb.edit(work, gaeb.Item, add_price)
+work = gaeb.edit(tender, gaeb.Item, add_price)
 draft = gaeb.to_xml(work)  # save the draft and continue later
 
 open_items = [
-    item
+    item.full_number
     for item in gaeb.find_all(work, gaeb.Item)
     if item.price is None and item.flags.not_offered is None
 ]
 
-# When everything is filled in, remove what a bid must not contain.
 bid, losses = gaeb.convert(work, phase="84")
 ```
+
+In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
+price. A bid also has to name the bidder (`contractor`).
+
+You can still change prices in `bid`, and its totals stay right. Its file, however, lacks
+the short texts and does not say which items are alternatives or provisional, or what a
+markup item applies to. Items that do not count have only a unit price in it and no total,
+as GAEB defines. `losses` lists everything that `to_xml` will leave out. So save a draft of
+`work` and not of `bid`.
+
+When you read a bid from its file, an item with a unit price but no total does not count.
+The quantity of an item can be missing in the file. It is then calculated from the total and
+the unit price.
+
+For the order, the client needs both the tender and the bid:
+
+```python
+offer = gaeb.take_over_bid(tender, bid)
+print(offer.bill_of_quantities.totals.total_net)
+
+order, losses = gaeb.convert(offer, phase="86")
+```
+
+`take_over_bid` copies everything the bidder may fill in, for example prices, products
+and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
+bid belongs to another tender. To compare several bids, combine each one with the tender and
+not with your estimate, because items that a bid does not contain would keep your prices. An
+item without a price is missing from the total, so look for such items first, as in
+`open_items` above.
+
+If you award an alternative or a provisional item, mark it before you convert:
+`alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
 
 ## Time contracts
 
 In a request for bids on a time contract (Zeitvertrag, 83Z), the client gives the prices.
 The bid (84Z) sets the `markup` of an item or category, in percent and negative for a
 markdown. The steps up to the award (86ZR) are the same as [from the tender to the
-order](#from-the-tender-to-the-order).
+order](#from-the-tender-to-the-order). In phases other than those of a time contract,
+`convert` makes the markup part of the discount: a markup of 20 % is a discount of -20 %.
 
 An individual order (86ZE) refers to the items of the time contract and contains the
-ordered quantities. `convert` turns the ordinal number of each item into the reference,
-`description.catalogue_number`, which stays the same when you renumber the order. You
-remove the items that are not ordered and add the quantities.
+ordered quantities, but no prices. `convert` turns the ordinal number of each item into the
+reference, `description.catalogue_number`, which stays the same when you renumber the order.
+You remove the items that are not ordered and add the quantities.
 
 ## Invoices
 
@@ -276,7 +299,7 @@ issuer and the period of the work:
 
 ```python
 def bill(item: gaeb.Item) -> gaeb.Item:
-    return item.__replace__(billed_quantity=measured[item.id])
+    return item.__replace__(billed_quantity=measured.get(item.full_number, "0"))
 
 
 invoice, losses = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
@@ -286,9 +309,17 @@ invoice = invoice.__replace__(
 print(invoice.bill_of_quantities.totals.total_net)
 ```
 
-The library calculates the amounts of the bill from the billed quantities. All items
-count, also alternatives and provisional items, because an invoice contains only work that
-was done.
+Only the billed quantity counts. An item without it has no amount, even if it is a lump sum.
+Every item that has one counts, also alternatives and provisional items, because an invoice
+contains only work that was done.
+
+The `kind` of an interim invoice (Abschlagsrechnung) is `"deduction"`. `settlement` says
+whether the billed quantities contain all work so far (`"accumulated"`) or only that of the
+period (`"periodic"`).
+
+If the order has a discount that is an amount, `convert` turns it into a percentage, so that
+a partial invoice contains only a part of it. An agreed `lump_sum` stays; remove it if the
+invoice is only for a part of the work.
 
 You have to fill in the total of the invoice and the `shares` that lead to it, such as
 retentions and earlier payments. The client defines how they are calculated.
@@ -305,18 +336,31 @@ for electronic construction billing (Regelungen für die elektronische Bauabrech
 library calculates the quantity from them instead of taking it from the file:
 
 ```python
-for item in gaeb.find_all(document, gaeb.Item):
-    if item.quantity_determination is not None:
-        print(item.number, item.quantity_determination.quantity)
+measured = {
+    item.full_number: item.quantity_determination.quantity
+    for item in gaeb.find_all(document, gaeb.Item)
+    if item.quantity_determination is not None
+}
 ```
 
 This quantity does not change the `quantity` or `billed_quantity` of the item, and
-therefore no amount either. Copy it if you want to bill it.
+therefore no amount either. The example for [invoices](#invoices) bills it.
 
-It has three decimals. It is `None` if a row does not follow the rules, for example
-because it refers to a row that does not exist or contains `3 * -4` instead of
-`3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
-calculation, the library keeps the quantity from the file or the one you set.
+The number of the formula for a free expression is 91. Such a row ends with `=` and has an
+address, by which other rows can refer to it:
+
+```python
+def row(expression: str, address: str) -> str:
+    return f"{'':29}91{expression:<38}{address:<11}"
+
+
+line = gaeb.QuantityDeterminationLine(takeoff=row("2.5*3.0=", "0001A0"))
+```
+
+The calculated quantity has three decimals. It is `None` if a row does not follow the
+rules, for example because it refers to a row that does not exist or contains `3 * -4`
+instead of `3 * (-4)`. A written file then contains no quantity for this item. If no row
+contains a calculation, the library keeps the quantity from the file or the one you set.
 
 The library uses the edition of 2009, which rounds only the result. A file can also name
 the edition of 1979. Other programs may round every row of it, so that the last decimal
@@ -356,6 +400,8 @@ GAEB has two ways to write the numbers. In 50.1 and 51.1, every level has only i
 part (`number`); in 50.2 and 51.2, it has the full number (`full_number`), such as
 `133.0.1`. `convert` changes one into the other. If a cost determination has a single bill
 of quantities, `convert` also turns it into a file with this bill, and back.
+A full number that does not start with the one above it, such as 310 below 300, cannot be
+restored from 50.1 and 51.1: it comes back as `300.310`. `losses` contains it.
 
 ## Calculation of the prices
 
@@ -416,6 +462,7 @@ names of Rust. This is what they are in Python:
 | `String` | `str` |
 | `Vec`, array | `tuple` |
 | `Amount` | `Decimal` |
+| `Display` of `Text` | `str(text)` |
 | `Error` | `gaeb.Error`, a `ValueError` |
 
 The field `class` is called `class_`, because `class` is a keyword in Python.
@@ -424,13 +471,14 @@ The documentation of a field names the texts of its value list. Most lists accep
 texts too, because a file may contain them.
 
 Documents and their parts can be pickled, for example to send them to another process. A
-document keeps its amounts, but a part on its own loses them. A `Loss` cannot be pickled;
-send `str(loss)` instead.
+document keeps its amounts, but a part on its own loses them. A bid (84) that was read from
+a file loses the sums that its markup items apply to, and its totals become `None`: send
+its XML instead. A `Loss` cannot be pickled; send `str(loss)` instead.
 
 ### Performance
 
 Reading a field copies its value. In a loop, store large values such as
-`document.bill_of_quantities` in a variable first.
+`document.bill_of_quantities` in a variable.
 
 Reading, writing and converting release the GIL, so other threads can run in the
 meantime. In `asyncio`, use a thread to avoid blocking the event loop:
@@ -463,6 +511,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 ```
 
 After you have assigned to a field directly, call `calculate` to update the amounts.
+
+The free functions `edit` and `find_all` do the same as the methods for a part of a document.
+A changed part has no amounts until you call `calculate`.
 
 For the full Rust documentation, run `cargo doc --open -p bimrails-gaeb` in the
 repository.

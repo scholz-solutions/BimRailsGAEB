@@ -19,12 +19,20 @@
 //! In a bid (84), a `detail` text keeps its structure, its attributes and the
 //! text complements, but not the text itself.
 
+use std::{fmt, slice};
+
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{CatalogueAssignment, PartyRole, YesNo};
 
 /// A text or a part of it: a paragraph, division, list, list item, table row
 /// or table cell.
+///
+/// The string has one line for each paragraph, division, list item and table row. List
+/// items start with `- ` or their number, and a tab separates the cells of a row. A text
+/// complement consists of its caption, answer and tail and does not start a new line.
+/// Styles, images and attachments are left out, and so are empty lines at the start and
+/// end.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Text {
     /// Style sheet of a short or long text.
@@ -75,6 +83,90 @@ pub struct Text {
     /// Number of rows a cell spans.
     #[gaeb(path = "@rowspan", only = "<Cell>")]
     pub row_span: Option<String>,
+}
+
+/// Formats the text for reading, as described at [`Text`].
+impl fmt::Display for Text {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.pad(&readable(&self.content))
+    }
+}
+
+fn readable(nodes: &[TextNode]) -> String {
+    let mut text = String::new();
+    read(nodes, &mut text);
+    text.trim_matches('\n').to_owned()
+}
+
+/// Appends the nodes to a readable text.
+fn read(nodes: &[TextNode], text: &mut String) {
+    for (index, node) in nodes.iter().enumerate() {
+        match node {
+            // The schemas say that every white space in it stands for a space.
+            TextNode::Span(span) => *text += &span.text.replace(['\t', '\n', '\r'], " "),
+            TextNode::LineBreak | TextNode::PageBreak => text.push('\n'),
+            TextNode::Text(inner) => read(&inner.content, text),
+            TextNode::Paragraph(inner) | TextNode::Division(inner) | TextNode::ListItem(inner) => {
+                push_line(text, &inner.to_string());
+            }
+            TextNode::List(list) | TextNode::OrderedList(list) => {
+                let start = list.start.as_ref().and_then(|start| start.parse().ok());
+                let mut number: i64 = start.unwrap_or(1);
+                for item in &list.content {
+                    let mark = match (node, item) {
+                        // Before 3.2, a nested list follows the item it belongs to.
+                        (_, TextNode::List(_) | TextNode::OrderedList(_)) => "  ".to_owned(),
+                        (TextNode::OrderedList(_), _) => {
+                            let mark = format!("{number}. ");
+                            number = number.saturating_add(1);
+                            mark
+                        }
+                        _ => "- ".to_owned(),
+                    };
+                    let item = readable(slice::from_ref(item)).replace('\n', "\n  ");
+                    push_line(text, &(mark + &item));
+                }
+            }
+            TextNode::Table(table) => {
+                for row in &table.rows {
+                    push_line(text, &row.to_string());
+                }
+            }
+            TextNode::HeaderCell(cell) | TextNode::Cell(cell) => {
+                if index > 0 {
+                    text.push('\t');
+                }
+                *text += &cell.to_string().replace('\n', " ");
+            }
+            TextNode::Complement(complement) => read_complement(complement, text),
+            TextNode::Image(_) | TextNode::Attachment(_) => {}
+        }
+    }
+}
+
+fn read_complement(complement: &TextComplement, text: &mut String) {
+    let [caption, body, tail] = [&complement.caption, &complement.body, &complement.tail]
+        .map(|part| part.as_ref().map_or(&[][..], |part| &part.content));
+    read(caption, text);
+    let start = text.len();
+    read(body, text);
+    // The body repeats the number.
+    let is_answered = !text[start..].trim().is_empty();
+    if let (false, Some(ComplementValue::Decimal(number) | ComplementValue::Integer(number))) =
+        (is_answered, &complement.value)
+    {
+        *text += number;
+    }
+    read(tail, text);
+}
+
+/// Appends a line that does not share its place with other text.
+fn push_line(text: &mut String, line: &str) {
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    *text += line;
+    text.push('\n');
 }
 
 /// A part of a text. Which parts are allowed depends on the text around them.

@@ -1,14 +1,16 @@
 # Time contract (83Z, 84Z, 86ZR, 86ZE)
 
-For recurring work that is not known exactly in advance (e.g. building maintenance), the
-client concludes a master agreement on the basis of a master BoQ (Rahmen-LV). Later, the
-client calls off work from it in individual orders. There are two procedures:
+In building maintenance, nobody knows in advance what will break and when. So the client
+agrees on the conditions once, in a master agreement with a master BoQ (Rahmen-LV), and later
+only calls off work from it in individual orders. VOB/A § 4a limits such an agreement to four
+years as a rule. There are two procedures:
 
 - **Bid procedure** (Angebotsverfahren): hardly differs from a conventional tender and uses
   the phases 81, 82, 83, 84 and 86 of the [bill of quantities](bill-of-quantities.md).
 - **Mark-up/mark-down procedure** (Auf- und Abgebotsverfahren): the client sets the unit
   prices, and the bidders offer a **percentage mark-up or mark-down** on them or leave them
-  unchanged. It has phases of its own.
+  unchanged. It has phases of its own. It is the exception: VOB/A § 4 allows it only for
+  recurring maintenance.
 
 ```mermaid
 flowchart LR
@@ -32,7 +34,9 @@ edition of their own, 2014-03 instead of 2013-10.
   also uses it internally to exchange the master BoQ.
 - **84Z Bid**: the mark-ups and mark-downs in percent per category or item, and the prices
   that the client leaves open: hourly rates, a mark-up/mark-down on material and the rates of
-  the bidder's own markups. It has no texts and no quantities.
+  the bidder's own markups. It has no texts and no quantities. Within a category of the top
+  level, the mark-ups are given on one level only. The schema requires one for every item in
+  the file, so that 0 stands for "not on this level".
 - **86ZR Award of the master agreement**: the content of 83Z together with that of 84Z.
 - **86ZE Individual order**: the ordered quantities. Its items have new ordinal numbers; the
   number in the master BoQ is given as the catalogue number.
@@ -66,7 +70,7 @@ In the individual order, both kinds of markup name the items they apply to.
 ## Deviations from the bill of quantities
 
 The time contract uses the
-[structure of the BoQ](../01-document-structure.md#the-subject-the-bill-of-quantities), but
+[structure of the BoQ](../02-document-structure.md#the-subject-the-bill-of-quantities), but
 not everything that the page [bill of quantities](bill-of-quantities.md) describes:
 
 - no lots and lot groups

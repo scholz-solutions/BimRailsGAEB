@@ -492,7 +492,7 @@ class BillOfQuantities:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content = ..., lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -814,6 +814,12 @@ class Category:
         Codes of the Common Procurement Vocabulary.
         """
     @property
+    def full_number(self, /) -> str | None:
+        """
+        Full ordinal number, such as `01.02`. It joins the numbers of the categories above
+        and the own one. `None` without an own number. Not in the XML.
+        """
+    @property
     def id(self, /) -> str | None:
         """
         Identifier within the file.
@@ -822,7 +828,7 @@ class Category:
     def markup(self, /) -> str | None:
         """
         Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
-        percent.
+        percent. A markup further down replaces it, unless that is zero.
         """
     @property
     def markup_requested(self, /) -> str | None:
@@ -2575,6 +2581,13 @@ class Item:
         What kind of item it is.
         """
     @property
+    def full_number(self, /) -> str | None:
+        """
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
+        """
+    @property
     def id(self, /) -> str | None:
         """
         Identifier within the file.
@@ -2596,7 +2609,7 @@ class Item:
     def markup(self, /) -> str | None:
         """
         Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
-        percent.
+        percent. If it is missing or zero, that of the category applies.
         """
     @property
     def markup_requested(self, /) -> str | None:
@@ -2682,8 +2695,8 @@ class Item:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Total after the discount; `None` if the item does not count, or if its price or
-        quantity is missing or not a number.
+        Total after the discount and the markup of a time contract; `None` if the item
+        does not count, or if its price or quantity is missing or not a number.
         """
     @property
     def unit(self, /) -> str | None:
@@ -2831,7 +2844,8 @@ class Loss:
     @property
     def replacement(self, /) -> str | None:
         """
-        The value it was replaced by, or `None` if it was left out.
+        The value it was replaced by, or `None` if it was left out. A discount that became
+        a percentage ends with ` %`.
         """
 
 @final
@@ -3017,6 +3031,13 @@ class MarkupItem:
         What kind of item it is.
         """
     @property
+    def full_number(self, /) -> str | None:
+        """
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
+        """
+    @property
     def id(self, /) -> str | None:
         """
         Identifier within the file.
@@ -3200,6 +3221,13 @@ class MaterialItem:
     def description(self, /) -> Description | None:
         """
         Texts.
+        """
+    @property
+    def full_number(self, /) -> str | None:
+        """
+        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+        joins the numbers of the categories above and the own one. `None` without an own
+        number. Not in the XML.
         """
     @property
     def id(self, /) -> str | None:
@@ -5080,6 +5108,12 @@ class Text:
     """
     A text or a part of it: a paragraph, division, list, list item, table row
     or table cell.
+
+    The string has one line for each paragraph, division, list item and table row. List
+    items start with `- ` or their number, and a tab separates the cells of a row. A text
+    complement consists of its caption, answer and tail and does not start a new line.
+    Styles, images and attachments are left out, and so are empty lines at the start and
+    end.
     """
     def __copy__(self, /) -> Text: ...
     def __deepcopy__(self, /, _memo: Any) -> Text: ...
@@ -5092,6 +5126,7 @@ class Text:
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
+    def __str__(self, /) -> str: ...
     @property
     def align(self, /) -> str | None:
         """
@@ -5706,13 +5741,13 @@ class Weight:
         Value.
         """
 
-def _edit(document: Document, kind: type, change: Any) -> Document:
+def _edit(within: Any, kind: type, change: Any) -> Any:
     """
     Replaces every value of the class `kind` by the result of `change`. The
     Python package wraps this function to add the types.
     """
 
-def _find_all(document: Document, kind: type) -> tuple:
+def _find_all(within: Any, kind: type) -> tuple:
     """
     Returns all values of the class `kind`. The Python package wraps this function
     to add the types.
@@ -5731,9 +5766,18 @@ def convert(document: Document, *, version: str | None = None, phase: str | None
     the caller has to add it. What the document already contains is used: the items
     of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 
-    Amounts are calculated from what the new document contains. A bid (84), for
-    example, does not say which items are alternatives, so they count like any
-    other item.
+    If the version or phase changes, `creation` loses the names and the certificate of
+    the programs that wrote the old file, unless the schema requires them. The caller
+    sets the new ones.
+
+    An entry that is marked as dropped is left out as a whole if the target does not
+    allow the mark. Only a bid (84) keeps it. In a new invoice (89, 89B), discounts that
+    are amounts become percentages, so that a partial invoice contains only a part of
+    them.
+
+    A bid (84) keeps what its file cannot contain, for example which items are
+    alternatives, because its amounts depend on it. It is reported here, and `to_xml`
+    leaves it out.
 
     Args:
         document: The document. It is not changed.
@@ -5756,6 +5800,9 @@ def from_xml(data: bytes | bytearray | str) -> Document:
     calculated are not taken from the file. They are calculated here and after
     every change of the document.
 
+    If an item has a total and a unit price but no quantity, as in most bids (84), its
+    quantity is calculated from them. An item of a bid without a total does not count.
+
     Errors in the XML are accepted if the content is still clear, e.g. control
     characters, which are dropped, or a `&` that is not escaped. White space around
     texts is dropped too, except in formatted text, images, style sheets and rows of
@@ -5775,7 +5822,15 @@ def from_xml(data: bytes | bytearray | str) -> Document:
 
 def insert_entry(document: Document, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
     """
-    Adds an entry to the bill of quantities.
+    Adds an entry to the bill of quantities, e.g. a new one, a copy of one that is
+    already there, or one of another bill.
+
+    The entry and those in it get a new identifier if they have none, or one that is
+    already used in the document. References from one of them to another follow. All
+    other references stay as they are: a copy of a markup item applies to the same items
+    as the original. In an entry of another bill, they can lead to nothing or to
+    something else here, e.g. to another catalogue. The numbers stay too; `renumber`
+    assigns new ones.
 
     Args:
         document: The document. It is not changed.
@@ -5813,6 +5868,12 @@ def move_entry(document: Document, id: str, *, before: str | None = None, into: 
 def remove_entry(document: Document, id: str) -> Document:
     """
     Removes the entry with the identifier `id` and everything in it.
+
+    It also disappears from the lists that name it: the lots of a lot group, the items
+    of a markup item, the base items of an extended use, and the parts of a wage change.
+    A lot group or a wage change with nothing left to apply to is removed too. A
+    `TextSource` that names the entry stays, because it shows that the text of its item is
+    incomplete.
 
     Raises:
         Error: The entry does not exist.
@@ -5859,7 +5920,8 @@ def to_xml(document: Document) -> bytes:
 
     The document is not validated. It can be saved while it is still incomplete,
     and `from_xml` reads all of it again. Use `convert` to leave out what the
-    version and phase do not allow.
+    version and phase do not allow. For a bid (84) this happens here, because `convert`
+    keeps such content.
 
     Raises:
         Error: XML cannot represent the content, e.g. a control character.

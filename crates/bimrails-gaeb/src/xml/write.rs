@@ -6,7 +6,7 @@ use super::binding::{Binding, below, elements, groups, numbered};
 use super::tree::{self, Element, is_xml_char};
 use crate::Error;
 use crate::calc::{Amount, Computed};
-use crate::model::Document;
+use crate::model::{Document, Phase};
 use crate::rules::{self, Cx, Holds, holds};
 
 impl Document {
@@ -18,7 +18,7 @@ impl Document {
     /// The document is not validated. It can be saved while it is still incomplete,
     /// and [`from_xml`](Self::from_xml) reads all of it again. Use
     /// [`convert`](Self::convert) to leave out what the version and phase do not
-    /// allow.
+    /// allow. For a bid (84) this happens here, because `convert` keeps such content.
     ///
     /// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
     /// elements as start and end tag, and sorted attributes in double quotes.
@@ -143,7 +143,10 @@ fn write_member(
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
     let member = binding.member;
-    if member.holds == Holds::Computed && !member.cx(cx).has_place {
+    // The amounts of a bid depend on content that has no place in its file, so `convert`
+    // keeps it.
+    let is_bid = cx.phase == Phase::Bid.code();
+    if (is_bid || member.holds == Holds::Computed) && !member.cx(cx).has_place {
         return Ok(());
     }
     let named = |error: Error, number| match member.holds {

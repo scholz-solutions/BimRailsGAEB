@@ -6,6 +6,7 @@ use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
     FileFormat, Item, MarkupItem, MaterialItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
+use crate::calc::Computed;
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -376,6 +377,61 @@ impl Entry {
         };
         id.as_deref()
     }
+
+    /// Whether the entry is marked as dropped (entfällt).
+    pub(crate) fn is_dropped(&self) -> bool {
+        let mark = match self {
+            Self::Category(it) => &it.not_applicable,
+            Self::Item(it) | Self::Hourly(it) => &it.flags.not_applicable,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &it.flags.not_applicable
+            }
+            Self::Material(_) | Self::Remark(_) | Self::PerformanceDescription(_) => return false,
+        };
+        *mark == Some(YesNo::Yes)
+    }
+
+    /// The full ordinal number, if this kind of entry has one.
+    pub(crate) fn full_number(&self) -> Option<&str> {
+        let number = match self {
+            Self::Category(it) => &it.full_number,
+            Self::Item(it) | Self::Hourly(it) => &it.full_number,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &it.full_number
+            }
+            Self::Material(it) => &it.full_number,
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        };
+        number.as_deref()
+    }
+
+    /// The parts of the ordinal number, if this kind of entry has one.
+    pub(crate) fn numbering(&mut self) -> Option<Numbering<'_>> {
+        let (number, index, full_number) = match self {
+            Self::Category(it) => (&mut it.number, None, &mut it.full_number),
+            Self::Item(it) | Self::Hourly(it) => {
+                (&mut it.number, Some(&mut it.index), &mut it.full_number)
+            }
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                (&mut it.number, Some(&mut it.index), &mut it.full_number)
+            }
+            Self::Material(it) => (&mut it.number, Some(&mut it.index), &mut it.full_number),
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        };
+        Some(Numbering {
+            number,
+            index,
+            full_number,
+        })
+    }
+}
+
+/// The ordinal number of an entry.
+pub(crate) struct Numbering<'a> {
+    pub(crate) number: &'a mut Option<String>,
+    /// `None` for a category, which cannot have an index.
+    pub(crate) index: Option<&'a mut Option<String>>,
+    pub(crate) full_number: &'a mut Computed<Option<String>>,
 }
 
 /// A category, e.g. a lot, section or title.
@@ -390,6 +446,10 @@ pub struct Category {
     /// The part of the ordinal number for this level.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
+    /// Full ordinal number, such as `01.02`. It joins the numbers of the categories above
+    /// and the own one. `None` without an own number. Not in the XML.
+    #[gaeb()]
+    pub full_number: Computed<Option<String>>,
     /// Title.
     #[gaeb(path = "LblTx", forbidden = "84 86ZE")]
     pub title: Option<Text>,
@@ -422,7 +482,7 @@ pub struct Category {
     #[gaeb(path = "BidUpDownReq", only = "83Z")]
     pub markup_requested: Option<YesNo>,
     /// Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
-    /// percent.
+    /// percent. A markup further down replaces it, unless that is zero.
     #[gaeb(path = "BidUpDownPct", only = "84Z 86ZR")]
     pub markup: Option<String>,
 }

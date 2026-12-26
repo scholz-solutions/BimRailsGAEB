@@ -7,7 +7,9 @@ describe the structure of the XML.
 
 The sources are the official schemas of version 3.4 (2026-09) and their
 [technical documentation](https://www.gaeb.de/de/service/downloads/gaeb-datenaustausch/)
-(Fachdokumentation, in German). Older versions can differ in details. Where this
+(Fachdokumentation, in German). For the context, they are the
+[laws and rules](01-processes-and-phases.md#sources) that the documents serve. Older versions
+can differ in details. Where this
 documentation interprets the sources, it says so.
 
 ## The basic idea
@@ -22,10 +24,12 @@ an order, an invoice, a measurement, a purchase order. It answers three question
 
 ## Contents
 
-1. [Structure of a GAEB document](01-document-structure.md): the parts of a document and
+The pages go from the overall context to the details:
+
+1. [Processes and phases](01-processes-and-phases.md): why the documents exist, who writes
+   which one for whom, and a page for each process that describes its documents
+2. [Structure of a GAEB document](02-document-structure.md): the parts of a document and
    how they fit together
-2. [Processes and phases](02-processes-and-phases.md): all phases, with a page for each
-   process
 3. [Cross-cutting patterns](03-cross-cutting-patterns.md): parties, catalogues, change
    orders, alternatives, references, totals
 

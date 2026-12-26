@@ -3,8 +3,14 @@
 //! Entries are addressed by their identifier, which the schema requires for every
 //! entry. References use it too, so they stay valid when the numbers change.
 
+use std::collections::{HashMap, HashSet};
+
 use crate::Error;
-use crate::model::{BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry};
+use crate::model::{
+    BillOfQuantities, Breakdown, BreakdownKind, Content, CostElement, CostSection, Document, Entry,
+    LotGroup, MarkupItem, Reference, ReferenceGroup, TextSource, Usage, WageChangePart,
+};
+use crate::node::{Node, edit, find};
 
 /// A place in a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,14 +44,23 @@ impl Document {
         Ok(())
     }
 
-    /// Adds an entry to the bill of quantities.
+    /// Adds an entry to the bill of quantities, e.g. a new one, a copy of one that is
+    /// already there, or one of another bill.
+    ///
+    /// The entry and those in it get a new identifier if they have none, or one that is
+    /// already used in the document. References from one of them to another follow. All
+    /// other references stay as they are: a copy of a markup item applies to the same
+    /// items as the original. In an entry of another bill, they can lead to nothing or
+    /// to something else here, e.g. to another catalogue. The numbers stay too;
+    /// [`renumber`](Self::renumber) assigns new ones.
     ///
     /// # Errors
     ///
     /// If the place does not exist or does not accept entries of this kind. A
     /// category contains either categories or items, never both. Remarks and
     /// performance descriptions can go anywhere.
-    pub fn insert_entry(&mut self, entry: Entry, at: Place<'_>) -> Result<(), Error> {
+    pub fn insert_entry(&mut self, mut entry: Entry, at: Place<'_>) -> Result<(), Error> {
+        identify(&mut entry, self);
         bill(self)?.content.insert(entry, at)?;
         self.calculate();
         Ok(())
@@ -53,11 +68,19 @@ impl Document {
 
     /// Removes an entry and everything in it, and returns it.
     ///
+    /// It also disappears from the lists that name it: the lots of a lot group, the
+    /// items of a markup item, the base items of an extended use, and the parts of a
+    /// wage change. A lot group or a wage change with nothing left to apply to is
+    /// removed too. A [`TextSource`] that names the entry stays, because it shows that the
+    /// text of its item is incomplete.
+    ///
     /// # Errors
     ///
     /// If the entry does not exist.
     pub fn remove_entry(&mut self, id: &str) -> Result<Entry, Error> {
+        let before = ids(self);
         let entry = bill(self)?.content.take(id)?;
+        drop_references(self, &before);
         self.calculate();
         Ok(entry)
     }
@@ -116,32 +139,24 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
-        let mut number_item = |own: &mut Option<String>, index: &mut Option<String>| {
-            items += u64::from(self.step);
-            *own = Some(number(items, self.items, "items")?);
-            *index = None;
-            Ok(())
-        };
         for entry in content.entries_mut() {
-            match entry {
-                Entry::Category(category) => {
-                    let (own, below) = self.categories.split_first().unzip();
-                    categories += 1;
-                    category.number = Some(number(categories, own.copied(), "categories")?);
-                    let below = Self {
-                        categories: below.unwrap_or_default(),
-                        ..self
-                    };
-                    if let Some(content) = &mut category.content {
-                        below.number(content)?;
-                    }
+            if let Entry::Category(category) = entry {
+                let (own, below) = self.categories.split_first().unzip();
+                categories += 1;
+                category.number = Some(number(categories, own.copied(), "categories")?);
+                let below = Self {
+                    categories: below.unwrap_or_default(),
+                    ..self
+                };
+                if let Some(content) = &mut category.content {
+                    below.number(content)?;
                 }
-                Entry::Item(it) | Entry::Hourly(it) => number_item(&mut it.number, &mut it.index)?,
-                Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
-                    number_item(&mut it.number, &mut it.index)?;
+            } else if let Some(own) = entry.numbering() {
+                items += u64::from(self.step);
+                *own.number = Some(number(items, self.items, "items")?);
+                if let Some(index) = own.index {
+                    *index = None;
                 }
-                Entry::Material(it) => number_item(&mut it.number, &mut it.index)?,
-                Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         Ok(())
@@ -168,6 +183,136 @@ fn refuse(reason: impl Into<String>) -> Error {
 fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
     let bill = document.bill_of_quantities.as_mut();
     bill.ok_or_else(|| refuse("missing"))
+}
+
+/// The identifiers of the bills, entries, lot groups and parts of the costs in `node`.
+pub(super) fn ids(node: &dyn Node) -> HashSet<String> {
+    let bills = find::<BillOfQuantities>(node).into_iter();
+    let groups = find::<LotGroup>(node).into_iter();
+    let entries = find::<Entry>(node).into_iter();
+    let sections = find::<CostSection>(node).into_iter();
+    let elements = find::<CostElement>(node).into_iter();
+    (bills.map(|it| it.id.as_deref()))
+        .chain(groups.map(|it| it.id.as_deref()))
+        .chain(entries.map(Entry::id))
+        .chain(sections.map(|it| it.id.as_deref()))
+        .chain(elements.map(|it| it.id.as_deref()))
+        .flatten()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Gives a new identifier to `entry` and the entries in it if they have none, or one
+/// that `document` already uses. The references between them follow.
+fn identify(entry: &mut Entry, document: &mut Document) {
+    let mut used = ids(document);
+    // A new identifier must not make a reference to a missing entry valid.
+    let mut unfit = &used | &ids(entry);
+    let mut collect = |id: &mut String| {
+        unfit.insert(id.clone());
+        true
+    };
+    references(document, &mut collect);
+    references(entry, &mut collect);
+    let mut free = (1_u64..).map(|number| format!("_{number}"));
+    let mut names = HashMap::new();
+    edit(entry, &mut |it: &mut Entry| {
+        let old = it.id_mut().take();
+        let own = old.clone().filter(|id| used.insert(id.clone()));
+        let new = own.or_else(|| free.find(|id| !unfit.contains(id)));
+        if let (Some(old), Some(new)) = (old, &new) {
+            names.entry(old).or_insert_with(|| new.clone());
+        }
+        *it.id_mut() = new;
+    });
+    references(entry, &mut |id| {
+        if let Some(new) = names.get(id) {
+            id.clone_from(new);
+        }
+        true
+    });
+}
+
+/// Removes the references to what the document no longer has. `before` are the
+/// [`ids`] that it had.
+pub(super) fn drop_references(document: &mut Document, before: &HashSet<String>) {
+    let mut count = 0;
+    loop {
+        let gone = before - &ids(document);
+        if gone.len() == count {
+            return;
+        }
+        count = gone.len();
+        // This can remove lot groups, to which others refer.
+        references(document, &mut |id| !gone.contains(id));
+    }
+}
+
+/// Calls `keep`, which may change it, with the target of every reference to something that
+/// [`ids`] finds. Removes the references for which it returns false, and the lot
+/// groups and wage changes that apply to nothing without them. The source of a text
+/// always stays.
+fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) {
+    edit(node, &mut |it: &mut TextSource| {
+        for id in [&mut it.item, &mut it.performance_description] {
+            id.as_mut().map(&mut *keep);
+        }
+    });
+    edit(node, &mut |it: &mut Usage| {
+        it.base_items.retain_mut(&mut *keep);
+    });
+    edit(node, &mut |it: &mut MarkupItem| {
+        it.items.retain_mut(&mut *keep);
+        (it.marked_quantities).retain_mut(|it| it.item.as_mut().is_none_or(&mut *keep));
+    });
+    edit(node, &mut |it: &mut ReferenceGroup| {
+        it.references.retain_mut(|it| match it {
+            Reference::Item(it)
+            | Reference::ItemCategory(it)
+            | Reference::Element(it)
+            | Reference::Category(it)
+            | Reference::Dimension(it) => it.id.as_mut().is_none_or(&mut *keep),
+            Reference::ConsortiumMember(_) | Reference::ProjectItem(_) => true,
+        });
+    });
+    edit(node, &mut |it: &mut BillOfQuantities| {
+        (it.lot_groups).retain_mut(|group| retain(&mut group.lots, &mut *keep));
+    });
+    edit(node, &mut |it: &mut Document| {
+        let mut keep_part = |part: &mut WageChangePart| match part {
+            WageChangePart::BillOfQuantities(id)
+            | WageChangePart::Lot(id)
+            | WageChangePart::LotGroup(id)
+            | WageChangePart::Item(id) => keep(id),
+        };
+        it.wage_change.take_if(|change| {
+            !retain(&mut change.groups, |group| {
+                retain(&mut group.parts, &mut keep_part)
+            })
+        });
+    });
+}
+
+/// Like [`Vec::retain_mut`]. Returns false if this removed all values.
+fn retain<T>(values: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> bool {
+    let was_empty = values.is_empty();
+    values.retain_mut(keep);
+    was_empty || !values.is_empty()
+}
+
+impl Entry {
+    fn id_mut(&mut self) -> &mut Option<String> {
+        match self {
+            Self::Category(it) => &mut it.id,
+            Self::Item(it) | Self::Hourly(it) => &mut it.id,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &mut it.id
+            }
+            Self::Material(it) => &mut it.id,
+            Self::Remark(it) => &mut it.id,
+            Self::PerformanceDescription(it) => &mut it.id,
+        }
+    }
 }
 
 /// Finding, removing and inserting entries by their identifier.

@@ -23,6 +23,11 @@ pub struct Item {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
+    #[gaeb()]
+    pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
     pub alternative: Option<Alternative>,
@@ -80,8 +85,8 @@ pub struct Item {
     /// Range of the wage part of the unit price in a catalogue.
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87 89")]
     pub wage_range: Option<PriceRange>,
-    /// Total after the discount; `None` if the item does not count, or if its price or
-    /// quantity is missing or not a number.
+    /// Total after the discount and the markup of a time contract; `None` if the item
+    /// does not count, or if its price or quantity is missing or not a number.
     #[gaeb(path = "IT", before = "<Hourly>: CtlgAssign", forbidden = "3.2.. 83")]
     pub total: Computed<Option<Amount>>,
     /// VAT rate in percent, if it differs from that of the category or bill.
@@ -137,7 +142,7 @@ pub struct Item {
     #[gaeb(path = "BidUpDownReq", only = "83Z")]
     pub markup_requested: Option<YesNo>,
     /// Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
-    /// percent.
+    /// percent. If it is missing or zero, that of the category applies.
     #[gaeb(path = "BidUpDownPct", only = "84Z 86ZR")]
     pub markup: Option<String>,
 }
@@ -157,6 +162,11 @@ pub struct MarkupItem {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
+    #[gaeb()]
+    pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
     pub alternative: Option<Alternative>,
@@ -224,6 +234,11 @@ pub struct MaterialItem {
     /// Index of the ordinal number: one letter, digit or underscore.
     #[gaeb(path = "@RNoIndex")]
     pub index: Option<String>,
+    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
+    /// joins the numbers of the categories above and the own one. `None` without an own
+    /// number. Not in the XML.
+    #[gaeb()]
+    pub full_number: Computed<Option<String>>,
     /// The total that the client expects.
     #[gaeb(path = "PredIT", forbidden = "84Z")]
     pub predicted_total: Option<String>,

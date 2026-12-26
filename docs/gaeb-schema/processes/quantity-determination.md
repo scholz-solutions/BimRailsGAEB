@@ -4,13 +4,19 @@ Quantity determination documents how the quantities of the items of a bill of qu
 were measured. Usually this is **what was actually executed**, as proof for the invoice.
 Quantities are also determined for the cost estimate and the tender.
 
+In a contract with unit prices, the work that was done is paid, not the quantity that was
+tendered (VOB/B § 2). So somebody has to measure it. The contractor and the client should do
+that together while the work proceeds (VOB/B § 14), because much of it is covered later. The
+planner checks the measurements together with the invoice. The file has no texts and no
+prices, only the ordinal numbers: the contract already has the rest.
+
 A file contains:
 
 - a header: method, label of the order and the construction measure, service period, creator
   and checker
 - an optional reference to the BoQ by its name and ID. The contract (86) has no field for the
   ID.
-- the items with their ordinal numbers. They have no text and no price.
+- the items with their ordinal numbers
 - per item the measurement rows and the quantity calculated from them
 - since version 3.3 edition 2023-01, attached images and PDF files that the rows refer to
 

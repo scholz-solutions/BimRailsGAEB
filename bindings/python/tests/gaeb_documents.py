@@ -8,6 +8,7 @@ from collections.abc import Callable
 from functools import cache
 from typing import Any, TypeAlias
 
+from gaeb_schemas import Edition, Schemas
 from hypothesis import reject
 from hypothesis import strategies as st
 from lxml import etree
@@ -171,7 +172,10 @@ def _places(root: Component) -> list[tuple[Component, ...]]:
 
 
 class _Builder:
-    """Draws one document. The entry point is `document`."""
+    """Draws one document. The entry point is `document`.
+
+    `fixed` has the text of elements by name, for values the schema leaves open.
+    """
 
     def __init__(self, draw: st.DrawFn, fixed: dict[str, str]) -> None:
         self.draw = draw
@@ -264,6 +268,9 @@ class _Builder:
             return
         else:
             values = _values(simple)
+            if name == "start":
+                # The schema allows any text for the first number of a list.
+                values |= st.integers(0, 99).map(str)
             if name in {"ID", "Key"}:
                 # The schema requires these to be unique (`xs:unique`).
                 values = values.filter(lambda v: (name, v.strip()) not in self.keys)
@@ -297,13 +304,8 @@ class _Builder:
 
 @st.composite
 def documents(
-    draw: st.DrawFn, root: Component, fixed: dict[str, str]
+    draw: st.DrawFn, schemas: Schemas, edition: Edition, phase: str
 ) -> etree._Element:
-    """Documents of the schema with the element `root`.
-
-    Args:
-        draw: Set by Hypothesis.
-        root: Declaration of the root element.
-        fixed: Text of elements by name, for values the schema leaves open.
-    """
-    return _Builder(draw, fixed).document(root)
+    """Files of a version and phase."""
+    root = schemas.load(edition, phase).root
+    return _Builder(draw, edition.header(phase)).document(root)

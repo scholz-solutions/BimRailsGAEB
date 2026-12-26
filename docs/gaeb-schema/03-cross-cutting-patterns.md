@@ -68,6 +68,15 @@ Sum of the items
 = gross total
 ```
 
+A discount is distributed to the tax rates in proportion to their sums. What rounding leaves
+over goes to the largest sum, or to the one with the higher rate if several are the largest.
+
+A [bid](processes/bill-of-quantities.md#bid-84) (84) can lack quantities and has no marks for
+alternatives and provisional items. Both follow from its totals: the quantity is the total
+divided by the unit price, and an item that does not count has no total. The official sample
+file of version 3.1 shows a total for alternatives all the same, so read on its own, its sum
+is too high.
+
 ## Change orders
 
 The whole BoQ, categories, items, markup items, remarks and performance descriptions can
@@ -75,7 +84,9 @@ be assigned to a **change order** (Nachtrag) by its number. BoQ, category, item 
 item also have a status. The status of an item takes precedence over that of the change
 order.
 
-Change orders are exchanged in the same phases as the main contract:
+During construction, it often turns out that other or more work is needed. The contract does
+not have a price for it, so the contractor makes an offer (BGB § 650b). Change orders are
+exchanged in the same phases as the main contract:
 
 | Phase | Step | Status of the items |
 |---|---|---|
@@ -94,6 +105,9 @@ The award information also describes each change order: number, status, exchange
 initiator, reasons, date of the award and name of the contract BoQ. The exchange phase has
 the values `CallChangOrder`, `SupplBid` and `SupplAgree`. GAEB does not explain them; by
 their names they stand for request, change order bid and change order agreement.
+
+GAEB does not say which status counts towards a total. In practice, rejected and withdrawn
+change orders do not.
 
 ## Variants and alternatives
 

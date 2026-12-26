@@ -5,13 +5,14 @@
 use std::collections::HashMap;
 
 use super::{
-    Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category, Content,
-    CostApproach, CostDetermination, CostElement, CostEntry, CostReference, CostSection, Document,
-    Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase, Property, Provisional,
-    QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category,
+    ChangeOrderStatus, Content, CostApproach, CostDetermination, CostElement, CostEntry,
+    CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase,
+    Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
-use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown};
-use crate::{node, takeoff};
+use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown, number};
+use crate::node;
+use crate::takeoff;
 
 impl Document {
     /// Calculates all quantities and amounts:
@@ -20,15 +21,20 @@ impl Document {
     ///   the rules REB 23.003 (edition 2009) and rounded to three decimals. It stays
     ///   as it is only if there are no lines to calculate it from. It does not
     ///   change the quantity of the item.
-    /// - An item is its quantity (in an invoice, its billed quantity) times the unit
-    ///   price, less the discount. If it has only the other quantity, that one
-    ///   counts.
+    /// - An item is its quantity (or else its billed quantity) times the unit price,
+    ///   less the discount. In an invoice only the billed quantity counts, and an item
+    ///   without it has no total.
+    /// - The markup or markdown of a bid on a time contract changes the total of an
+    ///   item after its discount. It is that of the item, or else of the nearest
+    ///   category that has one other than zero. It does not apply to hourly paid work,
+    ///   material and markup items.
     /// - A markup item is a percentage of the items it applies to, less the
     ///   discount.
     /// - Categories, lot groups and the bill are the sums of their content,
     ///   less their discounts.
     /// - VAT is a percentage of the net total of each rate. A discount on a sum
-    ///   lowers the net totals of all rates in proportion.
+    ///   lowers the net totals of all rates in proportion; the largest one gets what
+    ///   rounding leaves over.
     /// - A cost type is the sum of its cost approaches, each times the quantity
     ///   of its item. The cost per unit of a cost approach is its value times the
     ///   output, divided by its quantity.
@@ -45,18 +51,27 @@ impl Document {
     /// item.
     ///
     /// Alternatives and provisional items without total count only if they are
-    /// awarded, and dropped items never do. In an invoice everything counts,
-    /// because it contains only work that was done. The predicted quantities and
-    /// totals of a master agreement do not count. The markup or markdown of a bid on
-    /// a time contract is not applied, because no file has it together with
-    /// quantities.
+    /// awarded. A base does not count if one of its alternatives is awarded, for items
+    /// in the same category and for categories on the same level. Dropped entries and
+    /// those of a rejected or withdrawn change order never count. In an invoice
+    /// everything that is billed counts, because it contains only work that was done.
+    /// The predicted quantities and totals of a master agreement do not count.
     ///
-    /// Any other result is `None` if something it depends on is not a number or does
+    /// It also fills in the full number of every category and item, such as
+    /// [`Item::full_number`]. Levels without a number are left out of it.
+    ///
+    /// Any result is `None` if something it depends on is not a number or does
     /// not follow the rules, or if it has more digits than GAEB allows.
     ///
     /// [`from_xml`](Self::from_xml), [`to_xml`](Self::to_xml) and every method that
     /// changes the document do this too. Call it only to see the new results after you
     /// assigned to a field directly.
+    ///
+    /// # Bids that were read from a file
+    ///
+    /// The file of a bid (84) does not mark the items that do not count, such as
+    /// alternatives, but they have only a unit price in it and no total. So
+    /// [`from_xml`](Self::from_xml) makes them provisional items without total.
     ///
     /// # Examples
     ///
@@ -72,17 +87,44 @@ impl Document {
     /// }
     /// ```
     pub fn calculate(&mut self) {
+        if self.phase != Phase::Bid {
+            // Only a bid has sums without what they are calculated from.
+            node::forget(self);
+            node::edit(self, &mut |it: &mut MarkupItem| {
+                it.marked_total = Computed::new(Some(Amount::ZERO));
+            });
+        }
         self.determine_quantities();
         node::edit(self, &mut CostApproach::calculate);
         node::edit(self, &mut Property::calculate);
+        node::edit(self, &mut |it: &mut BillOfQuantities| {
+            it.content.number(None);
+        });
         if let Some(bill) = &mut self.bill_of_quantities {
-            bill.calculate(match self.phase {
-                Phase::Invoice | Phase::InvoiceSupplement => Counting::All,
-                _ => Counting::Awarded,
+            bill.calculate(if self.phase.is_invoice() {
+                Counting::All
+            } else {
+                Counting::Awarded
             });
         }
         if let Some(costs) = &mut self.cost_determination {
             costs.calculate();
+        }
+    }
+
+    /// Derives from the stated totals what a file lacks to calculate them: the quantity of
+    /// an item, and in a bid (84) which items do not count.
+    pub(crate) fn derive_from_totals(&mut self) {
+        // These phases have no place for the quantity.
+        if self.phase.is_invoice() || self.phase.is_time_contract() {
+            return;
+        }
+        node::edit(self, &mut |bill: &mut BillOfQuantities| {
+            node::edit(bill, &mut Item::derive_quantity);
+        });
+        if let (Phase::Bid, Some(bill)) = (self.phase, &mut self.bill_of_quantities) {
+            node::edit(bill, &mut Item::derive_mark);
+            node::edit(bill, &mut MarkupItem::derive_mark);
         }
     }
 
@@ -123,15 +165,11 @@ impl Property {
 /// The VAT rate, if there is one.
 type Rate = Known<Option<Number>>;
 
-fn number(text: Option<&String>) -> Known<Option<Number>> {
-    text.map(|text| Number::parse(text)).transpose()
-}
-
 fn amount(text: Option<&String>) -> Known<Option<Amount>> {
     number(text)?.map(Number::amount).transpose()
 }
 
-/// The key of a cost type, without the white space around it.
+/// A key or number, without the white space around it.
 fn key(text: Option<&String>) -> &str {
     text.map_or("", |text| text.trim_ascii())
 }
@@ -139,6 +177,19 @@ fn key(text: Option<&String>) -> &str {
 /// The VAT rate of an entry: its own, or else the one from above.
 fn rate_or(own: Option<&String>, above: Rate) -> Rate {
     if own.is_some() { number(own) } else { above }
+}
+
+/// The markup of an item or category: its own, or else the one from above. A zero
+/// is none, because a markup is given on one level only and the bid (84Z) has to
+/// contain a value for every item.
+pub(crate) fn markup_or(
+    own: Option<&String>,
+    above: Known<Option<Number>>,
+) -> Known<Option<Number>> {
+    match number(own) {
+        Ok(None | Some(Number::ZERO)) => above,
+        given => given,
+    }
 }
 
 /// A value for each unit price component.
@@ -154,6 +205,18 @@ struct Sums {
 }
 
 impl Sums {
+    fn of(rate: Option<Number>, amount: Amount) -> Self {
+        Self {
+            parts: Parts::of(rate, amount),
+            ..Self::default()
+        }
+    }
+
+    /// A sum that stays because the document does not say what it is calculated from.
+    fn stated(total: Option<Amount>, rate: Rate) -> Known<Self> {
+        Ok(Self::of(rate?, total.ok_or(Unknown)?))
+    }
+
     fn add(&mut self, other: &Self) -> Known<()> {
         self.parts.add(&other.parts)?;
         for (sum, component) in self.components.iter_mut().zip(other.components) {
@@ -180,67 +243,197 @@ fn add(sum: &mut Known<Sums>, other: &Known<Sums>) {
 /// Which entries count.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Counting {
+    /// Those that are billed.
     All,
     /// Those that are awarded, or need no award.
     Awarded,
     Nothing,
 }
 
-/// What an entry inherits from the categories above it.
+/// The numbers of the groups in which an alternative is awarded.
+type Groups = Vec<Number>;
+
+/// What an entry inherits from above it.
 #[derive(Clone, Copy)]
-struct Above {
+struct Above<'a> {
     rate: Rate,
+    /// Markup of a time contract on the prices of the items, in percent.
+    markup: Known<Option<Number>>,
     counting: Counting,
+    /// The groups of the entries, and then of each level of categories below them.
+    awarded: &'a [Groups],
 }
 
-impl Above {
-    fn within(&self, it: &Category) -> Self {
-        let is_out = it.not_applicable == Some(YesNo::Yes)
-            || is_out(it.alternative.as_ref(), it.alternative_bid_status.as_ref());
-        Self {
-            rate: rate_or(it.totals.vat_percent.as_ref(), self.rate),
-            counting: match self.counting {
-                Counting::Awarded if is_out => Counting::Nothing,
-                inherited => inherited,
+impl Above<'_> {
+    /// For an entry on its own.
+    const NOTHING: Self = Self {
+        rate: Ok(None),
+        markup: Ok(None),
+        counting: Counting::Awarded,
+        awarded: &[],
+    };
+
+    /// For entries with the groups `items`, which are `None` for categories.
+    fn among<'b>(&'b self, items: Option<&'b Groups>) -> Above<'b> {
+        Above {
+            awarded: items.map_or(self.awarded, std::slice::from_ref),
+            ..*self
+        }
+    }
+
+    /// What applies to an entry, and to everything in a category.
+    fn of(self, entry: &Entry) -> Self {
+        let own = Self {
+            counting: if self.counts(entry) {
+                self.counting
+            } else {
+                Counting::Nothing
             },
+            ..self
+        };
+        match entry {
+            Entry::Category(it) => Self {
+                rate: rate_or(it.totals.vat_percent.as_ref(), self.rate),
+                markup: markup_or(it.markup.as_ref(), self.markup),
+                awarded: self.awarded.get(1..).unwrap_or_default(),
+                ..own
+            },
+            // The markup does not apply to hourly paid work.
+            Entry::Hourly(_) => Self {
+                markup: Ok(None),
+                ..own
+            },
+            _ => own,
         }
     }
 
-    fn counts_item(&self, it: &Item) -> bool {
-        let status = it.alternative_bid_status.as_ref();
-        self.counts(&it.flags, it.alternative.as_ref(), status)
+    fn counts(&self, entry: &Entry) -> bool {
+        if self.counting == Counting::All {
+            // Only an item can lack a billed quantity.
+            let is_billed = |it: &Item| it.billed_quantity.is_some();
+            return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
+        }
+        let (alternative, change_order, status, is_optional) = match entry {
+            Entry::Category(it) => (
+                &it.alternative,
+                &it.change_order,
+                &it.alternative_bid_status,
+                false,
+            ),
+            Entry::Item(it) | Entry::Hourly(it) => (
+                &it.alternative,
+                &it.change_order,
+                &it.alternative_bid_status,
+                it.flags.is_optional(),
+            ),
+            Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => (
+                &it.alternative,
+                &it.change_order,
+                &it.alternative_bid_status,
+                it.flags.is_optional(),
+            ),
+            // They have no amounts.
+            Entry::Material(_) | Entry::Remark(_) | Entry::PerformanceDescription(_) => {
+                return true;
+            }
+        };
+        let change_order = change_order.as_ref().and_then(|it| it.status.as_ref());
+        !entry.is_dropped()
+            && !is_optional
+            && *status != Some(AlternativeBidStatus::NotApplicable)
+            && !matches!(
+                change_order,
+                Some(ChangeOrderStatus::Rejected | ChangeOrderStatus::Withdrawn)
+            )
+            && !alternative.as_ref().is_some_and(|it| self.is_replaced(it))
     }
 
-    fn counts(
-        &self,
-        flags: &ItemFlags,
-        alternative: Option<&Alternative>,
-        status: Option<&AlternativeBidStatus>,
-    ) -> bool {
-        let is_without_total = flags.provisional == Some(Provisional::WithoutTotal)
-            && flags.provisional_awarded != Some(YesNo::Yes);
-        match self.counting {
-            Counting::All => true,
-            Counting::Awarded => {
-                !is_without_total
-                    && flags.not_applicable != Some(YesNo::Yes)
-                    && !is_out(alternative, status)
+    /// Whether an entry does not count because it is an alternative that was not
+    /// awarded, or a base that was replaced by one.
+    fn is_replaced(&self, it: &Alternative) -> bool {
+        match it.awarded {
+            Some(AlternativeAward::BaseRejected) => true,
+            Some(AlternativeAward::AlternativeAwarded) => false,
+            _ => {
+                let awarded = self.awarded.first().zip(it.group());
+                !it.is_base() || awarded.is_some_and(|(groups, own)| groups.contains(&own))
             }
-            Counting::Nothing => false,
         }
     }
 }
 
-/// Whether an entry does not count because it is an alternative that was not
-/// awarded, a base that was replaced by an alternative, or dropped.
-fn is_out(alternative: Option<&Alternative>, status: Option<&AlternativeBidStatus>) -> bool {
-    let is_replaced = alternative.is_some_and(|it| match it.awarded {
-        Some(AlternativeAward::BaseRejected) => true,
-        Some(AlternativeAward::AlternativeAwarded) => false,
-        // The base has the number 0.
-        _ => matches!(number(it.number.as_ref()), Ok(Some(serial)) if serial != Number::ZERO),
-    });
-    is_replaced || status == Some(&AlternativeBidStatus::NotApplicable)
+impl ItemFlags {
+    /// Whether the item is provisional without total and not awarded.
+    fn is_optional(&self) -> bool {
+        self.provisional == Some(Provisional::WithoutTotal)
+            && self.provisional_awarded != Some(YesNo::Yes)
+    }
+}
+
+impl Alternative {
+    fn is_base(&self) -> bool {
+        !matches!(number(self.number.as_ref()), Ok(Some(serial)) if serial != Number::ZERO)
+    }
+
+    fn group(&self) -> Option<Number> {
+        number(self.group.as_ref()).ok()?
+    }
+
+    /// The group, if this is an alternative that is awarded.
+    fn awarded_group(&self) -> Option<Number> {
+        let is_awarded = self.awarded == Some(AlternativeAward::AlternativeAwarded);
+        self.group().filter(|_| is_awarded && !self.is_base())
+    }
+}
+
+impl Content {
+    /// The groups of the items, which are only linked within their category.
+    fn awarded_items(&self) -> Option<Groups> {
+        let Self::Items(entries) = self else {
+            return None;
+        };
+        let group = |entry: &Entry| match entry {
+            Entry::Item(it) => it.alternative.as_ref()?.awarded_group(),
+            Entry::MarkupItem(it) => it.alternative.as_ref()?.awarded_group(),
+            _ => None,
+        };
+        Some(entries.iter().filter_map(group).collect())
+    }
+
+    /// Adds the groups of the categories, which are linked across a whole level.
+    fn add_awarded(&self, depth: usize, levels: &mut Vec<Groups>) {
+        for entry in self.entries() {
+            if let Entry::Category(it) = entry {
+                if levels.len() == depth {
+                    levels.push(Groups::new());
+                }
+                levels[depth].extend(it.alternative.as_ref().and_then(Alternative::awarded_group));
+                if let Some(content) = &it.content {
+                    content.add_awarded(depth + 1, levels);
+                }
+            }
+        }
+    }
+
+    /// Fills in the full numbers. `above` is the one of the category.
+    fn number(&mut self, above: Option<&str>) {
+        for entry in self.entries_mut() {
+            if let Some(own) = entry.numbering() {
+                let part = |text| Some(key(text)).filter(|part| !part.is_empty());
+                let index = own.index.and_then(|index| part(index.as_ref()));
+                let full = part(own.number.as_ref()).map(|number| {
+                    let parts = [above, Some(number), index];
+                    parts.into_iter().flatten().collect::<Vec<_>>().join(".")
+                });
+                *own.full_number = Computed::new(full);
+            }
+            if let Entry::Category(it) = entry
+                && let Some(content) = &mut it.content
+            {
+                content.number(it.full_number.as_deref().or(above));
+            }
+        }
+    }
 }
 
 /// The inputs for the total of an item.
@@ -250,16 +443,18 @@ struct Priced {
     components: Components<Known<Number>>,
     /// The discount in percent.
     discount: Option<Number>,
+    /// The markup of a time contract in percent.
+    markup: Option<Number>,
     rate: Option<Number>,
 }
 
 impl Priced {
-    fn of(it: &Item, above: Above) -> Known<Self> {
+    fn of(it: &Item, above: Above<'_>) -> Known<Self> {
         let is_lump_sum = it.flags.lump_sum == Some(YesNo::Yes);
         let (ordered, billed) = (it.quantity.as_ref(), it.billed_quantity.as_ref());
         let quantity = number(match above.counting {
-            Counting::All => billed.or(ordered),
-            Counting::Awarded | Counting::Nothing => ordered.or(billed),
+            Counting::All => billed,
+            _ => ordered.or(billed),
         })?;
         let price = it.price.as_ref();
         let component = |i: usize| number(price?.components[i].as_ref()).transpose();
@@ -269,6 +464,7 @@ impl Priced {
             unit: number(price.and_then(|it| it.unit.as_ref()))?,
             components: std::array::from_fn(component),
             discount: number(price.and_then(|it| it.discount_percent.as_ref()))?,
+            markup: markup_or(it.markup.as_ref(), above.markup)?,
             rate: rate_or(it.vat_percent.as_ref(), above.rate)?,
         })
     }
@@ -279,7 +475,10 @@ impl Priced {
         let (Some(quantity), Some(unit)) = (quantity.or(self.quantity), self.unit) else {
             return Ok(None);
         };
-        let total = |price| quantity.times(price)?.less_percent(self.discount);
+        let total = |price| {
+            let total = quantity.times(price)?.less_percent(self.discount)?;
+            total.plus_percent(self.markup)
+        };
         Ok(Some(Sums {
             parts: Parts::of(self.rate, total(unit)?),
             components: self.components.map(|price| Some(price?.and_then(total))),
@@ -310,9 +509,13 @@ struct Index {
 
 impl BillOfQuantities {
     fn calculate(&mut self, counting: Counting) -> Index {
+        let mut awarded = Vec::new();
+        self.content.add_awarded(0, &mut awarded);
         let above = Above {
             rate: number(self.totals.vat_percent.as_ref()),
+            markup: Ok(None),
             counting,
+            awarded: &awarded,
         };
         let mut index = Index::default();
         index.add_items(&self.content, above);
@@ -320,7 +523,11 @@ impl BillOfQuantities {
         self.totals.calculate(sums, above.rate).ok();
         for group in &mut self.lot_groups {
             let rate = rate_or(group.totals.vat_percent.as_ref(), above.rate);
-            group.totals.calculate(index.lots(&group.lots), rate).ok();
+            let sums = match group.lots.as_slice() {
+                [] => Sums::stated(group.totals.total.or(Some(Amount::ZERO)), rate),
+                lots => index.lots(lots),
+            };
+            group.totals.calculate(sums, rate).ok();
         }
         for kind in &mut self.cost_types {
             let costs = index.costs.get(key(kind.key.as_ref())).copied();
@@ -331,12 +538,15 @@ impl BillOfQuantities {
 }
 
 impl Index {
-    fn add_items(&mut self, content: &Content, above: Above) {
+    fn add_items(&mut self, content: &Content, above: Above<'_>) {
+        let awarded = content.awarded_items();
+        let above = above.among(awarded.as_ref());
         for entry in content.entries() {
+            let above = above.of(entry);
             match entry {
                 Entry::Category(it) => {
                     if let Some(content) = &it.content {
-                        self.add_items(content, above.within(it));
+                        self.add_items(content, above);
                     }
                 }
                 Entry::Item(it) | Entry::Hourly(it) => self.add_item(it, above),
@@ -345,8 +555,8 @@ impl Index {
         }
     }
 
-    fn add_item(&mut self, it: &Item, above: Above) {
-        if !above.counts_item(it) {
+    fn add_item(&mut self, it: &Item, above: Above<'_>) {
+        if above.counting == Counting::Nothing {
             return;
         }
         let priced = Priced::of(it, above);
@@ -365,15 +575,17 @@ impl Index {
     }
 
     /// Calculates the entries and returns their sum.
-    fn content(&mut self, content: &mut Content, above: Above) -> Known<Sums> {
+    fn content(&mut self, content: &mut Content, above: Above<'_>) -> Known<Sums> {
         let mut sum = Ok(Sums::default());
         let mut marks = Marks::default();
+        let awarded = content.awarded_items();
+        let above = above.among(awarded.as_ref());
         for entry in content.entries_mut() {
+            let above = above.of(entry);
             match entry {
                 Entry::Category(it) => {
-                    let within = above.within(it);
-                    let sums = self.category(it, within);
-                    if within.counting != Counting::Nothing {
+                    let sums = self.category(it, above);
+                    if above.counting != Counting::Nothing {
                         add(&mut sum, &sums);
                     }
                 }
@@ -383,10 +595,11 @@ impl Index {
                     marks.add(it, &sums);
                 }
                 Entry::MarkupItem(it) => {
-                    let marked = marks.of(it, self);
+                    let marked = marks.of(it, self, above.rate);
                     add(&mut sum, &it.calculate(marked, above));
                 }
                 Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                    marks.is_complete = true;
                     let marked = self.listed(it.items.iter().map(|id| (Some(id), None)));
                     add(&mut sum, &it.calculate(marked, above));
                 }
@@ -397,12 +610,12 @@ impl Index {
         sum
     }
 
-    fn category(&mut self, it: &mut Category, within: Above) -> Known<Sums> {
+    fn category(&mut self, it: &mut Category, above: Above<'_>) -> Known<Sums> {
         let sums = match &mut it.content {
-            Some(content) => self.content(content, within),
+            Some(content) => self.content(content, above),
             None => Ok(Sums::default()),
         };
-        let sums = it.totals.calculate(sums, within.rate);
+        let sums = (it.totals).calculate(sums, above.rate);
         let id = it.id.clone();
         self.categories.extend(id.map(|id| (id, sums.clone())));
         sums
@@ -436,13 +649,34 @@ impl Index {
 }
 
 impl Item {
-    fn calculate(&mut self, above: Above) -> Known<Sums> {
+    /// Fills in a missing quantity if it follows from the total and the unit price.
+    fn derive_quantity(&mut self) {
+        let quantity = |total: Amount| {
+            let priced = Priced::of(self, Above::NOTHING).ok()?;
+            let is_missing = priced.quantity.is_none() && self.predicted_quantity.is_none();
+            let unit = priced.unit.filter(|_| is_missing)?;
+            total.quantity(unit, priced.discount).ok()
+        };
+        let total = self.total.filter(|total| *total != Amount::ZERO);
+        if let Some(quantity) = total.and_then(quantity) {
+            self.quantity = Some(quantity.to_string());
+        }
+    }
+
+    /// Marks an item of a bid that has a price but no total, so it does not count.
+    fn derive_mark(&mut self) {
+        let total = Priced::of(self, Above::NOTHING).and_then(|it| it.total(None));
+        if self.total.is_none() && matches!(total, Ok(Some(_))) {
+            self.flags.provisional = Some(Provisional::WithoutTotal);
+        }
+    }
+
+    fn calculate(&mut self, above: Above<'_>) -> Known<Sums> {
         self.total = Computed::default();
-        if !above.counts_item(self) {
+        if above.counting == Counting::Nothing {
             return Ok(Sums::default());
         }
-        let priced = Priced::of(self, above)?;
-        let Some(sums) = priced.total(None)? else {
+        let Some(sums) = Priced::of(self, above)?.total(None)? else {
             return Ok(Sums::default());
         };
         self.total = Computed::new(Some(sums.parts.sum()?));
@@ -451,19 +685,41 @@ impl Item {
 }
 
 impl MarkupItem {
-    fn calculate(&mut self, marked: Known<Sums>, above: Above) -> Known<Sums> {
+    /// Marks a markup item of a bid that has no total, so it does not count, and fills in
+    /// what the markup applies to if only the total is given.
+    fn derive_mark(&mut self) {
+        let is_not_zero = |it: &Number| *it != Number::ZERO;
+        let markup = number(self.markup.as_ref())
+            .ok()
+            .flatten()
+            .filter(is_not_zero);
+        let total = self.total.filter(|it| *it != Amount::ZERO);
+        match (markup, total, *self.marked_total) {
+            (Some(markup), Some(total), None) => {
+                let discount = number(self.discount_percent.as_ref());
+                let marked = discount.and_then(|it| total.quantity(markup.hundredth(), it));
+                self.marked_total = Computed::new(marked.and_then(Number::amount).ok());
+            }
+            (Some(_), None, Some(marked)) if marked != Amount::ZERO => {
+                self.flags.provisional = Some(Provisional::WithoutTotal);
+            }
+            (_, _, marked) => self.marked_total = Computed::new(marked.or(Some(Amount::ZERO))),
+        }
+    }
+
+    fn calculate(&mut self, marked: Known<Sums>, above: Above<'_>) -> Known<Sums> {
         let marked = marked.map(|sums| sums.parts);
         let amount = |parts: &Known<Parts>| parts.as_ref().ok()?.sum().ok();
         self.marked_total = Computed::new(amount(&marked));
-        let status = self.alternative_bid_status.as_ref();
-        let counts = above.counts(&self.flags, self.alternative.as_ref(), status);
+        let counts = above.counting != Counting::Nothing;
         let calculate = || {
-            let (Some(markup), true) = (number(self.markup.as_ref())?, counts) else {
+            let markup = number(self.markup.as_ref())?.unwrap_or(Number::ZERO);
+            if markup == Number::ZERO || !counts {
                 return Ok(Parts::default());
-            };
+            }
             let marked = marked?;
-            let total = marked.sum()?.percent(markup)?;
-            let total = total.less_percent(number(self.discount_percent.as_ref())?)?;
+            let discount = number(self.discount_percent.as_ref())?;
+            let total = marked.sum()?.percent(markup)?.less_percent(discount)?;
             if total == Amount::ZERO {
                 // The items can still have VAT if only their sum is zero.
                 return Ok(Parts::default());
@@ -503,11 +759,8 @@ impl CostEntry {
                 Self::Element(it) => {
                     let total = it.calculate(items);
                     let sums = total.and_then(|total| {
-                        let parts = total.map(|total| Ok(Parts::of(rate?, total)));
-                        Ok(Sums {
-                            parts: parts.transpose()?.unwrap_or_default(),
-                            ..Sums::default()
-                        })
+                        let sums = total.map(|total| Ok(Sums::of(rate?, total)));
+                        Ok(sums.transpose()?.unwrap_or_default())
                     });
                     add(&mut sum, &sums);
                 }
@@ -551,10 +804,7 @@ impl CostElement {
             _ => parts,
         };
         let total = own().and_then(|own| match own {
-            Some(own) => {
-                let markup = number(self.markup.as_ref())?.unwrap_or(Number::ZERO);
-                own.plus(own.percent(markup)?).map(Some)
-            }
+            Some(own) => own.plus_percent(number(self.markup.as_ref())?).map(Some),
             None => Ok(None),
         });
         if let Ok(None) = total {
@@ -569,16 +819,13 @@ impl CostReference {
     /// Calculates the total of the item with the values that replace its own.
     fn calculate(&mut self, items: &Items) {
         let Some(item) = &mut self.item else { return };
-        let above = Above {
-            rate: Ok(None),
-            counting: Counting::Awarded,
-        };
         let total = || {
-            let mut priced = Priced::of(item, above)?;
+            let mut priced = Priced::of(item, Above::NOTHING)?;
             if let Some(base) = referenced(items, self.id.as_ref())? {
                 priced.quantity = priced.quantity.or(base.quantity);
                 priced.unit = priced.unit.or(base.unit);
                 priced.discount = priced.discount.or(base.discount);
+                priced.markup = priced.markup.or(base.markup);
             }
             let sums = priced.total(None)?;
             sums.map(|sums| sums.parts.sum()).transpose()
@@ -619,8 +866,8 @@ impl Marks {
         }
     }
 
-    /// The sum of the items that the markup item applies to.
-    fn of(&mut self, it: &MarkupItem, index: &Index) -> Known<Sums> {
+    /// The sum of the items that the markup item applies to. `rate` is that of its category.
+    fn of(&mut self, it: &MarkupItem, index: &Index, rate: Rate) -> Known<Sums> {
         self.is_complete = true;
         match it.kind {
             Some(MarkupKind::AllInCategory) => self.all.clone(),
@@ -629,29 +876,33 @@ impl Marks {
                 let list = it.marked_quantities.iter();
                 index.listed(list.map(|it| (it.item.as_ref(), it.quantity.as_ref())))
             }
-            Some(MarkupKind::Other(_)) | None => Ok(Sums::default()),
+            Some(MarkupKind::Other(_)) => Ok(Sums::default()),
+            None => Sums::stated(*it.marked_total, rate),
         }
     }
 }
 
 impl Totals {
+    /// What the parties agree on.
+    fn agreed(&self) -> Self {
+        Self {
+            discount_percent: self.discount_percent.clone(),
+            discount_amount: self.discount_amount.clone(),
+            lump_sum: self.lump_sum.clone(),
+            vat_percent: self.vat_percent.clone(),
+            ..Self::default()
+        }
+    }
+
     /// Fills in the totals and returns the sum after the discount.
     fn calculate(&mut self, sums: Known<Sums>, rate: Rate) -> Known<Sums> {
-        *self = Self {
-            discount_percent: self.discount_percent.take(),
-            discount_amount: self.discount_amount.take(),
-            lump_sum: self.lump_sum.take(),
-            vat_percent: self.vat_percent.take(),
-            ..Self::default()
-        };
+        *self = self.agreed();
         let sums = sums?;
         let total = sums.parts.sum()?;
         let net = self.net(total)?;
         let parts = sums.parts.split(net, rate?)?;
-        let mut components = sums.components;
-        for component in components.iter_mut().flatten() {
-            *component = component.and_then(|it| it.in_proportion(net, total));
-        }
+        let share = |it: Known<Amount>| it.and_then(|it| it.in_proportion(net, total));
+        let components = sums.components.map(|it| it.map(share));
         self.total = Computed::new(Some(total));
         let has_discount = self.discount_amount.is_some() || self.discount_percent.is_some();
         if has_discount && self.lump_sum.is_none() {
@@ -674,6 +925,17 @@ impl Totals {
         }
     }
 
+    /// The discount that is an amount, in percent of the total. `None` if there is none
+    /// that counts, or if the total is zero.
+    pub(crate) fn discount_amount_in_percent(&self) -> Option<String> {
+        if self.lump_sum.is_some() {
+            return None;
+        }
+        let discount = amount(self.discount_amount.as_ref()).ok()??;
+        let percent = discount.in_percent_of((*self.total)?).ok()?;
+        Some(percent.to_string())
+    }
+
     fn tax(&mut self, parts: &Parts, net: Amount) {
         let taxes = parts.taxes().unwrap_or_default();
         let sum = (taxes.iter()).try_fold(Amount::ZERO, |sum, it| sum.plus(it.amount));
@@ -688,5 +950,16 @@ impl Totals {
         self.vat_parts = Computed::new(taxes.into_iter().map(part).collect());
         self.vat_amount = Computed::new(Some(vat));
         self.total_gross = Computed::new(net.plus(vat).ok());
+    }
+}
+
+impl Price {
+    /// The discount in percent that has the same effect as a markup of `markup` percent
+    /// and the discount of the price. `None` without a unit price.
+    pub(crate) fn discount_with_markup(&self, markup: Number) -> Option<String> {
+        self.unit.as_ref()?;
+        let discount = number(self.discount_percent.as_ref()).ok()?;
+        let discount = discount.unwrap_or(Number::ZERO).after_markup(markup);
+        Some(discount.ok()?.to_string())
     }
 }

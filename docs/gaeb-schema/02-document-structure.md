@@ -24,6 +24,9 @@ flowchart TB
 | **Transaction** | once | The actual content, see below |
 | **Additional texts** | any number | Free texts, each with a full version and an optional short one |
 
+The exchange information describes the program that writes the file. It must not be copied
+from another file, for example from the tender into the bid.
+
 Deviations:
 
 - In **quantity determination** (31) the project is not next to the transaction but inside

@@ -24,17 +24,13 @@ Results: TypeAlias = Callable[[str], Number]
 Value: TypeAlias = Callable[[Results], Number]
 
 
-class UnknownError(Exception):
-    """A calculation does not follow the rules, so it has no result."""
-
-
 def mostly(usual: st.SearchStrategy, *rare: st.SearchStrategy) -> st.SearchStrategy:
     """One of the strategies. `one_of` would count a repeated one only once."""
     return st.sampled_from([usual] * 9 + [*rare]).flatmap(lambda strategy: strategy)
 
 
 def unknown(_: Any) -> Number:
-    raise UnknownError
+    raise ArithmeticError
 
 
 class Term(NamedTuple):
@@ -433,7 +429,7 @@ BLOCKS = mostly(
 
 def _real(number: Number) -> Number:
     if isinstance(number, mpc) or not mp.isfinite(number):
-        raise UnknownError
+        raise ArithmeticError
     return number
 
 
@@ -444,12 +440,14 @@ def rounded(value: Callable[[], Number], length: int) -> str | None:
     """
     try:
         number = _real(value())
-    except (UnknownError, ArithmeticError, ValueError):
+    except (ArithmeticError, ValueError):
         return None
-    # Programs calculate with about 15 digits, so what is as close as this to a half
-    # counts as one.
     exact = abs(number) * 1000
-    count = int(exact + min(exact * mpf(10) ** -13, mpf("0.01")) + mpf("0.5"))
+    count = int(exact + mpf(10) ** -30 + mpf("0.5"))
+    # Programs calculate with about 15 digits, so for a number as close as this below a
+    # half, both results are right.
+    if int(exact + min(exact * mpf(10) ** -13, mpf("0.01")) + mpf("0.5")) != count:
+        reject()
     sign = "-" if number < 0 and count else ""
     return f"{sign}{count // 1000}.{count % 1000:03}" if count < 10**length else None
 
@@ -475,7 +473,7 @@ class _Takeoff:
             value = item[address].value
             self.known[address] = _real(value(self._meant)) if value else mpf(0)
         if self.known[address] is None:
-            raise UnknownError
+            raise ArithmeticError
         return self.known[address]
 
     def _meant(self, address: str) -> Number:
@@ -485,7 +483,7 @@ class _Takeoff:
                 if item[address].mark in "ZP":
                     return self._sum(self._summands(item, address))
                 return self._result(item, address)
-        raise UnknownError
+        raise ArithmeticError
 
     @staticmethod
     def _summands(item: dict[str, Block], address: str) -> dict[str, Block]:

@@ -6,13 +6,12 @@ use std::any::Any;
 use crate::calc::Computed;
 use crate::rules::{Clause, Cond, Holds, Member};
 
-/// A type of the model that [`Document::edit`](crate::Document::edit) and
-/// [`Document::find_all`](crate::Document::find_all) can look for. The trait is sealed:
-/// only the types of this crate implement it.
-pub trait Part: Any + Sealed {}
-
-/// Keeps other crates from implementing [`Part`]; not exported.
-pub trait Sealed {}
+/// A type of the model: a [`Document`](crate::Document) or a part of one.
+///
+/// [`edit`](crate::edit) and [`find_all`](crate::find_all) find values of these types
+/// inside each other. Only the types of this crate can implement the trait.
+#[expect(private_bounds, reason = "this seals the trait")]
+pub trait Part: Node {}
 
 /// A value of the model and the values inside it.
 pub(crate) trait Node: Any {
@@ -67,6 +66,14 @@ pub(crate) trait Slot {
     /// those for which it returns false. A field that always has a value keeps
     /// it.
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool);
+
+    /// Removes the calculated values.
+    fn forget(&mut self) {
+        self.retain(&mut |_, value| {
+            forget(value);
+            true
+        });
+    }
 }
 
 /// How many values a field of this type holds.
@@ -139,12 +146,23 @@ impl<T> Field for Computed<T> {
 }
 
 /// Calculated fields are invisible to searching and editing.
-impl<T> Slot for Computed<T> {
+impl<T: Default> Slot for Computed<T> {
     fn values(&self) -> Vec<&dyn Node> {
         Vec::new()
     }
 
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
+
+    fn forget(&mut self) {
+        *self = Self::default();
+    }
+}
+
+/// Removes the calculated values in `node`.
+pub(crate) fn forget(node: &mut dyn Node) {
+    for (_, slot) in node.parts_mut() {
+        slot.forget();
+    }
 }
 
 /// Calls `change` for every value of type `T` in `node`, including `node`

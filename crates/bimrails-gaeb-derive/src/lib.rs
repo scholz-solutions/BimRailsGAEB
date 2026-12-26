@@ -62,8 +62,6 @@ fn expand(container: &Container) -> Result<TokenStream> {
     Ok(quote! {
         #implementation
 
-        impl crate::node::Sealed for #name {}
-
         impl crate::node::Part for #name {}
     })
 }
