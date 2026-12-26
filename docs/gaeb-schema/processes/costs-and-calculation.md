@@ -62,7 +62,10 @@ in another file, by the BoQ name and the ordinal number.
 
 ### The stages of a cost determination
 
-The planning status decides which of four stages a cost determination has. All of them use
+The planning status decides which stage a cost determination has. GAEB names four. DIN 276 of
+2018 has
+[two more](https://www.bauprofessor.de/din-276-kosten-im-bauwesen/): the Kostenrahmen before
+them, and the Kostenvoranschlag between Kostenberechnung and Kostenanschlag. All of them use
 phase 51. Each stage is compared with the one before, so that the client notices early if the
 building gets too expensive.
 

@@ -64,10 +64,10 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/.", role = "offer")]
     pub quotation_due: Option<DueDate>,
     /// Structure of the customer's ordinal numbers.
-    #[gaeb(path = "OrderInfo/CustomerBoQBkdn")]
+    #[gaeb(path = "OrderInfo/CustomerBoQBkdn", most = "7")]
     pub customer_breakdown: Vec<Breakdown>,
     /// Structure of the supplier's ordinal numbers.
-    #[gaeb(path = "OrderInfo/SupplierBoQBkdn")]
+    #[gaeb(path = "OrderInfo/SupplierBoQBkdn", most = "7")]
     pub supplier_breakdown: Vec<Breakdown>,
     /// Discounts and surcharges on the whole order.
     #[gaeb(path = "OrderInfo/PriceModification")]
@@ -76,7 +76,7 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/VAT", format = "decimal 5 2")]
     pub vat_percent: Option<String>,
     /// Cash discounts (Skonto).
-    #[gaeb(path = "OrderInfo/CashDiscount")]
+    #[gaeb(path = "OrderInfo/CashDiscount", most = "3")]
     pub cash_discounts: Vec<CashDiscount>,
     /// Prices of raw materials (DEL-Notierungen).
     #[gaeb(path = "OrderInfo/Quotation")]
@@ -241,8 +241,7 @@ pub struct PriceModification {
     /// Name.
     #[gaeb(path = "Name")]
     pub name: Option<String>,
-    /// Identifier of the raw material price it depends on. Not in 3.1: its schema has a
-    /// place for it, but nothing there can refer to the price.
+    /// Identifier of the raw material price it depends on; not in 3.1.
     // By mistake, the schema of 3.1 declares it as an identifier of its own, which
     // cannot refer to anything. Many programs write `IDRef` instead.
     #[gaeb(

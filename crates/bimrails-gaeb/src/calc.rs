@@ -9,6 +9,8 @@
 use std::fmt;
 use std::ops::Deref;
 
+use crate::format;
+
 /// Amounts in cents are below this: GAEB allows 13 digits, including the two
 /// decimals (`tgDecimal_13_2`).
 const AMOUNT_LIMIT: i128 = 10_i128.pow(13);
@@ -175,21 +177,12 @@ impl Number {
     /// are equal.
     pub(crate) fn parse(text: &str) -> Known<Self> {
         let text = text.trim_ascii();
-        let (sign, text) = match text.strip_prefix('-') {
-            Some(text) => (-1, text),
-            None => (1, text.strip_prefix('+').unwrap_or(text)),
-        };
-        let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
-        if whole.is_empty() && fraction.is_empty() {
-            return Err(Unknown);
-        }
-        let fraction = fraction.trim_end_matches('0');
+        let (whole, fraction) = format::parts(text).ok_or(Unknown)?;
         let digits = format!("{whole}{fraction}");
-        let digits = digits.trim_start_matches('0');
-        let is_number = digits.bytes().all(|c| c.is_ascii_digit());
-        if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS as usize {
+        if digits.len() > MAX_DIGITS as usize {
             return Err(Unknown);
         }
+        let sign = if text.starts_with('-') { -1 } else { 1 };
         Ok(Self {
             // Only zero has no digits left.
             digits: sign * digits.parse::<i128>().unwrap_or_default(),

@@ -4,14 +4,15 @@ use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
-    FileFormat, Item, MarkupItem, MaterialItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
+    FileFormat, Item, MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
 use crate::calc::Computed;
+use crate::node;
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments | Z: id name title date breakdown catalogue_assignments catalogues sustainability_indicators content"
+    fields = "31: id name breakdown catalogue_assignments catalogues quantity_determination content attachments | 84: id name breakdown totals quantity_determination content lot_groups | Z: id name title date breakdown catalogue_assignments catalogues sustainability_indicators content"
 )]
 pub struct BillOfQuantities {
     /// Identifier within the file.
@@ -27,50 +28,41 @@ pub struct BillOfQuantities {
     )]
     pub name: Option<String>,
     /// Title.
-    #[gaeb(
-        path = "BoQInfo/LblBoQ",
-        forbidden = "84",
-        format = "text 60",
-        required = "!31 !Z"
-    )]
+    #[gaeb(path = "BoQInfo/LblBoQ", format = "text 60", required = "!Z")]
     pub title: Option<String>,
     /// Codes of the Common Procurement Vocabulary.
-    #[gaeb(path = "BoQInfo/CPVCode", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "BoQInfo/CPVCode", forbidden = "3.2.. 85")]
     pub cpv_codes: Vec<CpvCode>,
     /// Change order (Nachtrag).
-    #[gaeb(path = "BoQInfo/.", forbidden = "84 | 3.2.. 85 89")]
+    #[gaeb(path = "BoQInfo/.", forbidden = "3.2.. 85 89")]
     pub change_order: Option<ChangeOrderMark>,
     /// Date.
     #[gaeb(
         path = "BoQInfo/Date",
-        forbidden = "84 83Z 86ZR",
+        forbidden = "83Z 86ZR",
         format = "date",
         required = "86ZE"
     )]
     pub date: Option<String>,
     /// Which texts the bill contains.
-    #[gaeb(path = "BoQInfo/OutlCompl", forbidden = "84", required)]
+    #[gaeb(path = "BoQInfo/OutlCompl", required)]
     pub text_completeness: Option<TextCompleteness>,
     /// Structure of the ordinal numbers, from the top level to the item.
-    #[gaeb(path = "31: BoQ/BoQBkdn | BoQInfo/BoQBkdn", required)]
+    #[gaeb(path = "31: BoQ/BoQBkdn | BoQInfo/BoQBkdn", required, most = "7")]
     pub breakdown: Vec<Breakdown>,
     /// Number of unit price components: 0 or 2 to 6.
-    #[gaeb(path = "BoQInfo/NoUPComps", forbidden = "84", values = "0 2 3 4 5 6")]
+    #[gaeb(path = "BoQInfo/NoUPComps", values = "0 2 3 4 5 6")]
     pub component_count: Option<String>,
     /// Names of the unit price components.
-    #[gaeb(
-        path = "BoQInfo/LblUPComp#",
-        forbidden = "84",
-        requires = "component_count"
-    )]
+    #[gaeb(path = "BoQInfo/LblUPComp#", requires = "component_count")]
     pub component_labels: [Option<ComponentLabel>; 6],
     /// Time unit of the time quantities of the items.
-    #[gaeb(path = "BoQInfo/LblTime", forbidden = "84", format = "text 20")]
+    #[gaeb(path = "BoQInfo/LblTime", format = "text 20")]
     pub time_unit: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(
         path = "31: BoQ/CtlgAssign | BoQInfo/CtlgAssign",
-        forbidden = "84 86ZE | 3.2 31"
+        forbidden = "86ZE | 3.2 31"
     )]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Totals.
@@ -84,22 +76,18 @@ pub struct BillOfQuantities {
     #[gaeb(
         path = "31: BoQ/Ctlg | BoQInfo/Ctlg",
         before = "31: CtlgAssign",
-        forbidden = "84 86ZE"
+        forbidden = "86ZE"
     )]
     pub catalogues: Vec<Catalogue>,
     /// Sustainability indicators used by the items.
     #[gaeb(
         path = "BoQInfo/CtlgSustainability",
         since = "3.4",
-        forbidden = "84 83Z 86ZE"
+        forbidden = "83Z 86ZE"
     )]
     pub sustainability_indicators: Vec<SustainabilityIndicatorInfo>,
     /// Cost types of the cost approaches of the items.
-    #[gaeb(
-        path = "BoQInfo/CostType",
-        since = "3.2",
-        forbidden = "!50 !51 !52 !80"
-    )]
+    #[gaeb(path = "BoQInfo/CostType", only = "50 51 52 80")]
     pub cost_types: Vec<CostType>,
     /// Information about the quantity determination.
     #[gaeb(
@@ -123,9 +111,9 @@ pub struct BillOfQuantities {
     /// Files that the quantity takeoffs refer to. A text line of a takeoff
     /// names one with `#Bild` and its name.
     #[gaeb(
-        path = "31: BoQ/CtlgAttachment/Attachment | CtlgAttachment/Attachment",
+        path = "BoQ/CtlgAttachment/Attachment",
         since = "3.3-2023",
-        forbidden = "!31"
+        only = "31"
     )]
     pub attachments: Vec<Attachment>,
 }
@@ -349,32 +337,16 @@ pub enum Entry {
     MarkupItem(MarkupItem),
     /// Hourly paid work (Stundenlohnarbeiten) in a master agreement. It cannot be next
     /// to categories, and neither can the other items for master agreements.
-    #[gaeb(
-        path = "MastAgrItems/HourItem",
-        only = "<Items>",
-        forbidden = "!50 !51 !52 !Z"
-    )]
+    #[gaeb(path = "MastAgrItems/HourItem", only = "<Items> 50 51 52 Z")]
     Hourly(Item),
     /// Material in a master agreement.
-    #[gaeb(
-        path = "MastAgrItems/MaterialItem",
-        only = "<Items>",
-        forbidden = "!50 !51 !52 !Z"
-    )]
-    Material(MaterialItem),
+    #[gaeb(path = "MastAgrItems/MaterialItem", only = "<Items> 50 51 52 Z")]
+    Material(Item),
     /// A markup that the client sets in a master agreement.
-    #[gaeb(
-        path = "MastAgrItems/MarkupItemOWN",
-        only = "<Items>",
-        forbidden = "!50 !51 !52 !Z | 84Z"
-    )]
+    #[gaeb(path = "MastAgrItems/MarkupItemOWN", only = "<Items> 50 51 52 Z !84Z")]
     ClientMarkup(MarkupItem),
     /// A markup that the contractor offers in a master agreement.
-    #[gaeb(
-        path = "MastAgrItems/MarkupItemCTR",
-        only = "<Items>",
-        forbidden = "!50 !51 !52 !Z"
-    )]
+    #[gaeb(path = "MastAgrItems/MarkupItemCTR", only = "<Items> 50 51 52 Z")]
     ContractorMarkup(MarkupItem),
     /// A remark (Hinweistext).
     #[gaeb(path = "Remark", forbidden = "31 84Z 86ZE")]
@@ -388,26 +360,18 @@ impl Entry {
     /// Identifier within the file.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
-        let id = match self {
-            Self::Category(it) => &it.id,
-            Self::Item(it) | Self::Hourly(it) => &it.id,
-            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => &it.id,
-            Self::Material(it) => &it.id,
-            Self::Remark(it) => &it.id,
-            Self::PerformanceDescription(it) => &it.id,
-        };
-        id.as_deref()
+        node::id(self)
     }
 
     /// Whether the entry is marked as dropped (entfällt).
     pub(crate) fn is_dropped(&self) -> bool {
         let mark = match self {
             Self::Category(it) => &it.not_applicable,
-            Self::Item(it) | Self::Hourly(it) => &it.flags.not_applicable,
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => &it.flags.not_applicable,
             Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
                 &it.flags.not_applicable
             }
-            Self::Material(_) | Self::Remark(_) | Self::PerformanceDescription(_) => return false,
+            Self::Remark(_) | Self::PerformanceDescription(_) => return false,
         };
         *mark == Some(YesNo::Yes)
     }
@@ -416,11 +380,10 @@ impl Entry {
     pub(crate) fn full_number(&self) -> Option<&str> {
         let number = match self {
             Self::Category(it) => &it.full_number,
-            Self::Item(it) | Self::Hourly(it) => &it.full_number,
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => &it.full_number,
             Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
                 &it.full_number
             }
-            Self::Material(it) => &it.full_number,
             Self::Remark(_) | Self::PerformanceDescription(_) => return None,
         };
         number.as_deref()
@@ -430,13 +393,12 @@ impl Entry {
     pub(crate) fn numbering(&mut self) -> Option<Numbering<'_>> {
         let (number, index, full_number) = match self {
             Self::Category(it) => (&mut it.number, None, &mut it.full_number),
-            Self::Item(it) | Self::Hourly(it) => {
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => {
                 (&mut it.number, Some(&mut it.index), &mut it.full_number)
             }
             Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
                 (&mut it.number, Some(&mut it.index), &mut it.full_number)
             }
-            Self::Material(it) => (&mut it.number, Some(&mut it.index), &mut it.full_number),
             Self::Remark(_) | Self::PerformanceDescription(_) => return None,
         };
         Some(Numbering {
@@ -469,7 +431,6 @@ pub struct Category {
     pub number: Option<String>,
     /// Full ordinal number, such as `01.02`. It joins the numbers of the categories above
     /// and the own one. `None` without an own number. Not in the XML.
-    #[gaeb()]
     pub full_number: Computed<Option<String>>,
     /// Title.
     #[gaeb(path = "LblTx", forbidden = "84 86ZE", required)]
@@ -577,9 +538,9 @@ pub struct Remark {
     /// Texts.
     #[gaeb(path = "Description", required = "!84")]
     pub description: Option<Description>,
-    /// Number of the change order (Nachtrag).
-    #[gaeb(path = "CONo", forbidden = "84 Z | 3.2.. 85", format = "range 0 999")]
-    pub change_order_number: Option<String>,
+    /// Change order (Nachtrag).
+    #[gaeb(path = ".", forbidden = "84 Z | 3.2.. 85")]
+    pub change_order: Option<ChangeOrderMark>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 Z | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
@@ -604,9 +565,9 @@ pub struct PerformanceDescription {
     /// Texts.
     #[gaeb(path = "Description", role = "performance", required = "!84")]
     pub descriptions: Vec<Description>,
-    /// Number of the change order (Nachtrag).
-    #[gaeb(path = "CONo", forbidden = "84 | 3.2.. 85", format = "range 0 999")]
-    pub change_order_number: Option<String>,
+    /// Change order (Nachtrag).
+    #[gaeb(path = ".", forbidden = "84 | 3.2.. 85")]
+    pub change_order: Option<ChangeOrderMark>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
@@ -629,7 +590,8 @@ pub struct LotGroup {
         path = "RefLotNo/@IDRef",
         forbidden = "3.2.. 84",
         format = "reference",
-        required = "3.1 | 83 89"
+        required = "3.1 | 83 89",
+        essential = "!84"
     )]
     pub lots: Vec<String>,
     /// Totals.

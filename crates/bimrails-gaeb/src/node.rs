@@ -41,6 +41,11 @@ pub(crate) trait Node: Any {
         &[Clause::ALWAYS]
     }
 
+    /// The texts of a value list, with the condition where each may be written.
+    fn options(&self) -> &'static [(Cond, &'static str)] {
+        &[]
+    }
+
     /// Replaces a value of a value list by the one named in its annotation
     /// `instead`. Returns false if it has none.
     fn substitute(&mut self) -> bool {
@@ -210,6 +215,17 @@ pub(crate) fn walk(node: &mut dyn Node, forget: bool, change: &mut dyn FnMut(&mu
         });
     }
     change(node);
+}
+
+/// The identifier of a part of the document, or of the value of a choice.
+pub(crate) fn id(node: &dyn Node) -> Option<&str> {
+    let mut values = (node.parts().into_iter())
+        .flat_map(|(member, slot)| slot.values().map(move |value| (member, value)));
+    if node.variant().is_some() {
+        return id(values.next()?.1);
+    }
+    let (_, value) = values.find(|(member, _)| member.is_id())?;
+    value.text()
 }
 
 /// Removes the results of all calculated fields in `node`.

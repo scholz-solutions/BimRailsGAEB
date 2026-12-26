@@ -17,8 +17,8 @@ use crate::calc::{Known, Number, number};
 use crate::model::{
     AwardInfo, BillOfQuantities, CatalogueAssignment, Category, ComponentKind, ComponentLabel,
     Content, CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
-    MarkupKind, MasterAgreement, Phase, SubDescription, Table, Text, TextComplement, TextNode,
-    Totals, Version, YesNo, markup_or,
+    MarkupKind, Phase, SubDescription, Table, Text, TextComplement, TextNode, Totals, Version,
+    YesNo, markup_or,
 };
 use crate::node::{Node, Slot, edit, find};
 use crate::notices::{Notice, Path, assign_id, is_nothing};
@@ -48,8 +48,7 @@ impl Document {
     ///   which a markup item applies are reduced to the part that is billed.
     /// - If the version or phase changes, the names and the certificate of the programs
     ///   in [`creation`](Self::creation) are left out, because they belong to the old
-    ///   file. The date and time stay, and so do the names in a time contract, whose
-    ///   schema requires them.
+    ///   file. The date and time stay.
     ///
     /// Some content is only written differently in another version or phase. It is
     /// rewritten and not reported:
@@ -118,7 +117,7 @@ impl Document {
         }
         let mut changes = Vec::new();
         if (version, phase) != (self.version, self.phase) {
-            forget_program(&mut self.creation, phase, &mut changes);
+            forget_program(&mut self.creation, &mut changes);
         }
         // The user may have assigned to a field since the last calculation.
         self.calculate();
@@ -258,6 +257,11 @@ fn keep(
             None => path.left_out(),
         });
         return is_replaced;
+    }
+    if holds(member.plain, cx)
+        && let Some(text) = (&mut *value as &mut dyn Any).downcast_mut::<Text>()
+    {
+        *text = text.unformatted();
     }
     let before = changes.len();
     let was_dropped = is_dropped(value);
@@ -444,17 +448,15 @@ fn move_bill(document: &mut Document) {
     }
 }
 
-/// Leaves out what another program says about itself. What the schema requires stays:
-/// the date and, in a time contract, the names of the programs.
-fn forget_program(creation: &mut Creation, phase: Phase, changes: &mut Vec<Notice>) {
+/// Leaves out what another program says about itself.
+fn forget_program(creation: &mut Creation, changes: &mut Vec<Notice>) {
     let programs = [
         ("software", &mut creation.software),
         ("converter", &mut creation.converter),
+        ("certificate", &mut creation.certificate),
     ];
-    let optional = (programs.into_iter().filter(|_| !phase.is_time_contract()))
-        .chain([("certificate", &mut creation.certificate)]);
     let path = Path::Field(&Path::Document, "creation");
-    for (name, value) in optional {
+    for (name, value) in programs {
         if value.take().is_some() {
             changes.push(Path::Field(&path, name).left_out());
         }
@@ -573,14 +575,6 @@ fn replace_agreement_item(entry: &mut Entry) {
         }
         Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
             it.kind = Some(MarkupKind::Listed);
-            // Without a quantity here, that of the item counts.
-            let marked = mem::take(&mut it.items)
-                .into_iter()
-                .map(|id| MarkedQuantity {
-                    item: Some(id),
-                    quantity: None,
-                });
-            it.marked_quantities.extend(marked);
             *entry = Entry::MarkupItem(mem::take(it));
         }
         _ => {}
@@ -597,8 +591,7 @@ fn refer_to_contract(document: &mut Document) {
         let is_allowed = |number: &&str| number.bytes().all(|c| c.is_ascii_digit() || c == b'.');
         let reference = entry.full_number().filter(is_allowed).map(str::to_owned);
         let description = match entry {
-            Entry::Item(it) | Entry::Hourly(it) => &mut it.description,
-            Entry::Material(it) => &mut it.description,
+            Entry::Item(it) | Entry::Hourly(it) | Entry::Material(it) => &mut it.description,
             Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => &mut it.description,
             // An individual order has no items of the other kinds.
             _ => return,
@@ -614,12 +607,6 @@ fn simplify(document: &mut Document) {
     if document.version >= Version::V3_2 {
         return;
     }
-    // Before 3.2 the name of a master agreement is plain text.
-    edit(document, &mut |agreement: &mut MasterAgreement| {
-        if let Some(name) = &mut agreement.name {
-            *name = name.unformatted();
-        }
-    });
     // A free quantity (freie Menge) is always a requested quantity. 3.1 allows
     // only one of the two marks, and a bid neither.
     if document.phase != Phase::Bid {

@@ -11,19 +11,16 @@ use super::{AdditionalText, CashDiscount, Currency, NamedAddress, YesNo};
 /// the bill of quantities.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "89B: reference_number service_start service_end issuer | @previous: number date kind vat_amount total_net | @trade: number date currency legal_text value_date additional_texts totals cash_discounts total_gross"
+    fields = "89B: number service_start service_end issuer | @previous: number date kind vat_amount total_net | @trade: number date currency legal_text value_date additional_texts totals cash_discounts total_gross"
 )]
 pub struct Invoice {
-    /// Number.
+    /// Number. In phase 89B, it is that of the electronic invoice that the file belongs to.
     #[gaeb(
-        path = "@trade @previous: InvoiceNo | InvoiceHeader/InvoiceNo",
-        format = "!@trade !@previous: text 80",
-        required
+        path = "@trade @previous: InvoiceNo | 89B: InvoiceHeader/RefInvoiceNo | InvoiceHeader/InvoiceNo",
+        format = "!@trade !@previous !89B: text 80",
+        required = "!89B"
     )]
     pub number: Option<String>,
-    /// Number of the electronic invoice that a file of phase 89B belongs to.
-    #[gaeb(path = "InvoiceHeader/RefInvoiceNo", only = "89B")]
-    pub reference_number: Option<String>,
     /// Date.
     #[gaeb(
         path = "@trade @previous: InvoiceDate | InvoiceHeader/InvoiceDate",
@@ -52,14 +49,14 @@ pub struct Invoice {
     #[gaeb(
         path = "InvoiceHeader/ServiceProvisionStartDate",
         format = "date",
-        required = "!89B"
+        required = "!89B | +number | +service_end"
     )]
     pub service_start: Option<String>,
     /// Last day of the work.
     #[gaeb(
         path = "InvoiceHeader/ServiceProvisionEndDate",
         format = "date",
-        required = "!89B"
+        required = "!89B | +number | +service_start"
     )]
     pub service_end: Option<String>,
     /// Who issues the invoice.
@@ -84,7 +81,7 @@ pub struct Invoice {
     #[gaeb(path = "InvoiceShare", required)]
     pub shares: Vec<InvoiceShare>,
     /// Currency.
-    #[gaeb(path = ".", role = "iso", only = "@trade")]
+    #[gaeb(path = ".", role = "iso", only = "@trade", required)]
     pub currency: Option<Currency>,
     /// Texts required by law.
     #[gaeb(path = "StandardText", only = "@trade")]
@@ -100,7 +97,7 @@ pub struct Invoice {
     #[gaeb(path = "Totals", only = "@trade")]
     pub totals: Vec<InvoiceTotal>,
     /// Cash discounts (Skonto) and periods of payment.
-    #[gaeb(path = "@trade: CashDiscount | Terms")]
+    #[gaeb(path = "@trade: CashDiscount | Terms", most = "!@trade: 3")]
     pub cash_discounts: Vec<CashDiscount>,
     /// Payments received so far.
     #[gaeb(path = "PaymentMade")]

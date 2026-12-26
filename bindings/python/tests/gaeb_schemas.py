@@ -151,7 +151,8 @@ EDITIONS = [
 ]
 
 
-# All supported versions and phases, but only one trade phase for each version.
+# The supported versions and phases, without those whose schema is the same as another
+# one or nearly so. The top of this file names them.
 CASES = [(edition, phase) for edition in EDITIONS for phase in edition.phases.split()]
 
 

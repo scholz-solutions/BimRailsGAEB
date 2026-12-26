@@ -10,7 +10,7 @@
 //! | `Z`, `!Z` | in the phases of a time contract, `83Z` to `86ZE`, not in them |
 //! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
-//! | `+detail`, `!+detail` | if this field of the same struct has a value, or has none |
+//! | `+detail`, `!+detail` | if this field of the same struct has a value, or has none; only for `path`, `required`, `expected`, `requires` and `excludes` |
 //! | `+kind=Bidder` | if the field has this text; only for `expected` |
 //!
 //! Tokens of the same kind are alternatives, so `3.2.. 83 85` means version 3.2
@@ -28,6 +28,12 @@ use quote::{ToTokens, format_ident, quote};
 
 /// The versions, oldest first; each is a variant of `crate::Version`.
 const VERSIONS: [&str; 6] = ["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"];
+
+/// The phases, and the names that stand for several of them.
+const PHASES: [&str; 27] = [
+    "31", "50", "50.1", "50.2", "51", "51.1", "51.2", "52", "80", "81", "82", "83", "84", "85",
+    "86", "Z", "83Z", "84Z", "86ZR", "86ZE", "87", "89", "89B", "93", "94", "96", "97",
+];
 
 #[derive(Clone, Default)]
 pub(crate) struct Clause {
@@ -58,7 +64,7 @@ fn version(name: &str) -> Result<(usize, usize), String> {
     let last = VERSIONS.iter().rposition(|v| covered(v));
     first
         .zip(last)
-        .ok_or_else(|| format!("unknown version `{name}`; expected e.g. 3.1, 3.1-2007 or 3.4"))
+        .ok_or_else(|| format!("`{name}` is neither a version, e.g. 3.1 or 3.1-2007, nor a phase"))
 }
 
 /// A version, or a range of versions with `..`.
@@ -74,14 +80,6 @@ fn versions(token: &str) -> Result<(usize, usize), String> {
     Ok((from, to))
 }
 
-/// Whether the token is a phase, e.g. `84`, `51.1`, `89B` or `86ZR`, or `Z` for all
-/// phases of a time contract. Versions start with a single digit.
-fn is_phase(name: &str) -> bool {
-    let variant = name.trim_start_matches(|c: char| c.is_ascii_digit());
-    let is_variant = matches!(variant, "" | ".1" | ".2" | "B" | "Z" | "ZR" | "ZE");
-    name == "Z" || (name.len() - variant.len() == 2 && is_variant)
-}
-
 impl Clause {
     fn parse(text: &str) -> Result<Self, String> {
         let mut clause = Self::default();
@@ -90,7 +88,7 @@ impl Clause {
                 Some(name) => (true, name),
                 None => (false, token),
             };
-            let (names, name) = if is_phase(name) {
+            let (names, name) = if PHASES.contains(&name) {
                 (&mut clause.phases, name)
             } else if let Some(role) = name.strip_prefix('@') {
                 (&mut clause.roles, role)

@@ -10,7 +10,7 @@ use std::{fmt, iter};
 
 use crate::format::{Fault, Format, is_xml_char};
 use crate::model::{Document, Phase, Text};
-use crate::node::{Node, Slot};
+use crate::node::{Node, Slot, id};
 use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
 /// Something in a document that a person should look at.
@@ -46,8 +46,8 @@ pub enum NoticeKind {
     Replaced,
     /// The version and phase require the field.
     Missing,
-    /// The bidder has not answered yet: a price, a percentage or a text complement. The
-    /// file is valid without it.
+    /// The bidder has not answered yet: a price, a percentage, a requested quantity
+    /// or a text complement. The file is valid without it.
     Unanswered,
     /// The text or number is longer than the version and phase allow.
     TooLong,
@@ -275,7 +275,7 @@ impl<'a> Search<'a> {
             if cx.phase != Phase::Bid.code() && !is_empty(*value) {
                 let path = path.of_value(member, *number);
                 let text = format!(
-                    "not allowed in phase {} of version {}",
+                    "not allowed here in phase {} of version {}",
                     cx.phase, cx.version
                 );
                 self.add(&path, NoticeKind::NotAllowed, text);
@@ -288,12 +288,16 @@ impl<'a> Search<'a> {
 
     /// Reports a required field without a value, or what is required in it.
     fn missing(&mut self, field: &Field<'a, '_>, path: &Path<'_>) {
-        match (field.member.holds, field.slot.values().next()) {
-            (Holds::Always, Some(value)) => self.node(value, path, &field.rule.inner),
-            (Holds::Computed, _) => {
-                self.add(path, NoticeKind::Missing, "cannot be calculated");
-            }
-            _ => self.add(path, NoticeKind::Missing, "missing"),
+        if field.member.holds == Holds::Computed {
+            return self.add(path, NoticeKind::Missing, "cannot be calculated");
+        }
+        let before = self.notices.len();
+        // A struct without content is not in the file, but says what it needs.
+        if let Some(value) = field.slot.values().next() {
+            self.node(value, path, &field.rule.inner);
+        }
+        if self.notices.len() == before {
+            self.add(path, NoticeKind::Missing, "missing");
         }
     }
 
@@ -307,59 +311,46 @@ impl<'a> Search<'a> {
             }
             if rule.is_plain
                 && let Some(text) = (*value as &dyn Any).downcast_ref::<Text>()
-                && *text != text.unformatted()
             {
-                self.add(
-                    &path,
-                    NoticeKind::Malformed,
-                    "must be one line without formatting",
-                );
+                if *text != text.unformatted() {
+                    let text = "must be one line without formatting";
+                    self.add(&path, NoticeKind::Malformed, text);
+                }
+                self.format(&text.to_string(), rule.format, &path);
             }
             let Some(text) = value.text() else {
                 self.node(*value, &path, &rule.inner);
                 continue;
             };
-            self.text(text, field, &path);
-            if !holds(value.allowed(), &rule.inner) {
-                self.add(
-                    &path,
-                    NoticeKind::NotAllowed,
-                    format!("{text:?} is not allowed here"),
-                );
+            let allowed = match rule.values.filter(|values| !values.contains(&text)) {
+                Some(values) => Some(values.to_vec()),
+                None if holds(value.allowed(), &rule.inner) => None,
+                None => {
+                    let options = value.options().iter();
+                    let options = options.filter(|(when, _)| holds(when, &rule.inner));
+                    Some(options.map(|(_, text)| *text).collect())
+                }
+            };
+            if let Some(allowed) = allowed {
+                let text = format!("must be one of `{}`", allowed.join("`, `"));
+                self.add(&path, NoticeKind::NotAllowed, text);
             }
+            self.text(text, field, &path);
         }
     }
 
     fn text(&mut self, text: &'a str, field: &Field<'_, '_>, path: &Path<'_>) {
-        if let Some(allowed) = field.rule.values
-            && !allowed.contains(&text)
-        {
-            let allowed = allowed.join("`, `");
-            self.add(
-                path,
-                NoticeKind::NotAllowed,
-                format!("must be one of `{allowed}`"),
-            );
-        }
         if let Some(wrong) = text.chars().find(|c| !is_xml_char(*c)) {
             let text = format!("XML cannot contain the character {wrong:?}");
             self.add(path, NoticeKind::Malformed, text);
         }
         // A variant may have an annotation that its text can be missing.
         let is_open = field.member.holds == Holds::Variant && field.member.required.is_empty();
-        let Some(format) = field.rule.format.filter(|_| !(is_open && text.is_empty())) else {
-            return;
-        };
-        match format.check(text) {
-            Ok(()) => {}
-            Err(Fault::TooLong(text)) => self.add(path, NoticeKind::TooLong, text),
-            Err(Fault::Malformed(name)) => {
-                self.add(path, NoticeKind::Malformed, format!("must be {name}"));
-            }
-        }
+        let format = field.rule.format.filter(|_| !(is_open && text.is_empty()));
+        self.format(text, format, path);
         let id = text.trim_ascii();
         match format {
-            Format::Id => {
+            Some(Format::Id) => {
                 *self.ids.entry(id).or_default() += 1;
                 if self.wrong.contains(id) {
                     self.add(
@@ -369,7 +360,7 @@ impl<'a> Search<'a> {
                     );
                 }
             }
-            Format::Reference => {
+            Some(Format::Reference) => {
                 self.targets.push(id);
                 if self.wrong.contains(id) {
                     self.add(
@@ -380,6 +371,16 @@ impl<'a> Search<'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn format(&mut self, text: &str, format: Option<Format>, path: &Path<'_>) {
+        match format.map(|format| format.check(text)) {
+            None | Some(Ok(())) => {}
+            Some(Err(Fault::TooLong(text))) => self.add(path, NoticeKind::TooLong, text),
+            Some(Err(Fault::Malformed(name))) => {
+                self.add(path, NoticeKind::Malformed, format!("must be {name}"));
+            }
         }
     }
 
@@ -420,13 +421,13 @@ impl<'a> Field<'a, '_> {
         !self.values.is_empty() || self.slot.is_calculated()
     }
 
-    /// Adds the names of the fields that have a value. Those of a struct that has no
-    /// element of its own and always exists belong to the same element, e.g. the flags of
-    /// an item.
+    /// Adds the names of the fields that have a value, also of one without a place: a bid
+    /// (84) keeps what the tender asks for. Those of a struct that has no element of its
+    /// own and always exists belong to the same element, e.g. the flags of an item.
     fn add_present(&self, present: &mut Vec<Present<'a>>) {
-        if self.is_present() {
-            let text = self.values.first().and_then(|(_, value)| value.text());
-            present.push((self.member.name, text));
+        let first = self.slot.values().next();
+        if self.is_present() || first.is_some_and(|value| !is_empty(value)) {
+            present.push((self.member.name, first.and_then(Node::text)));
         }
         if self.member.holds == Holds::Always {
             for (_, value) in &self.values {
@@ -455,13 +456,20 @@ fn is_empty(value: &dyn Node) -> bool {
     value.text().is_none() && value.variant().is_none() && slots.all(<dyn Slot>::is_empty)
 }
 
-/// Whether the value contains no text.
+/// Whether the bidder has not filled in the value. Dots or a line only mark its place.
 fn is_blank(value: &dyn Node) -> bool {
+    let is_open = |text: &str| {
+        let mut chars = text.chars();
+        chars.all(|c| c.is_whitespace() || matches!(c, '.' | '…' | '_'))
+    };
+    if let Some(text) = (value as &dyn Any).downcast_ref::<Text>() {
+        return is_open(&text.to_string());
+    }
     let mut inner = value
         .parts()
         .into_iter()
         .flat_map(|(_, slot)| slot.values());
-    value.text().is_none_or(|text| text.trim_ascii().is_empty()) && inner.all(is_blank)
+    value.text().is_none_or(is_open) && inner.all(is_blank)
 }
 
 /// Gives the notices about the parts of `node` its identifier, unless they already have
@@ -477,17 +485,6 @@ pub(crate) fn assign_id<'n>(notices: impl IntoIterator<Item = &'n mut Notice>, n
     {
         open.for_each(|notice| notice.id = Some(id.to_owned()));
     }
-}
-
-/// The identifier of a part of the document, or of the value of a choice.
-fn id(node: &dyn Node) -> Option<&str> {
-    let mut values = (node.parts().into_iter())
-        .flat_map(|(member, slot)| slot.values().map(move |value| (member, value)));
-    if node.variant().is_some() {
-        return id(values.next()?.1);
-    }
-    let (_, value) = values.find(|(member, _)| member.is_id())?;
-    value.text()
 }
 
 /// The path from the document to a value.

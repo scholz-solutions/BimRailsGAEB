@@ -23,7 +23,7 @@ pub struct ContractParty {
     #[gaeb(
         path = "AwardNo",
         format = "3.1-2007: text 15 | text 60",
-        required = "Z <client>"
+        required = "Z"
     )]
     pub award_number: Option<String>,
     /// Account number of the party in the books of the other one: the debtor
@@ -182,7 +182,7 @@ pub struct Insurance {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Site {
     /// The construction site (Ausführungsort).
-    #[gaeb(path = "CnstSite", required = "86ZE")]
+    #[gaeb(path = "CnstSite")]
     pub construction: NamedAddress,
     /// The place to notify (Benachrichtigungsort).
     #[gaeb(path = "NotifSite", forbidden = "Z")]
@@ -222,7 +222,8 @@ pub struct NamedAddress {
     #[gaeb(
         path = "TaxNo",
         only = "3.2.. <supplier> | @invoice",
-        format = "text 80"
+        format = "text 80",
+        required = "<supplier> <issuer>"
     )]
     pub tax_number: Option<String>,
     /// Registration number of a supplier, e.g. for electrical waste (WEEE).

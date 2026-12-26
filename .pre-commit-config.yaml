@@ -79,14 +79,19 @@ repos:
         entry: \b(xml::|quick_xml)
         language: pygrep
         files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|notices|transform|node|rules|format|error)(/.+)?\.rs$
-      - id: layers-order
-        name: the base modules and the model do not use the modules above them
-        entry: crate::(model|notices|transform)\b
+      - id: layers-base
+        name: the base modules only use each other
+        entry: '^\s*use (crate|super)::(?!(Version|Error|calc|format|node|rules|takeoff)\b)|crate::(model|notices|transform)\b'
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|node|rules|format|error)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(calc|takeoff|node|rules|format|error)\.rs$
+      - id: layers-model
+        name: the model does not use the modules above it
+        entry: use crate::(\{|(notices|transform|Notice|NoticeKind|Place)\b)|crate::(notices|transform)\b
+        language: pygrep
+        files: ^crates/bimrails-gaeb/src/model(/.+)?\.rs$
       - id: layers-notices
         name: the notices only read the model
-        entry: crate::transform\b|&mut dyn (Node|Slot)
+        entry: use crate::(\{|Place\b)|crate::transform\b|&mut dyn (Node|Slot)
         language: pygrep
         files: ^crates/bimrails-gaeb/src/notices\.rs$
       # Regenerates the stubs and fails if they were out of date.

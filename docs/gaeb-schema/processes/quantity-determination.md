@@ -23,7 +23,9 @@ A file contains:
 A **measurement row** (Aufmaßzeile) is a line of 80 characters with a formula number and its
 values. The method REB 23.003, a German rule for calculating quantities, defines 26 formulas,
 e.g. for the area of a triangle. If the quantity in the file differs from the one calculated
-from the rows, the calculated one counts. A row can be assigned to catalogues, e.g. to a
+from the rows, the calculated one counts. A row has room for an explanation of nine
+characters. Many programs add the full text in an element `BVBS:Explanation`. It is not part
+of GAEB, and the library drops it. A row can be assigned to catalogues, e.g. to a
 construction phase or room.
 
 The header and the measurement of the items also exist in the phases 80–87 of the

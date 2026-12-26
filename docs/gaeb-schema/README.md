@@ -47,17 +47,21 @@ The documentation uses the terms of the library:
 
 | German | English | In the library |
 |---|---|---|
+| Alternativposition | alternative | `Alternative` |
+| Angebotsabgabe | bid | `Phase::Bid` |
 | Angebotsaufforderung | request for bids, tender | `Phase::RequestForBids` |
 | Artikelposition | order item | `OrderItem` |
 | Auf- und Abgebotsverfahren | mark-up/mark-down procedure | `MasterAgreement::bidding_up_down` |
 | Aufmaß, Mengenermittlung | measurement, quantity determination | `QuantityDetermination` |
 | Auftraggeber | client | `Document::client` |
 | Auftragnehmer, Bieter | contractor, bidder | `Document::contractor` |
+| Auftragserteilung | contract award, order | `Phase::ContractAward` |
 | Ausführungsbeschreibung | performance description | `PerformanceDescription` |
 | Ausführungsort | construction site | `Site` |
 | Bedarfsposition | provisional item | `ItemFlags::provisional` |
 | Bedarfsträger | requester | `Document::requesters` |
 | DEL-Notierung | raw material price | `RawMaterialPrice` |
+| Einheitspreis (EP) | unit price | `Price` |
 | Einzelauftrag | individual order | `IndividualOrder` |
 | freie Menge | free quantity | `quantity_to_be_determined` |
 | Handel-Preisangebot | quotation | `Phase::PriceQuotation` |
@@ -65,13 +69,22 @@ The documentation uses the terms of the library:
 | Jumbo-Position | set | `OrderItemRole::Set`, `PartOfSet` |
 | Kostenansatz | cost approach | `CostApproach` |
 | Kostenanschlag | cost estimate | `Phase::CostEstimate` |
+| Kostenart | cost type | `CostType` |
+| Kostenermittlung | cost determination | `CostDetermination` |
 | Leistungsverzeichnis (LV) | bill of quantities (BoQ) | `BillOfQuantities` |
 | Los, Abschnitt (LV-Bereich) | lot, section (category) | `Category` |
+| Nachlass | discount | `discount_percent`, `discount_amount` |
 | Nachtrag | change order | `ChangeOrder` |
+| Ordnungszahl (OZ) | ordinal number | `number`, `full_number` |
+| Pauschalposition | lump sum item | `ItemFlags::lump_sum` |
 | Position, Teilleistung | item | `Item` |
 | Rahmenvertrag | master agreement | `MasterAgreement` |
+| Rechnung | invoice | `Invoice`, `Phase::Invoice` |
 | Rechnungsanteil | invoice share | `InvoiceShare` |
+| Skonto | cash discount | `CashDiscount` |
+| Stundenlohnarbeiten | hourly paid work | `ItemFlags::hourly` |
 | Textergänzung | text complement | `TextComplement` |
+| Unterbeschreibung | sub-description | `SubDescription` |
 | Vorhalteleistung | use of provided plant | `Usage` |
 | Zeitvertrag | time contract | `Phase::TimeContractRequest` and others |
 | Zuschlagsposition | markup item | `MarkupItem` |

@@ -63,9 +63,6 @@ erDiagram
     MarkupItem:::entity {
         String id PK "@ID"
     }
-    MaterialItem:::entity {
-        String id PK "@ID"
-    }
     OrderItem:::entity {
         String id PK "@ID"
     }
@@ -97,14 +94,12 @@ erDiagram
     BillOfQuantities ||--o{ Item : has
     BillOfQuantities ||--o{ LotGroup : has
     BillOfQuantities ||--o{ MarkupItem : has
-    BillOfQuantities ||--o{ MaterialItem : has
     BillOfQuantities ||--o{ PerformanceDescription : has
     BillOfQuantities ||--o{ Remark : has
     BillOfQuantities ||--o{ SustainabilityIndicatorInfo : has
     Category ||--o{ Category : has
     Category ||--o{ Item : has
     Category ||--o{ MarkupItem : has
-    Category ||--o{ MaterialItem : has
     Category ||--o{ PerformanceDescription : has
     Category ||--o{ Remark : has
     CostDetermination ||--o{ BillOfQuantities : has
@@ -146,7 +141,6 @@ erDiagram
     MarkupItem }o..o{ Item : refers
     MarkupItem }o..o| MarkupItem : refers
     MarkupItem }o..o| PerformanceDescription : refers
-    MaterialItem ||--o| Description : has
     OrderItem ||--o| Description : has
     OrderItem }o..o| OrderItem : refers
     OrderItem }o..o{ RawMaterialPrice : refers

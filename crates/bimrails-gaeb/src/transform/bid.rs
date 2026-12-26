@@ -37,13 +37,18 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// If `bid` has another phase than [`Phase::Bid`] or [`Phase::TimeContractBid`], or
-    /// if it answers another tender: the identifiers of the bills differ, or the bid
-    /// contains something that the tender does not, such as an item, a text complement
-    /// or a wage change.
+    /// If `bid` has another phase than [`Phase::Bid`] or [`Phase::TimeContractBid`], if
+    /// this document is already an order or an invoice (86 and later), or if the bid
+    /// answers another tender: the identifiers of the bills differ, or the bid contains
+    /// something that the tender does not, such as an item, a text complement or a wage
+    /// change.
     pub fn take_over_bid(&mut self, bid: &Self) -> Result<(), Error> {
         if !matches!(bid.phase, Phase::Bid | Phase::TimeContractBid) {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
+            return Err(Error::new("phase", reason));
+        }
+        if self.is_agreed() {
+            let reason = format!("a bid answers a tender, not phase {:?}", self.phase.code());
             return Err(Error::new("phase", reason));
         }
         let mut document = self.clone();
@@ -64,6 +69,19 @@ impl Document {
         document.calculate();
         *self = document;
         Ok(())
+    }
+
+    /// Whether the parties have already agreed on the prices.
+    fn is_agreed(&self) -> bool {
+        let phase = self.phase;
+        let is_order = matches!(
+            phase,
+            Phase::ContractAward
+                | Phase::OrderConfirmation
+                | Phase::TimeContractAward
+                | Phase::TimeContractOrder
+        );
+        is_order || phase.is_invoice()
     }
 }
 

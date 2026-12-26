@@ -160,7 +160,7 @@ pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
     let mut roots = children.filter(|child| !child.name.is_empty());
     match (roots.next(), roots.next()) {
         (Some(root), None) => Ok(root),
-        (None, _) => Err(Error::new("XML", "no root element")),
+        (None, _) => Err(Error::new("XML", "this is not an XML file")),
         (_, Some(second)) => Err(Error::new(
             "XML",
             format!("second root element {}", second.name),
@@ -185,7 +185,7 @@ fn decode(data: &[u8]) -> Result<Cow<'_, str>, Error> {
     } else {
         return Err(Error::new(
             "XML",
-            "not UTF-8, and no known encoding is declared",
+            "not an XML file, or its encoding is not declared",
         ));
     };
     let text = encoding::decode(&data[start..], encoding);

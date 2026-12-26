@@ -36,3 +36,8 @@ unwrap_used = "warn"
 [workspace.lints.rust]
 missing_docs = "warn"
 unsafe_code = "deny"
+
+# Halves the size of the Python package.
+[profile.release]
+strip = "symbols"
+codegen-units = 1

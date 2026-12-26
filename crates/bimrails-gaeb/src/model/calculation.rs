@@ -22,8 +22,8 @@ impl Document {
     ///   as it is only if there are no lines to calculate it from. It does not
     ///   change the quantity of the item.
     /// - An item is its quantity (or else its billed quantity) times the unit price,
-    ///   less the discount. In an invoice only the billed quantity counts, and an item
-    ///   without it has no total.
+    ///   less the discount. A lump sum without a quantity counts once. In an invoice only
+    ///   the billed quantity counts, and an item without it has no total.
     /// - The markup or markdown of a bid on a time contract changes the total of an
     ///   item after its discount. It is that of the item, or else of the nearest
     ///   category that has one other than zero. It does not apply to hourly paid work,
@@ -53,8 +53,9 @@ impl Document {
     /// Alternatives and provisional items without total count only if they are
     /// awarded. A base does not count if one of its alternatives is awarded, for items
     /// in the same category and for categories on the same level. Dropped entries and
-    /// those of a rejected or withdrawn change order never count. In an invoice
-    /// everything that is billed counts, because it contains only work that was done.
+    /// those of a withdrawn or rejected change order never count, also if the contractor
+    /// objects to the rejection. In an invoice everything that is billed counts, because it
+    /// contains only work that was done.
     /// The predicted quantities and totals of a master agreement do not count.
     ///
     /// It also fills in the full number of every category and item, such as
@@ -125,7 +126,8 @@ impl Document {
     /// Derives from the stated totals what a file lacks to calculate them: the quantity of
     /// an item, and in a bid (84) which items do not count.
     pub(crate) fn derive_from_totals(&mut self) {
-        // These phases have no place for the quantity.
+        // They have no place for the quantity. Only an individual order (86ZE) has one, but no
+        // prices.
         if self.phase.is_invoice() || self.phase.is_time_contract() {
             return;
         }
@@ -351,7 +353,11 @@ impl Above<'_> {
             && *status != Some(AlternativeBidStatus::NotApplicable)
             && !matches!(
                 change_order,
-                Some(ChangeOrderStatus::Rejected | ChangeOrderStatus::Withdrawn)
+                Some(
+                    ChangeOrderStatus::Rejected
+                        | ChangeOrderStatus::ObjectionToRejection
+                        | ChangeOrderStatus::Withdrawn
+                )
             )
             && !alternative.as_ref().is_some_and(|it| self.is_replaced(it))
     }
@@ -608,7 +614,7 @@ impl Index {
                 }
                 Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
                     marks.is_complete = true;
-                    let marked = self.listed(it.items.iter().map(|id| (Some(id), None)));
+                    let marked = self.listed(it);
                     add(&mut sum, &it.calculate(marked, above));
                 }
                 // The total of material is only a prediction.
@@ -640,16 +646,14 @@ impl Index {
         sum
     }
 
-    /// The sum of the items with these identifiers. A quantity next to the
-    /// identifier replaces the quantity of the item.
-    fn listed<'a>(
-        &self,
-        list: impl Iterator<Item = (Option<&'a String>, Option<&'a String>)>,
-    ) -> Known<Sums> {
+    /// The sum of the items that the markup item lists. A quantity in the list replaces
+    /// that of the item.
+    fn listed(&self, markup: &MarkupItem) -> Known<Sums> {
         let mut sum = Sums::default();
-        for (id, quantity) in list {
-            if let Some(priced) = referenced(&self.items, id)? {
-                sum.add(&priced.total(number(quantity)?)?.unwrap_or_default())?;
+        for it in &markup.marked_quantities {
+            if let Some(priced) = referenced(&self.items, it.item.as_ref())? {
+                let quantity = number(it.quantity.as_ref())?;
+                sum.add(&priced.total(quantity)?.unwrap_or_default())?;
             }
         }
         Ok(sum)
@@ -880,10 +884,7 @@ impl Marks {
         match it.kind {
             Some(MarkupKind::AllInCategory) => self.all.clone(),
             Some(MarkupKind::Marked) => self.marked.clone(),
-            Some(MarkupKind::Listed) => {
-                let list = it.marked_quantities.iter();
-                index.listed(list.map(|it| (it.item.as_ref(), it.quantity.as_ref())))
-            }
+            Some(MarkupKind::Listed) => index.listed(it),
             Some(MarkupKind::Other(_)) => Ok(Sums::default()),
             None => Sums::stated(*it.marked_total, rate),
         }
@@ -891,20 +892,9 @@ impl Marks {
 }
 
 impl Totals {
-    /// What the parties agree on.
-    fn agreed(&self) -> Self {
-        Self {
-            discount_percent: self.discount_percent.clone(),
-            discount_amount: self.discount_amount.clone(),
-            lump_sum: self.lump_sum.clone(),
-            vat_percent: self.vat_percent.clone(),
-            ..Self::default()
-        }
-    }
-
     /// Fills in the totals and returns the sum after the discount.
     fn calculate(&mut self, sums: Known<Sums>, rate: Rate) -> Known<Sums> {
-        *self = self.agreed();
+        node::forget(self);
         let sums = sums?;
         let total = sums.parts.sum()?;
         let net = self.net(total)?;

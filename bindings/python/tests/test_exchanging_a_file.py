@@ -10,7 +10,6 @@ from bimrails_gaeb import (
     Error,
     Item,
     MarkupItem,
-    MaterialItem,
     find_all,
     from_xml,
     to_xml,
@@ -24,7 +23,7 @@ from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
 
-NUMBERED = (Category, Item, MarkupItem, MaterialItem)
+NUMBERED = (Category, Item, MarkupItem)
 
 
 def _full_numbers(file: etree._Element) -> dict[str, str]:
@@ -57,18 +56,17 @@ def test_nothing_in_a_file_is_lost(
     source = data.draw(documents(schemas, edition, phase))
     # Programs write a file with or without line breaks and in several encodings.
     encoding = data.draw(st.sampled_from(["utf-8", "utf-16", "windows-1252"]))
-    xml = etree.tostring(
+    text = etree.tostring(
         source,
         encoding="unicode",
         pretty_print=data.draw(st.booleans()),
         doctype=f'<?xml version="1.0" encoding="{encoding}"?>',
     )
-    if data.draw(st.booleans()):
-        # lxml would drop the tag characters (U+E0000 to U+E007F) here.
-        xml = xml.encode(encoding, "xmlcharrefreplace")
-        # A few letters in windows-1252 can also be UTF-8, which the library tries first.
-        is_other = xml.isascii() or "\ufffd" in xml.decode("utf-8", "replace")
-        assume(encoding != "windows-1252" or is_other)
+    # lxml would drop the tag characters (U+E0000 to U+E007F) here.
+    xml = text.encode(encoding, "xmlcharrefreplace")
+    # A few letters in windows-1252 can also be UTF-8, which the library tries first.
+    is_other = xml.isascii() or "\ufffd" in xml.decode("utf-8", "replace")
+    assume(encoding != "windows-1252" or is_other)
     note(xml)
     document = from_xml(xml)
     written = to_xml(document)
@@ -109,14 +107,14 @@ def test_a_damaged_file_does_no_harm(schemas: Schemas, data: st.DataObject):
     xml = canonical(data.draw(documents(schemas, edition, phase))).decode()
     start = data.draw(st.integers(0, len(xml) - 1))
     with pytest.raises(Error, match=": "):
-        from_xml(xml[:start])
+        from_xml(xml[:start].encode())
 
     end = start + data.draw(st.integers(0, 20))
     new = data.draw(st.sampled_from(["", "<", ">", "&", '"', "9" * 40]))
     damaged = xml[:start] + new + xml[end:]
     note(damaged)
     try:
-        document = from_xml(damaged)
+        document = from_xml(damaged.encode())
     except Error:
         return
     assert from_xml(to_xml(document)) == document
@@ -135,4 +133,4 @@ def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObj
         damaged = damaged[:end] + data.draw(errors) + damaged[end:]
     damaged += data.draw(st.sampled_from(["", "\0", "text"]))
     note(damaged)
-    assert from_xml(damaged) == from_xml(xml)
+    assert from_xml(damaged.encode()) == from_xml(xml.encode())

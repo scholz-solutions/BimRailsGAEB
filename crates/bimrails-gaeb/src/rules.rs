@@ -200,6 +200,11 @@ impl Member {
         matches!(self.format, [(_, Format::Id)])
     }
 
+    /// Whether the value names an identifier.
+    pub(crate) fn is_reference(&self) -> bool {
+        matches!(self.format, [(_, Format::Reference)])
+    }
+
     pub(crate) fn is_inline(&self, cx: &Cx<'_>) -> bool {
         value(self.inline, cx).unwrap_or_default()
     }

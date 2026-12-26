@@ -54,9 +54,11 @@ fn expand(container: &Container) -> Result<TokenStream> {
             Ok(quote!(#structure #root))
         }
         Data::Enum(variants) if variants.iter().all(|v| v.content().is_some()) => {
-            contents(name, variants)
+            contents(container, variants)
         }
-        Data::Enum(variants) if variants.iter().any(|v| v.path.is_some()) => choice(name, variants),
+        Data::Enum(variants) if variants.iter().any(|v| v.path.is_some()) => {
+            choice(container, variants)
+        }
         Data::Enum(variants) => value_list(name, variants, container.elements.as_deref()),
     }?;
     Ok(quote! {
@@ -172,8 +174,10 @@ fn structure(container: &Container, fields: &[Field]) -> Result<TokenStream> {
 }
 
 /// The tables of a choice and its implementation of `Node`.
-fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
-    let entries = variants.iter().map(Variant::entry);
+fn choice_parts(container: &Container, variants: &[Variant]) -> Result<TokenStream> {
+    let name = &container.ident;
+    let names: Vec<_> = variants.iter().map(|v| v.ident.to_string()).collect();
+    let entries = variants.iter().map(|v| v.entry(container, &names));
     let tables = tables(name, &entries.collect::<Result<Vec<_>>>()?);
     let (mut members, mut parts, mut parts_mut) = (Vec::new(), Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
@@ -217,8 +221,8 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
     })
 }
 
-fn choice(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
-    let node = choice_parts(name, variants)?;
+fn choice(container: &Container, variants: &[Variant]) -> Result<TokenStream> {
+    let (name, node) = (&container.ident, choice_parts(container, variants)?);
     let (mut reads, mut writes) = (Vec::new(), Vec::new());
     for (i, variant) in variants.iter().enumerate() {
         let ident = &variant.ident;
@@ -257,8 +261,8 @@ fn choice(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
 /// Implements reading and writing for an enum whose variants all hold a list of
 /// the same type. When reading, the last variant found in the element gets the
 /// values of all variants, so that none is lost.
-fn contents(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
-    let node = choice_parts(name, variants)?;
+fn contents(container: &Container, variants: &[Variant]) -> Result<TokenStream> {
+    let (name, node) = (&container.ident, choice_parts(container, variants)?);
     let idents: Vec<_> = variants.iter().map(|variant| &variant.ident).collect();
     let index: Vec<_> = (0..variants.len()).collect();
     let xml = read_and_write(
@@ -286,12 +290,9 @@ fn contents(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
 
 fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Result<TokenStream> {
     let (mut codes, mut conditions, mut substitutes) = (Vec::new(), Vec::new(), Vec::new());
-    let (mut values, mut writes) = (Vec::new(), Vec::new());
+    let (mut values, mut writes, mut options) = (Vec::new(), Vec::new(), Vec::new());
     let mut code_type = quote!(&'static str);
-    let mut other = quote!(Err(crate::Error::new(
-        stringify!(#name),
-        format!("unknown value {text:?}")
-    )));
+    let mut other = None;
     for variant in variants {
         let (ident, allowed) = (&variant.ident, variant.allowed()?);
         conditions.push(quote!(Self::#ident { .. } => #allowed));
@@ -299,6 +300,7 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
             (Some((rule, texts)), None) => {
                 let code = texts.last();
                 codes.push(quote!(Self::#ident => #code));
+                options.push(quote!((#allowed, #code)));
                 writes.push(quote!(Self::#ident => {
                     const TEXTS: crate::rules::Valued<&'static str> = #rule;
                     crate::rules::value(TEXTS, cx).unwrap_or_default()
@@ -311,7 +313,7 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
                 code_type = quote!(&str);
                 codes.push(quote!(Self::#ident(text) => text));
                 writes.push(quote!(Self::#ident(text) => text));
-                other = quote!(Ok(Self::#ident(text.to_owned())));
+                other = Some(quote!(Ok(Self::#ident(text.to_owned()))));
             }
             _ => {
                 let message = "expected `path`, `value`, `texts` or `other`";
@@ -322,6 +324,11 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
             substitutes.push(quote!(Self::#ident { .. } => Some(Self::#instead)));
         }
     }
+    let other = other.unwrap_or_else(|| {
+        let known: Vec<_> = values.iter().map(|(text, _)| text.as_str()).collect();
+        let reason = format!("{{text:?}} is none of {}", known.join(", "));
+        quote!(Err(crate::Error::new(stringify!(#name), format!(#reason))))
+    });
     let xml = value_xml(name, elements, values, &other, &writes);
     // The joined texts of several elements are in no file.
     let public = elements.map_or_else(|| quote!(pub), |_| quote!(pub(crate)));
@@ -349,6 +356,10 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
                 match self {
                     #(#conditions,)*
                 }
+            }
+
+            fn options(&self) -> &'static [(crate::rules::Cond, &'static str)] {
+                &[#(#options),*]
             }
 
             fn substitute(&mut self) -> bool {

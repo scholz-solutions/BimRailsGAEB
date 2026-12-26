@@ -195,10 +195,10 @@ fn write_value(
     let Some((last, wrappers)) = binding.path(cx).split_last() else {
         return Ok(());
     };
-    // Each of several attributes needs an element of its own.
-    if matches!(binding.member.holds, Holds::Many | Holds::Variant)
-        && last.starts_with('@')
+    // An attribute that the element already has needs another element.
+    if last.starts_with('@')
         && let Some((own, above)) = wrappers.split_last()
+        && (element.descend(wrappers).children.iter()).any(|it| it.name == *last)
     {
         element.descend(above).children.push(Element::new(*own));
     }

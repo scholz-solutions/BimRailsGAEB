@@ -28,8 +28,6 @@ pub(crate) struct Binding {
     /// The element of the variant is optional: a text without an element is
     /// read as this variant.
     pub(crate) bare: bool,
-    /// [`Read::present`](super::read::Read::present) of the type of the value.
-    pub(crate) present: fn(&Element, &Cx<'_>) -> bool,
     /// [`Bindings::BINDINGS`] of the type of the value. A function, because a value
     /// can contain others of its own type.
     pub(crate) variants: fn() -> &'static [Self],
@@ -42,9 +40,6 @@ pub(crate) trait Bindings {
 }
 
 impl Bindings for String {}
-
-/// An empty element, e.g. a line break.
-impl Bindings for () {}
 
 impl<T: Bindings> Bindings for Box<T> {
     const BINDINGS: &'static [Binding] = T::BINDINGS;
@@ -127,7 +122,13 @@ impl Binding {
             let inner = || self.member.cx(cx);
             let children = holder.children.iter();
             match (*last, last.strip_suffix('#'), number) {
-                (".", ..) => found.extend((self.present)(holder, &inner()).then_some(holder)),
+                (".", ..) => {
+                    let (bindings, inner) = ((self.variants)(), inner());
+                    let is_found = |b: &Self| !b.find(holder, None, &inner).is_empty();
+                    if bindings.is_empty() || bindings.iter().any(is_found) {
+                        found.push(holder);
+                    }
+                }
                 ("*", ..) => {
                     let (variants, inner) = ((self.variants)(), inner());
                     let is_known = |e: &&Element| variant(variants, e, &inner).is_some();

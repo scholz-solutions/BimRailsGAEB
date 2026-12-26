@@ -72,7 +72,9 @@ ordinal numbers, in the same order and unchanged. The contract (86) states every
 
 The file does not mark alternatives and provisional items either. It shows the difference in
 the prices: a bid has one total, so an item that is not part of it has only a unit price
-("Nur Einh.-Preis"). The quantity may be missing unless the bidder had to determine it.
+("Nur Einh.-Preis"). The official sample file of version 3.1 shows a total for alternatives
+all the same, so read on its own, its sum is too high. The quantity may be missing unless the
+bidder had to determine it. It is then the total divided by the unit price.
 
 The client checks the calculation, the technical content and the prices, and compares the
 bids item by item. If the total of an item is not the quantity times the unit price, the
@@ -222,7 +224,7 @@ quantity has a **unit** (m, m², pcs, h, lump sum, …).
 | tendered quantity (Vordersatz) | the quantity the bid refers to |
 | free quantity | the bidder determines the quantity and enters it in the bid; the tender contains no quantity |
 | predicted quantity | forecast |
-| partial quantities | split of the quantity, e.g. by cost centres or construction phases (absolute or in percent) |
+| partial quantities | split of the quantity, e.g. by cost units or construction phases (absolute or in percent) |
 | measured quantity | see [quantity determination](quantity-determination.md) |
 | billed quantity | see [invoice](invoice.md) |
 

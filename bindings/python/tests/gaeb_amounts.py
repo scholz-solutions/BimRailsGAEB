@@ -191,7 +191,7 @@ class Bill:
         return (
             accepted == "BasReject"
             or (bool(is_replaced) and accepted != "AltAccept")
-            or text(node, "COStatus") in {"Rejected", "Withdrawn"}
+            or text(node, "COStatus") in {"Rejected", "ObjToRecj", "Withdrawn"}
             or "Yes" in (text(node, "NotAppl"), text(node, "NotApplBoQ"))
             or text(node, "AlterBidStatus") == "N/A"
             # A bid has no marks, but only a unit price for what does not count.

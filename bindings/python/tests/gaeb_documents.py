@@ -244,6 +244,8 @@ class _Builder:
             if (
                 self.take(attribute)
                 or attribute.use == "required"
+                # The schema allows a period of payment without any information.
+                or declaration.local_name == "CashDiscDays"
                 or self.optional(fill)
             ):
                 self.attribute(node, name, attribute.type)

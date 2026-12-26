@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Iterable
+from copy import deepcopy
 from keyword import iskeyword
 from typing import Any, TypeAlias
 
@@ -35,7 +36,6 @@ from gaeb_schemas import (
     Schemas,
     each_tender,
     each_version_and_phase,
-    is_time_contract,
 )
 from gaeb_steps import (
     answers,
@@ -54,7 +54,16 @@ from lxml import etree
 
 Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
-VERSION_AND_PHASE = {"Version", "VersDate", "DP"}
+# What the bidder has to fill in. An item needs no price if it is not offered.
+PRICE = ["UP", *[f"UPComp{number}" for number in range(1, 7)], "DiscountPcnt"]
+ANSWERS = {
+    "Item": [*PRICE, "NotOffered"],
+    "MarkupItem": ["Markup"],
+    "TextComplement": ["ComplBody"],
+}
+ENTRIES = ["{*}Item", "{*}MarkupItem", "{*}Remark", "{*}PerfDescr"]
+PLACEHOLDER = re.compile(r"[\s._…]*")
+VERSION_AND_PHASE = {"GAEBInfo", "Version", "VersDate", "DP"}
 
 
 def _without(document: Document, changed: Iterable[Notice]) -> Document:
@@ -110,15 +119,44 @@ def _changed(value: Any, changes: Changes) -> Any:
     )
 
 
-def _with_another_text(xml: bytes, data: st.DataObject) -> bytes:
-    """The file after someone has typed something else into one field."""
+def _with_a_mistake(xml: bytes, data: st.DataObject) -> bytes:
+    """The file with one element that is missing, repeated or has a wrong text."""
     file = etree.fromstring(xml)
-    fields = [it for it in file.iter() if it.text and not len(it)]
-    fields = [it for it in fields if etree.QName(it).localname not in VERSION_AND_PHASE]
-    if fields:
-        texts = ["", "x", "1,5", "1.2345", "-1", "2026-02-30", "2026-12-24", "a" * 300]
-        data.draw(st.sampled_from(fields)).text = data.draw(st.sampled_from(texts))
+    nodes = [it for it in file.iter() if name(it) not in VERSION_AND_PHASE]
+    # The phase is inside some of them.
+    nodes = [it for it in nodes if it.find(".//{*}DP") is None]
+    if not nodes:
+        return xml
+    node = data.draw(st.sampled_from(nodes))
+    has_text = bool(node.text) and len(node) == 0
+    match data.draw(st.sampled_from(["missing", "repeated", *["text"] * has_text])):
+        case "missing":
+            next(node.iterancestors()).remove(node)
+        case "repeated":
+            for number in range(data.draw(st.integers(1, 7))):
+                more = deepcopy(node)
+                for it in more.iter("{*}*"):
+                    if "ID" in it.attrib:
+                        it.set("ID", f"{it.get('ID')}.{number}")
+                node.addnext(more)
+        case "text":
+            texts = ["", "x", "1,5", "1.2345", "-1", "2026-02-30", "2026-12-24"]
+            node.text = data.draw(st.sampled_from([*texts, "a" * 300]))
     return canonical(file)
+
+
+def _unanswered(bid: bytes) -> set[str]:
+    """The identifiers of the entries that the bidder has not completed."""
+    entries = set()
+    for kind, places in ANSWERS.items():
+        for node in etree.fromstring(bid).iterfind(f".//{{*}}{kind}"):
+            given = [it for place in places for it in node.iterfind(f"{{*}}{place}")]
+            # Dots or a line only mark the place for the answer.
+            is_open = all(PLACEHOLDER.fullmatch("".join(it.itertext())) for it in given)
+            if is_open and node.get("Kind", "Bidder").strip(XML_SPACE) == "Bidder":
+                above = next(node.iterancestors(*ENTRIES), node)
+                entries.add(above.get("ID", "").strip(XML_SPACE))
+    return entries
 
 
 def _dropped(document: Document) -> set[str | None]:
@@ -163,13 +201,10 @@ def test_only_what_has_no_place_is_left_out(
     if phase == "83":
         assert not find_all(document, Price)
 
-    # The new file must not name the program and the certificate of the old one. The
-    # schemas of time contracts require a program.
-    creation = document.creation
+    # The new file must not name the program and the certificate of the old one.
     if is_new:
-        assert creation.certificate is None
-        programs = (creation.software, creation.converter)
-        assert is_time_contract(phase) or programs == (None, None)
+        new = document.creation
+        assert (new.software, new.converter, new.certificate) == (None, None, None)
 
     # What the client has dropped must not come back. Only a bid has the same entries.
     items = [*find_all(document, Item), *find_all(document, MarkupItem)]
@@ -186,17 +221,22 @@ def test_only_what_has_no_place_is_left_out(
     assert not schema.without_place(written)
 
     # What makes the file invalid has a notice, and nothing else has.
-    for file in [written, _with_another_text(written, data)]:
+    for file in [written, _with_a_mistake(written, data)]:
         content = from_xml(file)
         wrong = [str(it) for it in notices(content) if it.kind != "unanswered"]
         problem = schema.problem(to_xml(content))
         assert bool(wrong) == (problem is not None), (wrong, problem)
+        unanswered = {it.id for it in notices(content) if it.kind == "unanswered"}
+        assert unanswered == (_unanswered(to_xml(content)) if phase == "84" else set())
 
     # The report is complete: making these changes by hand gives the same file.
     wanted = without(left_out)
+    # The names of the programs, which a time contract requires, are not made up.
+    lost = [it for it in left_out if not it.path.startswith("creation.")]
+    complete = canonical(without(lost))
     # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
     no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
-    if schema.problem(canonical(wanted)) is None and not no_text:
+    if schema.problem(complete) is None and not no_text:
         assert without_amounts(written) == expected(wanted)
     else:
         # The file is incomplete, or the versions write the same text differently.
@@ -208,9 +248,9 @@ def test_only_what_has_no_place_is_left_out(
     misplaced = [it for it in left_out if it not in new_file]
     if misplaced and edition.version != "3.1":
         kept = data.draw(st.sampled_from(misplaced))
-        more = canonical(without(it for it in left_out if it != kept))
+        more = canonical(without(it for it in lost if it != kept))
         # What applied only to a dropped entry goes with it, such as a wage change.
-        goes_anyway = more == canonical(wanted)
+        goes_anyway = more == complete
         assert goes_anyway or schema.problem(more) is not None, kept
 
 

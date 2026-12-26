@@ -36,9 +36,12 @@ pub struct CostDetermination {
     /// Currency.
     #[gaeb(path = "ECInfo/.")]
     pub currency: Option<Currency>,
-    /// The information that the costs are based on.
-    #[gaeb(path = "ECInfo/DateOfInformation")]
-    pub basis: Option<CostBasis>,
+    /// Date of the latest information that the costs are based on.
+    #[gaeb(path = "ECInfo/DateOfInformation/Date", format = "date")]
+    pub basis_date: Option<String>,
+    /// List of the documents that the costs are based on, e.g. plans and minutes.
+    #[gaeb(path = "ECInfo/DateOfInformation/AddText", requires = "basis_date")]
+    pub basis_documents: Vec<AdditionalText>,
     /// Date of the prices (Preisstand).
     #[gaeb(path = "ECInfo/DateOfPrice", format = "date")]
     pub price_date: Option<String>,
@@ -107,17 +110,6 @@ pub enum CostMethod {
     /// A value outside the schema.
     #[gaeb(other)]
     Other(String),
-}
-
-/// The information that a cost determination is based on.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct CostBasis {
-    /// Date of the latest information.
-    #[gaeb(path = "Date", format = "date", required)]
-    pub date: Option<String>,
-    /// List of the documents, e.g. plans and minutes.
-    #[gaeb(path = "AddText")]
-    pub documents: Vec<AdditionalText>,
 }
 
 /// A member of a consortium (Arbeitsgemeinschaft), or a single company.
@@ -332,7 +324,7 @@ pub enum Reference {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostReference {
     /// Identifier of the part.
-    #[gaeb(path = "@IDRef", format = "reference", required = "!<Item>")]
+    #[gaeb(path = "@IDRef", format = "reference", required = "!<Item>", essential)]
     pub id: Option<String>,
     /// Kind of the reference.
     #[gaeb(path = "@Type")]
