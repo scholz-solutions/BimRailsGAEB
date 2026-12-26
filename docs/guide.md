@@ -140,8 +140,8 @@ contain a `MarkupItem`. `find_all` returns these items together with all others.
 ## Amounts
 
 Totals are always calculated, never entered. This also applies to totals in a file you
-read: if the sender calculated something else, the amounts will differ from those in the
-file.
+read. If the sender calculated something else,
+[a notice of the kind `deviating`](#see-what-is-missing-or-wrong) shows both values.
 
 ```python
 totals = document.bill_of_quantities.totals
@@ -286,8 +286,9 @@ or without notices. A `Notice` has these attributes:
 | `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`, or a number is out of range. |
 | `not allowed` | The version and phase do not allow the value here, and `convert` can leave it out. Or it has to be unique, as an identifier or full ordinal number. |
 | `unanswered` | A bid (84) lacks an answer of the bidder: a price, the percentage of a markup item, a requested quantity or a text complement. The file is valid without it. |
+| `deviating` | The file states another result than the library has calculated, e.g. `999.00 in the file, but 50.00 calculated` for the total of an item. The document contains the calculated one. The notice disappears when this result changes. |
 
-If there are no notices or only those of the kind `unanswered`, the file is valid by the
+If there are no notices or only those of the kinds `unanswered` and `deviating`, the file is valid by the
 official GAEB schema. The schema does not check that every ordinal number is unique, although
 GAEB requires it, so `notices` goes further here.
 

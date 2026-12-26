@@ -37,11 +37,12 @@ from bimrails_gaeb import (
     edit,
     find_all,
     from_xml,
+    notices,
     remove_entry,
     take_over_bid,
     to_xml,
 )
-from gaeb_amounts import check_amounts, costs_by_type
+from gaeb_amounts import check_amounts, costs_by_type, name
 from gaeb_schemas import (
     Edition,
     each_with_amounts,
@@ -71,6 +72,15 @@ RATES = st.sampled_from([None, None, "19", "19.00", "7", "0"])
 # The identifiers of items and categories, see `_with_ids`. Some do not exist.
 ITEM_IDS = st.integers(0, 9).map("item{}".format)
 CATEGORY_IDS = st.integers(0, 3).map("category{}".format)
+
+# The results in a file, by the element that contains them.
+SUMS = {"Total", "TotAfterDisc", "TotalNet", "VATAmount", "TotalGross"}
+WITH_RESULTS = {
+    "Item": {"IT"},
+    "MarkupItem": {"ITMarkup", "IT"},
+    "Totals": SUMS,
+    "VATPart": {"TotalNetPart", "VATAmount"},
+}
 
 UNIT_PRICE = st.builds(Price, unit=PRICES)
 PRICE = st.builds(
@@ -270,12 +280,12 @@ NESTED_COSTS = _costs(
 
 def _with_ids(document: Document) -> Document:
     """Gives the items and categories numbers, and identifiers for the references."""
-    for kind, name in [(Item, "item"), (Category, "category"), (MarkupItem, "markup")]:
+    for kind, label in [(Item, "item"), (Category, "category"), (MarkupItem, "markup")]:
         numbers = map(str, count())
 
-        def identify(it: Any, name: str = name, numbers: Any = numbers) -> Any:
+        def identify(it: Any, label: str = label, numbers: Any = numbers) -> Any:
             number = next(numbers)
-            return it.__replace__(id=f"{name}{number}", number=number)
+            return it.__replace__(id=f"{label}{number}", number=number)
 
         document = edit(document, kind, identify)
     return document
@@ -409,6 +419,12 @@ def _check_as_percentages(order: Document, markup: str) -> None:
             _check_percent(new.price.discount_percent, 1 - share)
 
 
+def _deviating(file: etree._Element) -> int:
+    """How many results in the file are not those of the library."""
+    document = from_xml(etree.tostring(file))
+    return sum(it.kind == "deviating" for it in notices(document))
+
+
 @each_with_amounts
 @given(data=st.data())
 def test_all_amounts_are_right_to_the_cent(
@@ -430,6 +446,17 @@ def test_all_amounts_are_right_to_the_cent(
     note(written)
     file = etree.fromstring(written)
     check_amounts(file)
+    # The user learns about a result in the file that is wrong.
+    assert _deviating(file) == 0
+    results = [
+        result
+        for it in file.iter("{*}*")
+        for result in it
+        if name(result) in WITH_RESULTS.get(name(it), ())
+    ]
+    if results:
+        data.draw(st.sampled_from(results)).text = "1234567.89"
+        assert _deviating(file) == 1
     if phase == "86":
         _check_as_percentages(document, data.draw(PERCENT))
     if phase == "84":
@@ -464,5 +491,10 @@ def test_all_quantities_follow_from_the_takeoff(
     takeoffs = find_all(document, QuantityDetermination)
     assert [it.quantity for it in takeoffs] == quantities
     file = etree.fromstring(to_xml(document))
-    nodes = file.iterfind(".//{*}Item/{*}QtyDeterm")
-    assert [node.findtext("{*}Qty") for node in nodes] == quantities
+    nodes = [*file.iterfind(".//{*}Item/{*}QtyDeterm/{*}Qty")]
+    written = [quantity for quantity in quantities if quantity]
+    assert [node.text for node in nodes] == written
+    assert _deviating(file) == 0
+    for node in nodes:
+        node.text = "1234567.891"
+    assert _deviating(file) == len(written) - written.count(GIVEN)

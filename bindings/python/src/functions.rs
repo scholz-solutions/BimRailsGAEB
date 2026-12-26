@@ -93,6 +93,8 @@ impl PyNotice {
     ///   or a number is out of range
     /// - `not allowed`: the version and phase do not allow the value here, or it has to be
     ///   unique
+    /// - `deviating`: the file states something else than what the library has calculated,
+    ///   e.g. as the total of an item. Only the calculated value is written.
     #[getter]
     fn kind(&self) -> &str {
         self.0.kind.name()
@@ -123,8 +125,8 @@ impl PyNotice {
 /// Returns what is missing or wrong in a document for its version and phase, in the
 /// order of the document.
 ///
-/// If there are none, or only those of the kind `unanswered`, the file from `to_xml` is
-/// valid by the GAEB schema. A document with notices can still be edited, converted and
+/// If there are none, or only those of the kinds `unanswered` and `deviating`, the file from
+/// `to_xml` is valid by the GAEB schema. A document with notices can still be edited, converted and
 /// written, for example as a draft.
 ///
 /// They are found anew with each call, so they always fit the given document. Content

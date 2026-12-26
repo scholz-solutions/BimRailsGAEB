@@ -10,8 +10,8 @@ use super::{
     CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase,
     Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
-use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown, number};
-use crate::node;
+use crate::calc::{Amount, Computed, Figure, Known, Number, Parts, Tax, Unknown, number};
+use crate::node::{self, Slot};
 use crate::takeoff;
 
 impl Document {
@@ -94,7 +94,12 @@ impl Document {
         let forget = self.phase != Phase::Bid;
         let mut takeoffs = Vec::new();
         // All in one walk, because it takes most of the time.
-        node::walk(self, forget, &mut |value| {
+        let mut clear = |slot: &mut dyn Slot| {
+            if forget {
+                slot.forget();
+            }
+        };
+        node::walk(self, &mut clear, &mut |value| {
             if let Some(it) = value.downcast_mut::<QuantityDetermination>() {
                 let lines = it.lines.iter().filter_map(|line| line.takeoff.clone());
                 takeoffs.push(lines.collect::<Vec<_>>());
@@ -107,7 +112,7 @@ impl Document {
             } else if let Some(it) = value.downcast_mut::<MarkupItem>()
                 && forget
             {
-                it.marked_total = Computed::new(Some(Amount::ZERO));
+                it.marked_total.set(Some(Amount::ZERO));
             }
         });
         if !takeoffs.is_empty() {
@@ -142,13 +147,23 @@ impl Document {
         }
     }
 
+    /// Compares the results with what the file states, before anything else changes.
+    pub(crate) fn compare_with_file(&mut self) {
+        node::walk(self, &mut |slot| slot.compare(), &mut |value| {
+            if let Some(it) = value.downcast_mut::<Figure>() {
+                Slot::compare(&mut it.0);
+            }
+        });
+    }
+
     /// Calculates the quantities from the takeoff rows of each [`QuantityDetermination`],
     /// in the order of [`node::edit`].
     fn determine_quantities(&mut self, takeoffs: &[Vec<String>]) {
         let mut quantities = takeoff::quantities(takeoffs).into_iter();
         node::edit(self, &mut |it: &mut QuantityDetermination| {
             if let Some(calculated) = quantities.next().flatten() {
-                it.quantity = calculated.ok().map(|quantity| quantity.to_string());
+                let quantity = calculated.ok().map(|quantity| quantity.to_string());
+                Figure::put(&mut it.quantity, quantity);
             }
         });
     }
@@ -161,7 +176,8 @@ impl CostApproach {
             let output = number(self.output.as_ref())?.unwrap_or(Number::ONE);
             value.scaled(output, number(self.quantity.as_ref())?.ok_or(Unknown)?)
         };
-        self.cost_per_unit = Computed::new(cost().ok().map(|cost| cost.to_string()));
+        self.cost_per_unit
+            .set(cost().ok().map(|cost| cost.to_string()));
     }
 }
 
@@ -169,7 +185,7 @@ impl Property {
     fn calculate(&mut self) {
         let formula = self.formula.as_deref().map(takeoff::expression);
         if let Some(Ok(value)) = formula {
-            self.value = Some(value.to_string());
+            Figure::put(&mut self.value, Some(value.to_string()));
         }
     }
 }
@@ -444,7 +460,7 @@ impl Content {
                     let parts = [above, Some(number), index];
                     parts.into_iter().flatten().collect::<Vec<_>>().join(".")
                 });
-                *own.full_number = Computed::new(full);
+                own.full_number.set(full);
             }
             if let Entry::Category(it) = entry
                 && let Some(content) = &mut it.content
@@ -550,7 +566,7 @@ impl BillOfQuantities {
         }
         for kind in &mut self.cost_types {
             let costs = index.costs.get(key(kind.key.as_ref())).copied();
-            kind.total = Computed::new(costs.and_then(Result::ok));
+            kind.total.set(costs.and_then(Result::ok));
         }
         index
     }
@@ -689,14 +705,14 @@ impl Item {
     }
 
     fn calculate(&mut self, above: Above<'_>) -> Known<Sums> {
-        self.total = Computed::default();
+        self.total.set(None);
         if above.counting == Counting::Nothing {
             return Ok(Sums::default());
         }
         let Some(sums) = Priced::of(self, above)?.total(None)? else {
             return Ok(Sums::default());
         };
-        self.total = Computed::new(Some(sums.parts.sum()?));
+        self.total.set(Some(sums.parts.sum()?));
         Ok(sums)
     }
 }
@@ -715,19 +731,19 @@ impl MarkupItem {
             (Some(markup), Some(total), None) => {
                 let discount = number(self.discount_percent.as_ref());
                 let marked = discount.and_then(|it| total.quantity(markup.hundredth(), it));
-                self.marked_total = Computed::new(marked.and_then(Number::amount).ok());
+                self.marked_total.set(marked.and_then(Number::amount).ok());
             }
             (Some(_), None, Some(marked)) if marked != Amount::ZERO => {
                 self.flags.provisional = Some(Provisional::WithoutTotal);
             }
-            (_, _, marked) => self.marked_total = Computed::new(marked.or(Some(Amount::ZERO))),
+            (_, _, marked) => self.marked_total.set(marked.or(Some(Amount::ZERO))),
         }
     }
 
     fn calculate(&mut self, marked: Known<Sums>, above: Above<'_>) -> Known<Sums> {
         let marked = marked.map(|sums| sums.parts);
         let amount = |parts: &Known<Parts>| parts.as_ref().ok()?.sum().ok();
-        self.marked_total = Computed::new(amount(&marked));
+        self.marked_total.set(amount(&marked));
         let counts = above.counting != Counting::Nothing;
         let calculate = || {
             let markup = number(self.markup.as_ref())?.unwrap_or(Number::ZERO);
@@ -745,7 +761,7 @@ impl MarkupItem {
             marked.split(total, above.rate?)
         };
         let parts = calculate();
-        self.total = Computed::new(amount(&parts));
+        self.total.set(amount(&parts));
         parts.map(|parts| Sums {
             parts,
             ..Sums::default()
@@ -825,9 +841,10 @@ impl CostElement {
             None => Ok(None),
         });
         if let Ok(None) = total {
-            return amount(self.total.as_ref());
+            return amount(self.total.as_deref());
         }
-        self.total = total.ok().flatten().map(|total| total.to_string());
+        let text = total.ok().flatten().map(|total| total.to_string());
+        Figure::put(&mut self.total, text);
         total
     }
 }
@@ -847,7 +864,7 @@ impl CostReference {
             let sums = priced.total(None)?;
             sums.map(|sums| sums.parts.sum()).transpose()
         };
-        item.total = Computed::new(total().ok().flatten());
+        item.total.set(total().ok().flatten());
     }
 }
 
@@ -906,13 +923,13 @@ impl Totals {
         let parts = sums.parts.split(net, rate?)?;
         let share = |it: Known<Amount>| it.and_then(|it| it.in_proportion(net, total));
         let components = sums.components.map(|it| it.map(share));
-        self.total = Computed::new(Some(total));
+        self.total.set(Some(total));
         let has_discount = self.discount_amount.is_some() || self.discount_percent.is_some();
         if has_discount && self.lump_sum.is_none() {
-            self.total_after_discount = Computed::new(Some(net));
+            self.total_after_discount.set(Some(net));
         }
-        self.total_net = Computed::new(Some(net));
-        self.total_net_components = Computed::new(components.map(|it| it?.ok()));
+        self.total_net.set(Some(net));
+        self.total_net_components.set(components.map(|it| it?.ok()));
         self.tax(&parts, net);
         Ok(Sums { parts, components })
     }
@@ -950,9 +967,9 @@ impl Totals {
             vat_amount: Computed::new(Some(it.amount)),
             vat_percent: Computed::new(Some(it.rate.to_string())),
         };
-        self.vat_parts = Computed::new(taxes.into_iter().map(part).collect());
-        self.vat_amount = Computed::new(Some(vat));
-        self.total_gross = Computed::new(net.plus(vat).ok());
+        self.vat_parts.set(taxes.into_iter().map(part).collect());
+        self.vat_amount.set(Some(vat));
+        self.total_gross.set(net.plus(vat).ok());
     }
 }
 

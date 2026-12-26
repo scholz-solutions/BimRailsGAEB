@@ -73,6 +73,8 @@ ANSWERS = {
 }
 ENTRIES = ["{*}Item", "{*}MarkupItem", "{*}Remark", "{*}PerfDescr"]
 PLACEHOLDER = re.compile(r"[\s._…]*")
+# Notices with which a file is still valid.
+VALID = {"unanswered", "deviating"}
 VERSION_AND_PHASE = {"GAEBInfo", "Version", "VersDate", "DP"}
 
 
@@ -263,7 +265,7 @@ def test_only_what_has_no_place_is_left_out(
     # What makes the file invalid has a notice, and nothing else has.
     for file in [written, _with_a_mistake(written, data)]:
         content = from_xml(file)
-        wrong = [str(it) for it in notices(content) if it.kind != "unanswered"]
+        wrong = [str(it) for it in notices(content) if it.kind not in VALID]
         # The schemas do not say that an ordinal number has to be unique.
         repeated = [it for it in wrong if re.search("full_number: .* unique$", it)]
         assert len(repeated) == _repeated_numbers(to_xml(content))

@@ -45,7 +45,7 @@ mod takeoff;
 mod transform;
 mod xml;
 
-pub use calc::{Amount, Computed};
+pub use calc::{Amount, Computed, Figure};
 pub use error::Error;
 pub use model::{Document, Phase, Version, edit, find_all};
 pub use node::Part;

@@ -109,13 +109,15 @@ like, but only the items that count have a total in it. So the amounts are the s
 the file is read, and also after another price is entered or the bid is combined with the
 tender.
 
+If one of the results in the file is changed, `notices` says that it deviates.
+
 [gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
 to follow from the figures next to it and one level below it.
 
 ### All quantities follow from the takeoff
 
 The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
-the file says. The schemas only require 80 characters per row, so
+the file says, and `notices` reports another result in the file. The schemas only require 80 characters per row, so
 [gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
 REB 23.003, and with references, subtotals and errors. It draws each row together with a
 function for its result and calculates with 50 digits. So the test never has to read a row

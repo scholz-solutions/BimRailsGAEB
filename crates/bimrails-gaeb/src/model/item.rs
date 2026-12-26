@@ -6,7 +6,7 @@ use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, AuditNote, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Figure};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -623,7 +623,7 @@ pub struct QuantityDetermination {
     /// they do not follow the rules. A value set here is kept only if no line
     /// contains a calculation.
     #[gaeb(path = "Qty", format = "decimal 11 3")]
-    pub quantity: Option<String>,
+    pub quantity: Option<Figure>,
     /// The lines of the determination.
     #[gaeb(path = "QDetermItem")]
     pub lines: Vec<QuantityDeterminationLine>,

@@ -26,20 +26,124 @@ const PERCENT_DIGITS: u32 = 9;
 /// A calculated field. It cannot be set, and its value in a file only counts if the file
 /// lacks something to calculate it from, as in a bid (84).
 /// [`Document::calculate`](crate::Document::calculate) fills it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Computed<T>(T);
+///
+/// If the file states something else than the result,
+/// [`Document::notices`](crate::Document::notices) says so until the result changes. Two
+/// fields with the same result are equal, whatever their files state.
+#[derive(Debug, Clone, Default)]
+pub struct Computed<T> {
+    value: T,
+    /// What the file states, and the result it was compared with.
+    pub(crate) stated: Option<Box<(T, T)>>,
+}
 
-impl<T> Computed<T> {
+impl<T: Clone + Default + PartialEq> Computed<T> {
     pub(crate) fn new(value: T) -> Self {
-        Self(value)
+        Self {
+            value,
+            stated: None,
+        }
+    }
+
+    /// A value from a file, which counts until the first calculation.
+    pub(crate) fn stated(value: T) -> Self {
+        let stated = (value != T::default()).then(|| Box::new((value.clone(), T::default())));
+        Self { value, stated }
+    }
+
+    /// Replaces the result and keeps what the file states.
+    pub(crate) fn set(&mut self, value: T) {
+        self.value = value;
     }
 }
+
+impl<T: PartialEq> PartialEq for Computed<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.value == other.value
+    }
+}
+
+impl<T: Eq> Eq for Computed<T> {}
 
 impl<T> Deref for Computed<T> {
     type Target = T;
 
     fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+/// A number that is calculated if there is something to calculate it from, and otherwise
+/// stays as it is. If a file states something else than the result, the same applies as for
+/// [`Computed`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Figure(pub(crate) Computed<String>);
+
+impl Figure {
+    /// Replaces the number in a field by a result.
+    pub(crate) fn put(field: &mut Option<Self>, result: Option<String>) {
+        match (field, result) {
+            (Some(own), Some(result)) => own.0.set(result),
+            (field, result) => *field = result.map(Self::from),
+        }
+    }
+}
+
+impl From<String> for Figure {
+    fn from(number: String) -> Self {
+        Self(Computed::new(number))
+    }
+}
+
+impl Deref for Figure {
+    type Target = String;
+
+    fn deref(&self) -> &String {
         &self.0
+    }
+}
+
+/// A result that can be compared with what a file states.
+pub(crate) trait Compare: Clone + Default + PartialEq + 'static {
+    /// The parts of this value that `result` has too, but with another value: how they are
+    /// here, and how they are there.
+    fn differences(&self, result: &Self) -> Vec<(String, String)>;
+}
+
+impl Compare for Amount {
+    fn differences(&self, result: &Self) -> Vec<(String, String)> {
+        let texts = (self != result).then(|| (self.to_string(), result.to_string()));
+        texts.into_iter().collect()
+    }
+}
+
+/// A number. `19` and `19.00` are the same.
+impl Compare for String {
+    fn differences(&self, result: &Self) -> Vec<(String, String)> {
+        let is_same = match (Number::parse(self), Number::parse(result)) {
+            (Ok(own), Ok(result)) => own.rank() == result.rank(),
+            _ => self == result,
+        };
+        let texts = (!is_same).then(|| (self.clone(), result.clone()));
+        texts.into_iter().collect()
+    }
+}
+
+impl<T: Compare> Compare for Option<T> {
+    fn differences(&self, result: &Self) -> Vec<(String, String)> {
+        let both = self.as_ref().zip(result.as_ref());
+        both.map_or_else(Vec::new, |(own, result)| own.differences(result))
+    }
+}
+
+impl<T: Compare, const N: usize> Compare for [T; N]
+where
+    Self: Default,
+{
+    fn differences(&self, result: &Self) -> Vec<(String, String)> {
+        let both = self.iter().zip(result);
+        both.flat_map(|(own, result)| own.differences(result))
+            .collect()
     }
 }
 

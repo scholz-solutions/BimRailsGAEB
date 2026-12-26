@@ -72,10 +72,11 @@ the places and the order of the official schema and produces Canonical XML 1.0. 
 XML cannot represent the content.
 
 Calculated amounts and the full ordinal numbers have the type `Computed`. Their values in a
-file are replaced, so they cannot contradict the rest of the document. Three values are
-calculated but are ordinary fields: a measured quantity, the total of a cost element and
-the value of a property. A file may contain them without anything to calculate them from,
-and then they are kept.
+file are replaced, so they cannot contradict the rest of the document. Three values can also
+be set and have the type `Figure`: a measured quantity, the total of a cost element and the
+value of a property. A file may contain them without anything to calculate them from, and then
+they are kept. Both types remember what the file states if it differs from the first result.
+Only `notices` uses this.
 
 The schema of a bid (84) lacks some of what the sums depend on, such as the marks for
 alternatives:

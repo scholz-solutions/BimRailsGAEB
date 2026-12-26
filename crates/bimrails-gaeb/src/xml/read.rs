@@ -3,7 +3,7 @@
 use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
 use crate::Error;
-use crate::calc::{Amount, Computed, Number};
+use crate::calc::{Amount, Compare, Computed, Figure, Number};
 use crate::model::{Document, Phase, Version};
 use crate::rules::Cx;
 
@@ -22,7 +22,8 @@ impl Document {
     ///
     /// Totals, VAT, the quantities of takeoffs and all other values that can be
     /// calculated are not taken from the file but calculated, as by
-    /// [`calculate`](Self::calculate). If an item has a total and a unit price but no
+    /// [`calculate`](Self::calculate). [`notices`](Self::notices) says where the file
+    /// states something else. If an item has a total and a unit price but no
     /// quantity, as in most bids (84), its quantity is calculated from them.
     ///
     /// White space around texts is dropped, except in formatted text, images, style
@@ -40,6 +41,7 @@ impl Document {
         let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
         document.derive_from_totals();
         document.calculate();
+        document.compare_with_file();
         Ok(document)
     }
 }
@@ -180,11 +182,11 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
 }
 
 /// `calculate` replaces them, so one that is not a number is no error.
-impl<T: ReadField + Default> ReadField for Computed<T> {
+impl<T: ReadField + Compare> ReadField for Computed<T> {
     type Value = T::Value;
     fn read_field(binding: &Binding, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         let value = T::read_field(binding, element, cx);
-        Ok(Self::new(value.unwrap_or_default()))
+        Ok(Self::stated(value.unwrap_or_default()))
     }
 }
 
@@ -204,6 +206,15 @@ impl Read for String {
 
     fn trimmed(self) -> Self {
         self.trim_ascii().to_owned()
+    }
+}
+
+impl Bindings for Figure {}
+
+impl Read for Figure {
+    fn read(element: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+        let text = element.text.trim_ascii();
+        Ok(Self(Computed::stated(text.to_owned())))
     }
 }
 

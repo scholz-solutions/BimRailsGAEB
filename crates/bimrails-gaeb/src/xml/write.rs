@@ -5,7 +5,7 @@ use std::mem;
 use super::binding::{Binding, below, elements, groups, numbered};
 use super::tree::{self, Element};
 use crate::Error;
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Figure};
 use crate::format::is_xml_char;
 use crate::model::{Document, Phase};
 use crate::rules::{self, Cx, Holds, holds};
@@ -266,6 +266,12 @@ impl Write for String {
 impl Write for Amount {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         write_text(element, &self.to_string())
+    }
+}
+
+impl Write for Figure {
+    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
+        write_text(element, self)
     }
 }
 

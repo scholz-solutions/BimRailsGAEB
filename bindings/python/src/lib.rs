@@ -18,7 +18,7 @@ mod functions;
 )]
 mod model {
     use bimrails_gaeb::model::*;
-    use bimrails_gaeb::{Amount, Computed, edit};
+    use bimrails_gaeb::{Amount, Computed, Figure, edit};
     use pyo3::exceptions::{PyAttributeError, PyTypeError};
     use pyo3::prelude::*;
     use pyo3::types::{PyDict, PyType};

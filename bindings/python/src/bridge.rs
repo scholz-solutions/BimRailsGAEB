@@ -1,6 +1,6 @@
 //! Converts the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Part, edit, find_all};
+use bimrails_gaeb::{Amount, Document, Figure, Part, edit, find_all};
 use pyo3::IntoPyObjectExt;
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::PyValueError;
@@ -30,6 +30,18 @@ impl Bridge for String {
 
     fn from_python(value: Self) -> PyResult<Self> {
         Ok(value)
+    }
+}
+
+impl Bridge for Figure {
+    type Object = String;
+
+    fn to_python(self) -> String {
+        self.to_string()
+    }
+
+    fn from_python(value: String) -> PyResult<Self> {
+        Ok(value.into())
     }
 }
 

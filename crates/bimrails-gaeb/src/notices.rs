@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::{fmt, iter};
 
+use crate::calc::Figure;
 use crate::format::{Fault, Format, is_xml_char};
 use crate::model::{BillOfQuantities, Document, Phase, Text};
 use crate::node::{Node, Slot, id};
@@ -56,6 +57,9 @@ pub enum NoticeKind {
     Malformed,
     /// The version and phase do not allow the value here, or it has to be unique.
     NotAllowed,
+    /// The file states something else than what the library has calculated, e.g. as the total
+    /// of an item. The document contains the calculated value, and only this one is written.
+    Deviating,
 }
 
 impl NoticeKind {
@@ -70,6 +74,7 @@ impl NoticeKind {
             Self::TooLong => "too long",
             Self::Malformed => "malformed",
             Self::NotAllowed => "not allowed",
+            Self::Deviating => "deviating",
         }
     }
 }
@@ -84,8 +89,9 @@ impl Document {
     /// Returns what is missing or wrong in the document for its version and phase, in
     /// the order of the document.
     ///
-    /// If there are none, or only those of the kind [`NoticeKind::Unanswered`], the file
-    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. There is also a notice for
+    /// If there are none, or only those of the kinds [`NoticeKind::Unanswered`] and
+    /// [`NoticeKind::Deviating`], the file from [`to_xml`](Self::to_xml) is valid by the GAEB
+    /// schema. There is also a notice for
     /// each ordinal number that occurs twice, which GAEB forbids but its schemas allow. A
     /// document with notices can still be edited, converted and written, for example as a
     /// draft.
@@ -252,6 +258,7 @@ impl<'a> Search<'a> {
         };
         for field in &fields {
             let path = path.of_member(field.member, is_choice);
+            self.deviation(field.slot.deviation(), &path);
             if !field.is_present() && holds(field.rule.required, own) {
                 self.missing(field, &path);
                 continue;
@@ -307,6 +314,13 @@ impl<'a> Search<'a> {
         values
     }
 
+    fn deviation(&mut self, deviation: Option<(String, String)>, path: &Path<'_>) {
+        if let Some((stated, result)) = deviation {
+            let text = format!("{stated} in the file, but {result} calculated");
+            self.add(path, NoticeKind::Deviating, text);
+        }
+    }
+
     /// Reports a required field without a value, or what is required in it.
     fn missing(&mut self, field: &Field<'a, '_>, path: &Path<'_>) {
         if field.member.holds == Holds::Computed {
@@ -343,6 +357,8 @@ impl<'a> Search<'a> {
                 self.node(*value, &path, &rule.inner);
                 continue;
             };
+            let figure = (*value as &dyn Any).downcast_ref::<Figure>();
+            self.deviation(figure.and_then(|it| Slot::deviation(&it.0)), &path);
             let allowed = match rule.values.filter(|values| !values.contains(&text)) {
                 Some(values) => Some(values.to_vec()),
                 None if holds(value.allowed(), &rule.inner) => None,
