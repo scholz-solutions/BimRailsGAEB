@@ -1,0 +1,134 @@
+"""The parties of the project, and how they send each other files."""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import bimrails_gaeb as gaeb
+import display
+
+# The number that GAEB gives each kind of document. It is also the end of the file name.
+PHASES = {
+    "quantity determination": "31",
+    "cost catalogue": "50",
+    "cost determination": "51",
+    "calculation": "52",
+    "catalogue": "80",
+    "specification": "81",
+    "cost estimate": "82",
+    "tender": "83",
+    "bid": "84",
+    "alternative bid": "85",
+    "order": "86",
+    "order confirmation": "87",
+    "time contract tender": "83Z",
+    "time contract bid": "84Z",
+    "time contract": "86ZR",
+    "call order": "86ZE",
+    "invoice": "89",
+    "invoice supplement": "89B",
+    "price inquiry": "93",
+    "quotation": "94",
+    "purchase order": "96",
+    "purchase order confirmation": "97",
+}
+EURO = gaeb.Currency(code="EUR", name="Euro")
+
+
+@dataclass(frozen=True)
+class Party:
+    """Somebody who writes and reads files, with their own program."""
+
+    short: str
+    version: str
+    address: gaeb.Address
+    tax_number: str = ""
+
+    @property
+    def program(self) -> str:
+        """The name of the program, which every file contains."""
+        return f"{self.short} Office"
+
+    def as_partner(self, award: str = "") -> gaeb.ContractParty:
+        """The party in a contract, with the number of the award."""
+        return gaeb.ContractParty(address=self.address, award_number=award or None)
+
+    def as_issuer(self) -> gaeb.NamedAddress:
+        """The party in an invoice or an order of articles."""
+        return gaeb.NamedAddress(
+            address=self.address, tax_number=self.tax_number or None
+        )
+
+
+def _party(
+    short: str, version: str, name: str, street: str, tax_number: str = ""
+) -> Party:
+    address = gaeb.Address(
+        name=name, street=street, postal_code="99999", city="Musterstadt"
+    )
+    return Party(short, version, address, tax_number)
+
+
+INSTITUTE = _party("Institute", "3.4", "Institute for Building Costs", "Zahlenweg 7")
+TOWN = _party("Town", "3.4", "Town of Musterstadt, Building Department", "Markt 1")
+ARCHITECT = _party("Linden", "3.4", "Linden Architects", "Lindenallee 12")
+HOLZER = _party(
+    "Holzer", "3.3-2021", "Holzer Carpentry GmbH", "Sägewerkstr. 3", "99/111/00001"
+)
+SPENGLER = _party("Spengler", "3.3-2021", "Spengler Sheet Metal GmbH", "Blechgasse 5")
+KESSLER = _party(
+    "Kessler", "3.2", "Kessler Roofing GmbH", "Firstweg 21", "99/111/00002"
+)
+KLAR = _party("Klar", "3.3-2021", "Klar Windows GmbH", "Glasstr. 8", "99/111/00003")
+SPAN = _party("Span", "3.1-2009", "Span Joinery", "Hobelgasse 2")
+NORD = _party("Nord", "3.1-2007", "Nord Building Supplies GmbH", "Hafenstr. 40")
+
+
+@dataclass
+class Exchange:
+    """Sends files from one party to another and keeps a list of them."""
+
+    folder: Path
+    sent: list[gaeb.Document] = field(default_factory=list)
+
+    def send(
+        self,
+        document: gaeb.Document,
+        sender: Party,
+        recipient: Party,
+        date: str,
+        subject: str,
+        *,
+        damage: Callable[[bytes], bytes] = bytes,
+    ) -> gaeb.Document:
+        """Writes the document to a file and returns what the recipient reads from it.
+
+        The file has a version that the recipient can read. Nobody sends an incomplete
+        file, so there must be nothing left to do. `damage` changes the file as another
+        program with an error would write it.
+        """
+        lost: tuple[gaeb.Notice, ...] = ()
+        if recipient.version < document.version:
+            document, lost = document.convert(recipient.version)
+        creation = gaeb.Creation(
+            date=date,
+            time="12:00:00",
+            software=sender.program,
+            converter=sender.program,
+        )
+        document = document.__replace__(creation=creation)
+        if to_do := document.notices():
+            lines = "\n".join(f"  {notice}" for notice in to_do)
+            raise RuntimeError(f"{subject} is not complete:\n{lines}")
+
+        phase = PHASES[document.kind]
+        name = f"{len(self.sent) + 1:02}-{subject.lower().replace(' ', '-')}.x{phase}"
+        path = self.folder / name.replace(",", "")
+        path.write_bytes(damage(document.to_xml()))
+
+        received = gaeb.Document.from_xml(path.read_bytes())
+        self.sent.append(received)
+        display.delivery(received, phase, date, sender.short, recipient.short, path)
+        for notice in lost + received.notices():
+            display.warning(str(notice))
+        return received

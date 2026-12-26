@@ -42,6 +42,7 @@ jobs:
               - .pre-commit-config.yaml
               - bindings/python/**
               - crates/**
+              - examples/**
               - Cargo.toml
               - Cargo.lock
               - pyproject.toml
@@ -164,6 +165,9 @@ jobs:
         run: uv run --no-sync pytest bindings/python --examples "$EXAMPLES"
         env:
           EXAMPLES: ${{ github.event_name == 'pull_request' && '100' || '10' }}
+
+      - name: Run the example project
+        run: uv run --no-sync python examples/old_schoolhouse
 
   # The only required check. It must run, and fail, also when the run was cancelled:
   # GitHub counts a skipped check as passed. Jobs skipped by the path filter are fine.

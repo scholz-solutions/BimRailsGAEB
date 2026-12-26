@@ -40,6 +40,8 @@ date.
 ## Tests
 
 All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests that draw files
-from the official schemas. Please do not add tests with handwritten examples. The
+from the official schemas. Please do not add tests with handwritten examples. The only one is
+[the old schoolhouse](examples/old_schoolhouse/README.md) (`just example`), a construction
+project that uses every kind of document. If you add a kind, give it a place in the story. The
 [README of the tests](bindings/python/tests/README.md) explains this rule, describes
 each test and shows how to run a part of them and how to reproduce a failure.
