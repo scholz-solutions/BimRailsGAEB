@@ -72,8 +72,10 @@ A discount is distributed to the tax rates in proportion to their sums. What rou
 over goes to the largest sum, or to the one with the higher rate if several are the largest.
 
 A bid (84) has the totals but not the marks for alternatives and provisional items, and it
-does not say which items a markup item applies to. So nobody can check its totals without
-the tender.
+does not say which items a markup item applies to. The quantity of an item is only given if
+the bidder has to determine it. So nobody can check the totals without the tender. An item
+that does not count has a unit price but no total ("Nur Einh.-Preis"). The official sample
+file of version 3.1 shows a total for alternatives all the same.
 
 ## Change orders
 

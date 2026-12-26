@@ -34,6 +34,18 @@ impl Bridge for String {
     }
 }
 
+impl Bridge for bool {
+    type Object = Self;
+
+    fn to_python(self) -> Self {
+        self
+    }
+
+    fn from_python(value: Self) -> PyResult<Self> {
+        Ok(value)
+    }
+}
+
 /// An amount, in Python a `decimal.Decimal`.
 pub struct Money(Amount);
 

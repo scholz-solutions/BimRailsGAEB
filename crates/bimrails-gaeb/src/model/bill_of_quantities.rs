@@ -107,6 +107,14 @@ pub struct BillOfQuantities {
         forbidden = "!31"
     )]
     pub attachments: Vec<Attachment>,
+    /// Whether the bill has only the answers of a bidder, because it was read from the
+    /// file of a bid (84).
+    ///
+    /// Such a file does not say which items are alternatives, for example, and mostly
+    /// lacks the quantities. So the amounts are those that the bidder states, or `None`
+    /// after a change that affects them. Not in the XML.
+    #[gaeb()]
+    pub answers_only: bool,
 }
 
 /// A file that belongs to a quantity takeoff, e.g. a photo or a drawing.

@@ -116,15 +116,10 @@ def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
 
 
 class Bill:
-    """A bill of quantities or a cost determination.
+    """A bill of quantities or a cost determination."""
 
-    Its sums can be stated by the bidder. They are not checked themselves, only what
-    follows from them.
-    """
-
-    def __init__(self, document: Node, root: Node, *, is_stated: bool = False) -> None:
+    def __init__(self, document: Node, root: Node) -> None:
         self.root = root
-        self.is_stated = is_stated
         phase = document.findtext("*/{*}DP", "").strip(XML_SPACE)
         # Everything that is billed in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase)
@@ -155,7 +150,7 @@ class Bill:
             self._check_totals(node)
         if name(node) in {"Item", "HourItem", "MarkupItem", "CostElement"}:
             self._check_amount(node, "IT", lambda: self.total(node))
-        if name(node) == "MarkupItem" and not self.is_stated:
+        if name(node) == "MarkupItem":
             marked = lambda: add_up(self.marked(node).values())
             self._check_amount(node, "ITMarkup", marked)
         if name(node) == "AddItem":
@@ -262,18 +257,11 @@ class Bill:
         if name(node) == "CostElement":
             return self._cost(node)
         if name(node) in ITEMS:
-            total = self.priced(node) if self.counts(node) else None
-            return number(node, "IT") if total is None and self.is_stated else total
+            return self.priced(node) if self.counts(node) else None
         markup = number(node, "Markup")
-        if self.is_stated:
-            marked = number(node, "ITMarkup")
-            if marked is None or markup is None:
-                return number(node, "IT")
-        elif markup is None or not self.counts(node):
+        if markup is None or not self.counts(node):
             return Fraction(0)
-        else:
-            marked = add_up(self.marked(node).values())
-        total = rounded(marked * markup / 100)
+        total = rounded(add_up(self.marked(node).values()) * markup / 100)
         return less(total, number(node, "DiscountPcnt"))
 
     def _cost(self, element: Node) -> Fraction | None:
@@ -342,8 +330,7 @@ class Bill:
         return [(it, None) for it in items]
 
     def sum(self, level: Node) -> Fraction:
-        stated = number(totals(level), "Total") if self.is_stated else None
-        return add_up(map(self.net, self.summands(level))) if stated is None else stated
+        return add_up(map(self.net, self.summands(level)))
 
     def net(self, node: Node) -> Fraction:
         """What an entry adds to the level above it."""
@@ -391,8 +378,7 @@ class Bill:
         total = known(lambda: self.sum(level))
         after = known(lambda: net(level, self.sum(level)))
         if after is None or not self.has_amounts:
-            # A stated total stays, even if the total after the discount is unknown.
-            assert kinds <= (AGREED | {"Total"} if self.is_stated else AGREED)
+            assert kinds <= AGREED
             return
         assert number(own, "Total") == total
         has_discount = kinds & {"DiscountPcnt", "DiscountAmt"}
@@ -400,8 +386,6 @@ class Bill:
         assert number(own, "TotAfterDisc") == (after if is_shown else None)
         if not self.is_3_1:
             assert number(own, "TotalNet") == after
-        if self.is_stated:
-            return
         if not self.is_3_1:
             for i in range(1, 7):
                 share = known(lambda i=i: self.component(level, i))
@@ -437,28 +421,27 @@ class Bill:
             assert shown == {it: (part, tax(it)) for it, part in parts.items()}
 
 
-def bills(document: Node, *, is_stated: bool = False) -> list[Bill]:
+def bills(document: Node) -> list[Bill]:
     """The bills of quantities, and the costs of the project."""
     kinds = ["Award", "Invoice", "QtyDeterm", "ElementalCosting"]
     paths = [*[f"{{*}}{kind}/{{*}}BoQ" for kind in kinds], "{*}ElementalCosting"]
     nodes = [node for path in paths for node in document.iterfind(path)]
     # An element that only names the phase has no content.
     has_content = [node for node in nodes if [name(it) for it in node] != ["DP"]]
-    return [Bill(document, node, is_stated=is_stated) for node in has_content]
+    return [Bill(document, node) for node in has_content]
 
 
-def check_amounts(document: Node, *, is_stated: bool = False) -> None:
-    for bill in bills(document, is_stated=is_stated):
+def check_amounts(document: Node) -> None:
+    for bill in bills(document):
         bill.check()
 
 
-def stated_sums(bid: Node) -> Counter[Fraction]:
-    """The sums that nobody can calculate from the bid alone."""
-    levels = [number(it, "Total") for it in bid.iter("{*}Totals")]
-    markups = [number(it, "ITMarkup") for it in bid.iter("{*}MarkupItem")]
-    items = [it for it in bid.iter("{*}Item") if text(it, "Qty") is None]
-    sums = [*levels, *markups, *[number(it, "IT") for it in items]]
-    return Counter(it for it in sums if it is not None)
+def amounts(document: Node) -> Counter[tuple[str, Fraction]]:
+    """The amounts in the totals and items of a file, whoever calculated them."""
+    found = [*document.iterfind(".//{*}Totals//{*}*"), *document.iter("{*}IT")]
+    found += document.iter("{*}ITMarkup")
+    texts = [(name(it), (it.text or "").strip(XML_SPACE)) for it in found]
+    return Counter((kind, Fraction(text)) for kind, text in texts if text)
 
 
 def costs_by_type(document: Node) -> list[Fraction | None]:

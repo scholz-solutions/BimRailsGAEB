@@ -2,14 +2,13 @@
 //! the rules of GAEB. The arithmetic is in [`crate::calc`], and the rules for
 //! quantity takeoffs are in [`crate::takeoff`].
 
-use std::collections::{HashMap, HashSet};
-use std::mem;
+use std::collections::HashMap;
 
 use super::{
     Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category,
     ChangeOrderStatus, Content, CostApproach, CostDetermination, CostElement, CostEntry,
-    CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase,
-    Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Price,
+    Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown};
 use crate::node::{self, Part};
@@ -70,16 +69,13 @@ impl Document {
     ///
     /// # Bids that were read from a file
     ///
-    /// The file of a bid (84) does not say which entries count, so the sums that the bidder
-    /// states stay, and VAT and the net and gross totals follow from them. If the sums do
-    /// not fit the prices, quantities, discounts and VAT rates, everything is calculated
-    /// again. Then every item with a quantity and a price counts, but no markup item. To
-    /// avoid this, take the bid over into its tender with
-    /// [`take_over_bid`](Self::take_over_bid) first.
-    ///
-    /// Change a bid only with [`edit`](Self::edit) and the methods for entries, such as
-    /// [`remove_entry`](Self::remove_entry). After a direct change, this method cannot tell,
-    /// for example, that an entry is missing.
+    /// The file of a bid (84) does not say how its sums are calculated, see
+    /// [`BillOfQuantities::answers_only`]. So the amounts stay as the bidder states them,
+    /// and only a missing net total or VAT is calculated from the other totals. A change
+    /// with [`edit`](Self::edit) or another method that affects any amount sets all of
+    /// them to `None`. To calculate them, take the bid over into its tender with
+    /// [`take_over_bid`](Self::take_over_bid). This method does not notice what you
+    /// assigned to a field directly.
     ///
     /// # Examples
     ///
@@ -98,20 +94,18 @@ impl Document {
         self.determine_quantities();
         node::edit(self, &mut CostApproach::calculate);
         node::edit(self, &mut Property::calculate);
-        // The full numbers come first, because they do not affect whether stated sums fit.
         node::edit(self, &mut |it: &mut BillOfQuantities| {
             it.content.number(None);
         });
         if let Some(bill) = &mut self.bill_of_quantities {
-            let stated = (self.phase == Phase::Bid).then(|| bill.clone());
-            bill.calculate(if self.phase.is_invoice() {
-                Counting::All
+            if bill.answers_only {
+                node::edit(bill, &mut Totals::complete);
             } else {
-                Counting::Awarded
-            });
-            if let Some(stated) = stated.filter(|it| it.sums() != bill.sums() && it.is_consistent())
-            {
-                *bill = stated;
+                bill.calculate(if self.phase.is_invoice() {
+                    Counting::All
+                } else {
+                    Counting::Awarded
+                });
             }
         }
         if let Some(costs) = &mut self.cost_determination {
@@ -119,36 +113,22 @@ impl Document {
         }
     }
 
-    /// Like [`calculate`](Self::calculate), but does not keep the sums of a bid.
+    /// Like [`calculate`](Self::calculate), but without the amounts that a bidder states.
     pub(crate) fn recalculate(&mut self) {
         if let Some(bill) = &mut self.bill_of_quantities {
-            bill.totals.total = Computed::default();
+            node::forget(bill);
         }
         self.calculate();
     }
 
-    /// Like [`calculate`](Self::calculate), but keeps the sums of a bid without a
-    /// comparison with its prices.
-    pub(crate) fn complete(&mut self) {
-        self.total_all_items();
-        self.calculate();
-    }
-
-    /// Calculates the total of each item of a bid, also of those that do not count,
-    /// because its file does not say which these are. The sums stay.
-    pub(crate) fn total_all_items(&mut self) {
-        if let (Phase::Bid, Some(bill)) = (self.phase, &mut self.bill_of_quantities) {
-            bill.calculate(Counting::Stated);
-        }
-    }
-
-    /// Makes a change and calculates. The sums of a bid stay if nothing has changed
-    /// that they depend on.
+    /// Makes a change and calculates. The amounts that a bidder states stay if nothing has
+    /// changed that they depend on.
     pub(crate) fn change(&mut self, change: impl FnOnce(&mut Self)) {
-        let old = (self.phase == Phase::Bid).then(|| self.bill_of_quantities.clone());
+        let stated = self.bill_of_quantities.as_ref();
+        let stated = stated.filter(|it| it.answers_only).cloned();
         change(self);
-        let bills = old.flatten().zip(self.bill_of_quantities.as_mut());
-        if bills.is_some_and(|(old, bill)| bill.keep_sums(&old)) {
+        let bills = self.bill_of_quantities.as_mut().zip(stated);
+        if bills.is_some_and(|(bill, stated)| bill.keep_amounts(&stated)) {
             self.calculate();
         } else {
             self.recalculate();
@@ -273,9 +253,6 @@ enum Counting {
     All,
     /// Those that are awarded, or need no award.
     Awarded,
-    /// All, because the file of a bid does not say which are awarded. The sums in it
-    /// stay, and only what follows from them is calculated.
-    Stated,
     Nothing,
 }
 
@@ -329,14 +306,10 @@ impl Above<'_> {
     }
 
     fn counts(&self, entry: &Entry) -> bool {
-        match self.counting {
-            Counting::Stated => return true,
-            Counting::All => {
-                // Only an item can lack a billed quantity.
-                let is_billed = |it: &Item| it.billed_quantity.is_some();
-                return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
-            }
-            Counting::Awarded | Counting::Nothing => {}
+        if self.counting == Counting::All {
+            // Only an item can lack a billed quantity.
+            let is_billed = |it: &Item| it.billed_quantity.is_some();
+            return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
         }
         let (alternative, change_order, status, is_optional) = match entry {
             Entry::Category(it) => (
@@ -532,8 +505,6 @@ fn referenced<'a>(items: &'a Items, id: Option<&String>) -> Known<Option<&'a Pri
 /// What is needed for the entries of a bill that refer to others.
 #[derive(Default)]
 struct Index {
-    /// The VAT rates that occur in the bill, if its sums are stated.
-    rates: Option<HashSet<Option<Number>>>,
     items: Items,
     categories: HashMap<String, Known<Sums>>,
     /// The costs of the items by the keys of the cost types.
@@ -550,37 +521,20 @@ impl BillOfQuantities {
             counting,
             awarded: &awarded,
         };
-        let mut index = Index {
-            rates: (counting == Counting::Stated).then(|| self.vat_rates()),
-            ..Index::default()
-        };
+        let mut index = Index::default();
         index.add_items(&self.content, above);
         let sums = index.content(&mut self.content, above);
-        let rates = index.rates.as_ref();
-        self.totals.calculate(sums, above.rate, rates).ok();
+        self.totals.calculate(sums, above.rate).ok();
         for group in &mut self.lot_groups {
             let rate = rate_or(group.totals.vat_percent.as_ref(), above.rate);
             let sums = index.lots(&group.lots);
-            group.totals.calculate(sums, rate, rates).ok();
+            group.totals.calculate(sums, rate).ok();
         }
         for kind in &mut self.cost_types {
             let costs = index.costs.get(key(kind.key.as_ref())).copied();
             kind.total = Computed::new(costs.and_then(Result::ok));
         }
         index
-    }
-
-    /// The VAT rates that occur in the bill. `None` stands for a missing rate of the bill,
-    /// because it can be that of any entry.
-    fn vat_rates(&self) -> HashSet<Option<Number>> {
-        let totals = node::find::<Totals>(self).into_iter();
-        let items = node::find::<Item>(self).into_iter();
-        let rates = totals.map(|it| &it.vat_percent);
-        let rates = rates.chain(items.map(|it| &it.vat_percent)).flatten();
-        let rates = rates.map(|it| number(Some(it)).ok().flatten());
-        rates
-            .chain([number(self.totals.vat_percent.as_ref()).ok().flatten()])
-            .collect()
     }
 
     /// The totals of all entries and levels.
@@ -592,16 +546,9 @@ impl BillOfQuantities {
         totals.chain(items).chain(markups).collect()
     }
 
-    /// Whether the sums of a bid fit its prices, quantities, discounts and VAT rates.
-    fn is_consistent(&self) -> bool {
-        let mut calculated = self.clone();
-        calculated.calculate(Counting::Stated);
-        self.totals.total.is_some() && calculated == *self
-    }
-
-    /// Takes over the sums of `old`, an earlier state of this bill. Returns whether
+    /// Takes over the amounts of `old`, an earlier state of this bill. Returns whether
     /// nothing has changed that they depend on.
-    fn keep_sums(&mut self, old: &Self) -> bool {
+    fn keep_amounts(&mut self, old: &Self) -> bool {
         /// Compares the values of a type in both bills.
         fn each<T: Part>(
             new: &mut BillOfQuantities,
@@ -701,9 +648,6 @@ impl Index {
                     add(&mut sum, &sums);
                     marks.add(it, &sums);
                 }
-                Entry::MarkupItem(it) if above.counting == Counting::Stated && it.is_stated() => {
-                    add(&mut sum, &it.state());
-                }
                 Entry::MarkupItem(it) => {
                     let marked = marks.of(it, self);
                     add(&mut sum, &it.calculate(marked, above));
@@ -725,7 +669,7 @@ impl Index {
             Some(content) => self.content(content, above),
             None => Ok(Sums::default()),
         };
-        let sums = (it.totals).calculate(sums, above.rate, self.rates.as_ref());
+        let sums = (it.totals).calculate(sums, above.rate);
         let id = it.id.clone();
         self.categories.extend(id.map(|id| (id, sums.clone())));
         sums
@@ -760,15 +704,11 @@ impl Index {
 
 impl Item {
     fn calculate(&mut self, above: Above<'_>) -> Known<Sums> {
-        let stated = *mem::take(&mut self.total);
+        self.total = Computed::default();
         if above.counting == Counting::Nothing {
             return Ok(Sums::default());
         }
-        let priced = Priced::of(self, above)?;
-        // Only the tender has the quantity, unless the bidder had to determine it.
-        let stated = stated.filter(|_| above.counting == Counting::Stated);
-        let stated = stated.map(|total| Sums::of(priced.rate, total));
-        let Some(sums) = priced.total(None)?.or(stated) else {
+        let Some(sums) = Priced::of(self, above)?.total(None)? else {
             return Ok(Sums::default());
         };
         self.total = Computed::new(Some(sums.parts.sum()?));
@@ -787,7 +727,8 @@ impl MarkupItem {
                 return Ok(Parts::default());
             };
             let marked = marked?;
-            let total = self.on(marked.sum()?, markup)?;
+            let discount = number(self.discount_percent.as_ref())?;
+            let total = marked.sum()?.percent(markup)?.less_percent(discount)?;
             if total == Amount::ZERO {
                 // The items can still have VAT if only their sum is zero.
                 return Ok(Parts::default());
@@ -802,25 +743,6 @@ impl MarkupItem {
             ..Sums::default()
         })
     }
-
-    /// The markup on an amount, less the discount.
-    fn on(&self, marked: Amount, markup: Number) -> Known<Amount> {
-        let discount = number(self.discount_percent.as_ref())?;
-        marked.percent(markup)?.less_percent(discount)
-    }
-
-    fn is_stated(&self) -> bool {
-        self.marked_total.is_some() || self.total.is_some()
-    }
-
-    /// Calculates the total from the stated sum of the items, if there is one.
-    fn state(&mut self) -> Known<Sums> {
-        if let (Some(marked), Some(markup)) = (*self.marked_total, number(self.markup.as_ref())?) {
-            self.total = Computed::new(self.on(marked, markup).ok());
-        }
-        // The rate is unknown, because the items are.
-        Ok((*self.total).map_or_else(Sums::default, |total| Sums::of(None, total)))
-    }
 }
 
 impl CostDetermination {
@@ -831,7 +753,7 @@ impl CostDetermination {
         }
         let rate = number(self.totals.vat_percent.as_ref());
         let sums = CostEntry::sum(&mut self.content, &items, rate);
-        self.totals.calculate(sums, rate, None).ok();
+        self.totals.calculate(sums, rate).ok();
     }
 }
 
@@ -863,7 +785,7 @@ impl CostSection {
     fn calculate(&mut self, items: &Items, above: Rate) -> Known<Sums> {
         let rate = rate_or(self.totals.vat_percent.as_ref(), above);
         let sums = CostEntry::sum(&mut self.content, items, rate);
-        self.totals.calculate(sums, rate, None)
+        self.totals.calculate(sums, rate)
     }
 }
 
@@ -989,33 +911,15 @@ impl Totals {
         }
     }
 
-    /// Fills in the totals and returns the sum after the discount. With `rates`, the
-    /// VAT rates of the bill, a stated total replaces the sum of the content.
-    fn calculate(
-        &mut self,
-        sums: Known<Sums>,
-        rate: Rate,
-        rates: Option<&HashSet<Option<Number>>>,
-    ) -> Known<Sums> {
-        let agreed = self.agreed();
-        let stated = mem::replace(self, agreed);
-        let given = (*stated.total).zip(rates);
-        let (total, net, parts, components);
-        if let Some((sum, rates)) = given {
-            // It stays, even if the total after the discount has too many digits.
-            self.total = Computed::new(Some(sum));
-            (total, net) = (sum, self.net(sum)?);
-            let is_only = |rate: &Number| rates.len() == 1 && rates.contains(&Some(*rate));
-            parts = Parts::of(rate?.filter(is_only), net);
-            components = stated.total_net_components.map(|it| it.map(Ok));
-        } else {
-            let sums = sums?;
-            total = sums.parts.sum()?;
-            net = self.net(total)?;
-            parts = sums.parts.split(net, rate?)?;
-            let share = |it: Known<Amount>| it.and_then(|it| it.in_proportion(net, total));
-            components = sums.components.map(|it| it.map(share));
-        }
+    /// Fills in the totals and returns the sum after the discount.
+    fn calculate(&mut self, sums: Known<Sums>, rate: Rate) -> Known<Sums> {
+        *self = self.agreed();
+        let sums = sums?;
+        let total = sums.parts.sum()?;
+        let net = self.net(total)?;
+        let parts = sums.parts.split(net, rate?)?;
+        let share = |it: Known<Amount>| it.and_then(|it| it.in_proportion(net, total));
+        let components = sums.components.map(|it| it.map(share));
         self.total = Computed::new(Some(total));
         let has_discount = self.discount_amount.is_some() || self.discount_percent.is_some();
         if has_discount && self.lump_sum.is_none() {
@@ -1024,26 +928,17 @@ impl Totals {
         self.total_net = Computed::new(Some(net));
         self.total_net_components = Computed::new(components.map(|it| it?.ok()));
         self.tax(&parts, net);
-        if let Some((_, rates)) = given
-            && self.vat_parts.is_empty()
-        {
-            self.keep_tax(stated, rates);
-        }
         Ok(Sums { parts, components })
     }
 
-    /// Takes over the stated VAT if each of its rates occurs in the bill. It cannot be
-    /// calculated, because a bid does not say which part of the total has which rate.
-    fn keep_tax(&mut self, stated: Self, rates: &HashSet<Option<Number>>) {
-        let is_known = |it: &VatPart| {
-            let rate = number(it.vat_percent.as_ref()).ok().flatten();
-            rates.contains(&rate) || rates.iter().all(Option::is_none)
-        };
-        if stated.vat_parts.iter().all(is_known) {
-            self.vat_parts = stated.vat_parts;
-            self.vat_amount = stated.vat_amount;
-            self.total_gross = stated.total_gross;
-        }
+    /// Fills in the net total and the VAT if a bidder does not state them. Version 3.1 has
+    /// no fields for them.
+    fn complete(&mut self) {
+        let net = || self.net((*self.total)?).ok();
+        let net = self.total_net.or_else(net);
+        let vat = || (*self.total_gross)?.minus(net?).ok();
+        self.vat_amount = Computed::new(self.vat_amount.or_else(vat));
+        self.total_net = Computed::new(net);
     }
 
     /// The agreed lump sum, or else the total less the discount.

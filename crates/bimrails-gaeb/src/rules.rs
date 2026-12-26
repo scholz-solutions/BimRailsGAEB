@@ -153,6 +153,8 @@ pub(crate) enum Holds {
     Variant,
     /// A field that is calculated.
     Computed,
+    /// A field that is not in the XML.
+    Nothing,
 }
 
 impl Member {

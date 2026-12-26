@@ -158,6 +158,19 @@ impl<T: Default> Slot for Computed<T> {
     }
 }
 
+impl Field for bool {
+    const HOLDS: Holds = Holds::Nothing;
+}
+
+/// Information that is not in the XML.
+impl Slot for bool {
+    fn values(&self) -> Vec<&dyn Node> {
+        Vec::new()
+    }
+
+    fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
+}
+
 /// Removes the calculated values in `node`.
 pub(crate) fn forget(node: &mut dyn Node) {
     for (_, slot) in node.parts_mut() {

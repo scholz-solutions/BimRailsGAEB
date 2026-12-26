@@ -43,6 +43,7 @@ from bimrails_gaeb import (
     find_all,
     from_xml,
     remove_entry,
+    take_over_bid,
     to_xml,
 )
 from gaeb_amounts import check_amounts, costs_by_type
@@ -323,32 +324,28 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     # Only the bid on a time contract has markups.
     document = _each(Category, markup=None)(_each(Item, markup=None)(document))
     figures = _figures(document)
-    if any(total is None for total, *_ in figures):
-        return
-    # The document still has them, but its file has only the sums.
+    # The document still has them, but its file has only the amounts of what counts.
     bid, _ = convert(document, phase="84")
     assert _figures(bid) == figures
     written = to_xml(bid)
     note(written)
-    check_amounts(etree.fromstring(written), is_stated=True)
     sent = from_xml(written)
-    # Version 3.1 has no field for the VAT of several rates.
-    shown = 2 if bid.version.startswith("3.1") else 3
-    assert [it[:shown] for it in _figures(sent)] == [it[:shown] for it in figures]
+    assert _figures(sent) == figures
+    totals = [it.total for it in find_all(document, Item)]
+    assert [it.total for it in find_all(sent, Item)] == totals
 
     # They stay as long as nothing changes that they depend on.
     comment = Text(content=[TextNode.Span(Span(text="ab Lager"))])
-    commented = edit(bid, Item, lambda it: it.__replace__(bidder_comments=[comment]))
+    commented = edit(sent, Item, lambda it: it.__replace__(bidder_comments=[comment]))
     commented = commented.__replace__(creation=Creation(date="2026-12-24"))
-    assert _figures(commented) == _figures(bid)
+    assert _figures(commented) == figures
 
-    # After any other change, the same entries count as before, but everything in a bid
-    # that was read from its file.
+    # After any other change, the file alone is not enough to calculate them.
     change = data.draw(st.sampled_from(CHANGES))
     assert _figures(change(bid)) == _figures(change(document))
-    changed = to_xml(change(sent))
-    note(changed)
-    check_amounts(etree.fromstring(changed), is_stated=changed == to_xml(sent))
+    changed = change(sent)
+    assert changed == sent or {it[:2] for it in _figures(changed)} == {(None, None)}
+    assert _figures(take_over_bid(document, sent)) == figures
 
 
 def _cost_per_unit(it: CostApproach) -> str | None:

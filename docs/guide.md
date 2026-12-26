@@ -251,12 +251,13 @@ price. A bid also has to name the bidder (`contractor`).
 
 You can still change prices in `bid`, and its totals stay right. Its file, however, lacks
 the short texts and does not say which items are alternatives or provisional, or what a
-markup item applies to. `losses` lists everything that `to_xml` will leave out. So save a
-draft of `work` and not of `bid`.
+markup item applies to. Items that do not count have only a unit price in it and no total,
+as GAEB defines. `losses` lists everything that `to_xml` will leave out. So save a draft of
+`work` and not of `bid`.
 
-A bid that you read from its file has the totals that the bidder states. Before you change
-anything in it, combine it with the tender as shown below. Otherwise every item with a
-quantity and a price counts in the new totals, but no markup item.
+A bid that you read from its file has the amounts that the bidder states. To calculate with
+it, you need the tender too: if you change a price in the bid alone, all its amounts become
+`None`.
 
 For the order, the client needs both the tender and the bid:
 
@@ -472,8 +473,8 @@ The documentation of a field names the texts of its value list. Most lists accep
 texts too, because a file may contain them.
 
 Documents and their parts can be pickled, for example to send them to another process. A
-document keeps its amounts, but a part on its own loses them. So does a bid (84) with the
-totals that the bidder states: send its XML instead. A `Loss` cannot be pickled; send
+document keeps its amounts, but a part on its own loses them. So does a bid (84) that was
+read from a file: send its XML instead. A `Loss` cannot be pickled; send
 `str(loss)` instead.
 
 ### Performance
@@ -512,7 +513,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 ```
 
 After you have assigned to a field directly, call `calculate` to update the amounts. Change
-a bid (84) only with the methods, which notice when its totals no longer fit.
+a bid (84) that was read from a file only with the methods, because `calculate` keeps its
+amounts.
 
 The free functions `edit` and `find_all` do the same as the methods for a part of a document.
 A changed part has no amounts until you call `calculate`.

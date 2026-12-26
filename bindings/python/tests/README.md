@@ -45,7 +45,7 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated, so the test checks the amounts by the rules
-[below](#all-amounts-are-right-to-the-cent). The sums that a bid (84) states have to stay.
+[below](#all-amounts-are-right-to-the-cent). In a bid (84), all amounts have to stay.
 The test compares every other element and attribute, for files that range from almost empty
 to deeply nested ones with lots, long texts and tables, in UTF-8, UTF-16 or Windows-1252.
 The full number of each category and item has to consist of the numbers in the file. The two
@@ -102,9 +102,10 @@ calculated amounts. The test therefore puts the markups of a time contract into 
 An order (86) also becomes an invoice. A discount that was agreed as an amount then has the
 same share of the total, and so has the markup of a time contract, which becomes a discount.
 
-A bid (84) made from a bill has the same sums, also after a change of a price, a quantity,
-a discount or the structure. Its file lacks the marks for alternatives and the like. After
-it is read, the sums stay until such a change, and then everything in the bid counts.
+A bid (84) made from a bill has the same amounts, also after a change of a price, a
+quantity, a discount or the structure. Its file lacks the marks for alternatives and the
+like, but only the items that count have a total in it. After the file is read, the amounts
+stay until such a change. Then they are missing until the bid is combined with the tender.
 
 [gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
 to follow from the figures next to it and one level below it.

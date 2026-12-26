@@ -84,8 +84,8 @@ the like, on which the sums depend:
 
 - `Document::convert` reports the marks as losses but keeps them in the document, and
   `Document::to_xml` leaves them out.
-- In a bid that was read from a file, only the sums in the file are right. They stay until
-  something changes that they depend on.
+- The amounts of a bid that was read from a file are those in the file, because they cannot
+  be calculated from it. `BillOfQuantities::answers_only` marks such a bill.
 
 ## Breaking changes
 

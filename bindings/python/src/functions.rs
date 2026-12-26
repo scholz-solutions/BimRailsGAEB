@@ -35,11 +35,9 @@ impl AsRef<[u8]> for File {
 /// calculated are not taken from the file. They are calculated here and after
 /// every change of the document.
 ///
-/// The file of a bid (84) does not say which items are alternatives, for example, so
-/// its sums are taken from the file. If a change can affect them, such as another price
-/// or an entry that is inserted, moved or removed, everything is calculated again. Then
-/// every item with a quantity and a price counts, but no markup item. To avoid this,
-/// use `take_over_bid` first.
+/// The amounts of a bid (84) are taken from the file, because only the tender says how
+/// they are calculated. After a change that affects them, they are `None`. Use
+/// `take_over_bid` to combine the bid with its tender.
 ///
 /// Errors in the XML are accepted if the content is still clear, e.g. control
 /// characters, which are dropped, or a `&` that is not escaped. White space around

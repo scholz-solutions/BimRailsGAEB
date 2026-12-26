@@ -31,7 +31,6 @@ impl Document {
     pub fn to_xml(&self) -> Result<String, Error> {
         let mut document = self.clone();
         document.calculate();
-        document.total_all_items();
         let cx = Cx::new(document.version, document.phase.code());
         let mut root = Element::new(Document::ELEMENT);
         document
@@ -81,6 +80,12 @@ impl<T: Write, const N: usize> WriteField for [Option<T>; N] {
         values
             .filter_map(|(i, x)| Some((i, x.as_ref()? as &dyn Write)))
             .collect()
+    }
+}
+
+impl WriteField for bool {
+    fn values(&self) -> Vec<(usize, &dyn Write)> {
+        Vec::new()
     }
 }
 

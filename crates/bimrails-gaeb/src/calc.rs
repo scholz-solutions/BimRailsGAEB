@@ -22,7 +22,7 @@ const MAX_DIGITS: u32 = 17;
 const PERCENT_DIGITS: u32 = 9;
 
 /// A calculated field. It cannot be set, and its value in a file is ignored, except for
-/// the sums of a bid (84). [`Document::calculate`](crate::Document::calculate) fills it.
+/// the amounts of a bid (84). [`Document::calculate`](crate::Document::calculate) fills it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Computed<T>(T);
 

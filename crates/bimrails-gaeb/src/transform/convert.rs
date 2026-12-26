@@ -158,10 +158,10 @@ impl Document {
             edit(self, &mut |it: &mut Category| it.markup = None);
             edit(self, &mut |it: &mut Item| it.markup = None);
         }
-        if is_new_phase || count(self) != before {
-            self.recalculate();
+        if phase == Phase::Bid && !is_new_phase && count(self) == before {
+            self.calculate();
         } else {
-            self.complete();
+            self.recalculate();
         }
         Ok(losses)
     }

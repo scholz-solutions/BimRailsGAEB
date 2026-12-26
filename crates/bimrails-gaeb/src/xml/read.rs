@@ -22,7 +22,7 @@ impl Document {
     ///
     /// Totals, VAT, the quantities of takeoffs and all other values that can be
     /// calculated are not taken from the file but calculated, as by
-    /// [`calculate`](Self::calculate). Only the sums of a bid (84) are taken from it.
+    /// [`calculate`](Self::calculate). Only the amounts of a bid (84) are taken from it.
     ///
     /// White space around texts is dropped, except in formatted text, images, style
     /// sheets and rows of quantity takeoffs.
@@ -37,7 +37,10 @@ impl Document {
         let version: Version = first(&root, "version")?;
         let phase: Phase = first(&root, "phase")?;
         let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
-        document.complete();
+        if let (Phase::Bid, Some(bill)) = (phase, &mut document.bill_of_quantities) {
+            bill.answers_only = true;
+        }
+        document.calculate();
         Ok(document)
     }
 }
@@ -178,7 +181,14 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
     }
 }
 
-/// Only the sums of a bid stay as they are read; `calculate` replaces all others.
+impl ReadField for bool {
+    type Value = String;
+    fn read_field(_: &Binding, _: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+        Ok(false)
+    }
+}
+
+/// Only the amounts of a bid stay as they are read; `calculate` replaces all others.
 /// So one that is not a number is no error.
 impl<T: ReadField + Default> ReadField for Computed<T> {
     type Value = T::Value;
