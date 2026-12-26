@@ -272,8 +272,10 @@ class Bill:
 
     def _is_unpaid(self, node: Node) -> bool:
         """Whether an entry has no total although its figures give one."""
-        calculate = self.priced if name(node) in ITEMS else self._marked_up
-        return bool(calculate(node)) and not number(node, "IT")
+        if name(node) in ITEMS:
+            return self.priced(node) is not None and number(node, "IT") is None
+        # A markup item that does not count has a total of zero.
+        return bool(self._marked_up(node)) and not number(node, "IT")
 
     def _cost(self, element: Node) -> Fraction | None:
         quantity, price = number(element, "Qty"), number(element, "UP")
