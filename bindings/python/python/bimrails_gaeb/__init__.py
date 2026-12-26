@@ -1,7 +1,8 @@
 """Reads, edits and writes GAEB DA XML.
 
-`from_xml` turns the bytes of a file into a `Document`, `to_xml` turns it back into XML.
-All objects are immutable: a change returns a new document.
+`Document.from_xml` turns the bytes of a file into a `Document`, `Document.to_xml` turns it
+back into XML. A `WorkPackage` makes the next document, such as an order from tender and bid.
+The documents and everything in them are immutable: a change returns a new document.
 """
 
 from collections.abc import Callable
@@ -12,6 +13,9 @@ from bimrails_gaeb._core import *
 
 __all__: list[str] = ["Error", "edit", "find_all"]
 __all__ += _core.__all__
+# `edit` and `find_all` below wrap them.
+__all__.remove("_edit")
+__all__.remove("_find_all")
 
 P = TypeVar("P")
 T = TypeVar("T")

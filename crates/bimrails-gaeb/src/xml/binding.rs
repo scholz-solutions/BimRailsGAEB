@@ -6,6 +6,7 @@ use super::tree::Element;
 use crate::rules::{Cx, Holds, Member, Valued, value};
 
 /// Where the values of a field, or of a variant of a choice, are located.
+#[expect(clippy::struct_excessive_bools, reason = "flags of the annotations")]
 pub(crate) struct Binding {
     pub(crate) member: &'static Member,
     /// Names of the elements that lead to the value. The last one can also be:
@@ -22,6 +23,8 @@ pub(crate) struct Binding {
     /// The elements above the value are written even without a value. For a
     /// variant, an empty text counts as no value.
     pub(crate) wrapper: bool,
+    /// Another field writes the text, and this one is only read from it.
+    pub(crate) shared: bool,
     /// Name of the element in front of which the value is written, if there is
     /// one.
     pub(crate) before: Valued<&'static str>,

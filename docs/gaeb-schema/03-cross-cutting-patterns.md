@@ -147,12 +147,12 @@ The award contains information that is not attached to individual items:
 - **Maintenance**: kind of maintenance and treatment, date and time of order handover,
   who orders for whom, urgency
 - **Master agreement** (in 81–83, 86, 87, 52, 83Z and 86ZR): whether it is a
-  mark-up/mark-down procedure, label of the construction work, work areas with estimated
+  markup/markdown procedure, label of the construction work, work areas with estimated
   annual value, measure number, term (start and duration in months or end), conclusion date,
   contract version, contract values (total, maximum), number of agreements and share of the
   orders per agreement, value limit and surcharge for very small orders, awarding agency,
   requester
-- **Individual order** (in 81, 82, 52 and 86ZE): contact person, certifier of the hours
+- **Call order** (in 81, 82, 52 and 86ZE): contact person, certifier of the hours
   worked, place of the work
 
 ## Additional texts

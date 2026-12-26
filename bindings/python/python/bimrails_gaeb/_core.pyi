@@ -4,10 +4,10 @@ Native extension module `bimrails_gaeb._core`.
 
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Any, Final, SupportsIndex, final
+from typing import Any, Final, Literal, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "Notice", "Order", "OrderItem", "OrderItemReference", "Payment", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "notices", "remove_entry", "renumber", "take_over_bid", "to_xml"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CallOrder", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComparedItem", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "Notice", "Offer", "OfferedPrice", "Order", "OrderItem", "OrderItemReference", "Payment", "PerformanceDescription", "Price", "PriceChange", "PriceComparison", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "WorkPackage", "_edit", "_find_all"]
 
 @final
 class AdditionalText:
@@ -654,6 +654,38 @@ class Breakdown:
         """
 
 @final
+class CallOrder:
+    """
+    Information about a call order (Einzelauftrag).
+    """
+    def __copy__(self, /) -> CallOrder: ...
+    def __deepcopy__(self, /, _memo: Any) -> CallOrder: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> CallOrder: ...
+    def __replace__(self, /, *, contact: str | None = ..., attestor: str | None = ..., location: Text | None = ...) -> CallOrder:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def attestor(self, /) -> str | None:
+        """
+        Who signs the time sheets (Stundenlohnzettel).
+        """
+    @property
+    def contact(self, /) -> str | None:
+        """
+        Contact person.
+        """
+    @property
+    def location(self, /) -> Text | None:
+        """
+        Where the work is done.
+        """
+
+@final
 class CashDiscount:
     """
     A cash discount (Skonto).
@@ -910,7 +942,7 @@ class ChangeOrder:
     @property
     def phase(self, /) -> str | None:
         """
-        Exchange phase of the change order.
+        Step of the negotiation of the change order.
 
         Texts in GAEB: `CallChangOrder`, `SupplBid`, `SupplAgree`.
         """
@@ -946,7 +978,7 @@ class ChangeOrderMark:
     @property
     def number(self, /) -> str | None:
         """
-        Number of the change order. For 0 and 999, see [`ChangeOrder`].
+        Number of the change order. For 0 and 999, see `ChangeOrder`.
         """
     @property
     def status(self, /) -> str | None:
@@ -982,6 +1014,43 @@ class Communication:
     def response(self, /) -> str | None:
         """
         The answer.
+        """
+
+@final
+class ComparedItem:
+    """
+    An item in a comparison of prices.
+    """
+    def __copy__(self, /) -> ComparedItem: ...
+    def __deepcopy__(self, /, _memo: Any) -> ComparedItem: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @property
+    def full_number(self, /) -> str:
+        """
+        Full ordinal number.
+        """
+    @property
+    def outline(self, /) -> str | None:
+        """
+        Short text.
+        """
+    @property
+    def prices(self, /) -> tuple[OfferedPrice | None, ...]:
+        """
+        The price in each of the `offers`, in the same order. `None`
+        if the document has none for this item.
+        """
+    @property
+    def quantity(self, /) -> str | None:
+        """
+        Quantity.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit of measure.
         """
 
 @disjoint_base
@@ -1265,8 +1334,8 @@ class CostDetermination:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, bills_of_quantities: Sequence[BillOfQuantities] = ..., name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis_date: str | None = None, basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = None, breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination: ...
-    def __replace__(self, /, *, id: str | None = ..., bills_of_quantities: Sequence[BillOfQuantities] = ..., name: str | None = ..., title: str | None = ..., kind: str | None = ..., method: str | None = ..., date: str | None = ..., currency: Currency | None = ..., basis_date: str | None = ..., basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = ..., breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination:
+    def __new__(cls, /, *, id: str | None = None, bills_of_quantities: Sequence[BillOfQuantities] = ..., numbers: Literal["part", "full"] | None = None, name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis_date: str | None = None, basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = None, breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination: ...
+    def __replace__(self, /, *, id: str | None = ..., bills_of_quantities: Sequence[BillOfQuantities] = ..., numbers: Literal["part", "full"] | None = ..., name: str | None = ..., title: str | None = ..., kind: str | None = ..., method: str | None = ..., date: str | None = ..., currency: Currency | None = ..., basis_date: str | None = ..., basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = ..., breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1349,6 +1418,11 @@ class CostDetermination:
     def name(self, /) -> str | None:
         """
         Short name.
+        """
+    @property
+    def numbers(self, /) -> Literal["part", "full"] | None:
+        """
+        Which number the sections and elements have. Without it, `part` applies.
         """
     @property
     def price_date(self, /) -> str | None:
@@ -1634,8 +1708,8 @@ class CostSection:
 @final
 class CostType:
     """
-    A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in the
-    phases 50 to 52 and 80.
+    A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in
+    documents about costs, calculations and catalogues.
     """
     def __copy__(self, /) -> CostType: ...
     def __deepcopy__(self, /, _memo: Any) -> CostType: ...
@@ -1805,7 +1879,7 @@ class Description:
     @property
     def catalogue_number(self, /) -> str | None:
         """
-        Number in the catalogue the text comes from. In an individual order (86ZE),
+        Number in the catalogue the text comes from. In a call order,
         it is the ordinal number in the bill of the time contract.
         """
     @property
@@ -1823,7 +1897,7 @@ class Description:
     @property
     def id(self, /) -> str | None:
         """
-        Identifier. It is the same in tender (83) and bid (84).
+        Identifier. It is the same in tender and bid.
         """
     @property
     def outline(self, /) -> Text | None:
@@ -1857,8 +1931,8 @@ class Description:
     @property
     def submission_comment(self, /) -> Text | None:
         """
-        Comment on a bid in a price comparison (84P). The schemas also allow it in the
-        phases 80 to 82, but GAEB does not intend it there.
+        Comment on a bid in a price comparison (84P). The schemas also allow it in a
+        catalogue, a specification and a cost estimate, but GAEB does not intend it there.
         """
 
 @final
@@ -1903,20 +1977,17 @@ class Document:
     """
     A GAEB DA XML document.
 
-    Its phase decides what it contains: a bill of quantities (80 to 87), its
-    calculation (52) or quantity determination (31), a time contract (83Z to 86ZE), an
-    invoice (89 and 89B), the costs of a construction project (50 and 51), or an order
-    between a trade business and a wholesaler (93, 94, 96 and 97).
-
-    A method that fails leaves the document as it was.
+    Its `kind` decides what it contains: most kinds a bill of quantities,
+    others the costs of a construction project, or an order between a trade business and a
+    wholesaler.
     """
     def __copy__(self, /) -> Document: ...
     def __deepcopy__(self, /, _memo: Any) -> Document: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: str, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, client: ContractParty | None = None, requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = None, sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = None) -> Document: ...
-    def __replace__(self, /, *, version: str = ..., creation: Creation = ..., project: Project | None = ..., phase: str = ..., award: AwardInfo | None = ..., individual_order: IndividualOrder | None = ..., client: ContractParty | None = ..., requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = ..., sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = ..., invoice: Invoice | None = ..., cost_determination: CostDetermination | None = ..., order: Order | None = ..., wage_change: WageChange | None = ..., additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = ...) -> Document:
+    def __new__(cls, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"], creation: Creation = ..., project: Project | None = None, kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"], award: AwardInfo | None = None, call_order: CallOrder | None = None, client: ContractParty | None = None, requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = None, sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __replace__(self, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] = ..., creation: Creation = ..., project: Project | None = ..., kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"] = ..., award: AwardInfo | None = ..., call_order: CallOrder | None = ..., client: ContractParty | None = ..., requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = ..., sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = ..., invoice: Invoice | None = ..., cost_determination: CostDetermination | None = ..., order: Order | None = ..., wage_change: WageChange | None = ..., additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = ...) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1942,6 +2013,11 @@ class Document:
         The bill of quantities. A cost determination has its own list of bills.
         """
     @property
+    def call_order(self, /) -> CallOrder | None:
+        """
+        Information about a call order.
+        """
+    @property
     def client(self, /) -> ContractParty | None:
         """
         The client (Auftraggeber).
@@ -1950,6 +2026,32 @@ class Document:
     def contractor(self, /) -> ContractParty | None:
         """
         The bidder or contractor (Bieter, Auftragnehmer).
+        """
+    def convert(self, /, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"]) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Converts the document to another version. A `WorkPackage` makes a document of
+        another kind.
+
+        Content that the version does not allow is left out. A bid keeps it, because its
+        amounts depend on it. It is reported here, and `to_xml` leaves it out.
+
+        Version 3.1 hardly says what belongs to which kind of document, so what 3.2 does not
+        allow is left out too, e.g. prices in a tender.
+
+        Nothing is made up. If the version requires more, the caller has to add it.
+
+        If the version changes, `creation` loses the names and the certificate of the programs
+        that wrote the old file. The caller sets the new ones.
+
+        Args:
+            version: The version. The number behind the hyphen is the year of the edition.
+
+        Returns:
+            The new document, and what was left out or replaced. Content that the version only
+            writes in another way is not listed, for example nested lists.
+
+        Raises:
+            Error: The version does not have this kind of document.
         """
     @property
     def cost_determination(self, /) -> CostDetermination | None:
@@ -1961,10 +2063,55 @@ class Document:
         """
         Creation date, time and software.
         """
-    @property
-    def individual_order(self, /) -> IndividualOrder | None:
+    @staticmethod
+    def from_xml(data: bytes | bytearray) -> Document:
         """
-        Information about an individual order of a master agreement.
+        Reads a GAEB XML document of any version.
+
+        Totals, VAT, the quantities of takeoffs and all other values that can be
+        calculated are not taken from the file. They are calculated here and after
+        every change of the document. `notices` says where the file states something else.
+
+        If an item has a total and a unit price but no quantity, as in most bids, its
+        quantity is calculated from them. An item of a bid without a total does not count.
+
+        Errors in the XML are accepted if the content is still clear, e.g. control
+        characters, which are dropped, or a `&` that is not escaped. White space around
+        texts is dropped too, except in formatted text, images, style sheets and rows of
+        quantity takeoffs.
+
+        Elements and attributes that are not part of GAEB DA XML, such as those of a
+        vendor, are ignored. They are missing when the document is written again.
+
+        Args:
+            data: The bytes of the file, which say themselves which encoding they have.
+
+        Raises:
+            Error: The file is truncated, is not XML or is nested too deeply, its
+                encoding is unknown or wrong, or its version or kind is missing or unknown.
+        """
+    def insert_entry(self, /, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
+        """
+        Adds an entry to the bill of quantities, e.g. a new one, a copy of one that is
+        already there, or one of another bill.
+
+        The entry and those in it get a new identifier if they have none, or one that is
+        already used in the document. References from one of them to another follow. All
+        other references stay as they are: a copy of a markup item applies to the same items
+        as the original. In an entry of another bill, they can lead to nothing or to
+        something else here, e.g. to another catalogue. The numbers stay too; `renumber`
+        assigns new ones.
+
+        Args:
+            entry: The new entry.
+            before: The identifier of the entry to insert it in front of.
+            into: The identifier of the category to append it to. Without `before`
+                and `into`, the entry goes to the end of the top level.
+
+        Raises:
+            TypeError: Both `before` and `into` are given.
+            Error: The place does not exist, or items and categories would be
+                next to each other.
         """
     @property
     def invoice(self, /) -> Invoice | None:
@@ -1972,21 +2119,81 @@ class Document:
         The invoice for the work.
         """
     @property
+    def kind(self, /) -> Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"]:
+        """
+        What kind of document it is, e.g. `bid`. GAEB calls it the exchange phase.
+        """
+    def move_entry(self, /, id: str, *, before: str | None = None, into: str | None = None) -> Document:
+        """
+        Moves an entry and everything in it to another place in the bill.
+
+        The numbers do not change, so two entries may have the same number
+        afterwards. Use `renumber` to assign new ones.
+
+        Args:
+            id: The identifier of the entry.
+            before: The identifier of the entry to move it in front of.
+            into: The identifier of the category to append it to. Without `before`
+                and `into`, the entry goes to the end of the top level.
+
+        Raises:
+            TypeError: Both `before` and `into` are given.
+            Error: The entry or the place does not exist, the place is inside
+                the entry, or items and categories would be next to each other.
+        """
+    def notices(self, /) -> tuple[Notice, ...]:
+        """
+        Returns what is missing or wrong in the document for its version and kind, in the
+        order of the document.
+
+        If there are none, or only those of the kinds `unanswered` and `deviating`, the file
+        from `to_xml` is valid by the GAEB schema. A document with notices can still be
+        edited, converted and written, for example as a draft.
+
+        They are found anew with each call. Content without a place in the file of a bid
+        is no notice, because `to_xml` leaves it out.
+        """
+    @property
     def order(self, /) -> Order | None:
         """
         The order between a trade business and a wholesaler.
         """
     @property
-    def phase(self, /) -> str:
-        """
-        Exchange phase.
-
-        Texts in GAEB: `31`, `50.1`, `50.2`, `51.1`, `51.2`, `52`, `80`, `81`, `82`, `83`, `84`, `85`, `86`, `83Z`, `84Z`, `86ZR`, `86ZE`, `87`, `89`, `89B`, `93`, `94`, `96`, `97`.
-        """
-    @property
     def project(self, /) -> Project | None:
         """
         The project.
+        """
+    def remove_entry(self, /, id: str) -> Document:
+        """
+        Removes the entry with the identifier `id` and everything in it.
+
+        It also disappears from the lists that name it: the lots of a lot group, the items
+        of a markup item, the base items of an extended use, and the parts of a wage change.
+        A lot group or a wage change with nothing left to apply to is removed too. A
+        `TextSource` that names the entry stays, because it shows that the text of its item is
+        incomplete.
+
+        Raises:
+            Error: The entry does not exist.
+        """
+    def renumber(self, /, *, step: SupportsIndex = 1) -> Document:
+        """
+        Renumbers categories and all kinds of items in their current order, with as
+        many digits as the breakdown of the bill defines. Indices are removed. Remarks
+        and performance descriptions keep their numbers.
+
+        Use it only before the bill is sent to anyone. GAEB requires the numbers of a
+        tender to stay the same in the bid, and those of an order up
+        to the invoice.
+
+        Args:
+            step: The distance between the numbers of two items, e.g. 10 to leave
+                room for later additions. Categories are always numbered in steps
+                of 1.
+
+        Raises:
+            Error: The step is 0, the breakdown has no level for an entry, or a
+                number does not fit into its level.
         """
     @property
     def requesters(self, /) -> tuple[NamedAddress, ...]:
@@ -1998,8 +2205,21 @@ class Document:
         """
         Construction sites and the places to notify about them.
         """
+    def to_xml(self, /) -> bytes:
+        """
+        Writes the document as GAEB XML in its version and kind, following
+        Canonical XML 1.0, which is always in UTF-8.
+
+        A document can be saved while it is still incomplete, and `from_xml` reads all of it
+        again. `notices` says what is missing or wrong. Use `convert` to leave out what the
+        version and kind do not allow. For a bid this happens here, because its amounts depend
+        on such content.
+
+        Raises:
+            Error: XML cannot represent the content, e.g. a control character.
+        """
     @property
-    def version(self, /) -> str:
+    def version(self, /) -> Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"]:
         """
         Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
         `3.3-2023` or `3.4`.
@@ -2219,39 +2439,6 @@ class Image:
         """
 
 @final
-class IndividualOrder:
-    """
-    Information about an individual order of a master agreement
-    (Einzelauftrag).
-    """
-    def __copy__(self, /) -> IndividualOrder: ...
-    def __deepcopy__(self, /, _memo: Any) -> IndividualOrder: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> IndividualOrder: ...
-    def __replace__(self, /, *, contact: str | None = ..., attestor: str | None = ..., location: Text | None = ...) -> IndividualOrder:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def attestor(self, /) -> str | None:
-        """
-        Who signs the time sheets (Stundenlohnzettel).
-        """
-    @property
-    def contact(self, /) -> str | None:
-        """
-        Contact person.
-        """
-    @property
-    def location(self, /) -> Text | None:
-        """
-        Where the work is done.
-        """
-
-@final
 class Insurance:
     """
     Membership in the employers' liability insurance association.
@@ -2366,7 +2553,7 @@ class Invoice:
     @property
     def number(self, /) -> str | None:
         """
-        Number. In phase 89B, it is that of the electronic invoice that the file belongs to.
+        Number. In a supplement, it is that of the electronic invoice that the file belongs to.
         """
     @property
     def payments(self, /) -> tuple[Payment, ...]:
@@ -2571,7 +2758,7 @@ class Item:
     @property
     def cost_approaches(self, /) -> tuple[CostApproach, ...]:
         """
-        Cost approaches, only in the phases 50 to 52 and 80.
+        Cost approaches, only in documents about costs, calculations and catalogues.
         """
     @property
     def description(self, /) -> Description | None:
@@ -3232,8 +3419,11 @@ class Notice:
     """
     Something in a document that a person should look at.
 
-    `convert` says with it what it changed, and `notices` what is still to be done.
+    `Document.convert` and the methods of `WorkPackage` say with it what they changed, and
+    `Document.notices` what is still to be done.
     """
+    def __copy__(self, /) -> Notice: ...
+    def __deepcopy__(self, /, _memo: Any) -> Notice: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
@@ -3245,26 +3435,28 @@ class Notice:
         there is one around it.
         """
     @property
-    def kind(self, /) -> str:
+    def kind(self, /) -> Literal["left out", "replaced", "missing", "unanswered", "too long", "malformed", "not allowed", "deviating"]:
         """
         What it is about.
 
-        - `left out`: the target of the conversion does not allow the value
-        - `replaced`: the conversion put another value in its place
-        - `missing`: the version and phase require the field
+        - `left out`: the target does not allow the value
+        - `replaced`: another value was put in its place
+        - `missing`: the version and kind require the field
         - `unanswered`: the bidder has not answered yet: a price, a percentage, a
           requested quantity or a text complement. The file is valid without it.
-        - `too long`: the text or number is longer than the version and phase allow
+        - `too long`: the text or number is longer than the version and kind allow
         - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
           or a number is out of range
-        - `not allowed`: the version and phase do not allow the value here, or it has to be
+        - `not allowed`: the version and kind do not allow the value here, or it has to be
           unique
+        - `deviating`: the file states something else than what the library has calculated,
+          e.g. as the total of an item. Only the calculated value is written.
         """
     @property
     def path(self, /) -> str:
         """
         The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
-        0. From `convert` it is the path in the old document.
+        0. For a change it is the path in the old document.
         """
     @property
     def replacement(self, /) -> str | None:
@@ -3279,10 +3471,68 @@ class Notice:
         """
 
 @final
+class Offer:
+    """
+    A document in a comparison of prices.
+    """
+    def __copy__(self, /) -> Offer: ...
+    def __deepcopy__(self, /, _memo: Any) -> Offer: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @property
+    def bidder(self, /) -> str | None:
+        """
+        Name of the bidder.
+        """
+    @property
+    def kind(self, /) -> Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"]:
+        """
+        Its kind: a bid, an alternative bid or the cost estimate.
+        """
+    @property
+    def total_gross(self, /) -> Decimal | None:
+        """
+        Gross total.
+        """
+    @property
+    def total_net(self, /) -> Decimal | None:
+        """
+        Net total. Items without a price are missing in it.
+        """
+
+@final
+class OfferedPrice:
+    """
+    The price of an item in one document.
+    """
+    def __copy__(self, /) -> OfferedPrice: ...
+    def __deepcopy__(self, /, _memo: Any) -> OfferedPrice: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @property
+    def markup(self, /) -> str | None:
+        """
+        Markup in percent: of a markup item, or in a time contract on the price of the client.
+        """
+    @property
+    def total(self, /) -> Decimal | None:
+        """
+        Total price, after a discount. `None` if the item does not count, such as an
+        alternative.
+        """
+    @property
+    def unit(self, /) -> str | None:
+        """
+        Unit price, before a discount.
+        """
+
+@final
 class Order:
     """
     A transaction between a trade business and a wholesaler: a price inquiry, a
-    quotation, a purchase order or its confirmation. The phase says which one.
+    quotation, a purchase order or its confirmation. The kind of the document says which one.
     """
     def __copy__(self, /) -> Order: ...
     def __deepcopy__(self, /, _memo: Any) -> Order: ...
@@ -3599,7 +3849,7 @@ class OrderItem:
     def id(self, /) -> str | None:
         """
         Identifier within the file. It is usually the same in the price inquiry
-        and the phases after it.
+        and the documents that follow from it.
         """
     @property
     def in_stock(self, /) -> str | None:
@@ -3999,6 +4249,27 @@ class PriceChange:
         def __new__(cls, /, value: str) -> PriceChange.MarkupPercent: ...
         @property
         def value(self, /) -> str: ...
+
+@final
+class PriceComparison:
+    """
+    The prices of several documents for the same work, side by side (Preisspiegel).
+    """
+    def __copy__(self, /) -> PriceComparison: ...
+    def __deepcopy__(self, /, _memo: Any) -> PriceComparison: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    @property
+    def items(self, /) -> tuple[ComparedItem, ...]:
+        """
+        The items and markup items of all documents. Those of the tender come first.
+        """
+    @property
+    def offers(self, /) -> tuple[Offer, ...]:
+        """
+        The compared documents: the cost estimate, if there is one, and then the bids.
+        """
 
 @final
 class PriceModification:
@@ -5209,7 +5480,7 @@ class TextComplement:
     @property
     def id(self, /) -> str | None:
         """
-        Identifier. It is the same in tender (83) and bid (84).
+        Identifier. It is the same in tender and bid.
         """
     @property
     def mark(self, /) -> str | None:
@@ -5718,6 +5989,257 @@ class Weight:
         Value.
         """
 
+@final
+class WorkPackage:
+    """
+    A work package (Vergabeeinheit): all documents about one bill of quantities, from the
+    first description to the invoice.
+
+    Each document stays what it is, and a new one is made from it: `create_order` takes the
+    bid that the client accepts. The package looks up what else is needed, here the tender,
+    because a bid has prices but no texts. Entries belong together if they have the same
+    ordinal number::
+
+        package = WorkPackage([tender, bid, other_bid])
+        order, changes = package.create_order(bid)
+        package.add(order.__replace__(creation=creation))
+
+    The methods `create_…` only read the package. They return a draft, and what was left out
+    or replaced:
+
+    - The new document has the given version, or else that of the document it is made from. An
+      order made from a bid has the version of the tender.
+    - Nothing is made up. If something is missing, such as the tender, or the client of an
+      order, it is missing in the new document too, and `Document.notices` lists it.
+    - Content that the new kind does not allow is left out, e.g. the prices of a cost
+      estimate in a tender. Entries that are marked as dropped are left out if the kind does
+      not allow the mark.
+    - `Document.creation` keeps the date and the time but loses the names of the programs if the
+      version or kind changes. The caller sets all of it.
+
+    Each document can be made from any other one that contains the information.
+
+    The package trusts the caller that its documents belong together. If several documents of
+    a kind are possible, the one added last counts. A call order under a time contract has
+    invoices of its own, so it needs a package of its own, together with the time contract.
+
+    The orders that were added after an order are for changes (Nachträge). A quantity
+    determination, a call order and an invoice for the first one also contain their entries.
+    An entry with the same number replaces the old one. The first order has to be in the
+    package as it is: a changed copy is another document, without later orders.
+
+    - Entries of a change order whose status is not `Approved` are left out. Without a status
+      of its own, an entry has that of its category or bill.
+    - Each order has its own VAT rate, discounts and lump sums. The items therefore get the
+      rate, and the discounts and lump sums of bills and categories in percent.
+
+    Several threads can use a package at the same time.
+    """
+    def __getnewargs__(self, /) -> tuple[tuple[Document, ...]]: ...
+    def __new__(cls, /, documents: Sequence[Document] = ...) -> WorkPackage: ...
+    def __repr__(self, /) -> str: ...
+    def add(self, /, document: Document) -> None:
+        """
+        Adds a document.
+        """
+    def compare_bids(self, /) -> PriceComparison:
+        """
+        Compares the prices of all bids in the package, and those of the last cost estimate,
+        item by item.
+
+        The tender in the package says which items count, because a bid does not. Bids for
+        something else, such as a change order, belong in another package for this.
+        """
+    def create_alternative_bid(self, /, tender: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates an alternative bid from a tender. The caller marks what is modified, new or
+        dropped with the field `alternative_bid_status` of the entries.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_bid(self, /, tender: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a bid from a tender, or from a calculation, which already contains the prices.
+        From a tender for a time contract, it is a bid on the time contract.
+
+        The bid keeps what its file cannot contain, for example the texts and which items are
+        alternatives, because its amounts depend on it. It is listed as left out, and
+        `Document.to_xml` leaves it out.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_calculation(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a calculation of the prices, e.g. from a tender.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_call_order(self, /, contract: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a call order under a time contract, or under an order. Its items refer to
+        those of the contract and have no prices. Changes of the contract are part of it, as
+        described at `WorkPackage`.
+
+        The caller sets the ordered quantities and removes what is not ordered. If this
+        happens before, in a copy of the contract, it can mark the other entries as dropped.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_catalogue(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a catalogue of items from any bill.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_cost_catalogue(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a cost catalogue, e.g. from a cost determination.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_cost_determination(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a cost determination, e.g. from a cost catalogue, or from a cost estimate,
+        whose bill it then contains.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_cost_estimate(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a cost estimate, e.g. from a specification, or from a cost determination with
+        a single bill.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_invoice(self, /, order: Document, quantity_determinations: Sequence[Document] = ..., *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates an invoice for an order, or for a call order.
+
+        - The billed quantity of an item follows from the rows of all given quantity
+          determinations, oldest first, because a row can refer to one of an earlier file.
+          Quantities that are given without rows are added. It is 0 if there is neither. Without
+          a quantity determination, the caller sets the billed quantities.
+        - The orders for changes are part of it, as described at `WorkPackage`.
+        - A call order has no prices and texts. They come from the last time contract in the
+          package, or else from the first order, with the VAT rate, markups, discounts and
+          parties. The discounts become part of those of the items.
+        - The invoices in the package become the
+          `previous_invoices`.
+        - A discount that is an amount becomes a percentage of the total, with six decimals, so
+          that a partial invoice contains only a part of it. The quantities to which a markup
+          item applies are reduced to the billed part. An agreed lump sum stays.
+
+        Raises:
+            Error: A quantity determination contains an item that is not in the order, or the version
+                does not have this kind of document.
+        """
+    def create_invoice_supplement(self, /, order: Document, quantity_determinations: Sequence[Document] = ..., *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates the supplement to an electronic invoice of another format, such as
+        `XRechnung`. Its bill is that of `create_invoice`.
+
+        Raises:
+            Error: The same as for an invoice.
+        """
+    def create_order(self, /, bid: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates the order for a bid, for an alternative bid or for a bid on a time contract. The
+        last is a time contract.
+
+        The work comes from the tender in the package, and from the bid only the answers of
+        the bidder: prices, markups, products, text complements and so on. In an alternative
+        bid, entries can also be modified or new, and those that are dropped or missing are not in
+        the order. If there are several tenders, such as one for each change order, it is the last
+        one with all entries that the bid answers.
+
+        The document can also be another one with prices, such as a cost estimate.
+
+        To award an alternative or a provisional item, mark it in the order. An item of a
+        change order counts only with the status `Approved`.
+
+        Raises:
+            Error: The bid contains an item, a text complement or a wage change that no tender in the
+                package contains, or the version does not have this kind of document.
+        """
+    def create_order_confirmation(self, /, order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates the confirmation of an order.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_price_inquiry(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a price inquiry of a trade business from another document of the trade.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_purchase_order(self, /, quotation: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a purchase order from a quotation.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_purchase_order_confirmation(self, /, purchase_order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates the confirmation of a purchase order.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_quantity_determination(self, /, order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a quantity determination from an order and the later ones for changes, for the
+        rows of the measurements.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_quotation(self, /, inquiry: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates the quotation for a price inquiry. The caller sets the prices.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_specification(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a specification of the works, e.g. from a catalogue.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_tender(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a tender without prices, e.g. from a cost estimate.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    def create_time_contract_tender(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
+        """
+        Creates a tender for a time contract, which contains the prices of the client, e.g.
+        from a cost estimate.
+
+        Raises:
+            Error: The version does not have this kind of document.
+        """
+    @property
+    def documents(self, /) -> tuple[Document, ...]:
+        """
+        The documents in the order in which they were added.
+        """
+
 def _edit(within: Any, kind: type, change: Any) -> Any:
     """
     Replaces every value of the class `kind` by the result of `change`. The
@@ -5728,196 +6250,4 @@ def _find_all(within: Any, kind: type) -> tuple:
     """
     Returns all values of the class `kind`. The Python package wraps this function
     to add the types.
-    """
-
-def convert(document: Document, *, version: str | None = None, phase: str | None = None) -> tuple[Document, tuple[Notice, ...]]:
-    """
-    Converts a document to another version, phase or both.
-
-    Content that the target does not allow is left out, e.g. the prices of a
-    cost estimate (82) in a tender (83). Without `phase`, the document keeps its phase.
-    Version 3.1 allows nearly the same content in every phase. So give the phase to
-    remove what does not belong to it, e.g. prices in a tender (83).
-
-    Nothing is made up. If the target requires more, such as the bidder of a bid,
-    the caller has to add it. What the document already contains is used: the items
-    of an individual order (86ZE) refer to their ordinal numbers in the time contract.
-
-    If the version or phase changes, `creation` loses the names and the certificate of
-    the programs that wrote the old file. The caller sets the new ones.
-
-    An entry that is marked as dropped is left out as a whole if the target does not
-    allow the mark. Only a bid (84) keeps it. In a new invoice (89, 89B), discounts that
-    are amounts become percentages, so that a partial invoice contains only a part of
-    them. The quantities to which a markup item applies are reduced to the billed part. An
-    agreed lump sum stays.
-
-    A bid (84) keeps what its file cannot contain, for example which items are
-    alternatives, because its amounts depend on it. It is reported here, and `to_xml`
-    leaves it out.
-
-    Args:
-        document: The document. It is not changed.
-        version: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` or `3.4`. The
-            number behind the hyphen is the year of the edition.
-        phase: The number of the phase, e.g. `83`.
-
-    Returns:
-        The new document, and what was left out or replaced. Content that the target only
-        writes in another way is not listed, for example a list in the long text of a
-        time contract, which becomes paragraphs without numbers.
-
-    Raises:
-        Error: The version or phase is unknown, or the version does not have the phase.
-    """
-
-def from_xml(data: bytes | bytearray) -> Document:
-    """
-    Reads a GAEB XML document of any version.
-
-    Totals, VAT, the quantities of takeoffs and all other values that can be
-    calculated are not taken from the file. They are calculated here and after
-    every change of the document.
-
-    If an item has a total and a unit price but no quantity, as in most bids (84), its
-    quantity is calculated from them. An item of a bid without a total does not count.
-
-    Errors in the XML are accepted if the content is still clear, e.g. control
-    characters, which are dropped, or a `&` that is not escaped. White space around
-    texts is dropped too, except in formatted text, images, style sheets and rows of
-    quantity takeoffs.
-
-    Elements and attributes that are not part of GAEB DA XML, such as those of a
-    vendor, are ignored. They are missing when the document is written again.
-
-    Args:
-        data: The bytes of the file, which say themselves which encoding they have.
-
-    Raises:
-        Error: The file is truncated, is not XML or is nested too deeply, its
-            encoding is unknown or wrong, or its version or phase is missing or unknown.
-    """
-
-def insert_entry(document: Document, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
-    """
-    Adds an entry to the bill of quantities, e.g. a new one, a copy of one that is
-    already there, or one of another bill.
-
-    The entry and those in it get a new identifier if they have none, or one that is
-    already used in the document. References from one of them to another follow. All
-    other references stay as they are: a copy of a markup item applies to the same items
-    as the original. In an entry of another bill, they can lead to nothing or to
-    something else here, e.g. to another catalogue. The numbers stay too; `renumber`
-    assigns new ones.
-
-    Args:
-        document: The document. It is not changed.
-        entry: The new entry.
-        before: The identifier of the entry to insert it in front of.
-        into: The identifier of the category to append it to. Without `before`
-            and `into`, the entry goes to the end of the top level.
-
-    Raises:
-        TypeError: Both `before` and `into` are given.
-        Error: The place does not exist, or items and categories would be
-            next to each other.
-    """
-
-def move_entry(document: Document, id: str, *, before: str | None = None, into: str | None = None) -> Document:
-    """
-    Moves an entry and everything in it to another place in the bill.
-
-    The numbers do not change, so two entries may have the same number
-    afterwards. Use `renumber` to assign new ones.
-
-    Args:
-        document: The document. It is not changed.
-        id: The identifier of the entry.
-        before: The identifier of the entry to move it in front of.
-        into: The identifier of the category to append it to. Without `before`
-            and `into`, the entry goes to the end of the top level.
-
-    Raises:
-        TypeError: Both `before` and `into` are given.
-        Error: The entry or the place does not exist, the place is inside
-            the entry, or items and categories would be next to each other.
-    """
-
-def notices(document: Document) -> tuple[Notice, ...]:
-    """
-    Returns what is missing or wrong in a document for its version and phase, in the
-    order of the document.
-
-    If there are none, or only those of the kind `unanswered`, the file from `to_xml` is
-    valid by the GAEB schema. A document with notices can still be edited, converted and
-    written, for example as a draft.
-
-    They are found anew with each call, so they always fit the given document. Content
-    without a place in the file of a bid (84) is no notice, because `to_xml` leaves it out.
-    """
-
-def remove_entry(document: Document, id: str) -> Document:
-    """
-    Removes the entry with the identifier `id` and everything in it.
-
-    It also disappears from the lists that name it: the lots of a lot group, the items
-    of a markup item, the base items of an extended use, and the parts of a wage change.
-    A lot group or a wage change with nothing left to apply to is removed too. A
-    `TextSource` that names the entry stays, because it shows that the text of its item is
-    incomplete.
-
-    Raises:
-        Error: The entry does not exist.
-    """
-
-def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
-    """
-    Renumbers categories and all kinds of items in their current order, with as
-    many digits as the breakdown of the bill defines. Indices are removed. Remarks
-    and performance descriptions keep their numbers.
-
-    Use it only before the bill is sent to anyone. GAEB requires the numbers of a
-    tender (83) to stay the same in the bid (84), and those of an order (86) up
-    to the invoice.
-
-    Args:
-        document: The document. It is not changed.
-        step: The distance between the numbers of two items, e.g. 10 to leave
-            room for later additions. Categories are always numbered in steps
-            of 1.
-
-    Raises:
-        Error: The step is 0, the breakdown has no level for an entry, or a
-            number does not fit into its level.
-    """
-
-def take_over_bid(tender: Document, bid: Document) -> Document:
-    """
-    Copies the answers of a bid (84, or 84Z of a time contract) into the tender it
-    answers: the bidder, the prices or markups, the text complements and so on.
-    Everything else stays as in the tender.
-
-    Entries are matched by their ordinal numbers. Those that the bid does not contain
-    stay as they are.
-
-    The result keeps the phase of the tender. Use `convert` to turn it into an
-    order (86 or 86ZR).
-
-    Raises:
-        Error: `bid` is not a bid or answers another tender, or `tender` is already an
-            order or an invoice.
-    """
-
-def to_xml(document: Document) -> bytes:
-    """
-    Writes a document as GAEB XML in its version and phase, following
-    Canonical XML 1.0, which is always in UTF-8.
-
-    A document can be saved while it is still incomplete, and `from_xml` reads all of it
-    again. `notices` says what is missing or wrong. Use `convert` to leave out what the
-    version and phase do not allow. For a bid (84) this happens here, because `convert`
-    keeps such content.
-
-    Raises:
-        Error: XML cannot represent the content, e.g. a control character.
     """

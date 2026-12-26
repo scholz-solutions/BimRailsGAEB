@@ -179,6 +179,16 @@ pub(crate) fn parts(text: &str) -> Option<(&str, &str)> {
     is_number.then_some(short)
 }
 
+/// A part of an ordinal number without leading zeros, which some programs leave out. In a
+/// part with letters, they count.
+pub(crate) fn without_zeros(part: &str) -> &str {
+    match part.trim_start_matches('0') {
+        _ if !part.bytes().all(|c| c.is_ascii_digit()) => part,
+        "" if !part.is_empty() => "0",
+        digits => digits,
+    }
+}
+
 /// An integer. One that is too large for the type becomes the largest one.
 fn integer(text: &str) -> Option<i64> {
     let (whole, _) = parts(text).filter(|_| !text.contains('.'))?;

@@ -60,7 +60,7 @@ GAEB groups the phases into processes:
 |---|---|---|
 | [Costs and calculation](processes/costs-and-calculation.md) | 50.1, 50.2, 51.1, 51.2, 52 | Construction cost catalogue (50), costs of a project (51), calculation of the prices of a BoQ (52) |
 | [Bill of quantities](processes/bill-of-quantities.md) | 80–87 | Tender and award of construction work |
-| [Time contract](processes/time-contract.md) | 83Z, 84Z, 86ZR, 86ZE | Master agreement for recurring work, and the individual orders under it |
+| [Time contract](processes/time-contract.md) | 83Z, 84Z, 86ZR, 86ZE | Master agreement for recurring work, and the call orders under it |
 | [Trade](processes/trade.md) | 93, 94, 96, 97 | Orders of a trade business from a wholesaler |
 | [Quantity determination](processes/quantity-determination.md) | 31 | Measurement of the work that was carried out |
 | [Invoice](processes/invoice.md) | 89, 89B | Billing of the work |
@@ -89,7 +89,7 @@ whom each phase is exchanged (chapter 3).
 |---|---|---|---|---|
 | [50 Cost catalogue](processes/costs-and-calculation.md#construction-cost-catalogue-50) | anyone | to share prices of building components | typical prices, without a project | estimates the costs of a project |
 | [51 Cost determination](processes/costs-and-calculation.md#cost-determination-51) | planner ↔ client | to know what the building will cost, or has cost | costs by building component | decides on the design and the budget |
-| [81 Description of works](processes/bill-of-quantities.md#description-of-works-81) | planner ↔ client | to describe the work | texts, quantities, kinds of items | checks it and prepares the tender |
+| [81 Specification](processes/bill-of-quantities.md#specification-81) | planner ↔ client | to describe the work | texts, quantities, kinds of items | checks it and prepares the tender |
 | [82 Cost estimate](processes/bill-of-quantities.md#cost-estimate-82) | planner ↔ client | to know a fair price before the bids arrive | estimated prices | compares them with the budget and the bids |
 
 **Tender and award:** the client looks for a contractor.
@@ -110,7 +110,7 @@ whom each phase is exchanged (chapter 3).
 | Phase | From → to | Why it is written | What is new in it | What the recipient does next |
 |---|---|---|---|---|
 | [96 Purchase order](processes/trade.md) | contractor → supplier | the materials are needed on site | what is delivered when and where | confirms and delivers |
-| [97 Order confirmation](processes/trade.md) | supplier → contractor | to accept the order | confirmed quantities, prices and dates | plans with the delivery |
+| [97 Purchase order confirmation](processes/trade.md) | supplier → contractor | to accept the order | confirmed quantities, prices and dates | plans with the delivery |
 | [31 Quantity determination](processes/quantity-determination.md) | contractor ↔ client ↔ planner | to prove how much work was done | measurements; no prices, because the contract has them | checks them |
 | [89 Invoice, 89B](processes/invoice.md) | contractor → client | to be paid for the work done | billed quantities, payments so far | checks it, adds audit notes and pays |
 
@@ -118,8 +118,8 @@ whom each phase is exchanged (chapter 3).
 repeated for a [change order](03-cross-cutting-patterns.md#change-orders).
 
 **Recurring work:** a [time contract](processes/time-contract.md) separates the prices from
-the orders. The client sets most of the prices (83Z), the bidder answers with a mark-up or
-mark-down in percent (84Z), and the award (86ZR) combines both. Later, each individual order
+the orders. The client sets most of the prices (83Z), the bidder answers with a markup or
+markdown in percent (84Z), and the award (86ZR) combines both. Later, each call order
 (86ZE) only says what is needed and how much of it.
 
 The universal BoQ data (80) can go from anyone to anyone and stands for no step.

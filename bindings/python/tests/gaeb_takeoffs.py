@@ -501,8 +501,9 @@ class _Takeoff:
         return summands
 
 
-# The quantity in the file, which stays only if there is nothing to calculate.
-GIVEN = "42"
+# The quantity in the file, which stays only if there is nothing to calculate. No row has
+# it as its result.
+GIVEN = "31415.927"
 
 
 @st.composite

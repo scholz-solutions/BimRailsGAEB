@@ -5,13 +5,13 @@ use std::mem;
 use super::binding::{Binding, below, elements, groups, numbered};
 use super::tree::{self, Element};
 use crate::Error;
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Figure};
 use crate::format::is_xml_char;
-use crate::model::{Document, Phase};
+use crate::model::{Document, DocumentKind};
 use crate::rules::{self, Cx, Holds, holds};
 
 impl Document {
-    /// Writes the document as GAEB XML in its version and phase.
+    /// Writes the document as GAEB XML in its version and kind.
     ///
     /// All quantities and amounts are calculated first, as by
     /// [`calculate`](Self::calculate).
@@ -19,7 +19,7 @@ impl Document {
     /// A document can be saved while it is still incomplete, and
     /// [`from_xml`](Self::from_xml) reads all of it again. [`notices`](Self::notices) says
     /// what is missing or wrong. Use [`convert`](Self::convert) to leave out what the
-    /// version and phase do not allow. For a bid (84) this happens here, because `convert`
+    /// version and kind do not allow. For a bid this happens here, because `convert`
     /// keeps such content.
     ///
     /// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
@@ -33,7 +33,7 @@ impl Document {
     pub fn to_xml(&self) -> Result<String, Error> {
         let mut document = self.clone();
         document.calculate();
-        let cx = Cx::new(document.version, document.phase.code());
+        let cx = Cx::new(document.version, document.phase());
         let mut root = Element::new(Document::ELEMENT);
         document
             .write(&mut root, &cx)
@@ -147,9 +147,12 @@ fn write_member(
     cx: &Cx<'_>,
 ) -> Result<(), Error> {
     let member = binding.member;
+    if binding.shared {
+        return Ok(());
+    }
     // The amounts of a bid depend on content that has no place in its file, so `convert`
     // keeps it.
-    let is_bid = cx.phase == Phase::Bid.code();
+    let is_bid = cx.phase == DocumentKind::Bid.code();
     if (is_bid || member.holds == Holds::Computed) && !member.cx(cx).has_place {
         return Ok(());
     }
@@ -266,6 +269,12 @@ impl Write for String {
 impl Write for Amount {
     fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
         write_text(element, &self.to_string())
+    }
+}
+
+impl Write for Figure {
+    fn write(&self, element: &mut Element, _: &Cx<'_>) -> Result<(), Error> {
+        write_text(element, self)
     }
 }
 

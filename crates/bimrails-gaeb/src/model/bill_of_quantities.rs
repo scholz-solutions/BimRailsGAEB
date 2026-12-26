@@ -3,8 +3,8 @@
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
-    FileFormat, Item, MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
+    Address, Align, Approval, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType,
+    Description, FileFormat, Item, MarkupItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
 use crate::calc::Computed;
 use crate::node;
@@ -321,6 +321,19 @@ impl Content {
             Self::Categories(entries) | Self::Items(entries) => entries,
         }
     }
+
+    /// Calls `change` for every entry with what applies to it from above. For a category,
+    /// it returns what applies to the entries in it.
+    pub(crate) fn hand_down<T>(&mut self, above: &T, change: &dyn Fn(&T, &mut Entry) -> T) {
+        for entry in self.entries_mut() {
+            let below = change(above, entry);
+            if let Entry::Category(it) = entry
+                && let Some(content) = &mut it.content
+            {
+                content.hand_down(&below, change);
+            }
+        }
+    }
 }
 
 /// An entry of the content of a bill or category.
@@ -376,6 +389,47 @@ impl Entry {
         *mark == Some(YesNo::Yes)
     }
 
+    /// Whether it only contains text. Such an entry can be next to categories and next to
+    /// items, and has no amounts.
+    pub(crate) fn is_text(&self) -> bool {
+        matches!(self, Self::Remark(_) | Self::PerformanceDescription(_))
+    }
+
+    /// Whether the client has approved the change order of the entry, if it says that it
+    /// belongs to one.
+    pub(crate) fn is_approved(&self) -> bool {
+        let approval = self.change_order().and_then(ChangeOrderMark::approval);
+        approval.is_none_or(|it| it == Approval::Given)
+    }
+
+    /// What the entry itself says about its change order.
+    pub(crate) fn change_order(&self) -> Option<&ChangeOrderMark> {
+        let mark = match self {
+            Self::Category(it) => &it.change_order,
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => &it.change_order,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &it.change_order
+            }
+            // They have no status.
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        };
+        mark.as_deref()
+    }
+
+    /// The change order and the mark for dropped entries, if this kind of entry has both.
+    pub(crate) fn marks_mut(&mut self) -> Option<Marks<'_>> {
+        Some(match self {
+            Self::Category(it) => (&mut it.change_order, &mut it.not_applicable),
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => {
+                (&mut it.change_order, &mut it.flags.not_applicable)
+            }
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                (&mut it.change_order, &mut it.flags.not_applicable)
+            }
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        })
+    }
+
     /// The full ordinal number, if this kind of entry has one.
     pub(crate) fn full_number(&self) -> Option<&str> {
         let number = match self {
@@ -409,6 +463,8 @@ impl Entry {
     }
 }
 
+type Marks<'a> = (&'a mut Option<Box<ChangeOrderMark>>, &'a mut Option<YesNo>);
+
 /// The ordinal number of an entry.
 pub(crate) struct Numbering<'a> {
     pub(crate) number: &'a mut Option<String>,
@@ -441,10 +497,10 @@ pub struct Category {
     pub cpv_codes: Vec<CpvCode>,
     /// Change order (Nachtrag).
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 85 89")]
-    pub change_order: Option<ChangeOrderMark>,
+    pub change_order: Option<Box<ChangeOrderMark>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
-    pub alternative: Option<Alternative>,
+    pub alternative: Option<Box<Alternative>>,
     /// The category is dropped.
     #[gaeb(path = "NotApplBoQ", forbidden = "84 | 3.2.. 85 89")]
     pub not_applicable: Option<YesNo>,

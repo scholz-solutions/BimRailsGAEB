@@ -26,7 +26,7 @@
 mod annotations;
 mod condition;
 
-use annotations::{Container, Entry, Field, Variant, words};
+use annotations::{Container, Entry, Field, Variant, spaced, words};
 use darling::FromDeriveInput;
 use darling::ast::Data;
 use proc_macro2::TokenStream;
@@ -59,7 +59,7 @@ fn expand(container: &Container) -> Result<TokenStream> {
         Data::Enum(variants) if variants.iter().any(|v| v.path.is_some()) => {
             choice(container, variants)
         }
-        Data::Enum(variants) => value_list(name, variants, container.elements.as_deref()),
+        Data::Enum(variants) => value_list(container, variants),
     }?;
     Ok(quote! {
         #implementation
@@ -288,7 +288,9 @@ fn contents(container: &Container, variants: &[Variant]) -> Result<TokenStream> 
     Ok(quote!(#node #xml))
 }
 
-fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Result<TokenStream> {
+fn value_list(container: &Container, variants: &[Variant]) -> Result<TokenStream> {
+    let (name, elements) = (&container.ident, container.elements.as_deref());
+    let has_names = container.names.is_present();
     let (mut codes, mut conditions, mut substitutes) = (Vec::new(), Vec::new(), Vec::new());
     let (mut values, mut writes, mut options) = (Vec::new(), Vec::new(), Vec::new());
     let mut code_type = quote!(&'static str);
@@ -327,11 +329,16 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
     let other = other.unwrap_or_else(|| {
         let known: Vec<_> = values.iter().map(|(text, _)| text.as_str()).collect();
         let reason = format!("{{text:?}} is none of {}", known.join(", "));
-        quote!(Err(crate::Error::new(stringify!(#name), format!(#reason))))
+        let what = spaced(name);
+        quote!(Err(crate::Error::new(#what, format!(#reason))))
     });
-    let xml = value_xml(name, elements, values, &other, &writes);
-    // The joined texts of several elements are in no file.
-    let public = elements.map_or_else(|| quote!(pub), |_| quote!(pub(crate)));
+    let xml = value_xml(name, elements, has_names, values, &other, &writes);
+    let public = if has_names {
+        quote!(pub(crate))
+    } else {
+        quote!(pub)
+    };
+    let names = has_names.then(|| names(name, variants));
     Ok(quote! {
         impl #name {
             /// Returns the text that stands for the value in a GAEB file, e.g. `Yes`.
@@ -342,6 +349,8 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
                 }
             }
         }
+
+        #names
 
         #xml
 
@@ -373,17 +382,61 @@ fn value_list(name: &Ident, variants: &[Variant], elements: Option<&str>) -> Res
     })
 }
 
+/// The names that a value list has in the API instead of its texts.
+fn names(name: &Ident, variants: &[Variant]) -> TokenStream {
+    let idents: Vec<_> = variants.iter().map(|variant| &variant.ident).collect();
+    let names: Vec<_> = variants.iter().map(Variant::name).collect();
+    let reason = format!("{{name:?}} is none of {}", names.join(", "));
+    let what = spaced(name);
+    quote! {
+        impl #name {
+            /// Returns the name of the value, which `FromStr` reads.
+            #[must_use]
+            pub const fn name(self) -> &'static str {
+                match self {
+                    #(Self::#idents => #names,)*
+                }
+            }
+        }
+
+        impl std::fmt::Display for #name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.pad(self.name())
+            }
+        }
+
+        impl std::str::FromStr for #name {
+            type Err = crate::Error;
+
+            fn from_str(name: &str) -> Result<Self, crate::Error> {
+                match name {
+                    #(#names => Ok(Self::#idents),)*
+                    _ => Err(crate::Error::new(#what, format!(#reason))),
+                }
+            }
+        }
+    }
+}
+
 /// Implements reading and writing for a value list. `values` holds each text that
 /// is read, with its variant, `other` the result for any other text, and `writes`
 /// the text to write for each variant.
 fn value_xml(
     name: &Ident,
     elements: Option<&str>,
+    has_names: bool,
     values: Vec<(String, &Ident)>,
     other: &TokenStream,
     writes: &[TokenStream],
 ) -> TokenStream {
     let (texts, idents): (Vec<_>, Vec<_>) = values.into_iter().unzip();
+    let parsed = quote! {
+        match text {
+            #(#texts => Ok(Self::#idents),)*
+            text => #other,
+        }
+    };
+    let write_text = quote!(crate::xml::write::write_text(element, text));
     let (from_str, read, write) = if let Some(elements) = elements {
         let elements = words(elements);
         let read = quote! {
@@ -395,6 +448,12 @@ fn value_xml(
             Ok(())
         };
         (None, read, write)
+    } else if has_names {
+        let read = quote! {
+            let text = element.text.trim_ascii();
+            #parsed
+        };
+        (None, read, write_text)
     } else {
         let from_str = quote! {
             /// Parses the text that stands for the value in a GAEB file.
@@ -402,16 +461,12 @@ fn value_xml(
                 type Err = crate::Error;
 
                 fn from_str(text: &str) -> Result<Self, crate::Error> {
-                    match text {
-                        #(#texts => Ok(Self::#idents),)*
-                        text => #other,
-                    }
+                    #parsed
                 }
             }
         };
         let read = quote!(element.text.trim_ascii().parse());
-        let write = quote!(crate::xml::write::write_text(element, text));
-        (Some(from_str), read, write)
+        (Some(from_str), read, write_text)
     };
     let write = quote! {
         let text = match self {

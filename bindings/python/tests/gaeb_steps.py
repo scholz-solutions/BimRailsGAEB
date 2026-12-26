@@ -35,10 +35,8 @@ from bimrails_gaeb import (
     WageChangeGroup,
     edit,
     find_all,
-    from_xml,
-    to_xml,
 )
-from gaeb_schemas import is_time_contract
+from gaeb_schemas import PHASES, Edition, has_costs, is_time_contract, kind_of
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -63,21 +61,35 @@ def _every(kind: type, /, **missing: Any) -> Step:
 ADDRESS = Address(name="Bau GmbH", street="Weg 1", postal_code="1", city="Ulm")
 
 
-def has_costs(phase: str) -> bool:
-    """Whether the files of a phase contain the costs of a project."""
-    return phase[:2] in {"50", "51"}
+def in_phase(document: Document, edition: Edition, phase: str) -> Document:
+    """The document with another version and phase, and the same content."""
+    document = document.__replace__(version=edition.name, kind=kind_of(phase))
+    return with_numbering(document, phase)
+
+
+def with_numbering(document: Document, phase: str) -> Document:
+    """Says how the phase numbers the costs. Phases without costs do not say it."""
+    costs = document.cost_determination
+    if has_costs(phase):
+        costs = costs or CostDetermination()
+    if not costs:
+        return document
+    numbers: Any = "full" if phase.endswith(".2") else "part"
+    numbers = numbers if has_costs(phase) else None
+    return document.__replace__(cost_determination=costs.__replace__(numbers=numbers))
 
 
 def without_empty_award(document: Document, phase: str) -> Document:
     """In phase 31 the award has no element, so an empty one is the same as none."""
     # A bid can still have what its file does not contain.
-    file = from_xml(to_xml(document)) if document.phase == "84" else document
+    file = Document.from_xml(document.to_xml()) if document.kind == "bid" else document
     is_nothing = phase == "31" and file.award == AwardInfo()
     return document.__replace__(award=None) if is_nothing else document
 
 
 def as_written_in(document: Document, phase: str) -> Document:
     """The same content in the way that another phase expresses it."""
+    document = with_numbering(document, phase)
     ways = [
         _with_bill_in_place,
         _with_numbers,
@@ -118,7 +130,7 @@ def _with_bill_in_place(document: Document, phase: str) -> Document:
         award = award or AwardInfo()
         award = award.__replace__(currency=award.currency or costs.currency)
     alone = Document(
-        version=document.version, phase=document.phase, bill_of_quantities=bill
+        version=document.version, kind=document.kind, bill_of_quantities=bill
     )
     used = {it.catalogue_id for it in find_all(alone, CatalogueAssignment)}
     own = {it.id for it in bill.catalogues}
@@ -132,7 +144,7 @@ def _with_bill_in_place(document: Document, phase: str) -> Document:
 
 def _with_discounts(document: Document, phase: str) -> Document:
     """Writes the markups of a time contract as discounts, if the phase has only these."""
-    if not is_time_contract(document.phase) or is_time_contract(phase):
+    if not is_time_contract(PHASES[document.kind]) or is_time_contract(phase):
         return document
     return edit(
         document,
@@ -193,8 +205,8 @@ def _with_numbers(document: Document, phase: str) -> Document:
 
 
 def _with_references(document: Document, phase: str) -> Document:
-    """Gives the items of an individual order their numbers in the time contract."""
-    if phase != "86ZE" or document.phase == phase:
+    """Gives the items of a call order their numbers in the time contract."""
+    if phase != "86ZE" or document.kind == "call order":
         return document
     for kind in (Item, MarkupItem):
         document = edit(document, kind, _with_reference)
@@ -246,7 +258,7 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     words = st.text("abcäß", min_size=1, max_size=9)
 
     percent = st.decimals(-99, 99, places=2).map(str)
-    is_time = is_time_contract(document.phase)
+    is_time = is_time_contract(PHASES[document.kind])
     entries = find_all(document, Entry)
     hourly = {it.value.id for it in entries if isinstance(it, Entry.Hourly)}
 

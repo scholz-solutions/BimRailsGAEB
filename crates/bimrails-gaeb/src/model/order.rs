@@ -14,7 +14,7 @@ use super::{
 };
 
 /// A transaction between a trade business and a wholesaler: a price inquiry, a
-/// quotation, a purchase order or its confirmation. The phase says which one.
+/// quotation, a purchase order or its confirmation. The kind of the document says which one.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Order {
     /// Why the customer inquires.
@@ -415,7 +415,7 @@ pub enum Metal {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct OrderItem {
     /// Identifier within the file. It is usually the same in the price inquiry
-    /// and the phases after it.
+    /// and the documents that follow from it.
     #[gaeb(path = "@ID", format = "id", required)]
     pub id: Option<String>,
     /// Whether the item is an alternative or provisional.

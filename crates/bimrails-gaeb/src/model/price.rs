@@ -2,7 +2,7 @@
 
 use bimrails_gaeb_derive::Gaeb;
 
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Compare, Computed};
 
 /// A currency.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -129,6 +129,22 @@ pub struct VatPart {
     /// VAT rate in percent.
     #[gaeb(path = "@VATPcnt")]
     pub vat_percent: Computed<Option<String>>,
+}
+
+/// Compares the parts with the same VAT rate, in any order.
+impl Compare for Vec<VatPart> {
+    fn differences(&self, result: &Self) -> Vec<(String, String)> {
+        let differences = self.iter().filter_map(|own| {
+            let has_same_rate =
+                |it: &&VatPart| it.vat_percent.differences(&own.vat_percent).is_empty();
+            result.iter().find(has_same_rate).map(|result| {
+                let net = own.total_net.differences(&result.total_net);
+                let vat = own.vat_amount.differences(&result.vat_amount);
+                net.into_iter().chain(vat)
+            })
+        });
+        differences.flatten().collect()
+    }
 }
 
 /// A cash discount (Skonto).

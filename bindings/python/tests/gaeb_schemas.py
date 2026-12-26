@@ -31,6 +31,45 @@ from xmlschema.validators import (
 UPLOADS = "https://www.gaeb.de/wp-content/uploads/"
 
 
+# What the library calls the phases. The number behind the dot of the phases 50 and 51
+# says how the costs are numbered.
+KINDS = {
+    "31": "quantity determination",
+    "50": "cost catalogue",
+    "51": "cost determination",
+    "52": "calculation",
+    "80": "catalogue",
+    "81": "specification",
+    "82": "cost estimate",
+    "83": "tender",
+    "84": "bid",
+    "85": "alternative bid",
+    "86": "order",
+    "83Z": "time contract tender",
+    "84Z": "time contract bid",
+    "86ZR": "time contract",
+    "86ZE": "call order",
+    "87": "order confirmation",
+    "89": "invoice",
+    "89B": "invoice supplement",
+    "93": "price inquiry",
+    "94": "quotation",
+    "96": "purchase order",
+    "97": "purchase order confirmation",
+}
+PHASES = {kind: phase for phase, kind in KINDS.items()}
+
+
+def kind_of(phase: str) -> Any:
+    """What the library calls a phase."""
+    return KINDS[phase.split(".")[0]]
+
+
+def has_costs(phase: str) -> bool:
+    """Whether the files of a phase contain the costs of a project."""
+    return phase[:2] in {"50", "51"}
+
+
 def is_invoice(phase: str) -> bool:
     """Whether the files of a phase contain an invoice for a bill of quantities."""
     return phase.startswith("89")
@@ -55,7 +94,7 @@ class Edition(NamedTuple):
     archives: dict[str, str]
 
     @property
-    def name(self) -> str:
+    def name(self) -> Any:
         """The name of the edition in the library, e.g. `3.1-2009`."""
         year = f"-{self.date[:4]}" if self.version in {"3.1", "3.3"} else ""
         return f"{self.version}{year}"
@@ -165,11 +204,11 @@ def _each(cases: list[tuple[Edition, str]]) -> pytest.MarkDecorator:
 each_version_and_phase = _each(CASES)
 # Runs a test once per version and phase in which a client asks for bids.
 each_tender = _each([(e, p) for e, p in CASES if p in {"83", "83Z"}])
-# Orders and time contracts have no calculated amounts.
+# The phases of the trade and of time contracts have no calculated amounts.
 each_with_amounts = _each(
     [(e, p) for e, p in CASES if not is_trade(p) and not is_time_contract(p)]
 )
-# Neither version 3.1 nor costs, calculations, orders and time contracts have
+# Neither version 3.1 nor costs, calculations, the trade and time contracts have
 # quantity takeoffs.
 each_with_takeoffs = _each(
     [

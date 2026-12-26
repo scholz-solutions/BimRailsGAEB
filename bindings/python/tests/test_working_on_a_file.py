@@ -24,12 +24,6 @@ from bimrails_gaeb import (
     Usage,
     edit,
     find_all,
-    from_xml,
-    insert_entry,
-    move_entry,
-    remove_entry,
-    renumber,
-    to_xml,
 )
 from gaeb_documents import documents
 from gaeb_schemas import Edition, Schemas, each_bill
@@ -115,7 +109,7 @@ class Link(NamedTuple):
 
 def _links(document: Document) -> list[Link]:
     links: list[Link] = []
-    for node in etree.fromstring(to_xml(document)).iterfind(".//{*}*[@IDRef]"):
+    for node in etree.fromstring(document.to_xml()).iterfind(".//{*}*[@IDRef]"):
         above = [*node.iterancestors()]
         owner = next((it.get("ID", "") for it in above if it.get("ID")), "")
         quantity = above[0].findtext("{*}SubQty", "")
@@ -215,14 +209,14 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     kind = data.draw(st.sampled_from(["insert", "copy", "move", "remove"]))
     if kind == "insert":
         kinds = ["Category", "Item"]
-        if document.phase == "52":
+        if document.kind == "calculation":
             kinds.append("Hourly")
         kind = data.draw(st.sampled_from(kinds))
         given = data.draw(st.sampled_from([new_id, None]))
         row = Row((), given or NEW, kind.replace("Hourly", "Item"), "1")
         note(f"insert {row} {place}")
         new = _new_entry(given, kind)
-        apply = partial(insert_entry, document, new, **place)
+        apply = partial(document.insert_entry, new, **place)
         return Change(apply, _moved(rows, [row], place))
     id = data.draw(ids)
     note(f"{kind} {id} {place}")
@@ -231,13 +225,13 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
         names = {row.id: COPY + row.id for row in entry}
         copy = [row.renamed(names) for row in entry]
         new = next(it for it in find_all(document, Entry) if it.value.id == id)
-        apply = partial(insert_entry, document, new, **place)
+        apply = partial(document.insert_entry, new, **place)
         return Change(apply, _moved(rows, copy, place))
     rest = [row for row in rows if row not in entry]
     if kind == "move":
-        apply = partial(move_entry, document, id, **place)
+        apply = partial(document.move_entry, id, **place)
         return Change(apply, _moved(rest, entry, place) if entry else None)
-    return Change(partial(remove_entry, document, id), rest if entry else None)
+    return Change(partial(document.remove_entry, id), rest if entry else None)
 
 
 @each_bill
@@ -247,7 +241,7 @@ def test_a_new_structure_keeps_all_the_work(
 ):
     schema = schemas.load(edition, phase)
     source = data.draw(documents(schemas, edition, phase))
-    document = from_xml(canonical(source))
+    document = Document.from_xml(canonical(source))
     bill = document.bill_of_quantities
     assume(bill is not None)
     if bill and data.draw(st.booleans()):
@@ -286,9 +280,8 @@ def test_a_new_structure_keeps_all_the_work(
     depth = max((len(row.above) for row in _bill(document)), default=0)
     assume(depth <= 5)
     parts, links = _parts(document), _links(document)
-    document = renumber(
-        _with_levels(document, depth + 1), step=data.draw(st.integers(1, 100))
-    )
+    document = _with_levels(document, depth + 1)
+    document = document.renumber(step=data.draw(st.integers(1, 100)))
     assert _parts(document) == parts
     assert _links(document) == links
     numbers = _numbers(document)
@@ -296,7 +289,7 @@ def test_a_new_structure_keeps_all_the_work(
 
     # The file is valid, except for texts whose source was removed, and for totals that
     # are missing because they would have too many digits.
-    file = etree.fromstring(to_xml(document))
+    file = etree.fromstring(document.to_xml())
     known = {node.get("ID") for node in file.iter()}
     for node in file.findall(".//{*}*[@IDRef]"):
         if etree.QName(node).localname in SOURCES and node.get("IDRef") not in known:

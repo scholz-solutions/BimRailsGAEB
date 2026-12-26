@@ -1,27 +1,28 @@
 //! What a person should know about the content of a document: what a conversion left
-//! out, and what is missing or wrong in the current version and phase.
+//! out, and what is missing or wrong in the current version and kind.
 //!
-//! All rules are annotations of the model. This module only reads the document.
+//! The rules for the fields are annotations of the model. This module only reads the document.
 
 use std::any::Any;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::{fmt, iter};
 
+use crate::calc::Figure;
 use crate::format::{Fault, Format, is_xml_char};
-use crate::model::{BillOfQuantities, Document, Phase, Text};
+use crate::model::{BillOfQuantities, Document, DocumentKind, Text};
 use crate::node::{Node, Slot, id};
 use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
 /// Something in a document that a person should look at.
 ///
-/// [`Document::convert`] says with it what it changed, and [`Document::notices`] what is
-/// still to be done.
+/// [`Document::convert`] and the methods `create_…` of a [`WorkPackage`](crate::WorkPackage)
+/// say with it what they changed, and [`Document::notices`] what is still to be done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Notice {
     /// The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
-    /// 0. From [`Document::convert`] it is the path in the old document.
+    /// 0. For a change it is the path in the old document.
     pub path: String,
     /// The identifier of the item, category or other part that contains the field, if
     /// there is one around it.
@@ -35,33 +36,36 @@ pub struct Notice {
     pub replacement: Option<String>,
 }
 
-/// The kinds of a [`Notice`]. The first two come from [`Document::convert`], all others
-/// from [`Document::notices`].
+/// The kinds of a [`Notice`]. The first two are for changes, all others come from
+/// [`Document::notices`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum NoticeKind {
-    /// The target of the conversion does not allow the value, so it was left out.
+    /// The new version or kind does not allow the value, so it was left out.
     LeftOut,
     /// Another value was put in its place.
     Replaced,
-    /// The version and phase require the field.
+    /// The version and kind require the field.
     Missing,
     /// The bidder has not answered yet: a price, a percentage, a requested quantity
     /// or a text complement. The file is valid without it.
     Unanswered,
-    /// The text or number is longer than the version and phase allow.
+    /// The text or number is longer than the version and kind allow.
     TooLong,
     /// The value is not written as it has to be, e.g. a number with a comma, or a number is
     /// out of range.
     Malformed,
-    /// The version and phase do not allow the value here, or it has to be unique.
+    /// The version and kind do not allow the value here, or it has to be unique.
     NotAllowed,
+    /// The file states something else than what the library has calculated, e.g. as the total
+    /// of an item. The document contains the calculated value, and only this one is written.
+    Deviating,
 }
 
 impl NoticeKind {
     /// Returns the name of the kind, e.g. `too long`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::LeftOut => "left out",
             Self::Replaced => "replaced",
@@ -70,6 +74,7 @@ impl NoticeKind {
             Self::TooLong => "too long",
             Self::Malformed => "malformed",
             Self::NotAllowed => "not allowed",
+            Self::Deviating => "deviating",
         }
     }
 }
@@ -81,11 +86,12 @@ impl fmt::Display for Notice {
 }
 
 impl Document {
-    /// Returns what is missing or wrong in the document for its version and phase, in
+    /// Returns what is missing or wrong in the document for its version and kind, in
     /// the order of the document.
     ///
-    /// If there are none, or only those of the kind [`NoticeKind::Unanswered`], the file
-    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. There is also a notice for
+    /// If there are none, or only those of the kinds [`NoticeKind::Unanswered`] and
+    /// [`NoticeKind::Deviating`], the file from [`to_xml`](Self::to_xml) is valid by the GAEB
+    /// schema. There is also a notice for
     /// each ordinal number that occurs twice, which GAEB forbids but its schemas allow. A
     /// document with notices can still be edited, converted and written, for example as a
     /// draft.
@@ -94,7 +100,7 @@ impl Document {
     /// the amounts and full numbers are taken as they are: after assigning to a field
     /// directly, call [`calculate`](Self::calculate) first.
     ///
-    /// Content without a place in the file of a bid (84) is no notice, because `to_xml`
+    /// Content without a place in the file of a bid is no notice, because `to_xml`
     /// leaves it out.
     ///
     /// # Examples
@@ -111,8 +117,12 @@ impl Document {
     /// ```
     #[must_use]
     pub fn notices(&self) -> Vec<Notice> {
-        let cx = Cx::new(self.version, self.phase.code());
-        let mut search = Search::default();
+        let cx = Cx::new(self.version, self.phase());
+        let document = format!("{}, version {}", self.kind, self.version);
+        let mut search = Search {
+            document: document.clone(),
+            ..Search::default()
+        };
         search.node(self, &Path::Document, &cx);
         // Whether a name is unique and a reference has a target is only known at the end.
         let Search { names, targets, .. } = &search;
@@ -123,6 +133,7 @@ impl Document {
         let wrong: HashSet<_> = wrong.collect();
         if !wrong.is_empty() {
             search = Search {
+                document,
                 wrong,
                 ..Search::default()
             };
@@ -144,6 +155,8 @@ enum Name<'a> {
 /// The notices found so far, and what is needed for them.
 #[derive(Default)]
 struct Search<'a> {
+    /// Kind and version of the document, for the texts.
+    document: String,
     notices: Vec<Notice>,
     /// How many bills of quantities were reached.
     bills: usize,
@@ -158,7 +171,7 @@ struct Search<'a> {
 }
 
 /// The first field or the variant that rules are for, and what they depend on besides the
-/// version and phase: `within` and `role`.
+/// version and kind: `within` and `role`.
 type RulesKey = (*const Member, &'static str, &'static str);
 
 /// What the annotations of a field or variant mean in one place of the model.
@@ -252,6 +265,7 @@ impl<'a> Search<'a> {
         };
         for field in &fields {
             let path = path.of_member(field.member, is_choice);
+            self.deviation(field.slot.deviation(), &path);
             if !field.is_present() && holds(field.rule.required, own) {
                 self.missing(field, &path);
                 continue;
@@ -270,7 +284,7 @@ impl<'a> Search<'a> {
         assign_id(&mut self.notices[before..], node);
     }
 
-    /// Returns the values that have a place in the version and phase, and reports the
+    /// Returns the values that have a place in the version and kind, and reports the
     /// others.
     fn with_place(
         &mut self,
@@ -293,18 +307,22 @@ impl<'a> Search<'a> {
                 // In a list, even a struct without content is a mistake.
                 return member.holds == Holds::Many || !is_nothing(member, *value, cx);
             }
-            if cx.phase != Phase::Bid.code() && !is_empty(*value) {
+            if cx.phase != DocumentKind::Bid.code() && !is_empty(*value) {
                 let path = path.of_value(member, *number);
-                let text = format!(
-                    "not allowed here in phase {} of version {}",
-                    cx.phase, cx.version
-                );
+                let text = format!("not allowed here ({})", self.document);
                 self.add(&path, NoticeKind::NotAllowed, text);
                 assign_id(self.notices.last_mut(), *value);
             }
             false
         });
         values
+    }
+
+    fn deviation(&mut self, deviation: Option<(String, String)>, path: &Path<'_>) {
+        if let Some((stated, result)) = deviation {
+            let text = format!("{stated} in the file, but {result} calculated");
+            self.add(path, NoticeKind::Deviating, text);
+        }
     }
 
     /// Reports a required field without a value, or what is required in it.
@@ -343,6 +361,8 @@ impl<'a> Search<'a> {
                 self.node(*value, &path, &rule.inner);
                 continue;
             };
+            let figure = (*value as &dyn Any).downcast_ref::<Figure>();
+            self.deviation(figure.and_then(|it| Slot::deviation(&it.0)), &path);
             let allowed = match rule.values.filter(|values| !values.contains(&text)) {
                 Some(values) => Some(values.to_vec()),
                 None if holds(value.allowed(), &rule.inner) => None,
@@ -442,7 +462,7 @@ impl<'a> Field<'a, '_> {
     }
 
     /// Adds the names of the fields that have a value, also of one without a place: a bid
-    /// (84) keeps what the tender asks for. Those of a struct that has no element of its
+    /// keeps what the tender asks for. Those of a struct that has no element of its
     /// own and always exists belong to the same element, e.g. the flags of an item.
     fn add_present(&self, present: &mut Vec<Present<'a>>) {
         let first = self.slot.values().next();

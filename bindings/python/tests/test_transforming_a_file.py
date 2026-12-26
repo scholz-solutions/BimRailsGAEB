@@ -9,8 +9,10 @@ from typing import Any, TypeAlias
 import pytest
 from bimrails_gaeb import (
     Address,
+    BillOfQuantities,
     Category,
     CostElement,
+    Creation,
     Document,
     Entry,
     Error,
@@ -21,14 +23,9 @@ from bimrails_gaeb import (
     Property,
     ReferenceGroup,
     Totals,
-    convert,
+    WorkPackage,
     edit,
     find_all,
-    from_xml,
-    notices,
-    remove_entry,
-    take_over_bid,
-    to_xml,
 )
 from gaeb_amounts import name, with_quantities
 from gaeb_documents import documents
@@ -39,6 +36,8 @@ from gaeb_schemas import (
     Schemas,
     each_tender,
     each_version_and_phase,
+    is_time_contract,
+    kind_of,
 )
 from gaeb_steps import (
     answers,
@@ -47,6 +46,7 @@ from gaeb_steps import (
     steps_to_a_bid,
     vat_rates,
     with_leading_zeros,
+    with_numbering,
     without_answers,
     without_empty_award,
 )
@@ -72,7 +72,12 @@ ANSWERS = {
     "TextComplement": ["ComplBody"],
 }
 ENTRIES = ["{*}Item", "{*}MarkupItem", "{*}Remark", "{*}PerfDescr"]
+NUMBERED = (Item, MarkupItem, Category)
+# What is made out of an order with those for changes.
+WORK = {"31", "86ZE", "89", "89B"}
 PLACEHOLDER = re.compile(r"[\s._…]*")
+# Notices with which a file is still valid.
+VALID = {"unanswered", "deviating"}
 VERSION_AND_PHASE = {"GAEBInfo", "Version", "VersDate", "DP"}
 
 
@@ -94,7 +99,7 @@ def _without(document: Document, changed: Iterable[Notice]) -> Document:
     document = _without_lost_references(document, _changed(document, changes))
     for id in entries:
         # This also removes the references to it.
-        document = remove_entry(document, id)
+        document = document.remove_entry(id)
     return document
 
 
@@ -207,33 +212,88 @@ def _dropped(document: Document) -> set[str | None]:
     return {id for id, mark in marks.items() if mark == "Yes"}
 
 
+def _with_change_orders(level: Any, above: Any = None) -> Any:
+    """A bill or a part of one in which each entry has the change order it belongs to."""
+    mark = level.change_order or above
+    if above and not mark.status:
+        mark = mark.__replace__(status=above.status)
+    level = level.__replace__(change_order=mark)
+    if not getattr(level, "content", None):
+        return level
+
+    def entry(it: Any) -> Any:
+        is_text = not isinstance(it.value, NUMBERED)
+        return it if is_text else type(it)(_with_change_orders(it.value, mark))
+
+    entries = [entry(it) for it in level.content.value]
+    return level.__replace__(content=type(level.content)(entries))
+
+
+def _as_work(document: Document, phase: str) -> tuple[Document, set[str | None]]:
+    """What a new file of the phase takes from an order, if it is about the work done.
+
+    Each entry says to which change order it belongs. Those that the client has not
+    approved are neither measured nor called nor billed; it returns their identifiers.
+    """
+    if document.kind == kind_of(phase) or phase not in WORK:
+        return document, set()
+    document = edit(document, BillOfQuantities, _with_change_orders)
+    parts = [part for kind in NUMBERED for part in find_all(document, kind)]
+    marks = {part.id: part.change_order for part in parts}
+    agreed = {None, "Approved"}
+    refused = {id for id, it in marks.items() if it and it.status not in agreed}
+    gone = refused | _dropped(document)
+    # A category stays if an entry in it is approved.
+    within = {it.id: [x.id for k in NUMBERED for x in find_all(it, k)] for it in parts}
+    return document, {id for id in refused if gone.issuperset(within[id])}
+
+
+def _can_become(own: str, phase: str) -> bool:
+    """Whether the library makes a document of one phase out of one of another."""
+    # A bid and an order are for a time contract if the document before them is.
+    is_answer = phase[:2] in {"84", "86"} and phase != "86ZE"
+    return not is_answer or is_time_contract(own) == is_time_contract(phase)
+
+
+def _created(document: Document, edition: Edition, phase: str) -> Any:
+    """The document of the next phase, and what was left out."""
+    kind = kind_of(phase)
+    if kind == document.kind:
+        return document.convert(edition.name)
+    method = {"time contract bid": "bid", "time contract": "order"}.get(kind, kind)
+    create = getattr(WorkPackage(), f"create_{method.replace(' ', '_')}")
+    return create(document, version=edition.name)
+
+
 @each_version_and_phase
 @given(data=st.data())
 def test_only_what_has_no_place_is_left_out(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    own = data.draw(st.sampled_from(CASES))
+    own = data.draw(st.sampled_from([it for it in CASES if _can_become(it[1], phase)]))
     source = data.draw(documents(schemas, *own))
-    before = from_xml(canonical(source))
-    document, left_out = convert(before, version=edition.name, phase=phase)
+    before = with_numbering(Document.from_xml(canonical(source)), phase)
+    document, left_out = _created(before, edition, phase)
     # What is only written in another way is not lost.
-    before = as_written_in(before, phase)
-    # Some changes depend on the phase that the file comes from.
-    is_new = own != (edition, phase)
-    new_file = [
-        it for it in left_out if it.path.startswith("creation.") or "%" in str(it)
-    ]
+    before, refused = _as_work(as_written_in(before, phase), phase)
+    # Some changes depend on the kind of document that the file comes from.
+    is_new = (own[0], kind_of(own[1])) != (edition, kind_of(phase))
+    new_file = [it for it in left_out if "creation." in it.path or "%" in str(it)]
     assert is_new or not new_file
     # Otherwise it does not matter whether the user has already changed the phase, except
     # that a bid would keep the sums of an invoice, in which other entries count. A markup
     # does not apply to hourly work, which is now an item like any other.
-    markups = [it for it in left_out if it.path.endswith(".markup")]
-    changed = _without(before, [*new_file, *markups]).__replace__(phase=phase)
+    lost_first = [
+        it
+        for it in left_out
+        if it in new_file or it.path.endswith(".markup") or it.id in refused
+    ]
+    changed = _without(before, lost_first).__replace__(kind=kind_of(phase))
     if (own[1][:2], phase) != ("89", "84"):
-        again, _ = convert(changed, version=edition.name, phase=phase)
+        again, _ = changed.convert(edition.name)
         # Only the file of a bid shows the totals of items that do not count.
         is_bid = phase == "84"
-        assert to_xml(again) == to_xml(document) if is_bid else again == document
+        assert again.to_xml() == document.to_xml() if is_bid else again == document
     document = without_empty_award(document, own[1])
     note(f"from {own[0].version} {own[1]}, changes: {[str(it) for it in left_out]}")
 
@@ -243,13 +303,12 @@ def test_only_what_has_no_place_is_left_out(
 
     # The new file must not name the program and the certificate of the old one.
     if is_new:
-        new = document.creation
-        assert (new.software, new.converter, new.certificate) == (None, None, None)
+        assert document.creation.__replace__(date=None, time=None) == Creation()
 
-    # What the client has dropped must not come back. Only a bid has the same entries.
-    items = [*find_all(document, Item), *find_all(document, MarkupItem)]
-    left = {it.id for it in [*items, *find_all(document, Category)]}
-    assert phase == "84" or _dropped(before) & left <= _dropped(document)
+    # What does not count must not come back. Only a bid has the same entries.
+    left = {it.id for kind in NUMBERED for it in find_all(document, kind)}
+    gone = _dropped(before) | refused
+    assert phase == "84" or gone & left <= _dropped(document)
 
     def without(some: Iterable[Notice]) -> etree._Element:
         file = complete_file(_without(before, some))
@@ -257,20 +316,20 @@ def test_only_what_has_no_place_is_left_out(
 
     # The file contains nothing that the target does not allow, even if it is incomplete.
     schema = schemas.load(edition, phase)
-    written = to_xml(document)
+    written = document.to_xml()
     assert not schema.without_place(written)
 
     # What makes the file invalid has a notice, and nothing else has.
     for file in [written, _with_a_mistake(written, data)]:
-        content = from_xml(file)
-        wrong = [str(it) for it in notices(content) if it.kind != "unanswered"]
+        content = Document.from_xml(file)
+        wrong = [str(it) for it in content.notices() if it.kind not in VALID]
         # The schemas do not say that an ordinal number has to be unique.
         repeated = [it for it in wrong if re.search("full_number: .* unique$", it)]
-        assert len(repeated) == _repeated_numbers(to_xml(content))
-        problem = schema.problem(to_xml(content))
+        assert len(repeated) == _repeated_numbers(content.to_xml())
+        problem = schema.problem(content.to_xml())
         assert (wrong != repeated) == (problem is not None), (wrong, problem)
-        unanswered = {it.id for it in notices(content) if it.kind == "unanswered"}
-        assert unanswered == (_unanswered(to_xml(content)) if phase == "84" else set())
+        unanswered = {it.id for it in content.notices() if it.kind == "unanswered"}
+        assert unanswered == (_unanswered(content.to_xml()) if phase == "84" else set())
 
     # The report is complete: making these changes by hand gives the same file.
     wanted = without(left_out)
@@ -286,7 +345,7 @@ def test_only_what_has_no_place_is_left_out(
 
     # Nothing is left out needlessly: with a value put back, the file is invalid.
     # The schemas of 3.1 do not say what belongs to a phase, so they cannot tell.
-    misplaced = [it for it in left_out if it not in new_file]
+    misplaced = [it for it in left_out if it not in new_file and it.id not in refused]
     if misplaced and edition.version != "3.1":
         kept = data.draw(st.sampled_from(misplaced))
         more = canonical(without(it for it in lost if it != kept))
@@ -300,17 +359,21 @@ def test_only_what_has_no_place_is_left_out(
 def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    bid_phase, order_phase = {"83": ("84", "86"), "83Z": ("84Z", "86ZR")}[phase]
+    bid_phase = {"83": "84", "83Z": "84Z"}[phase]
     source = data.draw(documents(schemas, edition, phase))
-    tender = from_xml(canonical(source))
+    tender = Document.from_xml(canonical(source))
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
     # The bidder's program may use another version.
     theirs = data.draw(st.sampled_from([e for e, p in CASES if p == bid_phase]))
-    bid, _ = convert(tender, version=theirs.name, phase=bid_phase)
+    # An older tender does not matter, and neither does one for something else.
+    older = edit(tender, Item, lambda it: it.__replace__(unit="old"))
+    other = tender.__replace__(bill_of_quantities=None)
+    package = WorkPackage([older, tender, other])
+    bid, _ = package.create_bid(tender, version=theirs.name)
     for step in steps_to_a_bid(bid, data):
         bid = step(bid)
-    sent = to_xml(bid)
+    sent = bid.to_xml()
     if theirs == edition:
         assert schemas.load(theirs, bid_phase).problem(sent) is None
     if data.draw(st.booleans()):
@@ -318,21 +381,57 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
         sent = with_leading_zeros(sent)
     note(sent)
 
-    offer = take_over_bid(tender, from_xml(sent))
-    assert answers(offer) == answers(bid)
+    order, _ = package.create_order(Document.from_xml(sent))
+    assert answers(order) == answers(bid)
     rates = zip(vat_rates(bid), vat_rates(tender), strict=True)
-    assert vat_rates(offer) == [theirs or ours for theirs, ours in rates]
-    assert without_answers(offer) == without_answers(tender)
+    assert vat_rates(order) == [theirs or ours for theirs, ours in rates]
+    work, _ = package.create_order(tender)
+    assert without_answers(order) == without_answers(work)
 
     # Nothing in the bid is dropped without an error, even if it is not in the tender.
     if bid.wage_change:
         fewer = bid.wage_change.__replace__(groups=bid.wage_change.groups[1:])
         for ours in [None, fewer]:
+            package = WorkPackage([tender.__replace__(wage_change=ours)])
             with pytest.raises(Error, match="^wage_change: "):
-                take_over_bid(tender.__replace__(wage_change=ours), bid)
+                package.create_order(bid)
+    if phase == "83":
+        _check_alternative_bid(tender, bid, data)
 
-    order, _ = convert(offer, phase=order_phase)
-    assert answers(order) == answers(bid)
+
+def _without_groups(document: Document) -> Document:
+    """The document without the lot groups and the wage change."""
+    document = document.__replace__(wage_change=None)
+    return edit(document, BillOfQuantities, lambda it: it.__replace__(lot_groups=()))
+
+
+def _check_alternative_bid(
+    tender: Document, bid: Document, data: st.DataObject
+) -> None:
+    """Checks an order for a bid that changes, adds and drops some items."""
+    items = find_all(bid, Item)
+    numbers = {(it.full_number or "").replace("0", "") for it in items}
+    assume(len(numbers) == len(items))
+    states = ["Identical", "Modified", "New", "N/A", None]
+    states = {it.id: data.draw(st.sampled_from(states)) for it in items}
+    note(f"{states}")
+
+    def change(item: Item) -> Item:
+        return item.__replace__(unit="new", alternative_bid_status=states[item.id])
+
+    # What applies only to some items would go with them.
+    tender, bid = map(_without_groups, (tender, bid))
+    offer = edit(bid, Item, change).__replace__(kind="alternative bid")
+    for id, state in states.items():
+        tender = tender.remove_entry(id or "") if state == "New" else tender
+    order, _ = WorkPackage([tender]).create_order(offer)
+    units = {it.id: it.unit for it in find_all(tender, Item)}
+    wanted = [
+        ("new" if states[it.id] in {"Modified", "New"} else units[it.id], it.price)
+        for it in items
+        if states[it.id] != "N/A"
+    ]
+    assert [(it.unit, it.price) for it in find_all(order, Item)] == wanted
 
 
 @given(data=st.data())
@@ -355,7 +454,7 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
     def change(value: Any) -> Any:
         return value.__replace__(**{field: new}) if getattr(value, field) else value
 
-    changed = from_xml(canonical(source))
+    changed = Document.from_xml(canonical(source))
     # The whole document, or only one of its categories or items.
     kinds = {"BoQCtgy": Category, "Item": Item}
     parts = [it for it in source.iter() if name(it) in kinds]
@@ -380,5 +479,5 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
             if within not in node.iterancestors():
                 continue
             node.text = new if node.text and node.text.strip(XML_SPACE) else node.text
-    assert without_amounts(to_xml(changed)) == expected(source)
-    assert from_xml(to_xml(changed)) == changed
+    assert without_amounts(changed.to_xml()) == expected(source)
+    assert Document.from_xml(changed.to_xml()) == changed

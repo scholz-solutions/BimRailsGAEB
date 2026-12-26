@@ -6,7 +6,7 @@ use super::{
     AdditionalText, Address, Alternative, AlternativeBidStatus, AuditNote, CatalogueAssignment,
     ChangeOrderMark, Description, Price, PriceRange, Text, YesNo,
 };
-use crate::calc::{Amount, Computed};
+use crate::calc::{Amount, Computed, Figure};
 
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -30,19 +30,19 @@ pub struct Item {
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
-    pub alternative: Option<Alternative>,
+    pub alternative: Option<Box<Alternative>>,
     /// What kind of item it is.
     #[gaeb(path = ".")]
     pub flags: ItemFlags,
     /// Change order (Nachtrag).
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 85")]
-    pub change_order: Option<ChangeOrderMark>,
+    pub change_order: Option<Box<ChangeOrderMark>>,
     /// The item or performance description the text refers to.
     #[gaeb(path = ".", forbidden = "84")]
-    pub text_source: Option<TextSource>,
+    pub text_source: Option<Box<TextSource>>,
     /// Provision of plant (Vorhalteleistung).
     #[gaeb(path = ".", since = "3.2", forbidden = "84")]
-    pub usage: Option<Usage>,
+    pub usage: Option<Box<Usage>>,
     /// The quantity is to be determined by the bidder (freie Menge).
     #[gaeb(
         path = "QtyTBD",
@@ -114,10 +114,10 @@ pub struct Item {
     pub price: Option<Price>,
     /// Range of the unit price in a catalogue.
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 83 85 86 87 89")]
-    pub price_range: Option<PriceRange>,
+    pub price_range: Option<Box<PriceRange>>,
     /// Range of the wage part of the unit price in a catalogue.
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87 89")]
-    pub wage_range: Option<PriceRange>,
+    pub wage_range: Option<Box<PriceRange>>,
     /// Total after the discount and the markup of a time contract; `None` if the item
     /// does not count, if its price is missing, if its quantity is missing except for
     /// a lump sum, or if one of them is not a number.
@@ -133,7 +133,7 @@ pub struct Item {
     pub vat_percent: Option<String>,
     /// How the price is meant, only for maintenance.
     #[gaeb(path = "PriceInfo", forbidden = "84 | 3.2.. 83 86 87")]
-    pub price_info: Option<PriceInfo>,
+    pub price_info: Option<Box<PriceInfo>>,
     /// Time quantity, in the time unit of the bill.
     #[gaeb(
         path = "TimeQu",
@@ -161,14 +161,14 @@ pub struct Item {
     pub sub_descriptions: Vec<SubDescription>,
     /// The offered product.
     #[gaeb(path = "Product")]
-    pub product: Option<Product>,
+    pub product: Option<Box<Product>>,
     /// Results of the audit of an invoice.
     #[gaeb(path = "CheckNote", only = "89")]
     pub audit_notes: Vec<AuditNote>,
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
-    /// Cost approaches, only in the phases 50 to 52 and 80.
+    /// Cost approaches, only in documents about costs, calculations and catalogues.
     #[gaeb(path = "CostApproach", only = "50 51 52 80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).
@@ -178,7 +178,7 @@ pub struct Item {
         since = "3.2",
         forbidden = "50 51 52"
     )]
-    pub quantity_determination: Option<QuantityDetermination>,
+    pub quantity_determination: Option<Box<QuantityDetermination>>,
     /// Sustainability indicators.
     #[gaeb(path = "Sustainability/Indicator", since = "3.4", forbidden = "89")]
     pub sustainability: Vec<SustainabilityIndicator>,
@@ -220,16 +220,16 @@ pub struct MarkupItem {
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
-    pub alternative: Option<Alternative>,
+    pub alternative: Option<Box<Alternative>>,
     /// What kind of item it is.
     #[gaeb(path = ".")]
     pub flags: ItemFlags,
     /// Change order (Nachtrag).
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 85")]
-    pub change_order: Option<ChangeOrderMark>,
+    pub change_order: Option<Box<ChangeOrderMark>>,
     /// The item or performance description the text refers to.
     #[gaeb(path = ".", forbidden = "84")]
-    pub text_source: Option<TextSource>,
+    pub text_source: Option<Box<TextSource>>,
     /// Which items the markup applies to.
     #[gaeb(path = "MarkupType", forbidden = "84", required = "!50 !51 !52")]
     pub kind: Option<MarkupKind>,
@@ -623,7 +623,7 @@ pub struct QuantityDetermination {
     /// they do not follow the rules. A value set here is kept only if no line
     /// contains a calculation.
     #[gaeb(path = "Qty", format = "decimal 11 3")]
-    pub quantity: Option<String>,
+    pub quantity: Option<Figure>,
     /// The lines of the determination.
     #[gaeb(path = "QDetermItem")]
     pub lines: Vec<QuantityDeterminationLine>,

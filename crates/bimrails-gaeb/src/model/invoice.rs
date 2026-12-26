@@ -14,7 +14,7 @@ use super::{AdditionalText, CashDiscount, Currency, NamedAddress, YesNo};
     fields = "89B: number service_start service_end issuer | @previous: number date kind vat_amount total_net | @trade: number date currency legal_text value_date additional_texts totals cash_discounts total_gross"
 )]
 pub struct Invoice {
-    /// Number. In phase 89B, it is that of the electronic invoice that the file belongs to.
+    /// Number. In a supplement, it is that of the electronic invoice that the file belongs to.
     #[gaeb(
         path = "@trade @previous: InvoiceNo | 89B: InvoiceHeader/RefInvoiceNo | InvoiceHeader/InvoiceNo",
         format = "!@trade !@previous !89B: text 80",

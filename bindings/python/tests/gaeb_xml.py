@@ -2,9 +2,12 @@
 
 import re
 
-from bimrails_gaeb import Document, from_xml, to_xml
+from bimrails_gaeb import (
+    Document,
+)
 from gaeb_amounts import AGREED, name
 from gaeb_schemas import XML_SPACE, Edition, is_invoice, is_trade
+from gaeb_steps import in_phase
 from lxml import etree
 
 # `from_xml` drops the white space around all texts and attributes but these.
@@ -170,10 +173,11 @@ def _kind(edition: Edition, phase: str) -> str:
 
 def complete_file(document: Document) -> etree._Element:
     """The file of a document, with everything that `to_xml` leaves out of a bid."""
-    if document.phase != "84":
-        return etree.fromstring(to_xml(document))
-    # A side offer (85) has the same elements, and nothing is left out of it.
-    file = to_xml(document.__replace__(phase="85")).replace(b"/DA85/", b"/DA84/", 1)
+    if document.kind != "bid":
+        return etree.fromstring(document.to_xml())
+    # An alternative bid (85) has the same elements, and nothing is left out of it.
+    file = document.__replace__(kind="alternative bid").to_xml()
+    file = file.replace(b"/DA85/", b"/DA84/", 1)
     return etree.fromstring(file.replace(b"<DP>85</DP>", b"<DP>84</DP>", 1))
 
 
@@ -184,9 +188,8 @@ def as_other(
     (own_edition, own_phase), (edition, phase) = own, other
     if _kind(*own) != _kind(*other):
         # These have the same content in other places, which the library knows.
-        moved = from_xml(canonical(document))
-        moved = moved.__replace__(version=edition.name, phase=phase)
-        return complete_file(moved)
+        moved = Document.from_xml(canonical(document))
+        return complete_file(in_phase(moved, edition, phase))
     namespace = own_edition.namespace(own_phase)
     xml = canonical(document).decode()
     xml = xml.replace(namespace, edition.namespace(phase), 1)

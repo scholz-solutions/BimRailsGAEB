@@ -4,15 +4,17 @@ Read, edit and write GAEB DA XML files in Python and Rust.
 
 [GAEB DA XML](https://www.gaeb.de) is the format in which the German construction
 industry exchanges bills of quantities (Leistungsverzeichnisse). BimRailsGAEB
-supports versions 3.1 to 3.4 and the phases 80 to 87, from the first description of
-the works to the order confirmation, and the files that go with a bill
-([not every version has every phase](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#convert-to-another-version-or-phase)):
+supports versions 3.1 to 3.4 and the phases 80 to 87, from the first specification of
+the works to the order confirmation. A phase is the number that GAEB gives a kind of
+document: 83 is a tender, 84 a bid and 86 an order. It also supports the files that go
+with a bill of quantities
+([not every version has every phase](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#versions-and-kinds-of-documents)):
 
 - the costs of a project (phase 51) and construction cost catalogues (phase 50)
 - the calculation of the prices (phase 52)
 - the quantity determination (phase 31), which records the work that was carried out
 - the invoice (phases 89 and 89B)
-- time contracts with given prices (phases 83Z, 84Z and 86ZR) and the individual orders
+- time contracts with given prices (phases 83Z, 84Z and 86ZR) and the call orders
   under them (phase 86ZE)
 - the orders of articles from a wholesaler (phases 93, 94, 96 and 97)
 
@@ -20,10 +22,15 @@ It can:
 
 - change prices, quantities and texts, and move, add or renumber items
 - calculate totals, discounts, markups, VAT and measured quantities
-- convert files between versions and phases, for example a tender into a bid
+- create the next document from those you have, for example the order from tender and bid,
+  or the invoice from the order and the measured quantities
+- compare the prices of several bids
+- list what is missing or wrong in a document for its version and kind
+- convert files between versions
 
-It does not check files against the official GAEB schemas. Phases that GAEB publishes as
-beta are [not supported on principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
+It also reads files with mistakes, and does not contain the official GAEB schemas. Phases that
+GAEB publishes as beta are [not supported on
+principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
 
 ## Installation
 
@@ -43,42 +50,41 @@ bimrails-gaeb = { git = "https://github.com/scholz-solutions/BimRailsGAEB" }
 
 ## Usage
 
-This example reads a cost estimate (phase 82), raises the unit prices by 3 %, prints
-the new total and turns the estimate into a tender (phase 83), which contains no prices:
+This example reads a tender and several bids, prints the total of each bid and creates the
+order for the lowest one:
 
 ```python
-from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
 
-estimate = gaeb.from_xml(Path("estimate.x82").read_bytes())
+
+def read(path: Path) -> gaeb.Document:
+    return gaeb.Document.from_xml(path.read_bytes())
 
 
-def increase(price: gaeb.Price) -> gaeb.Price:
-    if price.unit is None:
-        return price
-    return price.__replace__(unit=f"{Decimal(price.unit) * Decimal('1.03'):.2f}")
+bids = [read(path) for path in Path("bids").glob("*.x84")]
+package = gaeb.WorkPackage([read(Path("tender.x83")), *bids])
+for offer in package.compare_bids().offers:
+    print(offer.bidder, offer.total_net)
 
-
-estimate = gaeb.edit(estimate, gaeb.Price, increase)
-print(estimate.bill_of_quantities.totals.total_net)
-
-tender, changes = gaeb.convert(estimate, phase="83")
-Path("tender.x83").write_bytes(gaeb.to_xml(tender))
+lowest = min(bids, key=lambda bid: bid.bill_of_quantities.totals.total_net)
+order, changes = package.create_order(lowest)
+Path("order.x86").write_bytes(order.to_xml())
 ```
 
-`changes` lists what was left out, here the prices, the VAT rates and the name of
-the program that wrote the estimate. `gaeb.notices(tender)` lists what is still missing or
-wrong. Before you send a file to anyone,
+A bid contains prices but no texts, so `create_order` combines it with the tender in the
+package. `order.notices()` lists what is still missing or wrong. Before you send a file to
+anyone,
 [enter the name of your own program](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#read-change-and-write-a-file),
 as GAEB requires.
 
 ## Documentation
 
 - [User guide](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md): the functions with examples, also for Rust
-- [Python API](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
-  functions with their types
+- [Python API](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/_core.pyi): all classes with
+  their types; `edit`, `find_all` and `Error` are in
+  [`__init__.py`](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/__init__.py)
 - [Model](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/model/README.md): diagram of the entities and their relations
 - [GAEB DA XML](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md): the processes, phases and terms of the
   standard

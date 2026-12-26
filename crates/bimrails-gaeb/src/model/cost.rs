@@ -7,6 +7,7 @@ use super::{
     AdditionalText, Address, BillOfQuantities, Breakdown, Catalogue, CatalogueAssignment, Currency,
     Description, Item, Price, PriceRange, Text, Totals, YesNo,
 };
+use crate::calc::Figure;
 
 /// The costs of a construction project (Kostenermittlung), e.g. by DIN 276, or a
 /// construction cost catalogue (Baukostenkatalog), which belongs to no project.
@@ -18,6 +19,9 @@ pub struct CostDetermination {
     /// The bills of quantities that the cost elements refer to.
     #[gaeb(path = "BoQ")]
     pub bills_of_quantities: Vec<BillOfQuantities>,
+    /// Which number the sections and elements have. Without it, `part` applies.
+    #[gaeb(path = "DP", shared)]
+    pub numbers: Option<CostNumbers>,
     /// Short name.
     #[gaeb(path = "ECInfo/Name", format = "text 20", required)]
     pub name: Option<String>,
@@ -66,6 +70,19 @@ pub struct CostDetermination {
     /// Top level content.
     #[gaeb(path = "ECBody/*", wrapper)]
     pub content: Vec<CostEntry>,
+}
+
+/// How the sections and elements of a cost determination are numbered.
+/// [`Document::convert`](super::Document::convert) changes the numbers accordingly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Gaeb)]
+#[gaeb(names)]
+pub enum CostNumbers {
+    /// Each has only the part for its own level, e.g. `1` (50.1 and 51.1).
+    #[gaeb(value = "50: 50.1 | 51.1")]
+    Part,
+    /// Each has the full number, e.g. `133.0.1` (50.2 and 51.2).
+    #[gaeb(value = "50: 50.2 | 51.2")]
+    Full,
 }
 
 /// Kind of a cost determination. GAEB does not say which stage of DIN 276, such
@@ -227,7 +244,7 @@ pub struct CostElement {
     /// else from the elements in this one. A value set here is kept only if
     /// there is nothing to calculate it from.
     #[gaeb(path = "IT", format = "decimal 13 2")]
-    pub total: Option<String>,
+    pub total: Option<Figure>,
     /// Range of the unit price in a catalogue.
     #[gaeb(path = ".")]
     pub price_range: Option<PriceRange>,
@@ -257,7 +274,7 @@ pub struct Property {
     /// Value, calculated from the formula. A value set here is kept only if there
     /// is no formula that can be calculated.
     #[gaeb(path = "ValueQuantityApproach", format = "decimal 13 3")]
-    pub value: Option<String>,
+    pub value: Option<Figure>,
     /// Unit, e.g. `m2`.
     #[gaeb(path = "QU", format = "text 4", required)]
     pub unit: Option<String>,

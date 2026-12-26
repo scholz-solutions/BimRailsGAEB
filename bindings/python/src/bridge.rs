@@ -1,12 +1,16 @@
 //! Converts the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Part, edit, find_all};
+use std::str::FromStr;
+use std::sync::Arc;
+
+use bimrails_gaeb::{Amount, Document, Figure, Part, edit, find_all};
 use pyo3::IntoPyObjectExt;
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::pybacked::PyBackedStr;
 use pyo3::sync::PyOnceLock;
-use pyo3::types::{PyDict, PyTuple, PyType};
+use pyo3::types::{PyDict, PyString, PyTuple, PyType};
 
 use crate::model::PyDocument;
 
@@ -30,6 +34,85 @@ impl Bridge for String {
 
     fn from_python(value: Self) -> PyResult<Self> {
         Ok(value)
+    }
+}
+
+impl Bridge for Figure {
+    type Object = String;
+
+    fn to_python(self) -> String {
+        self.to_string()
+    }
+
+    fn from_python(value: String) -> PyResult<Self> {
+        Ok(value.into())
+    }
+}
+
+/// A value whose names the library defines, in Python a `str`. The type hint lists them.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Name<T>(pub T);
+
+/// A type with such names.
+pub trait Named: Copy {
+    fn name(self) -> &'static str;
+
+    #[cfg(feature = "stubs")]
+    const NAMES: pyo3::inspect::PyStaticExpr;
+}
+
+/// Implements [`Named`] and [`Bridge`] for an enum with these variants.
+macro_rules! named {
+    ($type:ident: $($variant:ident)*) => {
+        impl crate::bridge::Named for $type {
+            fn name(self) -> &'static str {
+                Self::name(self)
+            }
+
+            #[cfg(feature = "stubs")]
+            const NAMES: pyo3::inspect::PyStaticExpr = pyo3::type_hint_subscript!(
+                pyo3::type_hint_identifier!("typing", "Literal"),
+                $(pyo3::inspect::PyStaticExpr::Constant {
+                    value: pyo3::inspect::PyStaticConstant::Str($type::$variant.name()),
+                }),*
+            );
+        }
+
+        impl Bridge for $type {
+            type Object = Name<Self>;
+
+            fn to_python(self) -> Name<Self> {
+                Name(self)
+            }
+
+            fn from_python(value: Name<Self>) -> PyResult<Self> {
+                Ok(value.0)
+            }
+        }
+    };
+}
+pub(crate) use named;
+
+impl<'py, T: Named> IntoPyObject<'py> for Name<T> {
+    type Target = PyString;
+    type Output = Bound<'py, PyString>;
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const OUTPUT_TYPE: pyo3::inspect::PyStaticExpr = T::NAMES;
+
+    fn into_pyobject(self, py: Python<'py>) -> PyResult<Self::Output> {
+        Ok(PyString::new(py, self.0.name()))
+    }
+}
+
+impl<T: Named + FromStr<Err = bimrails_gaeb::Error>> FromPyObject<'_, '_> for Name<T> {
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = T::NAMES;
+
+    fn extract(object: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        let name: PyBackedStr = object.extract()?;
+        name.parse().map(Self).map_err(error)
     }
 }
 
@@ -273,9 +356,9 @@ pub fn changed<T: Send>(
     change: impl FnOnce(&mut Document) -> Result<T, bimrails_gaeb::Error> + Send,
 ) -> PyResult<(PyDocument, T)> {
     let result = py.detach(|| {
-        let mut document = document.0.clone();
+        let mut document = Document::clone(&document.0);
         let result = change(&mut document)?;
-        Ok((PyDocument(document), result))
+        Ok((PyDocument(Arc::new(document)), result))
     });
     result.map_err(error)
 }

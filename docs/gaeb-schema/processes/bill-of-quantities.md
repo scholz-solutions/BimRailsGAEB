@@ -10,7 +10,7 @@ This is the usual order of the phases:
 
 ```mermaid
 flowchart LR
-    P81["81 Description of works"] --> P82["82 Cost estimate"]
+    P81["81 Specification"] --> P82["82 Cost estimate"]
     P82 --> P83["83 Request for bids"]
     P83 --> P84["84 Bid"]
     P83 --> P85["85 Alternative bid"]
@@ -33,7 +33,7 @@ Any BoQ data, independent of a step, e.g. a library of items (Universelle LV-Dat
 almost everything that can occur in the other phases, except for "not offered", audit notes
 and everything about time contracts.
 
-### Description of works (81)
+### Specification (81)
 
 The planner describes the work (Leistungsbeschreibung), usually without prices, and the
 client checks the description. Every bidder will have to understand it in the same way and
@@ -110,7 +110,7 @@ from details.
 | Information | 81/82 | 83 | 84 | 85 | 86/87 | 31 | 89 |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Breakdown and ordinal numbers | ● | ● | ● | ● | ● | ● | ● |
-| Description of works (texts) | ● | ● | ○ | ● | ● | – | ● |
+| Descriptions (texts) | ● | ● | ○ | ● | ● | – | ● |
 | Item kinds and flags | ● | ● | – | ● | ● | – | ● |
 | Tendered quantity | ● | ● | ● | ● | ● | – | – |
 | Free quantity | ● | ● | – | ○¹ | ● | – | ○¹ |
@@ -128,7 +128,7 @@ from details.
 | Opening date, award period, place of submission | ● | ● | – | – | – | – | – |
 | Contract data, warranty | ● | ● | – | – | ● | – | – |
 | Master agreement details | ● | ● | – | – | ● | – | – |
-| Individual order details | ● | – | – | – | – | – | – |
+| Call order details | ● | – | – | – | – | – | – |
 | Audit notes | – | – | – | – | – | – | ● |
 | Invoice shares, payments | – | – | – | – | – | – | ● |
 
@@ -249,9 +249,9 @@ quantity has a **unit** (m, m², pcs, h, lump sum, …).
 - **Sustainability data**: indicators such as CO₂ emissions, per life cycle phase
 - the measurement, [cost approaches](costs-and-calculation.md#calculation-52) and audit notes
 
-## Description of works (texts)
+## Descriptions (texts)
 
-Items, markup items, remarks and performance descriptions have a description of works. Only
+Items, markup items, remarks and performance descriptions have a description. Only
 the long text is binding for the work.
 
 | Part | Content |

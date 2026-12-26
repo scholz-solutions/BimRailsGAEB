@@ -3,7 +3,7 @@
 
 use std::any::Any;
 
-use crate::calc::Computed;
+use crate::calc::{Compare, Computed, Figure};
 use crate::rules::{Clause, Cond, Holds, Member};
 
 /// A type of the model: a [`Document`](crate::Document) or a part of one.
@@ -51,6 +51,33 @@ pub(crate) trait Node: Any {
     fn substitute(&mut self) -> bool {
         false
     }
+
+    /// The value itself, also if it is in a [`Box`].
+    fn inner(&self) -> &dyn Node
+    where
+        Self: Sized,
+    {
+        self
+    }
+
+    /// The same for editing.
+    fn inner_mut(&mut self) -> &mut dyn Node
+    where
+        Self: Sized,
+    {
+        self
+    }
+}
+
+/// A box is no value of its own. It keeps the types small that contain a rarely used value.
+impl<T: Node> Node for Box<T> {
+    fn inner(&self) -> &dyn Node {
+        &**self
+    }
+
+    fn inner_mut(&mut self) -> &mut dyn Node {
+        &mut **self
+    }
 }
 
 impl Node for String {
@@ -58,6 +85,14 @@ impl Node for String {
         Some(self)
     }
 }
+
+impl Node for Figure {
+    fn text(&self) -> Option<&str> {
+        Some(self)
+    }
+}
+
+impl Part for Figure {}
 
 /// The content of a field: one value or a container of values.
 pub(crate) trait Slot {
@@ -79,6 +114,18 @@ pub(crate) trait Slot {
 
     /// Removes the result if the field is calculated.
     fn forget(&mut self) {}
+
+    /// Compares the first result with what the file states if the field is calculated.
+    fn compare(&mut self) {}
+
+    /// Forgets what the file states if the field is calculated.
+    fn forget_file(&mut self) {}
+
+    /// What the file states and what was calculated instead, if they differ and the result
+    /// is still the same.
+    fn deviation(&self) -> Option<(String, String)> {
+        None
+    }
 }
 
 impl dyn Slot + '_ {
@@ -129,11 +176,11 @@ impl<T: Node> Slot for Option<T> {
     }
 
     fn value(&self, _: usize) -> Option<&dyn Node> {
-        self.as_ref().map(|value| value as &dyn Node)
+        self.as_ref().map(Node::inner)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
-        self.take_if(|value| !keep(0, value));
+        self.take_if(|value| !keep(0, value.inner_mut()));
     }
 }
 
@@ -181,7 +228,7 @@ impl<T> Field for Computed<T> {
 }
 
 /// Calculated fields are invisible to searching and editing.
-impl<T: Default + PartialEq + 'static> Slot for Computed<T> {
+impl<T: Compare> Slot for Computed<T> {
     fn size(&self) -> usize {
         0
     }
@@ -197,20 +244,43 @@ impl<T: Default + PartialEq + 'static> Slot for Computed<T> {
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
 
     fn forget(&mut self) {
-        *self = Self::default();
+        self.set(T::default());
+    }
+
+    fn compare(&mut self) {
+        let result = (**self).clone();
+        self.stated.take_if(|it| {
+            let (stated, own) = &mut **it;
+            *own = result;
+            stated.differences(own).is_empty()
+        });
+    }
+
+    fn forget_file(&mut self) {
+        self.stated = None;
+    }
+
+    fn deviation(&self) -> Option<(String, String)> {
+        let (stated, result) = &**self.stated.as_ref()?;
+        // After an edit, the result can be another one.
+        let differences = (*result == **self).then(|| stated.differences(result))?;
+        let (stated, result): (Vec<_>, Vec<_>) = differences.into_iter().unzip();
+        (!stated.is_empty()).then(|| (stated.join(", "), result.join(", ")))
     }
 }
 
 /// Calls `change` for every value in `node`, including `node` itself. Inner values come
-/// first, so that a value inserted by `change` is not changed again. With `forget`, the
-/// results of the calculated fields of a value are removed before that.
-pub(crate) fn walk(node: &mut dyn Node, forget: bool, change: &mut dyn FnMut(&mut dyn Any)) {
+/// first, so that a value inserted by `change` is not changed again. Before that, `prepare`
+/// is called for each field of a value.
+pub(crate) fn walk(
+    node: &mut dyn Node,
+    prepare: &mut dyn FnMut(&mut dyn Slot),
+    change: &mut dyn FnMut(&mut dyn Any),
+) {
     for (_, slot) in node.parts_mut() {
-        if forget {
-            slot.forget();
-        }
+        prepare(slot);
         slot.retain(&mut |_, value| {
-            walk(value, forget, change);
+            walk(value, prepare, change);
             true
         });
     }
@@ -230,12 +300,12 @@ pub(crate) fn id(node: &dyn Node) -> Option<&str> {
 
 /// Removes the results of all calculated fields in `node`.
 pub(crate) fn forget(node: &mut dyn Node) {
-    walk(node, true, &mut |_| {});
+    walk(node, &mut |slot| slot.forget(), &mut |_| {});
 }
 
 /// Calls `change` for every value of type `T` in `node`, in the order of [`walk`].
 pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T)) {
-    walk(node, false, &mut |value| {
+    walk(node, &mut |_| {}, &mut |value| {
         if let Some(value) = value.downcast_mut() {
             change(value);
         }
