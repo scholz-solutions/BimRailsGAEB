@@ -57,7 +57,7 @@ def measure(
     start, end = period
     info = gaeb.QuantityDeterminationInfo(
         method="REB23003-2009",
-        project="Old schoolhouse",
+        project="House Mustermann",
         service_start=start,
         service_end=end,
         creator=contractor.address,

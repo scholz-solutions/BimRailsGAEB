@@ -9,16 +9,17 @@ import bimrails_gaeb as gaeb
 # Net costs by cost group.
 Costs: TypeAlias = dict[str, Decimal]
 
-BUDGET = Decimal(250_000)
+BUDGET = Decimal(125_000)
 VAT = "19"
 # The architect gets a fixed fee. It is in no bill of quantities.
-FEE: Costs = {"730": Decimal(31_000)}
+FEE: Costs = {"730": Decimal(11_000)}
 
 GROUPS = {
     "300": "Building construction",
     "330": "Outer walls",
     "334": "Windows and doors",
-    "360": "Roofs",
+    "335": "Facade insulation",
+    "360": "Roof",
     "361": "Roof structure",
     "362": "Roof windows",
     "363": "Roof covering",
@@ -28,6 +29,9 @@ GROUPS = {
     "394": "Demolition",
     "395": "Repairs",
     "396": "Disposal",
+    "400": "Technical systems",
+    "430": "Ventilation",
+    "431": "Ventilation systems",
     "700": "Fees",
     "730": "Architect",
 }
@@ -63,11 +67,7 @@ def of_bill(document: gaeb.Document) -> Costs:
         *gaeb.find_all(document, gaeb.MarkupItem),
     )
     result = add(
-        *(
-            {it.catalogue_assignments[0].code: it.total}
-            for it in entries
-            if it.total is not None
-        )
+        *({it.catalogue_assignments[0].code: it.total} for it in entries if it.total)
     )
     totals = document.bill_of_quantities.totals
     factor = totals.total_net / totals.total

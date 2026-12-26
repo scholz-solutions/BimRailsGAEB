@@ -1,4 +1,4 @@
-"""The renovation of the old schoolhouse, told by the files that the parties send."""
+"""The renovation of a family house, told by the files that the parties send."""
 
 import shutil
 from decimal import Decimal
@@ -15,15 +15,15 @@ from project import PHASES, Exchange
 
 OUTPUT = Path(__file__).parent / "output"
 
-# The net costs of each stage, and what the town pays after the storm. They were
+# The net costs of each stage, and what Max pays for the first service. They were
 # calculated from the quantities and prices without the library.
 EXPECTED = {
-    "Rough estimate": "198960.00",
-    "Cost calculation": "202070.00",
-    "Priced bills": "205157.19",
-    "Contracts": "192056.15",
-    "Final costs": "194997.80",
-    "Repair": "689.15",
+    "Rough estimate": "97530.00",
+    "Cost calculation": "95876.64",
+    "Priced bill": "98368.53",
+    "Contracts": "91727.79",
+    "Final costs": "93359.40",
+    "Service": "409.69",
 }
 
 
@@ -41,28 +41,28 @@ def check(exchange: Exchange, amounts: dict[str, Decimal]) -> None:
 
 
 def main() -> None:
-    """Tells the story from the first estimate to the maintenance."""
+    """Tells the story from the first estimate to the first service."""
     shutil.rmtree(OUTPUT, ignore_errors=True)
     OUTPUT.mkdir()
     exchange = Exchange(OUTPUT)
     display.cover(
         display.OLD_HOUSE,
-        "The old schoolhouse of Musterstadt, 1912",
-        f"Needs a new roof and new windows. Budget: {display.euro(costs.BUDGET)}",
+        "The house of Max Mustermann, built in 1974",
+        f"Loses heat everywhere. Budget: {display.euro(costs.BUDGET)}",
         "yellow",
     )
     stages = planning.plan(exchange)
-    tenders = tendering.prepare(exchange, stages)
-    contracts = award.award(exchange, tenders, stages)
-    final = construction.build(exchange, contracts, stages)
-    repair = operation.operate(exchange, tenders.library, final)
+    library, packages = tendering.prepare(exchange, stages)
+    contracts, tiles = award.award(exchange, packages, stages)
+    final = construction.build(exchange, contracts, tiles, stages)
+    service = operation.operate(exchange, library, final)
 
     amounts = {stage: sum(groups.values()) for stage, groups in stages.items()}
-    check(exchange, amounts | {"Repair": Decimal(repair.invoice.total_gross)})
+    check(exchange, amounts | {"Service": Decimal(service.invoice.total_gross)})
     display.phases(exchange.sent, PHASES)
     display.cover(
         display.NEW_HOUSE,
-        "The community centre of Musterstadt, 2028",
+        "The same house with roof, windows, facade and ventilation, 2028",
         f"{len(exchange.sent)} files in {OUTPUT.name}/, all complete, all amounts right",
         "green",
     )

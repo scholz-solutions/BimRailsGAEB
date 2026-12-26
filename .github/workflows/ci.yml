@@ -167,7 +167,7 @@ jobs:
           EXAMPLES: ${{ github.event_name == 'pull_request' && '100' || '10' }}
 
       - name: Run the example project
-        run: uv run --no-sync python examples/old_schoolhouse
+        run: uv run --no-sync python examples/family_house
 
   # The only required check. It must run, and fail, also when the run was cancelled:
   # GitHub counts a skipped check as passed. Jobs skipped by the path filter are fine.

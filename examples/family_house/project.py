@@ -70,17 +70,22 @@ def _party(
 
 
 INSTITUTE = _party("Institute", "3.4", "Institute for Building Costs", "Zahlenweg 7")
-TOWN = _party("Town", "3.4", "Town of Musterstadt, Building Department", "Markt 1")
+# Max only reads files. The architect writes them for him.
+MAX = _party("Max", "3.4", "Max Mustermann", "Musterweg 5")
 ARCHITECT = _party("Linden", "3.4", "Linden Architects", "Lindenallee 12")
 HOLZER = _party(
     "Holzer", "3.3-2021", "Holzer Carpentry GmbH", "Sägewerkstr. 3", "99/111/00001"
 )
-SPENGLER = _party("Spengler", "3.3-2021", "Spengler Sheet Metal GmbH", "Blechgasse 5")
-KESSLER = _party(
-    "Kessler", "3.2", "Kessler Roofing GmbH", "Firstweg 21", "99/111/00002"
+SPENGLER = _party(
+    "Spengler", "3.3-2021", "Spengler Sheet Metal GmbH", "Blechgasse 5", "99/111/00005"
 )
-KLAR = _party("Klar", "3.3-2021", "Klar Windows GmbH", "Glasstr. 8", "99/111/00003")
+KESSLER = _party("Kessler", "3.2", "Kessler Roofing GmbH", "Firstweg 21")
+KLAR = _party("Klar", "3.3-2021", "Klar Windows GmbH", "Glasstr. 8", "99/111/00002")
 SPAN = _party("Span", "3.1-2009", "Span Joinery", "Hobelgasse 2")
+BRISE = _party(
+    "Brise", "3.3-2021", "Brise Ventilation GmbH", "Windgasse 9", "99/111/00003"
+)
+PUTZ = _party("Putz", "3.3-2021", "Putz Facades GmbH", "Kellenweg 14", "99/111/00004")
 NORD = _party("Nord", "3.1-2007", "Nord Building Supplies GmbH", "Hafenstr. 40")
 
 
