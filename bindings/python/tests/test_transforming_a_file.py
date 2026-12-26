@@ -10,6 +10,7 @@ import pytest
 from bimrails_gaeb import (
     Address,
     Category,
+    CostElement,
     Document,
     Entry,
     Error,
@@ -17,6 +18,8 @@ from bimrails_gaeb import (
     MarkupItem,
     Notice,
     Price,
+    Property,
+    ReferenceGroup,
     Totals,
     convert,
     edit,
@@ -89,11 +92,29 @@ def _without(document: Document, changed: Iterable[Notice]) -> Document:
         if name == "discount_amount" and notice.replacement:
             changes[*above, name] = None
             changes[*above, "discount_percent"] = notice.replacement.removesuffix(" %")
-    document = _changed(document, changes)
+    document = _without_lost_references(document, _changed(document, changes))
     for id in entries:
         # This also removes the references to it.
         document = remove_entry(document, id)
     return document
+
+
+def _without_lost_references(before: Document, after: Document) -> Document:
+    """The changed document without references of cost elements to what is gone."""
+    ids = [
+        [it.id for kind in (CostElement, Property) for it in find_all(document, kind)]
+        for document in (before, after)
+    ]
+    gone = [id for id in ids[0] if id not in ids[1]]
+
+    def change(group: ReferenceGroup) -> ReferenceGroup:
+        # The reference to a member of the consortium is only the identifier.
+        targets = [(it, getattr(it.value, "id", it.value)) for it in group.references]
+        return group.__replace__(
+            references=[it for it, id in targets if id not in gone]
+        )
+
+    return edit(after, ReferenceGroup, change) if gone else after
 
 
 def _at(value: Any, path: list[str]) -> Any:
