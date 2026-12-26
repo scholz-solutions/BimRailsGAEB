@@ -8,7 +8,7 @@
 
 ## One model for all versions
 
-GAEB has six editions of versions 3.1 to 3.4 with up to 22 phases each, and they
+GAEB has six editions of versions 3.1 to 3.4 with up to 24 phases each, and they
 differ in many details. The library has a single set of types for all of them. Each
 field carries annotations that say where it is located in the XML and which versions
 and phases allow it:
@@ -18,7 +18,7 @@ and phases allow it:
 #[gaeb(path = ".", forbidden = "84")]
 pub currency: Option<Currency>,
 /// Identifier.
-#[gaeb(path = "PrjID", since = "3.3")]
+#[gaeb(path = "31: RefPrjID | PrjID", since = "3.3")]
 pub id: Option<String>,
 ```
 
@@ -70,22 +70,28 @@ the places and the order of the official schema and produces Canonical XML 1.0. 
 XML cannot represent the content.
 
 The library does not validate. It also writes unfinished documents and content that the
-phase does not allow, and `Convert` removes the latter. Only the tests use the official
-schemas, to check the library itself.
+phase does not allow, and `Document::convert` removes the latter. Only the tests use the
+official schemas, to check the library itself.
 
 Calculated amounts have the type `Computed`. They are never read from a file, so they
 cannot contradict the rest of the document. Three values are calculated but are ordinary
 fields: a measured quantity, the total of a cost element and the value of a property. A
 file may contain them without anything to calculate them from, and then they are kept.
 
+## Breaking changes
+
+A new field or variant in the model is a breaking change, like a changed or removed name,
+because Rust users construct its structs and match its enums. `Document` and `Phase` are
+`#[non_exhaustive]`, so a new phase breaks nobody.
+
 ## Python bindings
 
 The library does not depend on Python. In `bindings/python`:
 
 - `build.rs` reads the source code of the model and generates a Python class for each
-  type.
+  type, and the module that contains them.
 - `src/bridge.rs` converts values between Rust and Python.
-- `src/functions.rs` wraps the functions, and `src/lib.rs` lists what the module exports.
+- `src/functions.rs` wraps the functions.
 - `_core.pyi` is generated from the compiled module by `just stubs`. CI fails if it is
   out of date.
 

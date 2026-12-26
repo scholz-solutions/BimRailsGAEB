@@ -7,14 +7,17 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MasterAgreementItem", "MasterAgreementItems", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "Version", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "convert", "edit", "find", "insert_entry", "move_entry", "read_str", "remove_entry", "renumber", "take_over_bid", "version", "write_string"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
 
 @final
 class AdditionalText:
     """
     An additional text.
     """
+    def __copy__(self, /) -> AdditionalText: ...
+    def __deepcopy__(self, /, _memo: Any) -> AdditionalText: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, outline: Text | None = None, detail: Text | None = None) -> AdditionalText: ...
     def __replace__(self, /, **changes) -> AdditionalText:
@@ -38,7 +41,10 @@ class Address:
     """
     A postal address with contact data.
     """
+    def __copy__(self, /) -> Address: ...
+    def __deepcopy__(self, /, _memo: Any) -> Address: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, name2: str | None = None, name3: str | None = None, name4: str | None = None, street: str | None = None, postal_code: str | None = None, city: str | None = None, country: str | None = None, location_number: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., contact: str | None = None, phone: str | None = None, fax: str | None = None, email: str | None = None, vat_id: str | None = None, banks: SupportsGetItem[int, Bank] = ...) -> Address: ...
     def __replace__(self, /, **changes) -> Address:
@@ -132,18 +138,23 @@ class Alternative:
     """
     Position of a category or item in a group of a base and its alternatives.
     """
+    def __copy__(self, /) -> Alternative: ...
+    def __deepcopy__(self, /, _memo: Any) -> Alternative: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, group: str | None = None, number: str | None = None, accepted: str | None = None) -> Alternative: ...
+    def __new__(cls, /, *, group: str | None = None, number: str | None = None, awarded: str | None = None) -> Alternative: ...
     def __replace__(self, /, **changes) -> Alternative:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
     @property
-    def accepted(self, /) -> str | None:
+    def awarded(self, /) -> str | None:
         """
         Which of the base and its alternatives is awarded.
+
+        Texts in GAEB: `AltAccept`, `BasReject`.
         """
     @property
     def group(self, /) -> str | None:
@@ -153,7 +164,7 @@ class Alternative:
     @property
     def number(self, /) -> str | None:
         """
-        Number within the group: 0 for the base, else the alternative.
+        Number within the group: 0 for the base, a higher number for each alternative.
         """
 
 @final
@@ -161,7 +172,10 @@ class Article:
     """
     An article of a product.
     """
+    def __copy__(self, /) -> Article: ...
+    def __deepcopy__(self, /, _memo: Any) -> Article: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, brand: str | None = None, number: str | None = None, quantity: str | None = None, unit: str | None = None, outline: Text | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ...) -> Article: ...
     def __replace__(self, /, **changes) -> Article:
@@ -205,7 +219,10 @@ class Attachment:
     """
     A file that belongs to a quantity takeoff, e.g. a photo or a drawing.
     """
+    def __copy__(self, /) -> Attachment: ...
+    def __deepcopy__(self, /, _memo: Any) -> Attachment: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, text: str | None = None, description: str | None = None, format: str | None = None, data: str | None = None) -> Attachment: ...
     def __replace__(self, /, **changes) -> Attachment:
@@ -227,6 +244,8 @@ class Attachment:
     def format(self, /) -> str | None:
         """
         Format of the file.
+
+        Texts in GAEB: `image/jpeg`, `image/gif`, `image/png`, `image/bmp`, `application/pdf`.
         """
     @property
     def name(self, /) -> str | None:
@@ -244,7 +263,10 @@ class AuditNote:
     """
     The result of an audit (Prüfvermerk) of an invoice or one of its items.
     """
+    def __copy__(self, /) -> AuditNote: ...
+    def __deepcopy__(self, /, _memo: Any) -> AuditNote: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, status: str | None = None, date: str | None = None, text: str | None = None) -> AuditNote: ...
     def __replace__(self, /, **changes) -> AuditNote:
@@ -261,6 +283,8 @@ class AuditNote:
     def status(self, /) -> str | None:
         """
         Whether it is approved.
+
+        Texts in GAEB: `approved`, `partially approved`, `unapproved`.
         """
     @property
     def text(self, /) -> str | None:
@@ -273,7 +297,10 @@ class AwardInfo:
     """
     Information about the award.
     """
+    def __copy__(self, /) -> AwardInfo: ...
+    def __deepcopy__(self, /, _memo: Any) -> AwardInfo: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, bill_id: str | None = None, procedure: str | None = None, special: str | None = None, currency: Currency | None = None, bid_date: str | None = None, opening_date: str | None = None, opening_time: str | None = None, award_period_end: str | None = None, submission_place: str | None = None, construction_start: str | None = None, construction_end: str | None = None, contract_number: str | None = None, contract_date: str | None = None, acceptance_kind: str | None = None, acceptance_date: str | None = None, warranty_duration: str | None = None, warranty_unit: str | None = None, warranty_end: str | None = None, performance_bond: str | None = None, warranty_bond: str | None = None, change_orders: SupportsGetItem[int, ChangeOrder] = ..., maintenance: Maintenance | None = None, master_agreement: MasterAgreement | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> AwardInfo: ...
     def __replace__(self, /, **changes) -> AwardInfo:
@@ -375,11 +402,15 @@ class AwardInfo:
     def procedure(self, /) -> str | None:
         """
         Kind of the procedure (Vergabeart).
+
+        Texts in GAEB: `OpenProc`, `ClosedProc`, `NegProc`, `NegProcOpen`, `CompetDialog`, `InnovationPartnership`, `OpenCall`, `SelectCall`, `SelectCallPostOpen`, `NegCont`, `IntNATO`.
         """
     @property
     def special(self, /) -> str | None:
         """
         Special kind of the award.
+
+        Texts in GAEB: `Maint`, `MastAgree`, `MastMaintAgree`.
         """
     @property
     def submission_place(self, /) -> str | None:
@@ -405,6 +436,8 @@ class AwardInfo:
     def warranty_unit(self, /) -> str | None:
         """
         Unit of the duration of the warranty.
+
+        Texts in GAEB: `Months`, `Years`.
         """
 
 @final
@@ -412,7 +445,10 @@ class Bank:
     """
     A bank account.
     """
+    def __copy__(self, /) -> Bank: ...
+    def __deepcopy__(self, /, _memo: Any) -> Bank: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, bank_code: str | None = None, account_number: str | None = None, bic: str | None = None, iban: str | None = None) -> Bank: ...
     def __replace__(self, /, **changes) -> Bank:
@@ -451,9 +487,12 @@ class BillOfQuantities:
     """
     A bill of quantities (Leistungsverzeichnis).
     """
+    def __copy__(self, /) -> BillOfQuantities: ...
+    def __deepcopy__(self, /, _memo: Any) -> BillOfQuantities: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, outline_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., unit_price_components: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content, lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -484,6 +523,13 @@ class BillOfQuantities:
     def change_order(self, /) -> ChangeOrderMark | None:
         """
         Change order (Nachtrag).
+        """
+    @property
+    def component_count(self, /) -> str | None:
+        """
+        Number of unit price components: 0 or 2 to 6.
+
+        Texts in GAEB: `0`, `2`, `3`, `4`, `5`, `6`.
         """
     @property
     def component_labels(self, /) -> tuple[ComponentLabel | None, ...]:
@@ -526,11 +572,6 @@ class BillOfQuantities:
         Short name.
         """
     @property
-    def outline_completeness(self, /) -> str | None:
-        """
-        Which texts the bill contains.
-        """
-    @property
     def quantity_determination(self, /) -> QuantityDeterminationInfo | None:
         """
         Information about the quantity determination.
@@ -539,6 +580,13 @@ class BillOfQuantities:
     def sustainability_indicators(self, /) -> tuple[SustainabilityIndicatorInfo, ...]:
         """
         Sustainability indicators used by the items.
+        """
+    @property
+    def text_completeness(self, /) -> str | None:
+        """
+        Which texts the bill contains.
+
+        Texts in GAEB: `AllTxt`, `OutTxt`, `DetailTxt`.
         """
     @property
     def time_unit(self, /) -> str | None:
@@ -555,21 +603,19 @@ class BillOfQuantities:
         """
         Totals.
         """
-    @property
-    def unit_price_components(self, /) -> str | None:
-        """
-        Number of unit price components: 0 or 2 to 6.
-        """
 
 @final
 class Breakdown:
     """
     One level of the ordinal number (Ordnungszahl), or of the number of a cost
-    element (role `cost`).
+    element.
     """
+    def __copy__(self, /) -> Breakdown: ...
+    def __deepcopy__(self, /, _memo: Any) -> Breakdown: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, kind: str | None = None, label: str | None = None, length: str | None = None, numeric: str | None = None, alignment: str | None = None) -> Breakdown: ...
+    def __new__(cls, /, *, kind: str | None = None, name: str | None = None, length: str | None = None, numeric: str | None = None, alignment: str | None = None) -> Breakdown: ...
     def __replace__(self, /, **changes) -> Breakdown:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -579,16 +625,15 @@ class Breakdown:
     def alignment(self, /) -> str | None:
         """
         Alignment of alphanumeric parts.
+
+        Texts in GAEB: `left`, `right`.
         """
     @property
     def kind(self, /) -> str | None:
         """
         Kind of the level.
-        """
-    @property
-    def label(self, /) -> str | None:
-        """
-        Name of the level.
+
+        Texts in GAEB: `Lot`, `BoQLevel`, `Item`, `Index`.
         """
     @property
     def length(self, /) -> str | None:
@@ -596,9 +641,16 @@ class Breakdown:
         Number of characters.
         """
     @property
+    def name(self, /) -> str | None:
+        """
+        Name of the level.
+        """
+    @property
     def numeric(self, /) -> str | None:
         """
         Whether only digits are allowed.
+
+        Texts in GAEB: `Yes`, `No`.
         """
 
 @final
@@ -606,7 +658,10 @@ class CashDiscount:
     """
     A cash discount (Skonto).
     """
+    def __copy__(self, /) -> CashDiscount: ...
+    def __deepcopy__(self, /, _memo: Any) -> CashDiscount: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, days: PaymentDays | None = None, date: str | None = None, percent: str | None = None) -> CashDiscount: ...
     def __replace__(self, /, **changes) -> CashDiscount:
@@ -635,7 +690,10 @@ class Catalogue:
     """
     A catalogue that catalogue assignments refer to.
     """
+    def __copy__(self, /) -> Catalogue: ...
+    def __deepcopy__(self, /, _memo: Any) -> Catalogue: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, kind: str | None = None, name: str | None = None, assignment: str | None = None) -> Catalogue: ...
     def __replace__(self, /, **changes) -> Catalogue:
@@ -647,6 +705,8 @@ class Catalogue:
     def assignment(self, /) -> str | None:
         """
         How entries are assigned.
+
+        Texts in GAEB: `Unique`, `Multi`, `Percentaged`, `Absolute`, `PctAbs`.
         """
     @property
     def id(self, /) -> str | None:
@@ -657,6 +717,8 @@ class Catalogue:
     def kind(self, /) -> str | None:
         """
         Kind of the catalogue.
+
+        Texts in GAEB: `cost group DIN 276-81`, `cost group DIN 276-93`, `cost group DIN 276-06`, `cost group DIN 276-1 2008-12`, `cost group DIN 276 2018-12`, `locality`, `work category`, `cost unit`, `BIM`, `miscellaneous`.
         """
     @property
     def name(self, /) -> str | None:
@@ -669,7 +731,10 @@ class CatalogueAssignment:
     """
     Assignment to an entry of a catalogue.
     """
+    def __copy__(self, /) -> CatalogueAssignment: ...
+    def __deepcopy__(self, /, _memo: Any) -> CatalogueAssignment: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, catalogue_id: str | None = None, code: str | None = None, quantity: str | None = None, quantity_kind: str | None = None) -> CatalogueAssignment: ...
     def __replace__(self, /, **changes) -> CatalogueAssignment:
@@ -696,6 +761,8 @@ class CatalogueAssignment:
     def quantity_kind(self, /) -> str | None:
         """
         Whether the quantity is absolute or a percentage.
+
+        Texts in GAEB: `Absolut`, `Pct`.
         """
 
 @final
@@ -703,9 +770,12 @@ class Category:
     """
     A category, e.g. a lot, section or title.
     """
+    def __copy__(self, /) -> Category: ...
+    def __deepcopy__(self, /, _memo: Any) -> Category: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None, markup_requested: str | None = None, markup: str | None = None) -> Category: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None, markup_requested: str | None = None, markup: str | None = None) -> Category: ...
     def __replace__(self, /, **changes) -> Category:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -720,6 +790,8 @@ class Category:
     def alternative_bid_status(self, /) -> str | None:
         """
         Status in an alternative bid.
+
+        Texts in GAEB: `Identical`, `Modified`, `New`, `N/A`.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -747,11 +819,6 @@ class Category:
         Identifier within the file.
         """
     @property
-    def label(self, /) -> Text | None:
-        """
-        Title.
-        """
-    @property
     def markup(self, /) -> str | None:
         """
         Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
@@ -762,16 +829,25 @@ class Category:
         """
         Bidders are asked for a markup or markdown on the given prices of the items
         in the category.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def not_applicable(self, /) -> str | None:
         """
         The category is dropped.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def number(self, /) -> str | None:
         """
         The part of the ordinal number for this level.
+        """
+    @property
+    def title(self, /) -> Text | None:
+        """
+        Title.
         """
     @property
     def totals(self, /) -> Totals:
@@ -784,7 +860,10 @@ class ChangeOrder:
     """
     A change order (Nachtrag).
     """
+    def __copy__(self, /) -> ChangeOrder: ...
+    def __deepcopy__(self, /, _memo: Any) -> ChangeOrder: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, number: str | None = None, phase: str | None = None, status: str | None = None, initiator: str | None = None, reasons: Text | None = None, contract_bill: str | None = None, date: str | None = None) -> ChangeOrder: ...
     def __replace__(self, /, **changes) -> ChangeOrder:
@@ -806,6 +885,8 @@ class ChangeOrder:
     def initiator(self, /) -> str | None:
         """
         Who initiated the change order.
+
+        Texts in GAEB: `Owner`, `Contractor`.
         """
     @property
     def number(self, /) -> str | None:
@@ -816,6 +897,8 @@ class ChangeOrder:
     def phase(self, /) -> str | None:
         """
         Exchange phase of the change order.
+
+        Texts in GAEB: `CallChangOrder`, `SupplBid`, `SupplAgree`.
         """
     @property
     def reasons(self, /) -> Text | None:
@@ -826,6 +909,8 @@ class ChangeOrder:
     def status(self, /) -> str | None:
         """
         Status.
+
+        Texts in GAEB: `Filed`, `Offered`, `FormAckn`, `Recog`, `ObjToRecj`, `Approved`, `Rejected`, `Withdrawn`.
         """
 
 @final
@@ -833,7 +918,10 @@ class ChangeOrderMark:
     """
     The change order (Nachtrag) a part of a bill belongs to.
     """
+    def __copy__(self, /) -> ChangeOrderMark: ...
+    def __deepcopy__(self, /, _memo: Any) -> ChangeOrderMark: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, number: str | None = None, status: str | None = None) -> ChangeOrderMark: ...
     def __replace__(self, /, **changes) -> ChangeOrderMark:
@@ -850,6 +938,8 @@ class ChangeOrderMark:
     def status(self, /) -> str | None:
         """
         Status of the change order.
+
+        Texts in GAEB: `Filed`, `Offered`, `FormAckn`, `Recog`, `ObjToRecj`, `Approved`, `Rejected`, `Withdrawn`.
         """
 
 @final
@@ -857,7 +947,10 @@ class Communication:
     """
     A question of one party and the answer of the other.
     """
+    def __copy__(self, /) -> Communication: ...
+    def __deepcopy__(self, /, _memo: Any) -> Communication: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, question: str | None = None, response: str | None = None) -> Communication: ...
     def __replace__(self, /, **changes) -> Communication:
@@ -881,7 +974,10 @@ class ComplementValue:
     """
     The value of a text complement as a number; empty if not completed yet.
     """
+    def __copy__(self, /) -> ComplementValue: ...
+    def __deepcopy__(self, /, _memo: Any) -> ComplementValue: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -889,30 +985,29 @@ class ComplementValue:
         """
         A decimal number.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> ComplementValue.Decimal: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> ComplementValue.Decimal: ...
+        def value(self, /) -> str: ...
     @final
     class Integer(ComplementValue):
         """
         An integer.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> ComplementValue.Integer: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> ComplementValue.Integer: ...
+        def value(self, /) -> str: ...
 
 @final
 class ComponentLabel:
     """
     Name and kind of a unit price component.
     """
+    def __copy__(self, /) -> ComponentLabel: ...
+    def __deepcopy__(self, /, _memo: Any) -> ComponentLabel: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str, kind: str | None = None) -> ComponentLabel: ...
     def __replace__(self, /, **changes) -> ComponentLabel:
@@ -924,6 +1019,8 @@ class ComponentLabel:
     def kind(self, /) -> str | None:
         """
         What the component holds.
+
+        Texts in GAEB: `Wages`, `Materials`, `Plant`, `Miscellaneous`, `Unknown`.
         """
     @property
     def name(self, /) -> str:
@@ -936,7 +1033,10 @@ class ConsortiumMember:
     """
     A member of a consortium (Arbeitsgemeinschaft), or a single company.
     """
+    def __copy__(self, /) -> ConsortiumMember: ...
+    def __deepcopy__(self, /, _memo: Any) -> ConsortiumMember: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, description: str | None = None, address: Address | None = None) -> ConsortiumMember: ...
     def __replace__(self, /, **changes) -> ConsortiumMember:
@@ -966,7 +1066,10 @@ class Content:
     The content of a bill or category: either categories or items. Remarks and
     performance descriptions can appear in both.
     """
+    def __copy__(self, /) -> Content: ...
+    def __deepcopy__(self, /, _memo: Any) -> Content: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -974,24 +1077,20 @@ class Content:
         """
         Categories.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: SupportsGetItem[int, Entry]) -> Content.Categories: ...
         @property
-        def _0(self, /) -> tuple[Entry, ...]: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: SupportsGetItem[int, Entry]) -> Content.Categories: ...
+        def value(self, /) -> tuple[Entry, ...]: ...
     @final
     class Items(Content):
         """
         Items. If a file has other entries next to the list of items, which the
         schema does not allow, they are read as if they came first in it.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: SupportsGetItem[int, Entry]) -> Content.Items: ...
         @property
-        def _0(self, /) -> tuple[Entry, ...]: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: SupportsGetItem[int, Entry]) -> Content.Items: ...
+        def value(self, /) -> tuple[Entry, ...]: ...
 
 @final
 class ContractParty:
@@ -999,7 +1098,10 @@ class ContractParty:
     A party of the contract: the client (Auftraggeber), or the bidder or
     contractor (Bieter, Auftragnehmer).
     """
+    def __copy__(self, /) -> ContractParty: ...
+    def __deepcopy__(self, /, _memo: Any) -> ContractParty: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, address: Address | None = None, data_processing_number: str | None = None, award_number: str | None = None, account_number: str | None = None, bidder_number: str | None = None, country_kind: str | None = None, country: str | None = None, sector: str | None = None, preference: str | None = None, subcontracting: str | None = None, insurance: Insurance | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ...) -> ContractParty: ...
     def __replace__(self, /, **changes) -> ContractParty:
@@ -1043,6 +1145,8 @@ class ContractParty:
     def country_kind(self, /) -> str | None:
         """
         Kind of the country.
+
+        Texts in GAEB: `EEA`, `Other`.
         """
     @property
     def data_processing_number(self, /) -> str | None:
@@ -1059,16 +1163,22 @@ class ContractParty:
     def preference(self, /) -> str | None:
         """
         Why the bidder is preferred.
+
+        Texts in GAEB: `WrkShopForDis`, `WrkShopForBli`, `DisplPers`, `Refugee`, `Persecutee`, `Other`.
         """
     @property
     def sector(self, /) -> str | None:
         """
         Sector of the bidder.
+
+        Texts in GAEB: `Industry`, `Crafts`, `Dealer`, `UtilityComp`, `Other`.
         """
     @property
     def subcontracting(self, /) -> str | None:
         """
         Whether the work is done by the bidder or by subcontractors.
+
+        Texts in GAEB: `InHouseWrk`, `LackOfInHouseCap`, `DespInHouseCap`.
         """
 
 @final
@@ -1076,9 +1186,12 @@ class CostApproach:
     """
     A cost approach (Kostenansatz): the costs of one cost type per unit of the item.
     """
+    def __copy__(self, /) -> CostApproach: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostApproach: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, cost_type: str | None = None, quantity: str | None = None, unit: str | None = None, performance: str | None = None, value: str | None = None) -> CostApproach: ...
+    def __new__(cls, /, *, cost_type: str | None = None, quantity: str | None = None, unit: str | None = None, output: str | None = None, value: str | None = None) -> CostApproach: ...
     def __replace__(self, /, **changes) -> CostApproach:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1096,7 +1209,7 @@ class CostApproach:
         Key of the cost type.
         """
     @property
-    def performance(self, /) -> str | None:
+    def output(self, /) -> str | None:
         """
         Output, e.g. in m² per hour. The value is already divided by it.
         """
@@ -1121,7 +1234,10 @@ class CostBasis:
     """
     The information that a cost determination is based on.
     """
+    def __copy__(self, /) -> CostBasis: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostBasis: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, date: str | None = None, documents: SupportsGetItem[int, AdditionalText] = ...) -> CostBasis: ...
     def __replace__(self, /, **changes) -> CostBasis:
@@ -1146,7 +1262,10 @@ class CostDetermination:
     The costs of a construction project (Kostenermittlung), e.g. by DIN 276, or a
     construction cost catalogue (Baukostenkatalog), which belongs to no project.
     """
+    def __copy__(self, /) -> CostDetermination: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostDetermination: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, bills_of_quantities: SupportsGetItem[int, BillOfQuantities] = ..., name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis: CostBasis | None = None, price_date: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., consortium_members: SupportsGetItem[int, ConsortiumMember] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: SupportsGetItem[int, AdditionalText] = ..., content: SupportsGetItem[int, CostEntry] = ...) -> CostDetermination: ...
     def __replace__(self, /, **changes) -> CostDetermination:
@@ -1213,11 +1332,15 @@ class CostDetermination:
     def kind(self, /) -> str | None:
         """
         Kind of the cost determination.
+
+        Texts in GAEB: `cost estimate`, `cost estimation`, `cost determination`, `cost planning`, `other`.
         """
     @property
     def method(self, /) -> str | None:
         """
         Method of the cost determination.
+
+        Texts in GAEB: `cost by area method`, `cost by object comparison`, `cost by elements`, `other`.
         """
     @property
     def name(self, /) -> str | None:
@@ -1245,9 +1368,12 @@ class CostElement:
     """
     A building element, e.g. an outer wall.
     """
+    def __copy__(self, /) -> CostElement: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostElement: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, label: Text | None = None, catalogue_id: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., description: Description | None = None, remark: Text | None = None, properties: SupportsGetItem[int, Property] = ..., bill_element: str | None = None, quantity: str | None = None, unit: str | None = None, price: Price | None = None, markup: str | None = None, total: str | None = None, price_range: PriceRange | None = None, reference_groups: SupportsGetItem[int, ReferenceGroup] = ..., elements: SupportsGetItem[int, CostElement] = ...) -> CostElement: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, catalogue_id: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., description: Description | None = None, remark: Text | None = None, properties: SupportsGetItem[int, Property] = ..., bill_element: str | None = None, quantity: str | None = None, unit: str | None = None, price: Price | None = None, markup: str | None = None, total: str | None = None, price_range: PriceRange | None = None, reference_groups: SupportsGetItem[int, ReferenceGroup] = ..., elements: SupportsGetItem[int, CostElement] = ...) -> CostElement: ...
     def __replace__(self, /, **changes) -> CostElement:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1257,6 +1383,8 @@ class CostElement:
     def bill_element(self, /) -> str | None:
         """
         The element refers to nothing else.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -1287,11 +1415,6 @@ class CostElement:
     def id(self, /) -> str | None:
         """
         Identifier within the file.
-        """
-    @property
-    def label(self, /) -> Text | None:
-        """
-        Title.
         """
     @property
     def markup(self, /) -> str | None:
@@ -1334,6 +1457,11 @@ class CostElement:
         Remark.
         """
     @property
+    def title(self, /) -> Text | None:
+        """
+        Title.
+        """
+    @property
     def total(self, /) -> str | None:
         """
         Total with the markup, calculated from the quantity and the unit price, or
@@ -1351,7 +1479,10 @@ class CostEntry:
     """
     An entry of a cost determination or of one of its sections.
     """
+    def __copy__(self, /) -> CostEntry: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostEntry: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -1359,52 +1490,47 @@ class CostEntry:
         """
         An element without quantity and costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostElement) -> CostEntry.Category: ...
         @property
-        def _0(self, /) -> CostElement: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostElement) -> CostEntry.Category: ...
+        def value(self, /) -> CostElement: ...
     @final
     class Dimension(CostEntry):
         """
         An element with a quantity but without costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostElement) -> CostEntry.Dimension: ...
         @property
-        def _0(self, /) -> CostElement: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostElement) -> CostEntry.Dimension: ...
+        def value(self, /) -> CostElement: ...
     @final
     class Element(CostEntry):
         """
         An element with costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostElement) -> CostEntry.Element: ...
         @property
-        def _0(self, /) -> CostElement: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostElement) -> CostEntry.Element: ...
+        def value(self, /) -> CostElement: ...
     @final
     class Section(CostEntry):
         """
         A section, e.g. a cost group (Kostengruppe).
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostSection) -> CostEntry.Section: ...
         @property
-        def _0(self, /) -> CostSection: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostSection) -> CostEntry.Section: ...
+        def value(self, /) -> CostSection: ...
 
 @final
 class CostReference:
     """
     A reference of a cost element to a part of the same file.
     """
+    def __copy__(self, /) -> CostReference: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostReference: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, kind: str | None = None, portion: str | None = None, item: Item | None = None) -> CostReference: ...
     def __replace__(self, /, **changes) -> CostReference:
@@ -1426,6 +1552,8 @@ class CostReference:
     def kind(self, /) -> str | None:
         """
         Kind of the reference.
+
+        Texts in GAEB: `base`, `alternative`, `optional`.
         """
     @property
     def portion(self, /) -> str | None:
@@ -1438,9 +1566,12 @@ class CostSection:
     """
     A section of a cost determination, e.g. a cost group (Kostengruppe).
     """
+    def __copy__(self, /) -> CostSection: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostSection: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, label: Text | None = None, content: SupportsGetItem[int, CostEntry] = ..., properties: SupportsGetItem[int, Property] = ..., portion: str | None = None, totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> CostSection: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, content: SupportsGetItem[int, CostEntry] = ..., properties: SupportsGetItem[int, Property] = ..., portion: str | None = None, totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> CostSection: ...
     def __replace__(self, /, **changes) -> CostSection:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1467,11 +1598,6 @@ class CostSection:
         Identifier within the file.
         """
     @property
-    def label(self, /) -> Text | None:
-        """
-        Title.
-        """
-    @property
     def number(self, /) -> str | None:
         """
         The part of the number for this level.
@@ -1487,6 +1613,11 @@ class CostSection:
         Properties.
         """
     @property
+    def title(self, /) -> Text | None:
+        """
+        Title.
+        """
+    @property
     def totals(self, /) -> Totals:
         """
         Totals.
@@ -1498,7 +1629,10 @@ class CostType:
     A cost type of the cost approaches (Kostenart), e.g. wages. Exists only in the
     phases 50 to 52 and 80.
     """
+    def __copy__(self, /) -> CostType: ...
+    def __deepcopy__(self, /, _memo: Any) -> CostType: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, description: Text | None = None, unit: str | None = None, markup: str | None = None) -> CostType: ...
     def __replace__(self, /, **changes) -> CostType:
@@ -1538,7 +1672,10 @@ class CpvCode:
     """
     A code of the Common Procurement Vocabulary.
     """
+    def __copy__(self, /) -> CpvCode: ...
+    def __deepcopy__(self, /, _memo: Any) -> CpvCode: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, code: str | None = None, text: str | None = None) -> CpvCode: ...
     def __replace__(self, /, **changes) -> CpvCode:
@@ -1562,7 +1699,10 @@ class Creation:
     """
     When and with which software a document was created.
     """
+    def __copy__(self, /) -> Creation: ...
+    def __deepcopy__(self, /, _memo: Any) -> Creation: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, date: str | None = None, time: str | None = None, software: str | None = None, converter: str | None = None, certificate: str | None = None) -> Creation: ...
     def __replace__(self, /, **changes) -> Creation:
@@ -1574,6 +1714,8 @@ class Creation:
     def certificate(self, /) -> str | None:
         """
         `Available` if the program has a certificate for this GAEB version.
+
+        Texts in GAEB: `Available`.
         """
     @property
     def converter(self, /) -> str | None:
@@ -1601,9 +1743,12 @@ class Currency:
     """
     A currency.
     """
+    def __copy__(self, /) -> Currency: ...
+    def __deepcopy__(self, /, _memo: Any) -> Currency: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, code: str | None = None, label: str | None = None) -> Currency: ...
+    def __new__(cls, /, *, code: str | None = None, name: str | None = None) -> Currency: ...
     def __replace__(self, /, **changes) -> Currency:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1615,7 +1760,7 @@ class Currency:
         ISO 4217 code.
         """
     @property
-    def label(self, /) -> str | None:
+    def name(self, /) -> str | None:
         """
         Name.
         """
@@ -1626,14 +1771,24 @@ class Description:
     The short and long text of an item, markup item, remark, performance
     description or sub-description.
     """
+    def __copy__(self, /) -> Description: ...
+    def __deepcopy__(self, /, _memo: Any) -> Description: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, stlb_bau: StlbBau | None = None, standard_number: str | None = None, standard_library: str | None = None, catalogue_number: str | None = None, standard_text_a: str | None = None, standard_text_b: str | None = None, detail: Text | None = None, outline_standard_text_a: str | None = None, outline: Text | None = None, submission_comment: Text | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Description: ...
+    def __new__(cls, /, *, id: str | None = None, stlb_bau: StlbBau | None = None, standard_number: str | None = None, standard_library: str | None = None, catalogue_number: str | None = None, client_complements: str | None = None, bidder_complements: str | None = None, detail: Text | None = None, outline_client_complements: str | None = None, outline: Text | None = None, submission_comment: Text | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Description: ...
     def __replace__(self, /, **changes) -> Description:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
+    @property
+    def bidder_complements(self, /) -> str | None:
+        """
+        The long text has text complements of the bidder.
+
+        Texts in GAEB: `Yes`, `No`.
+        """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
         """
@@ -1644,6 +1799,13 @@ class Description:
         """
         Number in the catalogue the text comes from. In an individual order (86ZE),
         it is the ordinal number in the bill of the time contract.
+        """
+    @property
+    def client_complements(self, /) -> str | None:
+        """
+        The long text has text complements of the client.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def detail(self, /) -> Text | None:
@@ -1661,29 +1823,23 @@ class Description:
         Short text.
         """
     @property
-    def outline_standard_text_a(self, /) -> str | None:
+    def outline_client_complements(self, /) -> str | None:
         """
-        The short text is of the standard text library A.
+        The short text has text complements of the client.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def standard_library(self, /) -> str | None:
         """
         The library of the standard text.
+
+        Texts in GAEB: `StLB`, `StLK`, `STLB-BauZ`.
         """
     @property
     def standard_number(self, /) -> str | None:
         """
         Number of the standard text (Standardleistungsnummer).
-        """
-    @property
-    def standard_text_a(self, /) -> str | None:
-        """
-        The long text is of the standard text library A.
-        """
-    @property
-    def standard_text_b(self, /) -> str | None:
-        """
-        The long text is of the standard text library B.
         """
     @property
     def stlb_bau(self, /) -> StlbBau | None:
@@ -1701,7 +1857,10 @@ class Dimensions:
     """
     The dimensions of an article.
     """
+    def __copy__(self, /) -> Dimensions: ...
+    def __deepcopy__(self, /, _memo: Any) -> Dimensions: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, unit: str | None = None, height: str | None = None, width: str | None = None, length: str | None = None) -> Dimensions: ...
     def __replace__(self, /, **changes) -> Dimensions:
@@ -1733,15 +1892,21 @@ class Dimensions:
 @final
 class Document:
     """
-    A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-    its calculation (phase 52) or quantity determination (phase 31), a time contract
-    (phases 83Z to 86ZE), an invoice (phases 89 and 89B), the costs of a construction
-    project (phases 50 and 51), or an order between a trade business and a wholesaler
-    (phases 93, 94, 96 and 97).
+    A GAEB DA XML document.
+
+    Its phase decides what it contains: a bill of quantities (80 to 87), its
+    calculation (52) or quantity determination (31), a time contract (83Z to 86ZE), an
+    invoice (89 and 89B), the costs of a construction project (50 and 51), or an order
+    between a trade business and a wholesaler (93, 94, 96 and 97).
+
+    A method that fails leaves the document as it was.
     """
+    def __copy__(self, /) -> Document: ...
+    def __deepcopy__(self, /, _memo: Any) -> Document: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: Version, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, owner: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __new__(cls, /, *, version: str, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, client: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
     def __replace__(self, /, **changes) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -1765,8 +1930,12 @@ class Document:
     @property
     def bill_of_quantities(self, /) -> BillOfQuantities | None:
         """
-        The bill of quantities. Those that belong to a cost determination are in
-        [`CostDetermination::bills_of_quantities`].
+        The bill of quantities. A cost determination has its own list of bills.
+        """
+    @property
+    def client(self, /) -> ContractParty | None:
+        """
+        The client (Auftraggeber).
         """
     @property
     def contractor(self, /) -> ContractParty | None:
@@ -1799,14 +1968,11 @@ class Document:
         The order between a trade business and a wholesaler.
         """
     @property
-    def owner(self, /) -> ContractParty | None:
-        """
-        The client (Auftraggeber).
-        """
-    @property
     def phase(self, /) -> str:
         """
         Exchange phase.
+
+        Texts in GAEB: `31`, `50.1`, `50.2`, `51.1`, `51.2`, `52`, `80`, `81`, `82`, `83`, `84`, `85`, `86`, `83Z`, `84Z`, `86ZR`, `86ZE`, `87`, `89`, `89B`, `93`, `94`, `96`, `97`.
         """
     @property
     def project(self, /) -> Project | None:
@@ -1824,9 +1990,10 @@ class Document:
         Construction sites and the places to notify about them.
         """
     @property
-    def version(self, /) -> Version:
+    def version(self, /) -> str:
         """
-        Version of the GAEB DA XML standard.
+        Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
+        `3.3-2023` or `3.4`.
         """
     @property
     def wage_change(self, /) -> WageChange | None:
@@ -1839,6 +2006,8 @@ class Document:
         Whether white space in the texts is kept (`preserve`) or not
         (`default`). Exists only in 3.1, where white space is kept if this is
         missing.
+
+        Texts in GAEB: `default`, `preserve`.
         """
 
 @final
@@ -1846,7 +2015,10 @@ class DueDate:
     """
     A date by which something is due, given as a day or a calendar week.
     """
+    def __copy__(self, /) -> DueDate: ...
+    def __deepcopy__(self, /, _memo: Any) -> DueDate: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, date: str | None = None, time: str | None = None, week: str | None = None) -> DueDate: ...
     def __replace__(self, /, **changes) -> DueDate:
@@ -1875,83 +2047,104 @@ class Entry:
     """
     An entry of the content of a bill or category.
     """
+    def __copy__(self, /) -> Entry: ...
+    def __deepcopy__(self, /, _memo: Any) -> Entry: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
     class Category(Entry):
         """
-        A category; only in `Content::Categories`.
+        A category. It cannot be next to items.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Category) -> Entry.Category: ...
         @property
-        def _0(self, /) -> Category: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Category) -> Entry.Category: ...
+        def value(self, /) -> Category: ...
+    @final
+    class ClientMarkup(Entry):
+        """
+        A markup that the client sets in a master agreement.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MarkupItem) -> Entry.ClientMarkup: ...
+        @property
+        def value(self, /) -> MarkupItem: ...
+    @final
+    class ContractorMarkup(Entry):
+        """
+        A markup that the contractor offers in a master agreement.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MarkupItem) -> Entry.ContractorMarkup: ...
+        @property
+        def value(self, /) -> MarkupItem: ...
+    @final
+    class Hourly(Entry):
+        """
+        Hourly paid work (Stundenlohnarbeiten) in a master agreement. It cannot be next
+        to categories, and neither can the other items for master agreements.
+        """
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Item) -> Entry.Hourly: ...
+        @property
+        def value(self, /) -> Item: ...
     @final
     class Item(Entry):
         """
-        An item; only in `Content::Items`.
+        An item. It cannot be next to categories.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Item) -> Entry.Item: ...
         @property
-        def _0(self, /) -> Item: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Item) -> Entry.Item: ...
+        def value(self, /) -> Item: ...
     @final
     class MarkupItem(Entry):
         """
-        A markup item (Zuschlagsposition); only in `Content::Items`.
+        A markup item (Zuschlagsposition). It cannot be next to categories.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MarkupItem) -> Entry.MarkupItem: ...
         @property
-        def _0(self, /) -> MarkupItem: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: MarkupItem) -> Entry.MarkupItem: ...
+        def value(self, /) -> MarkupItem: ...
     @final
-    class MasterAgreementItems(Entry):
+    class Material(Entry):
         """
-        Items for master agreements; only in `Content::Items`. The group has no
-        identifier of its own.
+        Material in a master agreement.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: MaterialItem) -> Entry.Material: ...
         @property
-        def _0(self, /) -> MasterAgreementItems: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: MasterAgreementItems) -> Entry.MasterAgreementItems: ...
+        def value(self, /) -> MaterialItem: ...
     @final
     class PerformanceDescription(Entry):
         """
         A performance description (Ausführungsbeschreibung).
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: PerformanceDescription) -> Entry.PerformanceDescription: ...
         @property
-        def _0(self, /) -> PerformanceDescription: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: PerformanceDescription) -> Entry.PerformanceDescription: ...
+        def value(self, /) -> PerformanceDescription: ...
     @final
     class Remark(Entry):
         """
         A remark (Hinweistext).
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Remark) -> Entry.Remark: ...
         @property
-        def _0(self, /) -> Remark: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Remark) -> Entry.Remark: ...
+        def value(self, /) -> Remark: ...
 
 @final
 class Image:
     """
     An embedded image.
     """
+    def __copy__(self, /) -> Image: ...
+    def __deepcopy__(self, /, _memo: Any) -> Image: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, data: str, align: str | None = None, border: str | None = None, horizontal_space: str | None = None, vertical_space: str | None = None, width: str | None = None, format: str | None = None, name: str | None = None, encoding: str | None = None) -> Image: ...
     def __replace__(self, /, **changes) -> Image:
@@ -1963,6 +2156,8 @@ class Image:
     def align(self, /) -> str | None:
         """
         Horizontal alignment.
+
+        Texts in GAEB: `left`, `center`, `right`, `justify`.
         """
     @property
     def border(self, /) -> str | None:
@@ -1978,11 +2173,15 @@ class Image:
     def encoding(self, /) -> str | None:
         """
         Encoding of the data.
+
+        Texts in GAEB: `base64`.
         """
     @property
     def format(self, /) -> str | None:
         """
         Format of the image.
+
+        Texts in GAEB: `image/jpeg`, `image/gif`, `image/png`, `image/bmp`, `application/pdf`.
         """
     @property
     def horizontal_space(self, /) -> str | None:
@@ -2011,7 +2210,10 @@ class IndividualOrder:
     Information about an individual order of a master agreement
     (Einzelauftrag).
     """
+    def __copy__(self, /) -> IndividualOrder: ...
+    def __deepcopy__(self, /, _memo: Any) -> IndividualOrder: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> IndividualOrder: ...
     def __replace__(self, /, **changes) -> IndividualOrder:
@@ -2040,7 +2242,10 @@ class Insurance:
     """
     Membership in the employers' liability insurance association.
     """
+    def __copy__(self, /) -> Insurance: ...
+    def __deepcopy__(self, /, _memo: Any) -> Insurance: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, since: str | None = None, number: str | None = None) -> Insurance: ...
     def __replace__(self, /, **changes) -> Insurance:
@@ -2073,7 +2278,10 @@ class Invoice:
     Its amounts are not calculated, because the client defines how they follow from
     the bill of quantities.
     """
+    def __copy__(self, /) -> Invoice: ...
+    def __deepcopy__(self, /, _memo: Any) -> Invoice: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, number: str | None = None, reference_number: str | None = None, date: str | None = None, kind: str | None = None, credit_note: str | None = None, settlement: str | None = None, sequence_number: str | None = None, service_start: str | None = None, service_end: str | None = None, issuer: NamedAddress | None = None, recipient: NamedAddress | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., budget_item: str | None = None, booking_number: str | None = None, quantity_determination_note: str | None = None, shares: SupportsGetItem[int, InvoiceShare] = ..., currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., totals: SupportsGetItem[int, InvoiceTotal] = ..., cash_discounts: SupportsGetItem[int, CashDiscount] = ..., payments: SupportsGetItem[int, Payment] = ..., previous_invoices: SupportsGetItem[int, Invoice] = ..., vat_amount: str | None = None, total_net: str | None = None, total_gross: str | None = None) -> Invoice: ...
     def __replace__(self, /, **changes) -> Invoice:
@@ -2084,7 +2292,8 @@ class Invoice:
     @property
     def additional_texts(self, /) -> tuple[AdditionalText, ...]:
         """
-        Additional texts. Those of other invoices are in `Document::award_texts`.
+        Additional texts. Those of other invoices are in the field `award_texts` of the
+        document.
         """
     @property
     def audit_notes(self, /) -> tuple[AuditNote, ...]:
@@ -2110,6 +2319,8 @@ class Invoice:
     def credit_note(self, /) -> str | None:
         """
         Whether it is a credit note (Gutschrift).
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def currency(self, /) -> Currency | None:
@@ -2130,6 +2341,8 @@ class Invoice:
     def kind(self, /) -> str | None:
         """
         Kind.
+
+        Texts in GAEB: `deduction`, `final account`, `part final account`, `advance payment`, `single invoice`, `pro forma invoice`, `reviewed invoice`.
         """
     @property
     def legal_text(self, /) -> str | None:
@@ -2185,6 +2398,8 @@ class Invoice:
     def settlement(self, /) -> str | None:
         """
         Which work the invoices of a series contain.
+
+        Texts in GAEB: `accumulated`, `periodic`.
         """
     @property
     def shares(self, /) -> tuple[InvoiceShare, ...]:
@@ -2223,9 +2438,12 @@ class InvoiceShare:
     An amount that leads to the total of an invoice (Rechnungsanteil), such as the
     price of the work, a retention or a subtotal.
     """
+    def __copy__(self, /) -> InvoiceShare: ...
+    def __deepcopy__(self, /, _memo: Any) -> InvoiceShare: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, kind: str | None = None, label: str | None = None, amount: str | None = None, percent: str | None = None, counterclaim: str | None = None) -> InvoiceShare: ...
+    def __new__(cls, /, *, kind: str | None = None, name: str | None = None, amount: str | None = None, percent: str | None = None, counterclaim: str | None = None) -> InvoiceShare: ...
     def __replace__(self, /, **changes) -> InvoiceShare:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2240,14 +2458,18 @@ class InvoiceShare:
     def counterclaim(self, /) -> str | None:
         """
         Whether it is a counterclaim (Gegenforderung), which is deducted.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def kind(self, /) -> str | None:
         """
         Kind.
+
+        Texts in GAEB: `basic amount`, `security deposit for fulfillment of a contract`, `security deposit for requirements off defects`, `security deposit`, `contract penalty`, `construction sign building-blackboard`, `power consumed on site`, `water`, `preparation`, `insurance against builder's risk`, `construction withholding tax`, `other type of discount`, `amount payments received`, `amount invoices`, `outstanding amount`, `subtotal`, `small contract extra amount`, `percentage extra or deduction amount`, `discount`, `VAT`.
         """
     @property
-    def label(self, /) -> str | None:
+    def name(self, /) -> str | None:
         """
         Name.
         """
@@ -2262,7 +2484,10 @@ class InvoiceTotal:
     """
     The sum of the items with one VAT rate, as stated by the supplier.
     """
+    def __copy__(self, /) -> InvoiceTotal: ...
+    def __deepcopy__(self, /, _memo: Any) -> InvoiceTotal: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, vat_percent: str | None = None, total: str | None = None) -> InvoiceTotal: ...
     def __replace__(self, /, **changes) -> InvoiceTotal:
@@ -2286,9 +2511,12 @@ class Item:
     """
     An item (Position).
     """
+    def __copy__(self, /) -> Item: ...
+    def __deepcopy__(self, /, _memo: Any) -> Item: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ..., markup_requested: str | None = None, markup: str | None = None) -> Item: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat_percent: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ..., markup_requested: str | None = None, markup: str | None = None) -> Item: ...
     def __replace__(self, /, **changes) -> Item:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2303,6 +2531,8 @@ class Item:
     def alternative_bid_status(self, /) -> str | None:
         """
         Status in an alternative bid.
+
+        Texts in GAEB: `Identical`, `Modified`, `New`, `N/A`.
         """
     @property
     def audit_notes(self, /) -> tuple[AuditNote, ...]:
@@ -2359,6 +2589,8 @@ class Item:
         """
         The text is the leading description of the sub-descriptions
         (Leitbeschreibung).
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def markup(self, /) -> str | None:
@@ -2370,6 +2602,8 @@ class Item:
     def markup_requested(self, /) -> str | None:
         """
         Bidders are asked for a markup or markdown on the given unit price.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def number(self, /) -> str | None:
@@ -2390,6 +2624,8 @@ class Item:
     def price_info(self, /) -> str | None:
         """
         How the price is meant, only for maintenance.
+
+        Texts in GAEB: `approx`, `lump`, `scope`, `to`.
         """
     @property
     def price_range(self, /) -> PriceRange | None:
@@ -2420,6 +2656,8 @@ class Item:
     def quantity_to_be_determined(self, /) -> str | None:
         """
         The quantity is to be determined by the bidder (freie Menge).
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def sub_descriptions(self, /) -> tuple[SubDescription, ...]:
@@ -2444,7 +2682,8 @@ class Item:
     @property
     def total(self, /) -> Decimal | None:
         """
-        Total after the discount; `None` if the item does not count.
+        Total after the discount; `None` if the item does not count, or if its price or
+        quantity is missing or not a number.
         """
     @property
     def unit(self, /) -> str | None:
@@ -2457,7 +2696,7 @@ class Item:
         Provision of plant (Vorhalteleistung).
         """
     @property
-    def vat(self, /) -> str | None:
+    def vat_percent(self, /) -> str | None:
         """
         VAT rate in percent, if it differs from that of the category or bill.
         """
@@ -2472,9 +2711,12 @@ class ItemFlags:
     """
     Flags that say what kind of item it is. Several can apply.
     """
+    def __copy__(self, /) -> ItemFlags: ...
+    def __deepcopy__(self, /, _memo: Any) -> ItemFlags: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, provisional: str | None = None, provisional_accepted: str | None = None, lump_sum: str | None = None, not_applicable: str | None = None, not_offered: str | None = None, hourly: str | None = None, key: str | None = None, price_breakdown: str | None = None, markup: str | None = None) -> ItemFlags: ...
+    def __new__(cls, /, *, provisional: str | None = None, provisional_awarded: str | None = None, lump_sum: str | None = None, not_applicable: str | None = None, not_offered: str | None = None, hourly: str | None = None, key_item: str | None = None, price_breakdown_requested: str | None = None, marked: str | None = None) -> ItemFlags: ...
     def __replace__(self, /, **changes) -> ItemFlags:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2484,46 +2726,64 @@ class ItemFlags:
     def hourly(self, /) -> str | None:
         """
         Hourly paid work (Stundenlohnarbeiten).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
-    def key(self, /) -> str | None:
+    def key_item(self, /) -> str | None:
         """
         Key item (Schwerpunktposition).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def lump_sum(self, /) -> str | None:
         """
         Lump sum item (Pauschalposition).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
-    def markup(self, /) -> str | None:
+    def marked(self, /) -> str | None:
         """
         Markup items apply to the item.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def not_applicable(self, /) -> str | None:
         """
         The item is dropped.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def not_offered(self, /) -> str | None:
         """
         The bidder offers no price for the item.
+
+        Texts in GAEB: `Yes`.
         """
     @property
-    def price_breakdown(self, /) -> str | None:
+    def price_breakdown_requested(self, /) -> str | None:
         """
         The bidder is asked for a breakdown of the unit price.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def provisional(self, /) -> str | None:
         """
         Provisional item (Bedarfsposition).
+
+        Texts in GAEB: `WithTotal`, `WithoutTotal`.
         """
     @property
-    def provisional_accepted(self, /) -> str | None:
+    def provisional_awarded(self, /) -> str | None:
         """
         The provisional item is awarded.
+
+        Texts in GAEB: `Yes`, `No`.
         """
 
 @final
@@ -2531,7 +2791,10 @@ class LifeCycleStage:
     """
     The value of an indicator in one stage of the life cycle.
     """
+    def __copy__(self, /) -> LifeCycleStage: ...
+    def __deepcopy__(self, /, _memo: Any) -> LifeCycleStage: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, value: str | None = None) -> LifeCycleStage: ...
     def __replace__(self, /, **changes) -> LifeCycleStage:
@@ -2576,7 +2839,10 @@ class LotGroup:
     """
     A lot group (Losgruppe): lots that are awarded together.
     """
+    def __copy__(self, /) -> LotGroup: ...
+    def __deepcopy__(self, /, _memo: Any) -> LotGroup: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, number: str | None = None, lots: SupportsGetItem[int, str] = ..., totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> LotGroup: ...
     def __replace__(self, /, **changes) -> LotGroup:
@@ -2615,7 +2881,10 @@ class Maintenance:
     """
     Information about a maintenance award.
     """
+    def __copy__(self, /) -> Maintenance: ...
+    def __deepcopy__(self, /, _memo: Any) -> Maintenance: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, process: str | None = None, handover_date: str | None = None, handover_time: str | None = None, law: str | None = None, urgency: str | None = None) -> Maintenance: ...
     def __replace__(self, /, **changes) -> Maintenance:
@@ -2637,21 +2906,29 @@ class Maintenance:
     def kind(self, /) -> str | None:
         """
         Kind of the maintenance.
+
+        Texts in GAEB: `Maint`, `Repair`, `Modern`, `Warr`, `Cancelorder`.
         """
     @property
     def law(self, /) -> str | None:
         """
         Who orders for whom.
+
+        Texts in GAEB: `OwnForOwn`, `OwnForThi`, `ThiForThi`.
         """
     @property
     def process(self, /) -> str | None:
         """
         How the order is processed.
+
+        Texts in GAEB: `StandCon`, `InsurClaim`, `FinApartInsp`, `InvoicToTen`, `ThirdPartyBill`.
         """
     @property
     def urgency(self, /) -> str | None:
         """
         Urgency.
+
+        Texts in GAEB: `Imm`, `Rush`, `AsArr`.
         """
 
 @final
@@ -2659,7 +2936,10 @@ class MarkedQuantity:
     """
     The quantity of an item that a markup applies to.
     """
+    def __copy__(self, /) -> MarkedQuantity: ...
+    def __deepcopy__(self, /, _memo: Any) -> MarkedQuantity: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, item: str | None = None, quantity: str | None = None) -> MarkedQuantity: ...
     def __replace__(self, /, **changes) -> MarkedQuantity:
@@ -2683,7 +2963,10 @@ class MarkupItem:
     """
     A markup item (Zuschlagsposition): a markup in percent on other items.
     """
+    def __copy__(self, /) -> MarkupItem: ...
+    def __deepcopy__(self, /, _memo: Any) -> MarkupItem: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, items: SupportsGetItem[int, str] = ..., kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
     def __replace__(self, /, **changes) -> MarkupItem:
@@ -2700,6 +2983,8 @@ class MarkupItem:
     def alternative_bid_status(self, /) -> str | None:
         """
         Status in an alternative bid.
+
+        Texts in GAEB: `Identical`, `Modified`, `New`, `N/A`.
         """
     @property
     def audit_notes(self, /) -> tuple[AuditNote, ...]:
@@ -2751,6 +3036,8 @@ class MarkupItem:
     def kind(self, /) -> str | None:
         """
         Which items the markup applies to.
+
+        Texts in GAEB: `AllInCat`, `IdentAsMark`, `ListInSubQty`.
         """
     @property
     def marked_quantities(self, /) -> tuple[MarkedQuantity, ...]:
@@ -2788,9 +3075,12 @@ class MasterAgreement:
     """
     A master agreement (Rahmenvertrag).
     """
+    def __copy__(self, /) -> MasterAgreement: ...
+    def __deepcopy__(self, /, _memo: Any) -> MasterAgreement: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, bidding_up_down: str | None = None, label: Text | None = None, number: str | None = None, description: Text | None = None, start: str | None = None, duration: str | None = None, end: str | None = None, date: str | None = None, version: str | None = None, total_value: str | None = None, minimum_value: str | None = None, minimum_markup: str | None = None, maximum_value: str | None = None, order_share: str | None = None, agreement_count: str | None = None, awarding_agency: Address | None = None, requester: Text | None = None) -> MasterAgreement: ...
+    def __new__(cls, /, *, bidding_up_down: str | None = None, name: Text | None = None, number: str | None = None, description: Text | None = None, start: str | None = None, duration: str | None = None, end: str | None = None, date: str | None = None, version: str | None = None, total_value: str | None = None, minimum_value: str | None = None, minimum_markup: str | None = None, maximum_value: str | None = None, order_share: str | None = None, agreement_count: str | None = None, awarding_agency: Address | None = None, requester: Text | None = None) -> MasterAgreement: ...
     def __replace__(self, /, **changes) -> MasterAgreement:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -2811,6 +3101,8 @@ class MasterAgreement:
         """
         Bidders offer a markup or markdown on given prices (Auf- und
         Abgebotsverfahren).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def date(self, /) -> str | None:
@@ -2833,11 +3125,6 @@ class MasterAgreement:
         End.
         """
     @property
-    def label(self, /) -> Text | None:
-        """
-        Name of the work.
-        """
-    @property
     def maximum_value(self, /) -> str | None:
         """
         Maximum value of an order.
@@ -2851,6 +3138,11 @@ class MasterAgreement:
     def minimum_value(self, /) -> str | None:
         """
         Minimum value of an order. Smaller orders are charged `minimum_markup`.
+        """
+    @property
+    def name(self, /) -> Text | None:
+        """
+        Name of the work.
         """
     @property
     def number(self, /) -> str | None:
@@ -2883,84 +3175,15 @@ class MasterAgreement:
         Version of the agreement.
         """
 
-@disjoint_base
-class MasterAgreementItem:
-    """
-    An item for a master agreement.
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __repr__(self, /) -> str: ...
-    @final
-    class ClientMarkup(MasterAgreementItem):
-        """
-        A markup set by the client.
-        """
-        __match_args__: Final = ("_0",)
-        @property
-        def _0(self, /) -> MarkupItem: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: MarkupItem) -> MasterAgreementItem.ClientMarkup: ...
-    @final
-    class ContractorMarkup(MasterAgreementItem):
-        """
-        A markup offered by the contractor.
-        """
-        __match_args__: Final = ("_0",)
-        @property
-        def _0(self, /) -> MarkupItem: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: MarkupItem) -> MasterAgreementItem.ContractorMarkup: ...
-    @final
-    class Hourly(MasterAgreementItem):
-        """
-        Hourly paid work (Stundenlohnarbeiten).
-        """
-        __match_args__: Final = ("_0",)
-        @property
-        def _0(self, /) -> Item: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Item) -> MasterAgreementItem.Hourly: ...
-    @final
-    class Material(MasterAgreementItem):
-        """
-        Material.
-        """
-        __match_args__: Final = ("_0",)
-        @property
-        def _0(self, /) -> MaterialItem: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: MaterialItem) -> MasterAgreementItem.Material: ...
-
-@final
-class MasterAgreementItems:
-    """
-    Items for master agreements (Rahmenverträge).
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, items: SupportsGetItem[int, MasterAgreementItem] = ...) -> MasterAgreementItems: ...
-    def __replace__(self, /, **changes) -> MasterAgreementItems:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def items(self, /) -> tuple[MasterAgreementItem, ...]:
-        """
-        The items.
-        """
-
 @final
 class MaterialItem:
     """
     Material that is paid by its cost (Materialposition).
     """
+    def __copy__(self, /) -> MaterialItem: ...
+    def __deepcopy__(self, /, _memo: Any) -> MaterialItem: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, predicted_total: str | None = None, description: Description | None = None, markup: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> MaterialItem: ...
     def __replace__(self, /, **changes) -> MaterialItem:
@@ -3010,7 +3233,10 @@ class NamedAddress:
     A place or party with its address, e.g. a construction site (Ausführungsort),
     a party for whom the work is done (Bedarfsträger) or a supplier.
     """
+    def __copy__(self, /) -> NamedAddress: ...
+    def __deepcopy__(self, /, _memo: Any) -> NamedAddress: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, address: Address | None = None, number: str | None = None, name: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., tax_number: str | None = None, registration_number: str | None = None) -> NamedAddress: ...
     def __replace__(self, /, **changes) -> NamedAddress:
@@ -3055,9 +3281,12 @@ class Order:
     A transaction between a trade business and a wholesaler: a price inquiry, a
     quotation, a purchase order or its confirmation. The phase says which one.
     """
+    def __copy__(self, /) -> Order: ...
+    def __deepcopy__(self, /, _memo: Any) -> Order: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, inquiry_kind: str | None = None, call_off: str | None = None, repeated_order_number: str | None = None, inquiry_number: str | None = None, quotation_number: str | None = None, order_number: str | None = None, confirmation_number: str | None = None, opening_date: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, fixed_price_date: str | None = None, shipment: str | None = None, currency: Currency | None = None, additional_text: AdditionalText | None = None, quotation_due: DueDate | None = None, customer_breakdown: SupportsGetItem[int, Breakdown] = ..., supplier_breakdown: SupportsGetItem[int, Breakdown] = ..., price_modifications: SupportsGetItem[int, PriceModification] = ..., vat: str | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., raw_material_prices: SupportsGetItem[int, RawMaterialPrice] = ..., special_payment_period: str | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., customer_reference: str | None = None, supplier_reference: str | None = None, delivery_note_number: str | None = None, delivery_note_date: str | None = None, total_weight: Weight | None = None, actual_delivery_date: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier: NamedAddress | None = None, customer: NamedAddress | None = None, delivery_place: NamedAddress | None = None, planner: NamedAddress | None = None, invoice_recipient: NamedAddress | None = None, invoice: Invoice | None = None, items: SupportsGetItem[int, OrderItem] = ...) -> Order: ...
+    def __new__(cls, /, *, inquiry_kind: str | None = None, call_off: str | None = None, repeated_order_number: str | None = None, inquiry_number: str | None = None, quotation_number: str | None = None, order_number: str | None = None, confirmation_number: str | None = None, opening_date: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, fixed_price_date: str | None = None, shipment: str | None = None, currency: Currency | None = None, additional_text: AdditionalText | None = None, quotation_due: DueDate | None = None, customer_breakdown: SupportsGetItem[int, Breakdown] = ..., supplier_breakdown: SupportsGetItem[int, Breakdown] = ..., price_modifications: SupportsGetItem[int, PriceModification] = ..., vat_percent: str | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., raw_material_prices: SupportsGetItem[int, RawMaterialPrice] = ..., special_payment_period: str | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., customer_reference: str | None = None, supplier_reference: str | None = None, delivery_note_number: str | None = None, delivery_note_date: str | None = None, total_weight: Weight | None = None, actual_delivery_date: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier: NamedAddress | None = None, customer: NamedAddress | None = None, delivery_place: NamedAddress | None = None, planner: NamedAddress | None = None, invoice_recipient: NamedAddress | None = None, invoice: Invoice | None = None, items: SupportsGetItem[int, OrderItem] = ...) -> Order: ...
     def __replace__(self, /, **changes) -> Order:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3077,6 +3306,8 @@ class Order:
     def call_off(self, /) -> str | None:
         """
         Whether goods can be called off, or how this order does it.
+
+        Texts in GAEB: `V`, `CO`, `COfromCO`, `COfromOffer`, `CreateCOfromOffer`.
         """
     @property
     def cash_discounts(self, /) -> tuple[CashDiscount, ...]:
@@ -3127,6 +3358,8 @@ class Order:
     def delivery_kind(self, /) -> str | None:
         """
         Kind of the delivery.
+
+        Texts in GAEB: `fixed`, `delivery`, `collection`, `way`.
         """
     @property
     def delivery_note_date(self, /) -> str | None:
@@ -3152,6 +3385,8 @@ class Order:
     def inquiry_kind(self, /) -> str | None:
         """
         Why the customer inquires.
+
+        Texts in GAEB: `project-inquires`, `immediate needs`, `exhibition`.
         """
     @property
     def inquiry_number(self, /) -> str | None:
@@ -3245,7 +3480,7 @@ class Order:
         Weight of all items.
         """
     @property
-    def vat(self, /) -> str | None:
+    def vat_percent(self, /) -> str | None:
         """
         VAT rate in percent.
         """
@@ -3255,9 +3490,12 @@ class OrderItem:
     """
     An article of an order.
     """
+    def __copy__(self, /) -> OrderItem: ...
+    def __deepcopy__(self, /, _memo: Any) -> OrderItem: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, role: str | None = None, repeated_item: str | None = None, references: SupportsGetItem[int, OrderItemReference] = ..., delivery_status: str | None = None, service: str | None = None, gtin: str | None = None, article_number_issuer: str | None = None, article_number: str | None = None, other_article_number_issuer: str | None = None, other_article_number: str | None = None, customer_article_number: str | None = None, catalogue_article_number: str | None = None, catalogue_number: str | None = None, quantity: str | None = None, unit: str | None = None, unit_code: str | None = None, in_stock: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., list_price: str | None = None, net_price: str | None = None, price_basis: str | None = None, price_unit: str | None = None, delivery_addresses: SupportsGetItem[int, Address] = ..., shipment: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, price_modifications: SupportsGetItem[int, PriceModification] = ..., price_source: str | None = None, vat: str | None = None, actual_delivery_date: str | None = None, user_values: SupportsGetItem[int, UserValue] = ..., dimensions: Dimensions | None = None, weight: Weight | None = None, needs_clarification: str | None = None, order_item_number: str | None = None, country_of_origin: str | None = None, cash_discount_allowed: str | None = None, raw_materials: SupportsGetItem[int, RawMaterialShare] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItem: ...
+    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, role: str | None = None, repeated_item: str | None = None, references: SupportsGetItem[int, OrderItemReference] = ..., delivery_status: str | None = None, service: str | None = None, gtin: str | None = None, article_number_issuer: str | None = None, article_number: str | None = None, other_article_number_issuer: str | None = None, other_article_number: str | None = None, customer_article_number: str | None = None, catalogue_article_number: str | None = None, catalogue_number: str | None = None, quantity: str | None = None, unit: str | None = None, unit_code: str | None = None, in_stock: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., list_price: str | None = None, net_price: str | None = None, price_basis: str | None = None, price_unit: str | None = None, delivery_addresses: SupportsGetItem[int, Address] = ..., shipment: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, price_modifications: SupportsGetItem[int, PriceModification] = ..., price_source: str | None = None, vat_percent: str | None = None, actual_delivery_date: str | None = None, user_values: SupportsGetItem[int, UserValue] = ..., dimensions: Dimensions | None = None, weight: Weight | None = None, needs_clarification: str | None = None, order_item_number: str | None = None, country_of_origin: str | None = None, cash_discount_allowed: str | None = None, raw_materials: SupportsGetItem[int, RawMaterialShare] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItem: ...
     def __replace__(self, /, **changes) -> OrderItem:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3287,6 +3525,8 @@ class OrderItem:
     def cash_discount_allowed(self, /) -> str | None:
         """
         Cash discounts apply to the item (skontofähig).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def catalogue_article_number(self, /) -> str | None:
@@ -3327,11 +3567,15 @@ class OrderItem:
     def delivery_kind(self, /) -> str | None:
         """
         `fixed` if the date of the delivery is fixed (Fixtermin).
+
+        Texts in GAEB: `fixed`.
         """
     @property
     def delivery_status(self, /) -> str | None:
         """
         Whether and how the item is delivered; not in a price inquiry.
+
+        Texts in GAEB: `no supply`, `addition`, `change`, `alternate`, `delivered partly, more follows`, `delivered partly, more not applicable`.
         """
     @property
     def description(self, /) -> Description | None:
@@ -3358,11 +3602,15 @@ class OrderItem:
     def in_stock(self, /) -> str | None:
         """
         The supplier has the article in stock (Lagerware).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def kind(self, /) -> str | None:
         """
         Whether the item is an alternative or provisional.
+
+        Texts in GAEB: `normal`, `alternate`, `provis`.
         """
     @property
     def list_price(self, /) -> str | None:
@@ -3373,6 +3621,8 @@ class OrderItem:
     def needs_clarification(self, /) -> str | None:
         """
         Technical questions are still open (vorbehaltlich der technischen Klärung).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def net_price(self, /) -> str | None:
@@ -3408,6 +3658,8 @@ class OrderItem:
     def price_source(self, /) -> str | None:
         """
         How the net price was found, e.g. `1` for the list price less the discounts.
+
+        Texts in GAEB: `1`, `2`, `3`.
         """
     @property
     def price_unit(self, /) -> str | None:
@@ -3438,11 +3690,15 @@ class OrderItem:
     def role(self, /) -> str | None:
         """
         The item is part of a set, or a lump sum.
+
+        Texts in GAEB: `jumbo-main`, `jumbo-sub`, `articel-main`, `lump`.
         """
     @property
     def service(self, /) -> str | None:
         """
         The item is a service (Dienstleistung).
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def shipment(self, /) -> str | None:
@@ -3465,7 +3721,7 @@ class OrderItem:
         Further values.
         """
     @property
-    def vat(self, /) -> str | None:
+    def vat_percent(self, /) -> str | None:
         """
         VAT rate in percent.
         """
@@ -3481,7 +3737,10 @@ class OrderItemReference:
     The ordinal numbers of an article in the bills of quantities of customer and
     supplier. The other side must not change them.
     """
+    def __copy__(self, /) -> OrderItemReference: ...
+    def __deepcopy__(self, /, _memo: Any) -> OrderItemReference: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, customer_number: str | None = None, customer_sub_number: str | None = None, customer_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier_number: str | None = None, supplier_sub_number: str | None = None, supplier_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItemReference: ...
     def __replace__(self, /, **changes) -> OrderItemReference:
@@ -3525,7 +3784,10 @@ class Payment:
     """
     A payment that was made (geleistete Zahlung).
     """
+    def __copy__(self, /) -> Payment: ...
+    def __deepcopy__(self, /, _memo: Any) -> Payment: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, vat_amount: str | None = None, cash_discount: str | None = None, cash_discount_vat: str | None = None, total_net: str | None = None, date: str | None = None, invoice_kind: str | None = None, invoice_number: str | None = None, number: str | None = None, note: str | None = None) -> Payment: ...
     def __replace__(self, /, **changes) -> Payment:
@@ -3552,6 +3814,8 @@ class Payment:
     def invoice_kind(self, /) -> str | None:
         """
         Kind of the paid invoice.
+
+        Texts in GAEB: `deduction`, `final account`, `part final account`, `advance payment`, `single invoice`, `pro forma invoice`, `reviewed invoice`.
         """
     @property
     def invoice_number(self, /) -> str | None:
@@ -3584,7 +3848,10 @@ class PaymentDays:
     """
     A period of payment in days.
     """
+    def __copy__(self, /) -> PaymentDays: ...
+    def __deepcopy__(self, /, _memo: Any) -> PaymentDays: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, days: str | None = None, kind: str | None = None) -> PaymentDays: ...
     def __replace__(self, /, **changes) -> PaymentDays:
@@ -3601,6 +3868,8 @@ class PaymentDays:
     def kind(self, /) -> str | None:
         """
         Which days count.
+
+        Texts in GAEB: `work days`, `week days`, `calendar days`.
         """
 
 @final
@@ -3609,9 +3878,12 @@ class PerformanceDescription:
     A performance description (Ausführungsbeschreibung) that items refer
     to.
     """
+    def __copy__(self, /) -> PerformanceDescription: ...
+    def __deepcopy__(self, /, _memo: Any) -> PerformanceDescription: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, label: str | None = None, descriptions: SupportsGetItem[int, Description] = ..., change_order_number: str | None = None, alternative_bid_status: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> PerformanceDescription: ...
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: str | None = None, descriptions: SupportsGetItem[int, Description] = ..., change_order_number: str | None = None, alternative_bid_status: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> PerformanceDescription: ...
     def __replace__(self, /, **changes) -> PerformanceDescription:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3621,6 +3893,8 @@ class PerformanceDescription:
     def alternative_bid_status(self, /) -> str | None:
         """
         Status in an alternative bid.
+
+        Texts in GAEB: `Identical`, `Modified`, `New`, `N/A`.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -3643,14 +3917,14 @@ class PerformanceDescription:
         Identifier within the file.
         """
     @property
-    def label(self, /) -> str | None:
-        """
-        Title.
-        """
-    @property
     def number(self, /) -> str | None:
         """
         Number.
+        """
+    @property
+    def title(self, /) -> str | None:
+        """
+        Title.
         """
 
 @final
@@ -3658,7 +3932,10 @@ class Price:
     """
     The unit price of an item, a sub-description or a cost element.
     """
+    def __copy__(self, /) -> Price: ...
+    def __deepcopy__(self, /, _memo: Any) -> Price: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, unit: str | None = None, above_110: str | None = None, components: SupportsGetItem[int, str | None] = ..., discount_percent: str | None = None) -> Price: ...
     def __replace__(self, /, **changes) -> Price:
@@ -3692,7 +3969,10 @@ class PriceChange:
     """
     How a price changes.
     """
+    def __copy__(self, /) -> PriceChange: ...
+    def __deepcopy__(self, /, _memo: Any) -> PriceChange: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -3700,63 +3980,56 @@ class PriceChange:
         """
         Discount as an amount.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> PriceChange.DiscountAmount: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> PriceChange.DiscountAmount: ...
+        def value(self, /) -> str: ...
     @final
     class DiscountPercent(PriceChange):
         """
         Discount in percent.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> PriceChange.DiscountPercent: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> PriceChange.DiscountPercent: ...
+        def value(self, /) -> str: ...
     @final
     class Factor(PriceChange):
         """
         Factor (Multiplikator).
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> PriceChange.Factor: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> PriceChange.Factor: ...
+        def value(self, /) -> str: ...
     @final
     class MarkupAmount(PriceChange):
         """
         Surcharge as an amount.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> PriceChange.MarkupAmount: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> PriceChange.MarkupAmount: ...
+        def value(self, /) -> str: ...
     @final
     class MarkupPercent(PriceChange):
         """
         Surcharge in percent.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> PriceChange.MarkupPercent: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> PriceChange.MarkupPercent: ...
+        def value(self, /) -> str: ...
 
 @final
 class PriceModification:
     """
     A discount (Nachlass) or surcharge (Zuschlag) on an item or a whole order.
     """
+    def __copy__(self, /) -> PriceModification: ...
+    def __deepcopy__(self, /, _memo: Any) -> PriceModification: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, quantity: str | None = None, threshold: str | None = None, name: str | None = None, raw_material_price: str | None = None, change: PriceChange | None = None) -> PriceModification: ...
     def __replace__(self, /, **changes) -> PriceModification:
@@ -3773,6 +4046,8 @@ class PriceModification:
     def kind(self, /) -> str | None:
         """
         `info` if it is only for information.
+
+        Texts in GAEB: `info`.
         """
     @property
     def name(self, /) -> str | None:
@@ -3800,9 +4075,12 @@ class PriceRange:
     """
     The range of the unit price or of its wage part in a catalogue.
     """
+    def __copy__(self, /) -> PriceRange: ...
+    def __deepcopy__(self, /, _memo: Any) -> PriceRange: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, from_: str | None = None, average: str | None = None, to: str | None = None) -> PriceRange: ...
+    def __new__(cls, /, *, lowest: str | None = None, average: str | None = None, highest: str | None = None) -> PriceRange: ...
     def __replace__(self, /, **changes) -> PriceRange:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3814,14 +4092,14 @@ class PriceRange:
         Mean price.
         """
     @property
-    def from_(self, /) -> str | None:
-        """
-        Lowest price.
-        """
-    @property
-    def to(self, /) -> str | None:
+    def highest(self, /) -> str | None:
         """
         Highest price.
+        """
+    @property
+    def lowest(self, /) -> str | None:
+        """
+        Lowest price.
         """
 
 @final
@@ -3829,7 +4107,10 @@ class Product:
     """
     An offered product.
     """
+    def __copy__(self, /) -> Product: ...
+    def __deepcopy__(self, /, _memo: Any) -> Product: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, manufacturer: Address | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., articles: SupportsGetItem[int, Article] = ...) -> Product: ...
     def __replace__(self, /, **changes) -> Product:
@@ -3858,7 +4139,10 @@ class Project:
     """
     A project.
     """
+    def __copy__(self, /) -> Project: ...
+    def __deepcopy__(self, /, _memo: Any) -> Project: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, id: str | None = None, title: str | None = None, description: Text | None = None, currency: Currency | None = None, bid_comments_allowed: str | None = None, alternative_bids_allowed: str | None = None, communication: SupportsGetItem[int, Communication] = ..., additional_texts: SupportsGetItem[int, AdditionalText] = ..., unit_price_decimals: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Project: ...
     def __replace__(self, /, **changes) -> Project:
@@ -3875,11 +4159,15 @@ class Project:
     def alternative_bids_allowed(self, /) -> str | None:
         """
         Alternative bids are allowed.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def bid_comments_allowed(self, /) -> str | None:
         """
         Bidders may comment.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -3927,7 +4215,10 @@ class ProjectItemReference:
     """
     A reference to an item of a bill of quantities in another file.
     """
+    def __copy__(self, /) -> ProjectItemReference: ...
+    def __deepcopy__(self, /, _memo: Any) -> ProjectItemReference: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, bill: str | None = None, number: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> ProjectItemReference: ...
     def __replace__(self, /, **changes) -> ProjectItemReference:
@@ -3956,9 +4247,12 @@ class Property:
     """
     A property of a section or an element, e.g. an area.
     """
+    def __copy__(self, /) -> Property: ...
+    def __deepcopy__(self, /, _memo: Any) -> Property: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, label: Text | None = None, formula: str | None = None, value: str | None = None, unit: str | None = None, source: str | None = None, cad_id: str | None = None) -> Property: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: Text | None = None, formula: str | None = None, value: str | None = None, unit: str | None = None, source: str | None = None, cad_id: str | None = None) -> Property: ...
     def __replace__(self, /, **changes) -> Property:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -3980,11 +4274,6 @@ class Property:
         Identifier within the file.
         """
     @property
-    def label(self, /) -> Text | None:
-        """
-        Title.
-        """
-    @property
     def name(self, /) -> str | None:
         """
         Name.
@@ -3993,6 +4282,13 @@ class Property:
     def source(self, /) -> str | None:
         """
         Where the value comes from.
+
+        Texts in GAEB: `manual value`, `cad value`.
+        """
+    @property
+    def title(self, /) -> Text | None:
+        """
+        Title.
         """
     @property
     def unit(self, /) -> str | None:
@@ -4011,7 +4307,10 @@ class QuantityDetermination:
     """
     The quantity determination of an item.
     """
+    def __copy__(self, /) -> QuantityDetermination: ...
+    def __deepcopy__(self, /, _memo: Any) -> QuantityDetermination: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, quantity: str | None = None, lines: SupportsGetItem[int, QuantityDeterminationLine] = ...) -> QuantityDetermination: ...
     def __replace__(self, /, **changes) -> QuantityDetermination:
@@ -4037,7 +4336,10 @@ class QuantityDeterminationInfo:
     """
     Information about the quantity determination (Mengenermittlung).
     """
+    def __copy__(self, /) -> QuantityDeterminationInfo: ...
+    def __deepcopy__(self, /, _memo: Any) -> QuantityDeterminationInfo: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, method: str | None = None, order: str | None = None, project: str | None = None, service_start: str | None = None, service_end: str | None = None, creator: Address | None = None, checker: Address | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationInfo: ...
     def __replace__(self, /, **changes) -> QuantityDeterminationInfo:
@@ -4069,6 +4371,8 @@ class QuantityDeterminationInfo:
     def method(self, /) -> str | None:
         """
         Method of the quantity determination.
+
+        Texts in GAEB: `REB23003-1979`, `REB23003-2009`.
         """
     @property
     def order(self, /) -> str | None:
@@ -4096,7 +4400,10 @@ class QuantityDeterminationLine:
     """
     A line of a quantity determination.
     """
+    def __copy__(self, /) -> QuantityDeterminationLine: ...
+    def __deepcopy__(self, /, _memo: Any) -> QuantityDeterminationLine: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, takeoff: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationLine: ...
     def __replace__(self, /, **changes) -> QuantityDeterminationLine:
@@ -4121,7 +4428,10 @@ class QuantitySplit:
     """
     A part of the quantity of an item.
     """
+    def __copy__(self, /) -> QuantitySplit: ...
+    def __deepcopy__(self, /, _memo: Any) -> QuantitySplit: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, percent: str | None = None, quantity: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantitySplit: ...
     def __replace__(self, /, **changes) -> QuantitySplit:
@@ -4150,9 +4460,12 @@ class RawMaterialPrice:
     """
     The daily price of a raw material (DEL-Notierung), e.g. of copper.
     """
+    def __copy__(self, /) -> RawMaterialPrice: ...
+    def __deepcopy__(self, /, _memo: Any) -> RawMaterialPrice: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, from_: str | None = None, to: str | None = None, currency: Currency | None = None, conversion_factor: str | None = None, weight: Weight | None = None, shares: SupportsGetItem[int, RawMaterialShare] = ...) -> RawMaterialPrice: ...
+    def __new__(cls, /, *, id: str | None = None, lowest: str | None = None, highest: str | None = None, currency: Currency | None = None, conversion_factor: str | None = None, weight: Weight | None = None, shares: SupportsGetItem[int, RawMaterialShare] = ...) -> RawMaterialPrice: ...
     def __replace__(self, /, **changes) -> RawMaterialPrice:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -4169,9 +4482,9 @@ class RawMaterialPrice:
         Currency.
         """
     @property
-    def from_(self, /) -> str | None:
+    def highest(self, /) -> str | None:
         """
-        Price, or the lowest one of a range.
+        Highest price of a range.
         """
     @property
     def id(self, /) -> str | None:
@@ -4179,14 +4492,14 @@ class RawMaterialPrice:
         Identifier within the file, which also names the material, e.g. `CU150`.
         """
     @property
+    def lowest(self, /) -> str | None:
+        """
+        Price, or the lowest one of a range.
+        """
+    @property
     def shares(self, /) -> tuple[RawMaterialShare, ...]:
         """
         Weights of the material (Gewichtsanteile).
-        """
-    @property
-    def to(self, /) -> str | None:
-        """
-        Highest price of a range.
         """
     @property
     def weight(self, /) -> Weight | None:
@@ -4200,7 +4513,10 @@ class RawMaterialShare:
     The weight of a raw material in a quantity of an article (Rohstoffanteil), e.g.
     144 kg of copper in 1000 m of cable.
     """
+    def __copy__(self, /) -> RawMaterialShare: ...
+    def __deepcopy__(self, /, _memo: Any) -> RawMaterialShare: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, material: str | None = None, weight: Weight | None = None, quantity: str | None = None, unit: str | None = None, base_price: str | None = None, current_price: str | None = None) -> RawMaterialShare: ...
     def __replace__(self, /, **changes) -> RawMaterialShare:
@@ -4222,6 +4538,8 @@ class RawMaterialShare:
     def material(self, /) -> str | None:
         """
         The metal, e.g. `CU` for copper.
+
+        Texts in GAEB: `AL`, `PB`, `CR`, `AU`, `CD`, `CU`, `MG`, `NI`, `PL`, `AG`, `W`, `ZN`, `SN`, `CUZN`.
         """
     @property
     def quantity(self, /) -> str | None:
@@ -4244,7 +4562,10 @@ class Reference:
     """
     What a reference of a cost element refers to.
     """
+    def __copy__(self, /) -> Reference: ...
+    def __deepcopy__(self, /, _memo: Any) -> Reference: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -4252,85 +4573,74 @@ class Reference:
         """
         An element without quantity and costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostReference) -> Reference.Category: ...
         @property
-        def _0(self, /) -> CostReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostReference) -> Reference.Category: ...
+        def value(self, /) -> CostReference: ...
     @final
     class ConsortiumMember(Reference):
         """
         A member of the consortium: its identifier.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> Reference.ConsortiumMember: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> Reference.ConsortiumMember: ...
+        def value(self, /) -> str: ...
     @final
     class Dimension(Reference):
         """
         An element with a quantity but without costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostReference) -> Reference.Dimension: ...
         @property
-        def _0(self, /) -> CostReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostReference) -> Reference.Dimension: ...
+        def value(self, /) -> CostReference: ...
     @final
     class Element(Reference):
         """
         An element with costs.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostReference) -> Reference.Element: ...
         @property
-        def _0(self, /) -> CostReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostReference) -> Reference.Element: ...
+        def value(self, /) -> CostReference: ...
     @final
     class Item(Reference):
         """
         An item of a bill of quantities.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostReference) -> Reference.Item: ...
         @property
-        def _0(self, /) -> CostReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostReference) -> Reference.Item: ...
+        def value(self, /) -> CostReference: ...
     @final
     class ItemCategory(Reference):
         """
         A category of a bill of quantities, e.g. a trade for budgeting.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: CostReference) -> Reference.ItemCategory: ...
         @property
-        def _0(self, /) -> CostReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: CostReference) -> Reference.ItemCategory: ...
+        def value(self, /) -> CostReference: ...
     @final
     class ProjectItem(Reference):
         """
         An item of a bill of quantities in another file.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: ProjectItemReference) -> Reference.ProjectItem: ...
         @property
-        def _0(self, /) -> ProjectItemReference: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: ProjectItemReference) -> Reference.ProjectItem: ...
+        def value(self, /) -> ProjectItemReference: ...
 
 @final
 class ReferenceGroup:
     """
     References that belong together.
     """
+    def __copy__(self, /) -> ReferenceGroup: ...
+    def __deepcopy__(self, /, _memo: Any) -> ReferenceGroup: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, title: str | None = None, references: SupportsGetItem[int, Reference] = ...) -> ReferenceGroup: ...
     def __replace__(self, /, **changes) -> ReferenceGroup:
@@ -4354,7 +4664,10 @@ class Remark:
     """
     A remark (Hinweistext): text without quantity and price.
     """
+    def __copy__(self, /) -> Remark: ...
+    def __deepcopy__(self, /, _memo: Any) -> Remark: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, description: Description | None = None, change_order_number: str | None = None, alternative_bid_status: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Remark: ...
     def __replace__(self, /, **changes) -> Remark:
@@ -4366,6 +4679,8 @@ class Remark:
     def alternative_bid_status(self, /) -> str | None:
         """
         Status in an alternative bid.
+
+        Texts in GAEB: `Identical`, `Modified`, `New`, `N/A`.
         """
     @property
     def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
@@ -4393,7 +4708,10 @@ class Site:
     """
     A construction site and the place to notify about it.
     """
+    def __copy__(self, /) -> Site: ...
+    def __deepcopy__(self, /, _memo: Any) -> Site: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, construction: NamedAddress = ..., notification: NamedAddress | None = None) -> Site: ...
     def __replace__(self, /, **changes) -> Site:
@@ -4417,7 +4735,10 @@ class Span:
     """
     A piece of text with one style.
     """
+    def __copy__(self, /) -> Span: ...
+    def __deepcopy__(self, /, _memo: Any) -> Span: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, text: str, class_: str | None = None, style: str | None = None) -> Span: ...
     def __replace__(self, /, **changes) -> Span:
@@ -4446,7 +4767,10 @@ class StlbBau:
     """
     Key of a text of the standard text library STLB-Bau.
     """
+    def __copy__(self, /) -> StlbBau: ...
+    def __deepcopy__(self, /, _memo: Any) -> StlbBau: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, catalogue: str | None = None, version: str | None = None, work_category: str | None = None, group: str | None = None, cost_group: str | None = None, characteristics: SupportsGetItem[int, StlbCharacteristic] = ...) -> StlbBau: ...
     def __replace__(self, /, **changes) -> StlbBau:
@@ -4490,7 +4814,10 @@ class StlbCharacteristic:
     """
     A characteristic of an STLB-Bau text and its chosen value.
     """
+    def __copy__(self, /) -> StlbCharacteristic: ...
+    def __deepcopy__(self, /, _memo: Any) -> StlbCharacteristic: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, characteristic: str | None = None, index: str | None = None, value: str | None = None, in_outline: str | None = None) -> StlbCharacteristic: ...
     def __replace__(self, /, **changes) -> StlbCharacteristic:
@@ -4507,6 +4834,8 @@ class StlbCharacteristic:
     def in_outline(self, /) -> str | None:
         """
         The characteristic is part of the short text.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def index(self, /) -> str | None:
@@ -4524,9 +4853,12 @@ class SubDescription:
     """
     A sub-description (Unterbeschreibung) of a leading description.
     """
+    def __copy__(self, /) -> SubDescription: ...
+    def __deepcopy__(self, /, _memo: Any) -> SubDescription: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, number: str | None = None, description: Description | None = None, quantity_requested: str | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, unit: str | None = None, unit_price_requested: str | None = None, price_breakdown: str | None = None, price: Price | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> SubDescription: ...
+    def __new__(cls, /, *, number: str | None = None, description: Description | None = None, quantity_requested: str | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, unit: str | None = None, unit_price_requested: str | None = None, price_breakdown_requested: str | None = None, price: Price | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> SubDescription: ...
     def __replace__(self, /, **changes) -> SubDescription:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -4553,9 +4885,11 @@ class SubDescription:
         Unit price.
         """
     @property
-    def price_breakdown(self, /) -> str | None:
+    def price_breakdown_requested(self, /) -> str | None:
         """
         The bidder is asked for a breakdown of the unit price.
+
+        Texts in GAEB: `Yes`, `No`.
         """
     @property
     def quantity(self, /) -> str | None:
@@ -4566,11 +4900,15 @@ class SubDescription:
     def quantity_requested(self, /) -> str | None:
         """
         The bidder has to give the quantity.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def quantity_to_be_determined(self, /) -> str | None:
         """
         The quantity is to be determined by the bidder (freie Menge).
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def unit(self, /) -> str | None:
@@ -4581,6 +4919,8 @@ class SubDescription:
     def unit_price_requested(self, /) -> str | None:
         """
         The bidder has to give the unit price.
+
+        Texts in GAEB: `Yes`, `No`.
         """
 
 @final
@@ -4588,7 +4928,10 @@ class SustainabilityIndicator:
     """
     A sustainability indicator of an item.
     """
+    def __copy__(self, /) -> SustainabilityIndicator: ...
+    def __deepcopy__(self, /, _memo: Any) -> SustainabilityIndicator: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, value: str | None = None, unit: str | None = None, conversion_factor: str | None = None, source: str | None = None, comment: str | None = None, stages: SupportsGetItem[int, LifeCycleStage] = ...) -> SustainabilityIndicator: ...
     def __replace__(self, /, **changes) -> SustainabilityIndicator:
@@ -4637,7 +4980,10 @@ class SustainabilityIndicatorInfo:
     """
     A sustainability indicator that items use.
     """
+    def __copy__(self, /) -> SustainabilityIndicatorInfo: ...
+    def __deepcopy__(self, /, _memo: Any) -> SustainabilityIndicatorInfo: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, description: str | None = None) -> SustainabilityIndicatorInfo: ...
     def __replace__(self, /, **changes) -> SustainabilityIndicatorInfo:
@@ -4661,7 +5007,10 @@ class Table:
     """
     A table.
     """
+    def __copy__(self, /) -> Table: ...
+    def __deepcopy__(self, /, _memo: Any) -> Table: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, rows: SupportsGetItem[int, Text] = ..., class_: str | None = None, style: str | None = None, align: str | None = None, border: str | None = None, cell_padding: str | None = None, frame: str | None = None, height: str | None = None, width: str | None = None, organization: str | None = None) -> Table: ...
     def __replace__(self, /, **changes) -> Table:
@@ -4673,6 +5022,8 @@ class Table:
     def align(self, /) -> str | None:
         """
         Horizontal alignment.
+
+        Texts in GAEB: `left`, `center`, `right`.
         """
     @property
     def border(self, /) -> str | None:
@@ -4693,6 +5044,8 @@ class Table:
     def frame(self, /) -> str | None:
         """
         Which sides of the frame are drawn.
+
+        Texts in GAEB: `box`, `hsides`, `void`, `vsides`.
         """
     @property
     def height(self, /) -> str | None:
@@ -4703,6 +5056,8 @@ class Table:
     def organization(self, /) -> str | None:
         """
         Organization of the table; `TAB` is based on tabulators.
+
+        Texts in GAEB: `TAB`.
         """
     @property
     def rows(self, /) -> tuple[Text, ...]:
@@ -4726,7 +5081,10 @@ class Text:
     A text or a part of it: a paragraph, division, list, list item, table row
     or table cell.
     """
+    def __copy__(self, /) -> Text: ...
+    def __deepcopy__(self, /, _memo: Any) -> Text: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, style_sheet: str | None = None, style_sheet_type: str | None = None, content: SupportsGetItem[int, TextNode] = ..., class_: str | None = None, style: str | None = None, width: str | None = None, start: str | None = None, align: str | None = None, vertical_align: str | None = None, column_span: str | None = None, row_span: str | None = None) -> Text: ...
     def __replace__(self, /, **changes) -> Text:
@@ -4738,6 +5096,8 @@ class Text:
     def align(self, /) -> str | None:
         """
         Horizontal alignment of a row or cell.
+
+        Texts in GAEB: `left`, `center`, `right`, `justify`.
         """
     @property
     def class_(self, /) -> str | None:
@@ -4778,11 +5138,15 @@ class Text:
     def style_sheet_type(self, /) -> str | None:
         """
         Type of the style sheet.
+
+        Texts in GAEB: `text/css`.
         """
     @property
     def vertical_align(self, /) -> str | None:
         """
         Vertical alignment of a row or cell.
+
+        Texts in GAEB: `bottom`, `middle`, `top`.
         """
     @property
     def width(self, /) -> str | None:
@@ -4795,7 +5159,10 @@ class TextComplement:
     """
     A part of a text to be completed by the client or the bidder.
     """
+    def __copy__(self, /) -> TextComplement: ...
+    def __deepcopy__(self, /, _memo: Any) -> TextComplement: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, caption: Text | None = None, value: ComplementValue | None = None, body: Text | None = None, tail: Text | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., id: str | None = None, mark: str | None = None, completed_by: str | None = None, empty: str | None = None, characteristic: str | None = None) -> TextComplement: ...
     def __replace__(self, /, **changes) -> TextComplement:
@@ -4827,11 +5194,15 @@ class TextComplement:
     def completed_by(self, /) -> str | None:
         """
         Who completes it.
+
+        Texts in GAEB: `Bidder`, `Owner`.
         """
     @property
     def empty(self, /) -> str | None:
         """
         Marks a complement that has not been filled in.
+
+        Texts in GAEB: `Yes`.
         """
     @property
     def id(self, /) -> str | None:
@@ -4859,7 +5230,10 @@ class TextNode:
     """
     A part of a text. Which parts are allowed depends on the text around them.
     """
+    def __copy__(self, /) -> TextNode: ...
+    def __deepcopy__(self, /, _memo: Any) -> TextNode: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -4867,75 +5241,61 @@ class TextNode:
         """
         Name of a file attached to a long text.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> TextNode.Attachment: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> TextNode.Attachment: ...
+        def value(self, /) -> str: ...
     @final
     class Cell(TextNode):
         """
         Data cell of a table row.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.Cell: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.Cell: ...
+        def value(self, /) -> Text: ...
     @final
     class Complement(TextNode):
         """
         Text complement.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: TextComplement) -> TextNode.Complement: ...
         @property
-        def _0(self, /) -> TextComplement: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: TextComplement) -> TextNode.Complement: ...
+        def value(self, /) -> TextComplement: ...
     @final
     class Division(TextNode):
         """
         Division.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.Division: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.Division: ...
+        def value(self, /) -> Text: ...
     @final
     class HeaderCell(TextNode):
         """
         Header cell of a table row; cannot contain text complements.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.HeaderCell: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.HeaderCell: ...
+        def value(self, /) -> Text: ...
     @final
     class Image(TextNode):
         """
         Image.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Image) -> TextNode.Image: ...
         @property
-        def _0(self, /) -> Image: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Image) -> TextNode.Image: ...
+        def value(self, /) -> Image: ...
     @final
     class LineBreak(TextNode):
         """
         Line break.
         """
         __match_args__: Final = ()
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
         def __new__(cls, /) -> TextNode.LineBreak: ...
     @final
     class List(TextNode):
@@ -4943,95 +5303,82 @@ class TextNode:
         Unordered list. A nested list is a child of the outer list in 3.1, and
         of a list item since 3.2.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.List: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.List: ...
+        def value(self, /) -> Text: ...
     @final
     class ListItem(TextNode):
         """
         Entry of a list.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.ListItem: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.ListItem: ...
+        def value(self, /) -> Text: ...
     @final
     class OrderedList(TextNode):
         """
         Ordered list.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.OrderedList: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.OrderedList: ...
+        def value(self, /) -> Text: ...
     @final
     class PageBreak(TextNode):
         """
         Page break.
         """
         __match_args__: Final = ()
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
         def __new__(cls, /) -> TextNode.PageBreak: ...
     @final
     class Paragraph(TextNode):
         """
         Paragraph.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.Paragraph: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.Paragraph: ...
+        def value(self, /) -> Text: ...
     @final
     class Span(TextNode):
         """
         Text with one style.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Span) -> TextNode.Span: ...
         @property
-        def _0(self, /) -> Span: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Span) -> TextNode.Span: ...
+        def value(self, /) -> Span: ...
     @final
     class Table(TextNode):
         """
         Table.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Table) -> TextNode.Table: ...
         @property
-        def _0(self, /) -> Table: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Table) -> TextNode.Table: ...
+        def value(self, /) -> Table: ...
     @final
     class Text(TextNode):
         """
         Text of a description. In a short text, only paragraphs, divisions and
         line breaks are allowed in it.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: Text) -> TextNode.Text: ...
         @property
-        def _0(self, /) -> Text: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: Text) -> TextNode.Text: ...
+        def value(self, /) -> Text: ...
 
 @final
 class TextSource:
     """
     The item or performance description that the text of an item refers to.
     """
+    def __copy__(self, /) -> TextSource: ...
+    def __deepcopy__(self, /, _memo: Any) -> TextSource: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, item: str | None = None, performance_description: str | None = None) -> TextSource: ...
     def __replace__(self, /, **changes) -> TextSource:
@@ -5047,7 +5394,9 @@ class TextSource:
     @property
     def kind(self, /) -> str | None:
         """
-        Whether the text refers to the other text or repeats it.
+        Whether others refer to the text, or it refers to another one.
+
+        Texts in GAEB: `Ref`, `Rep`.
         """
     @property
     def performance_description(self, /) -> str | None:
@@ -5061,9 +5410,12 @@ class Totals:
     The totals of a bill, a category, a lot group or a cost determination, and the
     agreed discounts.
     """
+    def __copy__(self, /) -> Totals: ...
+    def __deepcopy__(self, /, _memo: Any) -> Totals: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, discount_percent: str | None = None, discount_amount: str | None = None, lump_sum: str | None = None, vat: str | None = None) -> Totals: ...
+    def __new__(cls, /, *, discount_percent: str | None = None, discount_amount: str | None = None, lump_sum: str | None = None, vat_percent: str | None = None) -> Totals: ...
     def __replace__(self, /, **changes) -> Totals:
         """
         Returns a copy with changed fields, as `copy.replace` does.
@@ -5110,11 +5462,6 @@ class Totals:
         Share of each unit price component in the net total.
         """
     @property
-    def vat(self, /) -> str | None:
-        """
-        VAT rate in percent, for entries that have no rate of their own.
-        """
-    @property
     def vat_amount(self, /) -> Decimal | None:
         """
         VAT of all rates.
@@ -5125,13 +5472,21 @@ class Totals:
         Net total and VAT for each VAT rate. Empty if the rate of any part is
         unknown.
         """
+    @property
+    def vat_percent(self, /) -> str | None:
+        """
+        VAT rate in percent, for entries that have no rate of their own.
+        """
 
 @final
 class Usage:
     """
     Use of provided plant (Vorhalteleistung).
     """
+    def __copy__(self, /) -> Usage: ...
+    def __deepcopy__(self, /, _memo: Any) -> Usage: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, duration: str | None = None, duration_unit: str | None = None, base_items: SupportsGetItem[int, str] = ...) -> Usage: ...
     def __replace__(self, /, **changes) -> Usage:
@@ -5153,11 +5508,15 @@ class Usage:
     def duration_unit(self, /) -> str | None:
         """
         Time unit of the duration.
+
+        Texts in GAEB: `minute`, `hour`, `day`, `week`, `month`.
         """
     @property
     def kind(self, /) -> str | None:
         """
         Kind of the provision.
+
+        Texts in GAEB: `BaseUseItem`, `ExtUseItem`, `RentUseItem`, `DismantleUseItem`.
         """
 
 @final
@@ -5165,7 +5524,10 @@ class UserValue:
     """
     A value for which GAEB has no field.
     """
+    def __copy__(self, /) -> UserValue: ...
+    def __deepcopy__(self, /, _memo: Any) -> UserValue: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, value: str | None = None) -> UserValue: ...
     def __replace__(self, /, **changes) -> UserValue:
@@ -5189,6 +5551,8 @@ class VatPart:
     """
     Net total and VAT of one VAT rate.
     """
+    def __copy__(self, /) -> VatPart: ...
+    def __deepcopy__(self, /, _memo: Any) -> VatPart: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
@@ -5209,54 +5573,14 @@ class VatPart:
         """
 
 @final
-class Version:
-    """
-    Version and edition of the GAEB DA XML standard.
-    """
-    V3_1_2007: Final[Version]
-    """
-    3.1, edition 2007-11 (any other than 2009-12).
-    """
-    V3_1_2009: Final[Version]
-    """
-    3.1, edition 2009-12; also read for version 3.0.
-    """
-    V3_2: Final[Version]
-    """
-    3.2, edition 2013-10; the files of a time contract name the edition 2014-03.
-    """
-    V3_3_2021: Final[Version]
-    """
-    3.3, edition 2021-05 (any other than 2023-01).
-    """
-    V3_3_2023: Final[Version]
-    """
-    3.3, edition 2023-01, which has only phase 31.
-    """
-    V3_4: Final[Version]
-    """
-    3.4, edition 2026-09.
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __hash__(self, /) -> int: ...
-    def __int__(self, /) -> int: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __repr__(self, /) -> str: ...
-    def edition(self, /) -> str:
-        """
-        The date of the edition, e.g. `2009-12`.
-        """
-    def number(self, /) -> str:
-        """
-        The version number, e.g. `3.1`.
-        """
-
-@final
 class WageChange:
     """
     A change of the wages (Lohnänderung) and the prices it applies to.
     """
+    def __copy__(self, /) -> WageChange: ...
+    def __deepcopy__(self, /, _memo: Any) -> WageChange: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, reference_wage: str | None = None, price_reduction: str | None = None, groups: SupportsGetItem[int, WageChangeGroup] = ...) -> WageChange: ...
     def __replace__(self, /, **changes) -> WageChange:
@@ -5285,7 +5609,10 @@ class WageChangeGroup:
     """
     Parts of a bill and the factor of the wage change for them.
     """
+    def __copy__(self, /) -> WageChangeGroup: ...
+    def __deepcopy__(self, /, _memo: Any) -> WageChangeGroup: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, parts: SupportsGetItem[int, WageChangePart] = ..., factor: str | None = None) -> WageChangeGroup: ...
     def __replace__(self, /, **changes) -> WageChangeGroup:
@@ -5309,7 +5636,10 @@ class WageChangePart:
     """
     A part of a bill a wage change applies to.
     """
+    def __copy__(self, /) -> WageChangePart: ...
+    def __deepcopy__(self, /, _memo: Any) -> WageChangePart: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
     @final
@@ -5317,52 +5647,47 @@ class WageChangePart:
         """
         A bill of quantities.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> WageChangePart.BillOfQuantities: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> WageChangePart.BillOfQuantities: ...
+        def value(self, /) -> str: ...
     @final
     class Item(WageChangePart):
         """
         An item.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> WageChangePart.Item: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> WageChangePart.Item: ...
+        def value(self, /) -> str: ...
     @final
     class Lot(WageChangePart):
         """
         A lot.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> WageChangePart.Lot: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> WageChangePart.Lot: ...
+        def value(self, /) -> str: ...
     @final
     class LotGroup(WageChangePart):
         """
         A lot group.
         """
-        __match_args__: Final = ("_0",)
+        __match_args__: Final = ("value",)
+        def __new__(cls, /, value: str) -> WageChangePart.LotGroup: ...
         @property
-        def _0(self, /) -> str: ...
-        def __getitem__(self, key: SupportsIndex, /) -> Any: ...
-        def __len__(self, /) -> int: ...
-        def __new__(cls, /, _0: str) -> WageChangePart.LotGroup: ...
+        def value(self, /) -> str: ...
 
 @final
 class Weight:
     """
     A weight.
     """
+    def __copy__(self, /) -> Weight: ...
+    def __deepcopy__(self, /, _memo: Any) -> Weight: ...
     def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, value: str | None = None, unit: str | None = None) -> Weight: ...
     def __replace__(self, /, **changes) -> Weight:
@@ -5381,7 +5706,19 @@ class Weight:
         Value.
         """
 
-def convert(document: Document, *, version: Version | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
+def _edit(document: Document, kind: type, change: Any) -> Document:
+    """
+    Replaces every value of the class `kind` by the result of `change`. The
+    Python package wraps this function to add the types.
+    """
+
+def _find_all(document: Document, kind: type) -> tuple:
+    """
+    Returns all values of the class `kind`. The Python package wraps this function
+    to add the types.
+    """
+
+def convert(document: Document, *, version: str | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
     """
     Converts a document to another version, phase or both.
 
@@ -5398,23 +5735,42 @@ def convert(document: Document, *, version: Version | None = None, phase: str | 
     example, does not say which items are alternatives, so they count like any
     other item.
 
+    Args:
+        document: The document. It is not changed.
+        version: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` or `3.4`. The
+            number behind the hyphen is the year of the edition.
+        phase: The number of the phase, e.g. `83`.
+
     Returns:
         The new document, and what was left out or replaced.
 
     Raises:
-        ValueError: The version does not have the phase.
+        Error: The version or phase is unknown, or the version does not have the phase.
     """
 
-def edit(document: Document, kind: type, change: Any) -> Document:
+def from_xml(data: bytes | bytearray | str) -> Document:
     """
-    Replaces every value of the class `kind` by the result of `change`. The
-    Python package wraps this function to add the types.
-    """
+    Reads a GAEB XML document of any version.
 
-def find(document: Document, kind: type) -> tuple:
-    """
-    Returns all values of the class `kind`. The Python package wraps this function
-    to add the types.
+    Totals, VAT, the quantities of takeoffs and all other values that can be
+    calculated are not taken from the file. They are calculated here and after
+    every change of the document.
+
+    Errors in the XML are accepted if the content is still clear, e.g. control
+    characters, which are dropped, or a `&` that is not escaped. White space around
+    texts is dropped too, except in formatted text, images, style sheets and rows of
+    quantity takeoffs.
+
+    Elements and attributes that are not part of GAEB DA XML, such as those of a
+    vendor, are ignored. They are missing when the document is written again.
+
+    Args:
+        data: The bytes of the file, which say themselves which encoding they have. A
+            `str` works too.
+
+    Raises:
+        Error: The file is truncated, is not XML or is nested too deeply, its
+            encoding is unknown or wrong, or its version or phase is missing or unknown.
     """
 
 def insert_entry(document: Document, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
@@ -5430,7 +5786,7 @@ def insert_entry(document: Document, entry: Entry, *, before: str | None = None,
 
     Raises:
         TypeError: Both `before` and `into` are given.
-        ValueError: The place does not exist, or items and categories would be
+        Error: The place does not exist, or items and categories would be
             next to each other.
     """
 
@@ -5450,27 +5806,8 @@ def move_entry(document: Document, id: str, *, before: str | None = None, into: 
 
     Raises:
         TypeError: Both `before` and `into` are given.
-        ValueError: The entry or the place does not exist, the place is inside
+        Error: The entry or the place does not exist, the place is inside
             the entry, or items and categories would be next to each other.
-    """
-
-def read_str(text: str) -> Document:
-    """
-    Reads a GAEB XML document of any version.
-
-    Totals, VAT, the quantities of takeoffs and all other values that can be
-    calculated are not taken from the file. They are calculated here and after
-    every change of the document.
-
-    White space around texts is dropped, except in formatted text, images,
-    style sheets and rows of quantity takeoffs.
-
-    Errors in the XML are accepted if the content is still clear, e.g. control
-    characters, which are dropped, or a `&` that is not escaped.
-
-    Raises:
-        ValueError: The text is truncated, is not XML or is nested too deeply, or
-            its version or phase is missing or unknown.
     """
 
 def remove_entry(document: Document, id: str) -> Document:
@@ -5478,13 +5815,14 @@ def remove_entry(document: Document, id: str) -> Document:
     Removes the entry with the identifier `id` and everything in it.
 
     Raises:
-        ValueError: The entry does not exist.
+        Error: The entry does not exist.
     """
 
 def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
     """
-    Renumbers categories, items and markup items in their current order, with as
-    many digits as the breakdown of the bill defines. Indices are removed.
+    Renumbers categories and all kinds of items in their current order, with as
+    many digits as the breakdown of the bill defines. Indices are removed. Remarks
+    and performance descriptions keep their numbers.
 
     Use it only before the bill is sent to anyone. GAEB requires the numbers of a
     tender (83) to stay the same in the bid (84), and those of an order (86) up
@@ -5497,7 +5835,7 @@ def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
             of 1.
 
     Raises:
-        ValueError: The step is 0, the breakdown has no level for an entry, or a
+        Error: The step is 0, the breakdown has no level for an entry, or a
             number does not fit into its level.
     """
 
@@ -5511,23 +5849,18 @@ def take_over_bid(tender: Document, bid: Document) -> Document:
     order (86).
 
     Raises:
-        ValueError: The document is not a bid, or it answers another tender.
+        Error: The document is not a bid, or it answers another tender.
     """
 
-def version() -> str:
-    """
-    Returns the version of the library.
-    """
-
-def write_string(document: Document) -> str:
+def to_xml(document: Document) -> bytes:
     """
     Writes a document as GAEB XML in its version and phase, following
-    Canonical XML 1.0.
+    Canonical XML 1.0, which is always in UTF-8.
 
     The document is not validated. It can be saved while it is still incomplete,
-    and `read_str` reads all of it again. Use `convert` to leave out what the
+    and `from_xml` reads all of it again. Use `convert` to leave out what the
     version and phase do not allow.
 
     Raises:
-        ValueError: XML cannot represent the content, e.g. a control character.
+        Error: XML cannot represent the content, e.g. a control character.
     """

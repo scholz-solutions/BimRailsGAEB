@@ -7,7 +7,7 @@ use crate::Version;
 #[derive(Clone, Copy)]
 pub(crate) struct Cx<'a> {
     pub(crate) version: Version,
-    /// The version whose rules decide what the phase may contain. `Convert`
+    /// The version whose rules decide what the phase may contain. `Document::convert`
     /// sets it to 3.2 for documents of 3.1, which hardly distinguishes the
     /// phases.
     pub(crate) phases_of: Version,
@@ -74,7 +74,7 @@ impl Names {
 }
 
 /// Whether `own` stands for the phase. The number of a phase stands for its
-/// variants too, e.g. `51` for `51.1` and `89` for `89B`, and `Z` for all phases of
+/// variants too, e.g. `51` for `51.1` and `84` for `84Z`, and `Z` for all phases of
 /// a time contract.
 fn means_phase(own: &str, phase: &str) -> bool {
     match own {
@@ -200,7 +200,6 @@ pub(crate) struct Link {
     pub(crate) others: &'static [usize],
 }
 
-#[derive(PartialEq, Eq)]
 pub(crate) enum LinkKind {
     /// At least one of the others must be present.
     Requires,

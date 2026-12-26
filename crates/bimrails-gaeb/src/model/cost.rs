@@ -165,7 +165,7 @@ pub struct CostSection {
     pub full_number: Option<String>,
     /// Title.
     #[gaeb(path = "Descr")]
-    pub label: Option<Text>,
+    pub title: Option<Text>,
     /// Sections and elements.
     #[gaeb(path = "ECBody/*")]
     pub content: Vec<CostEntry>,
@@ -186,7 +186,7 @@ pub struct CostSection {
 /// A building element, e.g. an outer wall.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "<Dimension>: id number full_number label catalogue_id catalogue_assignments remark properties quantity unit markup | <Category>: id number full_number label catalogue_id catalogue_assignments remark properties markup"
+    fields = "<Dimension>: id number full_number title catalogue_id catalogue_assignments remark properties quantity unit markup | <Category>: id number full_number title catalogue_id catalogue_assignments remark properties markup"
 )]
 pub struct CostElement {
     /// Identifier within the file.
@@ -200,7 +200,7 @@ pub struct CostElement {
     pub full_number: Option<String>,
     /// Title.
     #[gaeb(path = "Descr")]
-    pub label: Option<Text>,
+    pub title: Option<Text>,
     /// Identifier in a catalogue.
     #[gaeb(path = "CatID")]
     pub catalogue_id: Option<String>,
@@ -258,7 +258,7 @@ pub struct Property {
     pub name: Option<String>,
     /// Title.
     #[gaeb(path = "LblProp")]
-    pub label: Option<Text>,
+    pub title: Option<Text>,
     /// How the value is calculated (Mengenansatz), e.g. `2.5*(3+4)`.
     #[gaeb(path = "ArithmeticQuantityApproach")]
     pub formula: Option<String>,

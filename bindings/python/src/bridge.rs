@@ -1,13 +1,17 @@
 //! Converts the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Loss, Part, Transformation};
+use bimrails_gaeb::{Amount, Document, Part};
+use pyo3::PyClass;
 use pyo3::conversion::FromPyObjectOwned;
-use pyo3::exceptions::{PyTypeError, PyValueError};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::sync::PyOnceLock;
 use pyo3::types::{PyDict, PyTuple, PyType};
 
 use crate::model::PyDocument;
+
+// It is defined in Python, because the stubs would not contain an exception from here.
+pyo3::import_exception!(bimrails_gaeb, Error);
 
 /// A type of the model with its counterpart in Python.
 pub trait Bridge: Sized {
@@ -105,31 +109,16 @@ impl<T: Bridge + Default, const N: usize> Bridge for [T; N] {
     /// Missing values at the end are filled with the default.
     fn from_python(value: Self::Object) -> PyResult<Self> {
         let mut values = Vec::from_python(value)?;
-        if values.len() > N {
-            return Err(PyValueError::new_err(format!("more than {N} values")));
-        }
-        values.resize_with(N, T::default);
+        values.resize_with(values.len().max(N), T::default);
         let values = values.try_into();
-        values.map_err(|_| PyValueError::new_err(format!("expected {N} values")))
+        values.map_err(|_| PyValueError::new_err(format!("more than {N} values")))
     }
 }
 
 /// A list of the model, which is a `tuple` in Python. A `list` would be a copy,
 /// and changing it would have no effect on the document.
 #[derive(Clone, PartialEq)]
-pub struct Tuple<T>(Vec<T>);
-
-impl<T> Default for Tuple<T> {
-    fn default() -> Self {
-        Self(Vec::new())
-    }
-}
-
-impl<T> FromIterator<T> for Tuple<T> {
-    fn from_iter<I: IntoIterator<Item = T>>(values: I) -> Self {
-        Self(values.into_iter().collect())
-    }
-}
+pub struct Tuple<T>(pub Vec<T>);
 
 impl<'py, T: IntoPyObject<'py>> IntoPyObject<'py> for Tuple<T> {
     type Target = PyTuple;
@@ -159,98 +148,97 @@ impl<'py, T: FromPyObjectOwned<'py>> FromPyObject<'_, 'py> for Tuple<T> {
     }
 }
 
-/// The keyword arguments of `__replace__`.
-pub struct Changes<'py>(pub Option<Bound<'py, PyDict>>);
+/// The fields of an object by name. A variant without content has no `value`.
+pub fn fields<'py>(object: &Bound<'py, PyAny>, names: &[&str]) -> PyResult<Bound<'py, PyDict>> {
+    let fields = PyDict::new(object.py());
+    for name in names {
+        if let Some(value) = object.getattr_opt(*name)? {
+            fields.set_item(name, value)?;
+        }
+    }
+    Ok(fields)
+}
 
-impl<'py> Changes<'py> {
-    /// Sets the field if there is a new value for it.
-    pub fn apply<T>(&self, name: &str, field: &mut T) -> PyResult<()>
-    where
-        T: Bridge<Object: FromPyObjectOwned<'py>>,
-    {
-        let Some(changes) = &self.0 else {
-            return Ok(());
+/// Calls the constructor with the fields of the object and the changes.
+pub fn replace<'py, T: PyClass>(
+    object: &Bound<'py, T>,
+    names: &[&str],
+    changes: Option<&Bound<'py, PyDict>>,
+) -> PyResult<Bound<'py, T>> {
+    let fields = fields(object.as_any(), names)?;
+    if let Some(changes) = changes {
+        fields.update(changes.as_mapping())?;
+    }
+    let new = object.as_any().get_type().call((), Some(&fields))?;
+    Ok(new.cast_into()?)
+}
+
+/// The call that creates the object, without the fields that have no value.
+pub fn repr(object: &Bound<'_, PyAny>, names: &[&str]) -> PyResult<String> {
+    let mut arguments = Vec::new();
+    for (name, value) in fields(object, names)? {
+        let is_empty = match value.cast::<PyTuple>() {
+            Ok(values) => values.iter().all(|value| value.is_none()),
+            Err(_) => value.is_none(),
         };
-        if let Some(value) = changes.get_item(name)? {
-            changes.del_item(name)?;
-            *field = T::from_python(value.extract().map_err(Into::into)?)?;
-        }
-        Ok(())
-    }
-
-    /// Fails if a name is left that is not a field.
-    pub fn finish(&self) -> PyResult<()> {
-        match self.0.iter().flat_map(PyDictMethods::keys).next() {
-            Some(name) => Err(PyTypeError::new_err(format!("no field {name}"))),
-            None => Ok(()),
+        if !is_empty {
+            arguments.push(format!("{name}={}", value.repr()?));
         }
     }
+    let class = object.get_type().qualname()?;
+    Ok(format!("{class}({})", arguments.join(", ")))
 }
 
-/// Replaces every value of type `T` in the document by the result of `change`.
-/// Stops calling `change` after the first exception.
-pub fn edit_values<'py, T>(document: &mut Document, change: &Bound<'py, PyAny>) -> PyResult<()>
-where
-    T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
-{
-    let mut result = Ok(());
-    document.edit(|value: &mut T| {
-        if result.is_ok() {
-            result = change
-                .call1((value.clone().to_python(),))
-                .and_then(|new| T::from_python(new.extract().map_err(Into::into)?))
-                .map(|new| *value = new);
+/// The functions of the module that work with one type of the model.
+pub struct Functions<'py> {
+    pub edit: fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>,
+    pub find_all: fn(Python<'py>, &Document) -> PyResult<Bound<'py, PyTuple>>,
+}
+
+impl<'py> Functions<'py> {
+    pub fn of<T>() -> Self
+    where
+        T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
+    {
+        Self {
+            edit: |document, change| {
+                let mut result = Ok(());
+                document.edit(|value: &mut T| {
+                    // Nothing is changed after the first exception.
+                    if result.is_ok() {
+                        result = change
+                            .call1((value.clone().to_python(),))
+                            .and_then(|new| T::from_python(new.extract().map_err(Into::into)?))
+                            .map(|new| *value = new);
+                    }
+                });
+                result
+            },
+            find_all: |py, document| {
+                let found = document.find_all::<T>().into_iter();
+                let found: Vec<_> = found.map(|value| value.clone().to_python()).collect();
+                PyTuple::new(py, found)
+            },
         }
-    });
-    result
+    }
 }
 
-/// Returns all values of type `T` in the document.
-pub fn find_values<'py, T>(py: Python<'py>, document: &Document) -> PyResult<Bound<'py, PyTuple>>
-where
-    T: Part + Clone + Bridge<Object: IntoPyObject<'py>>,
-{
-    let found = document.find::<T>().into_iter();
-    PyTuple::new(
-        py,
-        found
-            .map(|value| value.clone().to_python())
-            .collect::<Vec<_>>(),
-    )
-}
-
-/// Selects the function that belongs to a class of the model.
-pub fn of_class<F: Copy>(
-    functions: &[(Bound<'_, PyType>, F)],
-    kind: &Bound<'_, PyType>,
-) -> PyResult<F> {
-    let found = functions.iter().find(|(class, _)| kind.is(class));
-    found
-        .map(|(_, function)| *function)
-        .ok_or_else(|| PyTypeError::new_err(format!("{kind} is no class of the model")))
-}
-
-/// Converts an error of the library to a `ValueError`.
+/// Converts an error of the library to the exception.
 #[expect(clippy::needless_pass_by_value, reason = "used with `map_err`")]
 pub fn error(error: bimrails_gaeb::Error) -> PyErr {
-    PyValueError::new_err(error.to_string())
+    Error::new_err(error.to_string())
 }
 
-/// Applies a transformation to a copy of the document. Releases the GIL.
-pub fn apply(
+/// Changes a copy of the document. Releases the GIL.
+pub fn changed<T: Send>(
     py: Python<'_>,
     document: &PyDocument,
-    step: &(impl Transformation + Sync),
-) -> PyResult<(PyDocument, Vec<Loss>)> {
+    change: impl FnOnce(&mut Document) -> Result<T, bimrails_gaeb::Error> + Send,
+) -> PyResult<(PyDocument, T)> {
     let result = py.detach(|| {
-        let result = step.apply(document.0.clone())?;
-        Ok((calculated(result.document), result.losses))
+        let mut document = document.0.clone();
+        let result = change(&mut document)?;
+        Ok((PyDocument(document), result))
     });
     result.map_err(error)
-}
-
-/// Calculates the amounts and wraps the document for Python.
-pub fn calculated(mut document: Document) -> PyDocument {
-    document.calculate();
-    PyDocument(document)
 }

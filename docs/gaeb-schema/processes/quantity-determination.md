@@ -1,42 +1,24 @@
-# 2.1 Quantity determination (31)
+# Quantity determination (31)
 
-## Purpose
+Quantity determination documents how the quantities of the items of a bill of quantities
+were measured. Usually this is **what was actually executed**, as proof for the invoice.
+Quantities are also determined for the cost estimate and the tender.
 
-Quantity determination documents the measurement, i.e. **what was actually executed**,
-for the items of a bill of quantities.
+A file contains:
 
-## Phases
+- a header: method, label of the order and the construction measure, service period, creator
+  and checker
+- an optional reference to the BoQ by its name and ID. The contract (86) has no field for the
+  ID.
+- the items with their ordinal numbers. They have no text and no price.
+- per item the measurement rows and the quantity calculated from them
+- since version 3.3 edition 2023-01, attached images and PDF files that the rows refer to
 
-| Phase | Name in the schema | Step | From → to |
-|---|---|---|---|
-| 31 | Mengenermittlung (quantity determination) | Measurement of the executed work | Contractor ↔ client |
+A **measurement row** (Aufmaßzeile) is a line of 80 characters with a formula number and its
+values. The method REB 23.003, a German rule for calculating quantities, defines 26 formulas,
+e.g. for the area of a triangle. If the quantity in the file differs from the one calculated
+from the rows, the calculated one counts. A row can be assigned to catalogues, e.g. to a
+construction phase or room.
 
-## Phase transitions
-
-The process has only one phase. Transitions exist only to other processes (see
-[interfaces](#interfaces-to-other-processes)).
-
-## Content
-
-- Header: measurement procedure according to REB, label of order and construction
-  measure, service period, creator, checker
-- Reference to the BoQ via BoQ name/ID and the ordinal numbers
-- per item: measurement rows (calculation formulas) and the quantity determined from them
-- Measurement rows can be assigned to catalogues (e.g. construction phase, room)
-
-The measurement information in the BoQ header (measurement procedure according to REB,
-creator, checker, label of order and construction measure, service period) and the
-measurement on the item are not limited to quantity determination. The phases 80–87 of
-the [bill of quantities](bill-of-quantities.md) and the [invoice](invoice.md) (89, 89B)
-can carry them as well.
-
-## Interfaces to other processes
-
-| To | What | How |
-|---|---|---|
-| [Bill of quantities](bill-of-quantities.md) | Reference to the BoQ being measured | optionally BoQ name and BoQ ID, plus the ordinal numbers of the items |
-| [Invoice](invoice.md) | Measurement as the basis for billing | The invoice (89, 89B) can itself contain the measurement per item; 89 additionally a note on the quantity determination |
-
----
-
-← [2. Processes and phases](../02-processes-and-phases.md) · [Contents](../README.md) · [2.2 Costs and calculation](costs-and-calculation.md) →
+The header and the measurement of the items also exist in the phases 80–87 of the
+[bill of quantities](bill-of-quantities.md) and in the [invoice](invoice.md) (89, 89B).

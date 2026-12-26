@@ -15,10 +15,9 @@ just sync   # Python environment; builds the extension
 just hooks  # Git hooks
 ```
 
-`just deny` and `just shear` also need
-[cargo-deny](https://github.com/EmbarkStudios/cargo-deny) and
-[cargo-shear](https://github.com/Boshen/cargo-shear). CI uses the versions pinned in
-[.devcontainer/tools](.devcontainer/tools).
+After a change to the Rust dependencies, run `just deny` too. It needs
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny), which the container does not
+contain: `cargo install --locked cargo-deny`.
 
 ## Making a change
 
@@ -29,22 +28,19 @@ commands. You will need these most often:
 just dev    # rebuild the Python extension after a change to the Rust code
 just stubs  # regenerate _core.pyi after a change to the API or its documentation
 just fmt    # format everything
-just check  # run everything that CI runs
+just check  # run all hooks and tests
 ```
 
 Please do not add phases that GAEB publishes only as beta. The
 [domain documentation](docs/gaeb-schema/README.md#beta-phases) explains why.
 
-If you change the types of the model or their documentation, update
-[docs/model/README.md](docs/model/README.md) too. It is written by hand, and no check
-reports it when it is out of date.
+If you add an entity or a reference to the model, update the diagram in
+[docs/model/README.md](docs/model/README.md) too. No check reports it when it is out of
+date.
 
 ## Tests
 
-`just test` takes a few minutes. The first run downloads the official schemas from
-gaeb.de.
-
 All tests are [Hypothesis](https://hypothesis.readthedocs.io) tests that draw files
-from these schemas. Please do not add tests with handwritten examples. The
+from the official schemas. Please do not add tests with handwritten examples. The
 [README of the tests](bindings/python/tests/README.md) explains this rule, describes
-each test and shows how to reproduce a failure.
+each test and shows how to run a part of them and how to reproduce a failure.

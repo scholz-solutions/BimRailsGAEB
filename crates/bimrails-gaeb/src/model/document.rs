@@ -1,5 +1,8 @@
 //! The document: information about the file, the project and the award.
 
+use std::fmt;
+use std::str::FromStr;
+
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
@@ -7,21 +10,28 @@ use super::{
     CostDetermination, Currency, IndividualOrder, Invoice, NamedAddress, Order, Site, Text,
     WageChange, YesNo,
 };
+use crate::Error;
 use crate::node::{self, Part};
 
-/// A GAEB DA XML document: a bill of quantities in one of the phases 80 to 87,
-/// its calculation (phase 52) or quantity determination (phase 31), a time contract
-/// (phases 83Z to 86ZE), an invoice (phases 89 and 89B), the costs of a construction
-/// project (phases 50 and 51), or an order between a trade business and a wholesaler
-/// (phases 93, 94, 96 and 97).
+/// A GAEB DA XML document.
+///
+/// Its phase decides what it contains: a bill of quantities (80 to 87), its
+/// calculation (52) or quantity determination (31), a time contract (83Z to 86ZE), an
+/// invoice (89 and 89B), the costs of a construction project (50 and 51), or an order
+/// between a trade business and a wholesaler (93, 94, 96 and 97).
+///
+/// A method that fails leaves the document as it was.
+// A new phase adds fields here and a variant to `Phase`. This way it breaks no user.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+#[non_exhaustive]
 #[gaeb(
     root = "GAEB",
     namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award owner contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order owner contractor sites bill_of_quantities"
+    fields = "31: version creation project phase award client contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order client contractor sites bill_of_quantities"
 )]
 pub struct Document {
-    /// Version of the GAEB DA XML standard.
+    /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
+    /// `3.3-2023` or `3.4`.
     #[gaeb(path = "GAEBInfo/.")]
     pub version: Version,
     /// Creation date, time and software.
@@ -51,7 +61,7 @@ pub struct Document {
         before = "31: BoQ",
         forbidden = "84 !Z | 3.2.. 85"
     )]
-    pub owner: Option<ContractParty>,
+    pub client: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
     #[gaeb(
         path = "89: Invoice/Requester | Award/Requester",
@@ -71,8 +81,7 @@ pub struct Document {
     /// Additional texts of the award or invoice.
     #[gaeb(path = "89: Invoice/AddText | Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
-    /// The bill of quantities. Those that belong to a cost determination are in
-    /// [`CostDetermination::bills_of_quantities`].
+    /// The bill of quantities. A cost determination has its own list of bills.
     #[gaeb(path = "31: QtyDeterm/. | 89: Invoice/BoQ | Award/BoQ")]
     pub bill_of_quantities: Option<BillOfQuantities>,
     /// The invoice for the work.
@@ -98,14 +107,41 @@ pub struct Document {
 }
 
 impl Document {
-    /// Changes every value of type `T` in the document, at any depth. `T` is
-    /// the type of the closure's parameter. Inner values are changed before the
-    /// values that contain them.
+    /// Creates an empty document.
+    #[must_use]
+    pub fn new(version: Version, phase: Phase) -> Self {
+        Self {
+            version,
+            creation: Creation::default(),
+            project: None,
+            phase,
+            award: None,
+            individual_order: None,
+            client: None,
+            requesters: Vec::new(),
+            contractor: None,
+            sites: Vec::new(),
+            award_texts: Vec::new(),
+            bill_of_quantities: None,
+            invoice: None,
+            cost_determination: None,
+            order: None,
+            wage_change: None,
+            additional_texts: Vec::new(),
+            white_space: None,
+        }
+    }
+
+    /// Changes every value of type `T` in the document, at any depth.
+    ///
+    /// `T` is the type of the closure's parameter. Inner values are changed before the
+    /// values that contain them. Calculated fields are not passed to the closure.
     ///
     /// # Examples
     ///
     /// ```
-    /// use bimrails_gaeb::{Document, Item};
+    /// use bimrails_gaeb::Document;
+    /// use bimrails_gaeb::model::Item;
     ///
     /// fn remove_prices(document: &mut Document) {
     ///     document.edit(|item: &mut Item| item.price = None);
@@ -113,22 +149,28 @@ impl Document {
     /// ```
     pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
         node::edit(self, &mut change);
+        self.calculate();
     }
 
     /// Returns all values of type `T` in the document, at any depth.
     ///
+    /// Inner values come before the values that contain them. Calculated fields are not
+    /// searched, so [`VatPart`](super::VatPart)s are only in
+    /// [`Totals::vat_parts`](super::Totals::vat_parts).
+    ///
     /// # Examples
     ///
     /// ```
-    /// use bimrails_gaeb::{Document, Item};
+    /// use bimrails_gaeb::Document;
+    /// use bimrails_gaeb::model::Item;
     ///
     /// fn items_without_price(document: &Document) -> usize {
-    ///     let items = document.find::<Item>().into_iter();
+    ///     let items = document.find_all::<Item>().into_iter();
     ///     items.filter(|item| item.price.is_none()).count()
     /// }
     /// ```
     #[must_use]
-    pub fn find<T: Part>(&self) -> Vec<&T> {
+    pub fn find_all<T: Part>(&self) -> Vec<&T> {
         node::find(self)
     }
 }
@@ -137,7 +179,7 @@ impl Document {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Gaeb)]
 #[gaeb(elements = "Version VersDate")]
 pub enum Version {
-    /// 3.1, edition 2007-11 (any other than 2009-12).
+    /// 3.1, edition 2007-11; also read for unknown editions of 3.1.
     #[gaeb(texts = "3.1 2007-11")]
     V3_1_2007,
     /// 3.1, edition 2009-12; also read for version 3.0.
@@ -146,7 +188,7 @@ pub enum Version {
     /// 3.2, edition 2013-10; the files of a time contract name the edition 2014-03.
     #[gaeb(texts = "Z: 3.2 2014-03 | 3.2 2013-10")]
     V3_2,
-    /// 3.3, edition 2021-05 (any other than 2023-01).
+    /// 3.3, edition 2021-05; also read for unknown editions of 3.3.
     #[gaeb(texts = "3.3 2021-05")]
     V3_3_2021,
     /// 3.3, edition 2023-01, which has only phase 31.
@@ -158,25 +200,47 @@ pub enum Version {
 }
 
 impl Version {
-    /// The version number, e.g. `3.1`.
-    #[must_use]
-    pub fn number(self) -> &'static str {
-        self.parts().0
-    }
+    const NAMES: [(Self, &str); 6] = [
+        (Self::V3_1_2007, "3.1-2007"),
+        (Self::V3_1_2009, "3.1-2009"),
+        (Self::V3_2, "3.2"),
+        (Self::V3_3_2021, "3.3-2021"),
+        (Self::V3_3_2023, "3.3-2023"),
+        (Self::V3_4, "3.4"),
+    ];
 
-    /// The edition, e.g. `2009-12`.
-    #[must_use]
-    pub fn edition(self) -> &'static str {
-        self.parts().1
+    /// The version number without the edition, e.g. `3.1`.
+    pub(crate) fn number(self) -> &'static str {
+        self.code().split(' ').next().unwrap_or_default()
     }
+}
 
-    fn parts(self) -> (&'static str, &'static str) {
-        self.code().split_once(' ').unwrap_or_default()
+/// Formats the number, with the year of the edition if there are several, e.g. `3.2`
+/// or `3.3-2021`.
+impl fmt::Display for Version {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut names = Self::NAMES.iter();
+        let (_, name) = names.find(|(own, _)| own == self).ok_or(fmt::Error)?;
+        f.pad(name)
+    }
+}
+
+/// Reads what [`Display`](fmt::Display) writes.
+impl FromStr for Version {
+    type Err = Error;
+
+    fn from_str(text: &str) -> Result<Self, Error> {
+        let found = Self::NAMES.iter().find(|(_, name)| *name == text);
+        found.map(|(own, _)| *own).ok_or_else(|| {
+            let known = Self::NAMES.map(|(_, name)| name).join(", ");
+            Error::new("Version", format!("{text:?} is none of {known}"))
+        })
     }
 }
 
 /// Exchange phase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
+#[non_exhaustive]
 pub enum Phase {
     /// 31, quantity determination (Mengenermittlung); not in 3.1. The only phase of
     /// 3.3 edition 2023-01.

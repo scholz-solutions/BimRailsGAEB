@@ -10,8 +10,11 @@ processes behind them.
 ## Running the tests
 
 ```bash
-just test  # a few minutes on four cores; the same as in CI
+just test  # a few minutes on four cores; the same as in CI for a pull request
 just fuzz  # ten times as many files
+
+# A quick check of one version and phase:
+uv run pytest bindings/python --examples 10 -k 3.4-2026-09-X83
 ```
 
 The first run downloads the official schemas from gaeb.de, because their copyright does
@@ -41,45 +44,39 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 ### Nothing in a file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
-and measured quantities are recalculated. The test compares every element and attribute,
+and measured quantities are recalculated, so the test checks the amounts by the rules
+[below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
 for files that range from almost empty to deeply nested ones with lots, long texts and
-tables. The two spellings of the same file format, `jpg` and `jpeg`, count as equal.
+tables, in UTF-8, UTF-16 or Windows-1252. The two spellings of the same file format,
+`jpg` and `jpeg`, count as equal, lists without any content may be missing, and
+neighbouring groups of items for master agreements may be merged.
 
 The user can also save the document in any other version and phase, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema
 allows the content, the file follows it exactly.
 
-### A truncated file is noticed
+### A damaged file does no harm
 
 A file that ends too early causes an error. Otherwise, half of an interrupted download
-could pass for a complete bill of quantities. The test cuts off a valid file at a random
-position.
+could pass for a complete bill of quantities. Any other damage causes an error too, or
+the rest is read and can be saved, but it never crashes the program. The test cuts off a
+valid file at a random position and replaces some characters there.
 
 ### Small errors in the XML are accepted
 
 Not every program writes correct XML. The test adds common errors to a valid file, such
-as control characters or a `&` that is not escaped. The library reads the same content as
-without them.
+as control characters or a `&` that is not escaped, and elements that GAEB does not know.
+The library reads the same content as without them.
 
 ## Working on a file
 
 Code: [test_working_on_a_file.py](test_working_on_a_file.py)
 
-### Each phase can be reached step by step
-
-Nobody fills in a bid in one go. A user can change the phase first and add the missing
-data later, in any order, saving the file in between. When everything is there, the
-official schema accepts the file. The result is the same if the phase is changed last.
-
-There are two exceptions. If another version allows only shorter texts, the user has to
-shorten them, because the library never cuts off a text. If the phase does not allow an
-entry, references to it stay, and the user has to remove them.
-
 ### A new structure keeps all the work
 
 Entries can be added, removed and moved to any place that GAEB allows. All other entries
-stay unchanged and in their place. Renumbering then gives every entry a unique number in
-ascending order. The test makes several random changes and compares the bill with a
+stay unchanged and in their place. Renumbering then gives every category and item a unique
+number in ascending order. The test makes several random changes and compares the bill with a
 simple list on which it makes the same changes.
 
 ## Calculating a bill
@@ -92,18 +89,22 @@ Totals, discounts, markups and VAT follow from the quantities, prices and rates 
 document. The test draws bills with lots, titles, alternatives, markups, discounts and
 several VAT rates, and uses prices that lead to half cents. In the phases 50 to 52, it
 adds cost elements, properties with formulas, cost approaches and items for master
-agreements. It compares the amounts with a second calculation in
-[gaeb_amounts.py](gaeb_amounts.py), which uses exact fractions and shares no code with
-the library. The trade phases are left out, because their files have no calculated amounts.
+agreements. The trade phases and time contracts are left out, because their files have no
+calculated amounts.
+
+[gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
+to follow from the figures next to it and one level below it. A discount lowers the net
+amounts of all VAT rates in proportion. GAEB does not say which rate gets a cent that is
+left over, so the test accepts any.
 
 ### All quantities follow from the takeoff
 
 The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
 the file says. The schemas only require 80 characters per row, so
 [gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
-REB 23.003, and with references, subtotals and errors.
-[gaeb_quantities.py](gaeb_quantities.py) calculates them a second time with 50 digits,
-independently of the library.
+REB 23.003, and with references, subtotals and errors. It draws each row together with a
+function for its result and calculates with 50 digits. So the test never has to read a row
+and cannot misunderstand one in the same way as the library.
 
 ## Transforming a file
 
@@ -111,16 +112,19 @@ Code: [test_transforming_a_file.py](test_transforming_a_file.py)
 
 ### Only what has no place is left out
 
-A file converted to another version or phase contains everything that is allowed there,
-and the library reports everything it leaves out. In particular, a tender never contains
-prices, because bidders must not see the client's estimate.
+A file converted to another version or phase contains everything that is allowed there and
+nothing else, and the library reports everything it leaves out. In particular, a tender
+never contains prices, because bidders must not see the client's estimate. The result is
+the same if the user has already changed the phase.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
 schemas of version 3.1 are too permissive for this second check.
 
 If the new file needs more than the old one contains, such as the client of an order,
-the library does not add it.
+the library does not add it. The test therefore uses the official schema in a form in
+which nothing is required. The library never cuts off a text, so texts and numbers may be
+longer than allowed.
 
 ### The order has the work of the tender and the prices of the bid
 
@@ -138,7 +142,6 @@ and compares the results.
 ## What is not tested
 
 - **Invalid values**, such as a date that does not exist. The library does not validate.
-- **Unusual files**, for example with additional elements of a vendor.
 - **Whether a field has the right name.** The schemas say what is allowed, not what it
   means.
 - **Speed**, because tests with time limits fail at random on slow machines.

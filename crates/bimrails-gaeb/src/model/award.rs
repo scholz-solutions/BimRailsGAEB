@@ -102,9 +102,9 @@ pub enum Procedure {
     /// Open procedure (offenes Verfahren).
     #[gaeb(value = "OpenProc", only = "!Z")]
     OpenProcedure,
-    /// Closed procedure (nicht offenes Verfahren).
+    /// Restricted procedure (nicht offenes Verfahren).
     #[gaeb(value = "ClosedProc", only = "!Z")]
-    ClosedProcedure,
+    RestrictedProcedure,
     /// Negotiated procedure (Verhandlungsverfahren).
     #[gaeb(value = "NegProc", only = "!Z")]
     NegotiatedProcedure,
@@ -203,16 +203,16 @@ pub enum ChangeOrderStatus {
     /// Offered (angeboten).
     #[gaeb(value = "Offered")]
     Offered,
-    /// Acknowledged formally (formal bestätigt).
+    /// Accepted in principle; the price is still open (sachlich anerkannt).
     #[gaeb(value = "FormAckn")]
-    FormallyAcknowledged,
-    /// Recognised (anerkannt).
+    AcceptedInPrinciple,
+    /// Identified (erkannt).
     #[gaeb(value = "Recog")]
-    Recognised,
-    /// Objection to the rejection (Widerspruch gegen Ablehnung).
+    Identified,
+    /// Objection to the rejection (Widerspruch zur Ablehnung).
     #[gaeb(value = "ObjToRecj")]
     ObjectionToRejection,
-    /// Approved (beauftragt).
+    /// Approved (genehmigt).
     #[gaeb(value = "Approved")]
     Approved,
     /// Rejected (abgelehnt).
@@ -360,7 +360,7 @@ pub enum Urgency {
 /// A master agreement (Rahmenvertrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "Z: bidding_up_down label number description start end date minimum_value minimum_markup awarding_agency requester"
+    fields = "Z: bidding_up_down name number description start end date minimum_value minimum_markup awarding_agency requester"
 )]
 pub struct MasterAgreement {
     /// Bidders offer a markup or markdown on given prices (Auf- und
@@ -369,7 +369,7 @@ pub struct MasterAgreement {
     pub bidding_up_down: Option<YesNo>,
     /// Name of the work.
     #[gaeb(path = "MastAgrLbl", plain = "3.1")]
-    pub label: Option<Text>,
+    pub name: Option<Text>,
     /// Number of the measure.
     #[gaeb(path = "MastAgrNo", since = "3.2")]
     pub number: Option<String>,

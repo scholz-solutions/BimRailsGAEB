@@ -1,141 +1,88 @@
 //! Moving, inserting, removing and renumbering the entries of a bill.
 //!
-//! Entries are addressed by their identifier. The schema requires one for every
-//! entry, and references use it too, so both survive a change of the numbers.
+//! Entries are addressed by their identifier, which the schema requires for every
+//! entry. References use it too, so they stay valid when the numbers change.
 
-use super::{Transformation, Transformed};
 use crate::Error;
-use crate::model::{
-    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MasterAgreementItem,
-};
+use crate::model::{BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry};
 
 /// A place in a bill of quantities.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Place {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place<'a> {
     /// In front of the entry with this identifier.
-    Before(String),
+    Before(&'a str),
     /// At the end of the category with this identifier.
-    EndOf(String),
+    Into(&'a str),
     /// At the end of the top level of the bill.
     End,
 }
 
-/// Moves an entry and everything in it to another place.
-///
-/// The numbers do not change, so two entries may have the same number
-/// afterwards. [`Renumber`] assigns new ones.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Move {
-    id: String,
-    to: Place,
-}
-
-impl Move {
-    /// Moves the entry with the identifier `id`.
-    #[must_use]
-    pub fn new(id: impl Into<String>, to: Place) -> Self {
-        Self { id: id.into(), to }
-    }
-}
-
-impl Transformation for Move {
+impl Document {
+    /// Moves an entry and everything in it to another place.
+    ///
+    /// The numbers do not change, so two entries may have the same number
+    /// afterwards. [`renumber`](Self::renumber) assigns new ones.
+    ///
     /// # Errors
     ///
     /// If the entry or the place does not exist, the place is inside the entry,
-    /// or it does not accept entries of this kind; see [`Insert`].
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let content = &mut bill(&mut document)?.content;
-        let entry = content.take(&self.id)?;
-        content.insert(entry, &self.to)?;
-        Ok(document.into())
+    /// or it does not accept entries of this kind; see
+    /// [`insert_entry`](Self::insert_entry).
+    pub fn move_entry(&mut self, id: &str, to: Place<'_>) -> Result<(), Error> {
+        let bill = bill(self)?;
+        let mut content = bill.content.clone();
+        let entry = content.take(id)?;
+        content.insert(entry, to)?;
+        bill.content = content;
+        self.calculate();
+        Ok(())
     }
-}
 
-/// Adds an entry to a bill of quantities.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Insert {
-    entry: Entry,
-    at: Place,
-}
-
-impl Insert {
-    /// Adds `entry` at a place.
-    #[must_use]
-    pub fn new(entry: Entry, at: Place) -> Self {
-        Self { entry, at }
-    }
-}
-
-impl Transformation for Insert {
+    /// Adds an entry to the bill of quantities.
+    ///
     /// # Errors
     ///
     /// If the place does not exist or does not accept entries of this kind. A
     /// category contains either categories or items, never both. Remarks and
     /// performance descriptions can go anywhere.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        let content = &mut bill(&mut document)?.content;
-        content.insert(self.entry.clone(), &self.at)?;
-        Ok(document.into())
+    pub fn insert_entry(&mut self, entry: Entry, at: Place<'_>) -> Result<(), Error> {
+        bill(self)?.content.insert(entry, at)?;
+        self.calculate();
+        Ok(())
     }
-}
 
-/// Removes an entry and everything in it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Remove {
-    id: String,
-}
-
-impl Remove {
-    /// Removes the entry with the identifier `id`.
-    #[must_use]
-    pub fn new(id: impl Into<String>) -> Self {
-        Self { id: id.into() }
-    }
-}
-
-impl Transformation for Remove {
+    /// Removes an entry and everything in it, and returns it.
+    ///
     /// # Errors
     ///
     /// If the entry does not exist.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        bill(&mut document)?.content.take(&self.id)?;
-        Ok(document.into())
+    pub fn remove_entry(&mut self, id: &str) -> Result<Entry, Error> {
+        let entry = bill(self)?.content.take(id)?;
+        self.calculate();
+        Ok(entry)
     }
-}
 
-/// Renumbers categories, items and markup items in their current order. The
-/// numbers get leading zeros up to the length that the breakdown of the bill
-/// defines. Indices are removed, because every entry then has a number of its
-/// own.
-///
-/// Use it only before the bill is sent to anyone. GAEB requires the numbers of
-/// a tender (83) to stay the same in the bid (84), and those of an order (86)
-/// up to the invoice.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Renumber {
-    step: u32,
-}
-
-impl Renumber {
-    /// Creates the transformation. `step` is the distance between the numbers
-    /// of two items, e.g. 10 to leave room for later additions. Categories are
-    /// always numbered in steps of 1.
-    #[must_use]
-    pub fn new(step: u32) -> Self {
-        Self { step }
-    }
-}
-
-impl Transformation for Renumber {
+    /// Renumbers categories and all kinds of items in their current order. The
+    /// numbers get leading zeros up to the length that the breakdown of the bill
+    /// defines. Indices are removed, because every entry then has a number of its
+    /// own. Remarks and performance descriptions keep their numbers.
+    ///
+    /// `step` is the distance between the numbers of two items, e.g. 10 to leave
+    /// room for later additions. Categories are always numbered in steps of 1.
+    ///
+    /// Use it only before the bill is sent to anyone. GAEB requires the numbers of
+    /// a tender (83) to stay the same in the bid (84), and those of an order (86)
+    /// up to the invoice.
+    ///
     /// # Errors
     ///
     /// If the step is 0, the breakdown has no level for an entry, or a number
     /// does not fit into its level.
-    fn apply(&self, mut document: Document) -> Result<Transformed, Error> {
-        if self.step == 0 {
+    pub fn renumber(&mut self, step: u32) -> Result<(), Error> {
+        if step == 0 {
             return Err(refuse("numbers need a step of at least 1"));
         }
-        let bill = bill(&mut document)?;
+        let bill = bill(self)?;
         let of_items = |level: &&Breakdown| level.kind == Some(BreakdownKind::Item);
         let of_categories = |level: &&Breakdown| {
             let kind = level.kind.as_ref();
@@ -148,10 +95,13 @@ impl Transformation for Renumber {
                 .filter(of_categories)
                 .collect::<Vec<_>>(),
             items: bill.breakdown.iter().find(of_items),
-            step: self.step,
+            step,
         };
-        levels.number(&mut bill.content)?;
-        Ok(document.into())
+        let mut content = bill.content.clone();
+        levels.number(&mut content)?;
+        bill.content = content;
+        self.calculate();
+        Ok(())
     }
 }
 
@@ -166,7 +116,7 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
-        let mut number_item = |(own, index): (&mut Option<String>, &mut Option<String>)| {
+        let mut number_item = |own: &mut Option<String>, index: &mut Option<String>| {
             items += u64::from(self.step);
             *own = Some(number(items, self.items, "items")?);
             *index = None;
@@ -186,27 +136,15 @@ impl Levels<'_> {
                         below.number(content)?;
                     }
                 }
-                Entry::Item(it) => number_item((&mut it.number, &mut it.index))?,
-                Entry::MarkupItem(it) => number_item((&mut it.number, &mut it.index))?,
-                Entry::MasterAgreementItems(group) => {
-                    let mut items = group.items.iter_mut().map(number_of);
-                    items.try_for_each(&mut number_item)?;
+                Entry::Item(it) | Entry::Hourly(it) => number_item(&mut it.number, &mut it.index)?,
+                Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                    number_item(&mut it.number, &mut it.index)?;
                 }
+                Entry::Material(it) => number_item(&mut it.number, &mut it.index)?,
                 Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         Ok(())
-    }
-}
-
-/// The number and the index of an item for a master agreement.
-fn number_of(item: &mut MasterAgreementItem) -> (&mut Option<String>, &mut Option<String>) {
-    match item {
-        MasterAgreementItem::Hourly(it) => (&mut it.number, &mut it.index),
-        MasterAgreementItem::Material(it) => (&mut it.number, &mut it.index),
-        MasterAgreementItem::ClientMarkup(it) | MasterAgreementItem::ContractorMarkup(it) => {
-            (&mut it.number, &mut it.index)
-        }
     }
 }
 
@@ -224,7 +162,7 @@ fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Er
 }
 
 fn refuse(reason: impl Into<String>) -> Error {
-    Error::invalid("bill_of_quantities", reason)
+    Error::new("bill_of_quantities", reason)
 }
 
 fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
@@ -234,21 +172,6 @@ fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
 
 /// Finding, removing and inserting entries by their identifier.
 impl Content {
-    /// The contents of the categories directly in this one.
-    fn below(&mut self) -> impl Iterator<Item = &mut Self> {
-        self.entries_mut()
-            .iter_mut()
-            .filter_map(|entry| match entry {
-                Entry::Category(category) => category.content.as_mut(),
-                _ => None,
-            })
-    }
-
-    fn position(&self, id: &str) -> Option<usize> {
-        let mut entries = self.entries().iter();
-        entries.position(|entry| entry.id() == Some(id))
-    }
-
     /// Removes the entry `id`, at any depth, and returns it.
     fn take(&mut self, id: &str) -> Result<Entry, Error> {
         let (content, position) =
@@ -256,13 +179,16 @@ impl Content {
         Ok(content.entries_mut().remove(position))
     }
 
-    fn insert(&mut self, entry: Entry, at: &Place) -> Result<(), Error> {
+    fn insert(&mut self, entry: Entry, at: Place<'_>) -> Result<(), Error> {
         let missing = |kind, id| refuse(format!("no {kind} with the ID {id:?} at another place"));
         let (content, position) = match at {
             Place::End => (self, None),
-            Place::EndOf(id) => {
-                let content = self.of_category(id);
-                (content.ok_or_else(|| missing("category", id))?, None)
+            Place::Into(id) => {
+                let around = self.around(id);
+                match around.map(|(content, position)| &mut content.entries_mut()[position]) {
+                    Some(Entry::Category(it)) => (it.content.get_or_insert_default(), None),
+                    _ => return Err(missing("category", id)),
+                }
             }
             Place::Before(id) => {
                 let around = self.around(id).ok_or_else(|| missing("entry", id))?;
@@ -275,46 +201,41 @@ impl Content {
         Ok(())
     }
 
-    /// The content of the category `id`.
-    fn of_category(&mut self, id: &str) -> Option<&mut Self> {
-        let (content, position) = self.around(id)?;
-        match &mut content.entries_mut()[position] {
-            Entry::Category(it) => Some(it.content.get_or_insert_default()),
-            _ => None,
-        }
-    }
-
-    /// The content that holds the entry `id`, and the position of the entry in
-    /// it.
+    /// The content that holds the entry `id`, at any depth, and the position of the
+    /// entry in it.
     fn around(&mut self, id: &str) -> Option<(&mut Self, usize)> {
-        match self.position(id) {
-            Some(position) => Some((self, position)),
-            None => self.below().find_map(|content| content.around(id)),
+        let mut ids = self.entries().iter().map(Entry::id);
+        if let Some(position) = ids.position(|own| own == Some(id)) {
+            return Some((self, position));
         }
+        self.entries_mut().iter_mut().find_map(|entry| match entry {
+            Entry::Category(it) => it.content.as_mut()?.around(id),
+            _ => None,
+        })
     }
 
     /// Switches to categories or items, whichever `entry` needs. Fails if the
     /// content already has entries of the other kind.
     fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
-        let is_category = |entry: &Entry| matches!(entry, Entry::Category(_));
-        let is_item = |entry: &Entry| {
-            matches!(
-                entry,
-                Entry::Item(_) | Entry::MarkupItem(_) | Entry::MasterAgreementItems(_)
-            )
+        // `None` for entries that can be next to both.
+        let is_category = |entry: &Entry| match entry {
+            Entry::Category(_) => Some(true),
+            Entry::Remark(_) | Entry::PerformanceDescription(_) => None,
+            _ => Some(false),
+        };
+        let Some(wanted) = is_category(entry) else {
+            return Ok(());
         };
         let own = self.entries_mut();
-        if is_category(entry) {
-            if own.iter().any(is_item) {
-                return Err(refuse("a category cannot be next to items"));
-            }
-            *self = Self::Categories(std::mem::take(own));
-        } else if is_item(entry) {
-            if own.iter().any(is_category) {
-                return Err(refuse("an item cannot be next to categories"));
-            }
-            *self = Self::Items(std::mem::take(own));
+        if own.iter().filter_map(is_category).any(|it| it != wanted) {
+            return Err(refuse("a category cannot be next to items"));
         }
+        let own = std::mem::take(own);
+        *self = if wanted {
+            Self::Categories(own)
+        } else {
+            Self::Items(own)
+        };
         Ok(())
     }
 }

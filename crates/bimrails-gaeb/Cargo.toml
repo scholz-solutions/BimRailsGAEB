@@ -3,16 +3,17 @@ name = "bimrails-gaeb"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+description = "Read, edit and write GAEB DA XML, the German format for bills of quantities"
+readme.workspace = true
+repository.workspace = true
 license.workspace = true
+keywords.workspace = true
+categories.workspace = true
 publish = false
-
-# All tests are Hypothesis tests; the examples in the documentation are not run.
-[lib]
-doctest = false
 
 [dependencies]
 bimrails-gaeb-derive.workspace = true
-quick-xml = { workspace = true, features = ["escape-html"] }
+quick-xml = { workspace = true, features = ["encoding", "escape-html"] }
 
 [lints]
 workspace = true

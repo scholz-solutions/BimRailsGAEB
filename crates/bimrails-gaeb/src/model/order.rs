@@ -74,7 +74,7 @@ pub struct Order {
     pub price_modifications: Vec<PriceModification>,
     /// VAT rate in percent.
     #[gaeb(path = "OrderInfo/VAT")]
-    pub vat: Option<String>,
+    pub vat_percent: Option<String>,
     /// Cash discounts (Skonto).
     #[gaeb(path = "OrderInfo/CashDiscount")]
     pub cash_discounts: Vec<CashDiscount>,
@@ -274,10 +274,10 @@ pub struct RawMaterialPrice {
     pub id: Option<String>,
     /// Price, or the lowest one of a range.
     #[gaeb(path = "PriceFrom")]
-    pub from: Option<String>,
+    pub lowest: Option<String>,
     /// Highest price of a range.
     #[gaeb(path = "PriceTo")]
-    pub to: Option<String>,
+    pub highest: Option<String>,
     /// Currency.
     #[gaeb(path = ".", role = "iso")]
     pub currency: Option<Currency>,
@@ -477,7 +477,7 @@ pub struct OrderItem {
     pub price_source: Option<PriceSource>,
     /// VAT rate in percent.
     #[gaeb(path = "VAT")]
-    pub vat: Option<String>,
+    pub vat_percent: Option<String>,
     /// Actual date of the delivery.
     #[gaeb(path = "ProvisionDate", since = "3.2")]
     pub actual_delivery_date: Option<String>,
@@ -523,7 +523,7 @@ pub enum PriceSource {
     #[gaeb(value = "3")]
     NetPriceOnly,
     /// Another text. The schema allows any.
-    #[gaeb(other = "..3.4")]
+    #[gaeb(other = "3.1..")]
     Other(String),
 }
 

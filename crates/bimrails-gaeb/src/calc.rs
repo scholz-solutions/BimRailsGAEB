@@ -13,32 +13,18 @@ use std::ops::Deref;
 /// decimals (`tgDecimal_13_2`).
 const AMOUNT_LIMIT: i128 = 10_i128.pow(13);
 
-/// Quantities in thousandths are below this: GAEB allows 11 digits, including the
-/// three decimals (`tgDecimal_11_3`).
-const QUANTITY_LIMIT: i128 = 10_i128.pow(11);
-
 /// Longer numbers are not read, so that the product of two numbers and 100 fits
 /// into an `i128`. GAEB allows at most 16 digits.
 const MAX_DIGITS: usize = 17;
 
 /// A calculated field. It cannot be set, and its value in a file is ignored.
 /// [`Document::calculate`](crate::Document::calculate) fills it.
-///
-/// Two `Computed` values always compare equal, because they add nothing to the
-/// fields they are calculated from. A document therefore equals itself before
-/// and after the calculation.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Computed<T>(T);
 
 impl<T> Computed<T> {
     pub(crate) fn new(value: T) -> Self {
         Self(value)
-    }
-
-    /// Returns the calculated value.
-    #[must_use]
-    pub fn into_inner(self) -> T {
-        self.0
     }
 }
 
@@ -47,40 +33,6 @@ impl<T> Deref for Computed<T> {
 
     fn deref(&self) -> &T {
         &self.0
-    }
-}
-
-impl<T> PartialEq for Computed<T> {
-    fn eq(&self, _: &Self) -> bool {
-        true
-    }
-}
-
-impl<T> Eq for Computed<T> {}
-
-/// A discount, or an agreed amount instead of the calculated one.
-#[derive(Clone, Copy)]
-pub(crate) enum Reduction {
-    None,
-    Percent(Number),
-    Amount(Amount),
-    /// Replaces the amount, e.g. by a lump sum.
-    To(Amount),
-}
-
-impl Reduction {
-    /// A reduction by a percentage, or none if there is no percentage.
-    pub(crate) fn percent(percent: Option<Number>) -> Self {
-        percent.map_or(Self::None, Self::Percent)
-    }
-
-    pub(crate) fn apply(self, amount: Amount) -> Known<Amount> {
-        match self {
-            Self::None => Ok(amount),
-            Self::Percent(percent) => amount.less_percent(percent),
-            Self::Amount(reduction) => amount.minus(reduction),
-            Self::To(agreed) => Ok(agreed),
-        }
     }
 }
 
@@ -133,8 +85,11 @@ impl Amount {
         Self::from_cents(divide(product, 100 * percent.unit()))
     }
 
-    /// Returns the amount reduced by `percent` percent.
-    pub(crate) fn less_percent(self, percent: Number) -> Known<Self> {
+    /// Returns the amount reduced by `percent` percent, if there is a percentage.
+    pub(crate) fn less_percent(self, percent: Option<Number>) -> Known<Self> {
+        let Some(percent) = percent else {
+            return Ok(self);
+        };
         let whole = 100 * percent.unit();
         let product = i128::from(self.0) * (whole - percent.digits);
         Self::from_cents(divide(product, whole))
@@ -204,25 +159,24 @@ impl Number {
         if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS {
             return Err(Unknown);
         }
-        let digits = digits
-            .bytes()
-            .fold(0, |number, c| 10 * number + i128::from(c - b'0'));
         Ok(Self {
-            digits: sign * digits,
+            // Only zero has no digits left.
+            digits: sign * digits.parse::<i128>().unwrap_or_default(),
             scale: u32::try_from(fraction.len()).map_err(|_| Unknown)?,
         })
     }
 
-    /// Returns the quotient as a quantity with three decimals. It is unknown if
-    /// the divisor is zero or a number is too long to calculate with.
-    pub(crate) fn quantity(dividend: i128, divisor: i128) -> Known<Self> {
+    /// Returns the quotient with three decimals. It is unknown if the divisor is
+    /// zero, a number is too long to calculate with, or the result has more than
+    /// `length` digits, including the decimals.
+    pub(crate) fn quantity(dividend: i128, divisor: i128, length: u32) -> Known<Self> {
         // This leaves room for the factors 1000 and 2 when dividing.
         let is_short = |number: i128| number.unsigned_abs() < 1 << 110;
         if divisor == 0 || !is_short(dividend) || !is_short(divisor) {
             return Err(Unknown);
         }
         let digits = divide(1000 * dividend * divisor.signum(), divisor.abs());
-        let is_short = digits.abs() < QUANTITY_LIMIT;
+        let is_short = digits.abs() < 10_i128.pow(length);
         is_short.then_some(Self { digits, scale: 3 }).ok_or(Unknown)
     }
 
@@ -234,7 +188,7 @@ impl Number {
         };
         let dividend = product([self.digits, factor.digits, divisor.unit()])?;
         let below = product([self.unit(), factor.unit(), divisor.digits])?;
-        Self::quantity(dividend, below)
+        Self::quantity(dividend, below, 13)
     }
 
     fn unit(self) -> i128 {

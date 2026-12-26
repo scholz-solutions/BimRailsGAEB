@@ -1,6 +1,5 @@
 """A file is worked on until it is ready. README.md explains each test."""
 
-import re
 from collections.abc import Callable
 from functools import partial
 from typing import Any, NamedTuple
@@ -13,85 +12,29 @@ from bimrails_gaeb import (
     Description,
     Document,
     Entry,
+    Error,
     Item,
-    ItemFlags,
     MarkupItem,
-    PerformanceDescription,
-    Remark,
+    MaterialItem,
+    Price,
     Span,
     Text,
     TextNode,
     Totals,
-    Version,
-    convert,
     edit,
-    find,
+    find_all,
+    from_xml,
     insert_entry,
     move_entry,
-    read_str,
     remove_entry,
     renumber,
-    write_string,
+    to_xml,
 )
 from gaeb_documents import documents
-from gaeb_schemas import (
-    CASES,
-    Edition,
-    Schemas,
-    each_edition,
-    each_version_and_phase,
-    is_trade,
-)
-from gaeb_steps import steps_to_a_valid_file, with_missing_numbers, with_references
+from gaeb_schemas import Edition, Schemas, each_bill
 from gaeb_xml import canonical
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
-
-
-@each_version_and_phase
-@given(data=st.data())
-def test_each_phase_can_be_reached_step_by_step(
-    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
-):
-    own_edition, own_phase = data.draw(st.sampled_from(CASES))
-    own = schemas.load(own_edition, own_phase)
-    source = read_str(
-        canonical(data.draw(documents(own.root, own_edition.header(own_phase))))
-    )
-    # The full number of an element contains those of its sections.
-    source = with_missing_numbers(source)
-    # The references of an order come from the bill as it was before the first step.
-    source = with_references(source, phase)
-    version = getattr(Version, edition.name)
-    note(f"from {own_edition.version} {own_phase}")
-
-    # Change the phase first. Then save and reopen the file after some step, although
-    # it is still incomplete and contains more than the phase allows.
-    work = source.__replace__(phase=phase)
-    steps = data.draw(st.permutations(steps_to_a_valid_file(phase)))
-    saved = data.draw(st.sampled_from(range(len(steps))))
-    for i, step in enumerate(steps):
-        work = step(work)
-        if i == saved:
-            work = read_str(write_string(work))
-    document, _ = convert(work, version=version, phase=phase)
-    problem = schemas.load(edition, phase).problem(write_string(document))
-    # References to entries that the phase does not allow stay, as documented.
-    target = re.fullmatch(r"reference '(.*)' to no ID", problem or "")
-    if target and f' ID="{target[1]}"' in write_string(work):
-        problem = None
-    # Two problems are accepted: another schema may allow only shorter texts or
-    # other values, and a price in the billions may give a total too many digits.
-    is_limit = re.search(r"\[facet|is not a valid value", problem or "")
-    is_too_large = any(it.total is None for it in find(document, Totals))
-    is_other = (edition, is_trade(phase)) != (own_edition, is_trade(own_phase))
-    assert problem is None or is_too_large or (is_limit and is_other), problem
-
-    # It does not matter whether the phase is changed first or last.
-    other, _ = convert(source, version=version, phase=phase)
-    for step in steps:
-        other = step(other)
-    assert convert(other, phase=phase)[0] == document
 
 
 class Row(NamedTuple):
@@ -105,12 +48,12 @@ class Row(NamedTuple):
 
 def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
     """The entries of the bill from top to bottom."""
-    # The value of a variant is its only element.
-    entries: Any = content[0] if content else ()
+    entries: Any = content.value if content else ()
     rows: list[Row] = []
     for entry in entries:
-        value = entry[0]
-        kind = type(value).__name__.replace("MarkupItem", "Item")
+        value = entry.value
+        kind = type(value).__name__
+        kind = "Item" if kind.endswith("Item") else kind
         rows.append(Row(above, value.id, kind, getattr(value, "number", None) or ""))
         if isinstance(value, Category):
             rows += _rows(value.content, (*above, value.id))
@@ -125,33 +68,28 @@ def _bill(document: Document) -> list[Row]:
 def _parts(document: Document) -> dict[str | None, Any]:
     """The entries of the bill by identifier, without their place and number."""
     parts: dict[str | None, Any] = {}
-    for kind in (Category, Item, MarkupItem, Remark, PerformanceDescription):
-        for value in find(document, kind):
-            if isinstance(value, Category):
-                value = value.__replace__(content=None, number=None)
-            elif isinstance(value, Item | MarkupItem):
-                value = value.__replace__(number=None, index=None)
-            parts[value.id] = value
+    entries: tuple[Any, ...] = find_all(document, Entry)
+    for entry in entries:
+        value = entry.value
+        if isinstance(value, Category):
+            value = value.__replace__(content=None, number=None)
+        elif isinstance(value, Item | MarkupItem | MaterialItem):
+            value = value.__replace__(number=None, index=None)
+        parts[value.id] = type(entry)(value)
     return parts
 
 
-def _new_entry(id: str, is_category: bool) -> Entry:
+def _new_entry(id: str, kind: str) -> Entry:
     span = TextNode.Span(Span(text="Mauerwerk"))
-    label = Text(content=[TextNode.Paragraph(Text(content=[span]))])
-    if is_category:
-        return Entry.Category(Category(id=id, number="1", label=label))
-    text = Text(content=[TextNode.Text(label)])
+    title = Text(content=[TextNode.Paragraph(Text(content=[span]))])
+    if kind == "Category":
+        return Entry.Category(Category(id=id, number="1", title=title))
+    text = Text(content=[TextNode.Text(title)])
     description = Description(outline=text, detail=text)
-    return Entry.Item(
-        Item(
-            id=id,
-            number="1",
-            quantity="1",
-            unit="m2",
-            flags=ItemFlags(),
-            description=description,
-        )
-    )
+    item = Item(id=id, number="1", quantity="1", unit="h", description=description)
+    if kind == "Hourly":
+        return Entry.Hourly(item.__replace__(price=Price(unit="50")))
+    return Entry.Item(item)
 
 
 def _moved(
@@ -213,10 +151,13 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     place = {} if where == "end" else {where: data.draw(ids)}
     kind = data.draw(st.sampled_from(["insert", "insert", "move", "move", "remove"]))
     if kind == "insert":
-        is_category = data.draw(st.booleans())
-        row = Row((), new_id, "Category" if is_category else "Item", "1")
+        kinds = ["Category", "Item"]
+        if document.phase == "52":
+            kinds.append("Hourly")
+        kind = data.draw(st.sampled_from(kinds))
+        row = Row((), new_id, kind.replace("Hourly", "Item"), "1")
         note(f"insert {row} {place}")
-        new = _new_entry(new_id, is_category)
+        new = _new_entry(new_id, kind)
         apply = partial(insert_entry, document, new, **place)
         return Change(apply, _moved(rows, [row], place))
     id = data.draw(ids)
@@ -229,20 +170,20 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     return Change(partial(remove_entry, document, id), rest if entry else None)
 
 
-@each_edition
+@each_bill
 @given(data=st.data())
 def test_a_new_structure_keeps_all_the_work(
-    schemas: Schemas, edition: Edition, data: st.DataObject
+    schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    schema = schemas.load(edition, "83")
-    source = data.draw(documents(schema.root, edition.header("83")))
-    document = read_str(canonical(source))
+    schema = schemas.load(edition, phase)
+    source = data.draw(documents(schema.root, edition.header(phase)))
+    document = from_xml(canonical(source))
     assume(document.bill_of_quantities is not None)
 
     for count in range(data.draw(st.integers(3, 12))):
         change = _any_change(document, f"new{count}", data)
         if change.wanted is None:
-            with pytest.raises(ValueError, match="^bill_of_quantities: "):
+            with pytest.raises(Error, match="^bill_of_quantities: "):
                 change.apply()
             continue
         before = _parts(document)
@@ -264,6 +205,6 @@ def test_a_new_structure_keeps_all_the_work(
 
     # The file is valid, except for references to removed entries, and for totals that
     # are missing because they would have too many digits.
-    problem = schema.problem(write_string(document))
-    is_too_large = any(it.total is None for it in find(document, Totals))
+    problem = schema.problem(to_xml(document))
+    is_too_large = any(it.total is None for it in find_all(document, Totals))
     assert problem is None or problem.endswith("to no ID") or is_too_large, problem

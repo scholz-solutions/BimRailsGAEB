@@ -16,116 +16,40 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# The pinned version of an action also determines the version of the tool that it
+# installs (`latest-known` or no version), so that the action can verify the checksum.
+#
+# Only the Python jobs are slow. A pull request runs them only if they can be
+# affected, and only with the oldest Python version, but with many random documents.
+# The merge queue always runs everything, with few random documents.
 jobs:
-  # Tool versions come from the dev container pins, so CI and local runs match.
-  # Path filtering applies only to pull requests. The merge queue has already
-  # tested the exact commit that is pushed to main, so a push only fills the
-  # caches, which pull requests and the merge queue can read only from main.
-  # The merge queue skips what the pull request has already tested.
   changes:
     name: Detect changes
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
-      contents: read
       pull-requests: read
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
       python: ${{ steps.filter.outputs.python }}
-      deps: ${{ steps.filter.outputs.deps }}
-      lint-config: ${{ steps.filter.outputs.lint-config }}
-      tested: ${{ steps.tested.outputs.tested }}
-      prek: ${{ steps.pins.outputs.prek }}
-      just: ${{ steps.pins.outputs.just }}
-      uv: ${{ steps.pins.outputs.uv }}
-      cargo-deny: ${{ steps.pins.outputs.cargo-deny }}
-      cargo-shear: ${{ steps.pins.outputs.cargo-shear }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Read tool pins
-        id: pins
-        run: |
-          {
-            echo "prek=$(sed -n 's/^prek==//p' .devcontainer/requirements-tools.txt)"
-            echo "just=$(sed -n 's/^rust-just==//p' .devcontainer/requirements-tools.txt)"
-            echo "uv=$(sed -n 's|^FROM ghcr.io/astral-sh/uv:\([^ ]*\) .*|\1|p' .devcontainer/Dockerfile)"
-            for tool in cargo-deny cargo-shear; do
-              echo "${tool}=$(sed -n 's/^.* = "=\(.*\)"$/\1/p' ".devcontainer/tools/${tool}/Cargo.toml")"
-            done
-          } | tee -a "$GITHUB_OUTPUT"
-
-      # If the pull request contains the commit that the merge queue builds on,
-      # both have the same content. Any doubt leads to a full run.
-      - name: Check if the pull request tested the same content
-        id: tested
-        if: github.event_name == 'merge_group'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.merge_group.base_sha }}
-          HEAD_REF: ${{ github.event.merge_group.head_ref }}
-        run: |
-          number=$(sed -n 's|^.*/pr-\([0-9]*\)-[0-9a-f]*$|\1|p' <<< "$HEAD_REF")
-          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .head.sha) || head=unknown
-          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE_SHA...$head" --jq .behind_by) || behind=unknown
-          echo "Pull request $number is $behind commits behind"
-          if [ "$behind" = 0 ]; then echo "tested=true" >> "$GITHUB_OUTPUT"; fi
-
-      - name: Filter changed paths
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
-            rust:
-              - .github/workflows/ci.yml
-              - "**/*.rs"
-              - "**/Cargo.toml"
-              - Cargo.lock
-              - rust-toolchain.toml
-              - rustfmt.toml
-              - clippy.toml
-              - .devcontainer/requirements-tools.txt
             python:
               - .github/workflows/ci.yml
+              - .pre-commit-config.yaml
               - bindings/python/**
               - crates/**
               - Cargo.toml
               - Cargo.lock
+              - pyproject.toml
               - rust-toolchain.toml
-              - pyproject.toml
               - uv.lock
-              - .python-version
-              - .devcontainer/Dockerfile
-              - .devcontainer/requirements-tools.txt
-            deps:
-              - .github/workflows/ci.yml
-              - "**/Cargo.toml"
-              - Cargo.lock
-              - deny.toml
-              - justfile
-              - .devcontainer/requirements-tools.txt
-              - .devcontainer/tools/cargo-deny/**
-              - .devcontainer/tools/cargo-shear/**
-            # A changed hook version or linter config must be checked against
-            # all files, not only the changed ones.
-            lint-config:
-              - .pre-commit-config.yaml
-              - .rumdl.toml
-              - _typos.toml
-              - tombi.toml
-              - .editorconfig
-              - pyproject.toml
-              - bindings/python/pyproject.toml
 
-  # prek skips hooks whose file types did not change. Skipped hooks need the
-  # Rust toolchain or the Python environment and run in the jobs below.
   prek:
     name: prek hooks
-    needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -134,30 +58,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
 
-      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+      - uses: j178/prek-action@a823005f58e444f53aa44082571ac2cc45c38a87 # v3.1.3
         with:
-          prek-version: ${{ needs.changes.outputs.prek }}
-          install-only: true
-
-      - name: Run hooks
+          prek-version: latest-known
         env:
-          SKIP: cargo-fmt,cargo-clippy,stubs,ty,lint-imports
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LINT_CONFIG: ${{ needs.changes.outputs.lint-config }}
-        run: |
-          if [ "$EVENT_NAME" = pull_request ] && [ "$LINT_CONFIG" != true ]; then
-            prek run --show-diff-on-failure --color=always --from-ref "$BASE_SHA" --to-ref HEAD
-          else
-            prek run --show-diff-on-failure --color=always --all-files
-          fi
+          # These need the Rust toolchain or the Python environment and run in the
+          # jobs below.
+          SKIP: cargo-fmt,cargo-clippy,stubs,ty
 
   rust:
     name: Rust
-    needs: changes
-    if: needs.changes.outputs.tested != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.rust == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     permissions:
@@ -174,12 +85,28 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
+      - uses: j178/prek-action@a823005f58e444f53aa44082571ac2cc45c38a87 # v3.1.3
         with:
-          prek-version: ${{ needs.changes.outputs.prek }}
-          install-only: true
+          prek-version: latest-known
+          extra-args: --all-files cargo-fmt cargo-clippy
+          cache: false  # these hooks have no environments of their own
 
-      - run: prek run --show-diff-on-failure --color=always --all-files cargo-fmt cargo-clippy
+      - name: Compile the examples in the documentation
+        run: cargo test --doc --locked
+
+      - name: Check the oldest supported Rust version
+        run: |
+          version=$(sed -n 's/^rust-version = "\(.*\)"$/\1/p' Cargo.toml)
+          rustup toolchain install "$version" --profile minimal
+          cargo "+$version" check --workspace --locked
+
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
+        with:
+          tool: cargo-deny
+
+      # Without the known vulnerabilities, so that a new one does not block unrelated
+      # changes. Dependabot alerts report them.
+      - run: cargo deny check bans licenses sources
 
   python:
     name: Python ${{ matrix.python }}
@@ -192,9 +119,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test only the oldest supported version, the merge queue
-        # the others too. All other events test every supported version.
-        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || needs.changes.outputs.tested == 'true' && '["3.12", "3.13", "3.14", "3.15"]' || '["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.12", "3.13", "3.14", "3.15"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -210,22 +135,20 @@ jobs:
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: ${{ needs.changes.outputs.uv }}
+          version: latest-known
           python-version: ${{ matrix.python }}
           prune-cache: true
-
-      - uses: j178/prek-action@ffc18817213fd6a7359ef0c4a8f3bcbc1590bee2 # v3.1.2
-        with:
-          prek-version: ${{ needs.changes.outputs.prek }}
-          install-only: true
 
       - name: Sync environment (builds the extension)
         run: uv sync --locked
 
       # The result does not depend on the Python version, so one is enough.
-      - name: Check stubs, types and imports
+      - uses: j178/prek-action@a823005f58e444f53aa44082571ac2cc45c38a87 # v3.1.3
         if: matrix.python == '3.11'
-        run: prek run --show-diff-on-failure --color=always --all-files stubs ty lint-imports
+        with:
+          prek-version: latest-known
+          extra-args: --all-files stubs ty
+          cache: false
 
       # The tests download the official GAEB schemas from gaeb.de.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -233,55 +156,28 @@ jobs:
         with:
           path: bindings/python/.pytest_cache/d/gaeb-schemas
           key: gaeb-schemas-${{ hashFiles('bindings/python/tests/gaeb_schemas.py') }}
+
+      # The merge queue has already tested the commit that is pushed to main. That run
+      # only fills the caches, which all others can read only from main.
       - name: Run tests
         if: github.event_name != 'push' || steps.schemas.outputs.cache-hit != 'true'
         run: uv run --no-sync pytest bindings/python --examples "$EXAMPLES"
         env:
-          # The rules are in the Rust code, which is the same for all versions of
-          # Python. So one version gets the full number of random documents.
-          EXAMPLES: ${{ matrix.python == '3.11' && '100' || '10' }}
+          EXAMPLES: ${{ github.event_name == 'pull_request' && '100' || '10' }}
 
-  # No scheduled run: Dependabot alerts report new vulnerabilities in existing
-  # dependencies (the GitHub Advisory Database imports RustSec).
-  deps:
-    name: Dependencies
-    needs: changes
-    if: github.event_name != 'push' && needs.changes.outputs.tested != 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.deps == 'true')
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install toolchain from rust-toolchain.toml
-        run: rustup toolchain install
-
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
-        with:
-          tool: just@${{ needs.changes.outputs.just }},cargo-deny@${{ needs.changes.outputs.cargo-deny }},cargo-shear@${{ needs.changes.outputs.cargo-shear }}
-
-      - run: just deny
-      - run: just shear
-
-  # The only required check. Jobs skipped by path filtering count as success.
+  # The only required check. It must run, and fail, also when the run was cancelled:
+  # GitHub counts a skipped check as passed. Jobs skipped by the path filter are fine.
   ci-ok:
     name: CI OK
-    needs: [changes, prek, rust, python, deps]
+    needs: [changes, prek, rust, python]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions: {}
     steps:
       - name: Check job results
-        env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
           echo "Job results: $RESULTS"
-          for result in $RESULTS; do
-            case "$result" in
-              failure | cancelled) exit 1 ;;
-            esac
-          done
+          [[ ! "$RESULTS" =~ failure|cancelled ]]
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}

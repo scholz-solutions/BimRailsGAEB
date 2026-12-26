@@ -88,28 +88,27 @@ impl Clause {
                 Some(name) => (true, name),
                 None => (false, token),
             };
-            let mut add = |names: fn(&mut Self) -> &mut Names, name: &str| {
-                let names = names(&mut clause);
-                let list = if negated {
-                    &mut names.none
-                } else {
-                    &mut names.any
-                };
-                list.push(name.to_owned());
-            };
-            if is_phase(name) {
-                add(|c| &mut c.phases, name);
+            let (names, name) = if is_phase(name) {
+                (&mut clause.phases, name)
             } else if let Some(role) = name.strip_prefix('@') {
-                add(|c| &mut c.roles, role);
+                (&mut clause.roles, role)
             } else if let Some(e) = name.strip_prefix('<').and_then(|n| n.strip_suffix('>')) {
-                add(|c| &mut c.within, e);
+                (&mut clause.within, e)
             } else if negated {
                 return Err(format!("unknown token `{token}`"));
-            } else if let Some(field) = name.strip_prefix('+') {
-                clause.present.push(field.to_owned());
             } else {
-                clause.versions.push(versions(name)?);
-            }
+                match name.strip_prefix('+') {
+                    Some(field) => clause.present.push(field.to_owned()),
+                    None => clause.versions.push(versions(name)?),
+                }
+                continue;
+            };
+            let list = if negated {
+                &mut names.none
+            } else {
+                &mut names.any
+            };
+            list.push(name.to_owned());
         }
         if text.trim().is_empty() {
             return Err("empty condition".to_owned());
@@ -140,19 +139,16 @@ impl Cond {
         since: Option<&str>,
         until: Option<&str>,
     ) -> Result<Self, String> {
-        if since.is_none() && until.is_none() {
+        if since.or(until).is_none() {
             return Ok(self);
         }
-        let from = since.map(version).transpose()?.map_or(0, |v| v.0);
-        let to = until
-            .map(version)
-            .transpose()?
-            .map_or(VERSIONS.len() - 1, |v| v.1);
+        let (since, until) = (since.unwrap_or_default(), until.unwrap_or_default());
+        let range = versions(&format!("{since}..{until}"))?;
         for clause in &mut self.0 {
             if !clause.versions.is_empty() {
                 return Err("versions besides `since` or `until`".to_owned());
             }
-            clause.versions.push((from, to));
+            clause.versions.push(range);
         }
         Ok(self)
     }

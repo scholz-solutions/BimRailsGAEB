@@ -77,7 +77,8 @@ pub struct Invoice {
     /// Date from which on the periods of payment count (Valuta).
     #[gaeb(path = "ValutaDate", only = "@trade")]
     pub value_date: Option<String>,
-    /// Additional texts. Those of other invoices are in `Document::award_texts`.
+    /// Additional texts. Those of other invoices are in the field `award_texts` of the
+    /// document.
     #[gaeb(path = "@trade: AddText", only = "@trade")]
     pub additional_texts: Vec<AdditionalText>,
     /// Sum of the items for each VAT rate.
@@ -193,7 +194,7 @@ pub struct InvoiceShare {
     pub kind: Option<InvoiceShareKind>,
     /// Name.
     #[gaeb(path = "Description")]
-    pub label: Option<String>,
+    pub name: Option<String>,
     /// The amount.
     #[gaeb(path = "Total", excludes = "percent")]
     pub amount: Option<String>,
