@@ -494,7 +494,8 @@ def _derived_quantity(item: Node) -> int | None:
         return None
     # The total was rounded before and after the discount, so a neighbour can fit better.
     for quantity in [nearest, nearest - 1, nearest + 1]:
-        if less(rounded(quantity * price / 1000), discount) == total:
+        amount = quantity * price / 1000
+        if known(lambda amount=amount: less(rounded(amount), discount)) == total:
             return quantity
     return nearest
 
