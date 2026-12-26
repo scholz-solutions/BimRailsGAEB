@@ -63,8 +63,9 @@ impl Document {
     ///
     /// A bid (84) does not say which entries count. So it keeps the sums that the bidder
     /// states, and its VAT and net and gross totals follow from them. If they no longer
-    /// fit the prices, quantities, discounts and VAT rates, everything is calculated
-    /// again, and all entries count. Use [`edit`](Self::edit),
+    /// fit the prices, quantities, discounts and VAT rates, or if an entry is inserted,
+    /// moved or removed, everything is calculated again. Then every item with a quantity
+    /// and a price counts, and nothing else, not even a markup item. Use [`edit`](Self::edit),
     /// [`insert_entry`](Self::insert_entry) and [`remove_entry`](Self::remove_entry) to
     /// change a bid: they notice every such change. This method cannot tell, for example,
     /// that an entry is missing.
@@ -93,6 +94,10 @@ impl Document {
         self.determine_quantities();
         node::edit(self, &mut CostApproach::calculate);
         node::edit(self, &mut Property::calculate);
+        // The full numbers come first, because they do not affect whether stated sums fit.
+        node::edit(self, &mut |it: &mut BillOfQuantities| {
+            it.content.number(None);
+        });
         if let Some(bill) = &mut self.bill_of_quantities {
             let stated = (self.phase == Phase::Bid).then(|| bill.clone());
             bill.calculate(match self.phase {
@@ -521,7 +526,6 @@ struct Index {
 
 impl BillOfQuantities {
     fn calculate(&mut self, counting: Counting) -> Index {
-        self.content.number(None);
         let mut awarded = Vec::new();
         self.content.add_awarded(0, &mut awarded);
         let above = Above {
@@ -688,6 +692,7 @@ impl Index {
                     add(&mut sum, &it.calculate(marked, above));
                 }
                 Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
+                    marks.is_complete = true;
                     let marked = self.listed(it.items.iter().map(|id| (Some(id), None)));
                     add(&mut sum, &it.calculate(marked, above));
                 }

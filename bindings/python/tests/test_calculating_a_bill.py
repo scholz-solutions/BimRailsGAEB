@@ -270,12 +270,15 @@ NESTED_COSTS = _costs(
 
 
 def _with_ids(document: Document) -> Document:
-    """Gives the items and categories the identifiers that others refer to."""
-    for kind, name in [(Item, "item"), (Category, "category")]:
-        ids = map(f"{name}{{}}".format, count())
-        document = edit(
-            document, kind, lambda it, ids=ids: it.__replace__(id=next(ids))
-        )
+    """Gives the items and categories numbers, and identifiers for the references."""
+    for kind, name in [(Item, "item"), (Category, "category"), (MarkupItem, "markup")]:
+        numbers = map(str, count())
+
+        def identify(it: Any, name: str = name, numbers: Any = numbers) -> Any:
+            number = next(numbers)
+            return it.__replace__(id=f"{name}{number}", number=number)
+
+        document = edit(document, kind, identify)
     return document
 
 
@@ -365,6 +368,20 @@ def _check_as_percentages(order: Document, markup: str) -> None:
         total, discount = it.totals.total, it.totals.discount_amount
         if it.id in invoiced and total and discount:
             _check_percent(invoiced[it.id].discount_percent, Decimal(discount) / total)
+
+    # A markup applies only to the billed part of the quantity that it names.
+    ordered = {it.id: it for it in find_all(order, Item)}
+    gone = ordered.keys() - {it.id for it in find_all(invoice, Item)}
+    marked = {it.id: it.marked_quantities for it in find_all(order, MarkupItem)}
+    for it in find_all(invoice, MarkupItem):
+        # Items that the client has dropped are not in the invoice.
+        kept = [part for part in marked[it.id] if part.item not in gone]
+        for old, new in zip(kept, it.marked_quantities, strict=True):
+            item = ordered.get(old.item)
+            if old.quantity and item and item.quantity and item.billed_quantity:
+                share = Decimal(item.billed_quantity) / Decimal(item.quantity)
+                billed = Decimal(new.quantity or item.billed_quantity)
+                assert abs(billed - Decimal(old.quantity) * share) <= Decimal("5e-4")
 
     # Without a field for the markup of a time contract, it becomes a discount.
     # A zero is the same as none.

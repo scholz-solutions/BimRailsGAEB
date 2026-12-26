@@ -44,13 +44,14 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 ### Nothing in a file is lost
 
 A valid file has the same content after it is read and written again. Only the amounts
-and measured quantities are recalculated, except for the sums that a bid (84) states, so the test checks the amounts by the rules
-[below](#all-amounts-are-right-to-the-cent). It compares every other element and attribute,
-for files that range from almost empty to deeply nested ones with lots, long texts and
-tables, in UTF-8, UTF-16 or Windows-1252. The full number of each category and item has to
-consist of the numbers in the file. The two spellings of the same file format, `jpg` and
-`jpeg`, count as equal, lists without any content may be missing, and neighbouring groups of
-items for master agreements may be merged.
+and measured quantities are recalculated, so the test checks the amounts by the rules
+[below](#all-amounts-are-right-to-the-cent). The sums that a bid (84) states have to stay.
+The test compares every other element and attribute, for files that range from almost empty
+to deeply nested ones with lots, long texts and tables, in UTF-8, UTF-16 or Windows-1252.
+The full number of each category and item has to consist of the numbers in the file. The two
+spellings of the same file format, `jpg` and `jpeg`, count as equal, lists without any
+content may be missing, and neighbouring groups of items for master agreements may be
+merged.
 
 Without its format, each text of an item has the same words in the same lines and cells
 as in the file, with the marks of list items and the answers of text complements.
@@ -127,14 +128,14 @@ A file converted to another version or phase contains everything that is allowed
 nothing else, and the library reports everything it leaves out. In particular, a tender
 never contains prices, because bidders must not see the client's estimate, and an entry
 that the client has dropped does not come back as a normal one. The new file does not name
-the program and the certificate of the old one. The result is the same if the user has
-already changed the phase.
+the program and the certificate of the old one. Apart from these names and the discounts of
+a new invoice, the result is the same if the user has already changed the phase.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
-schemas of version 3.1 are too permissive for this second check. They also allow two losses
-that follow from other rules of GAEB: the names of the old program, and the discounts of an
-invoice, which have to be percentages.
+schemas of version 3.1 are too permissive for this second check. It also leaves out two
+losses that all schemas allow but other rules of GAEB require: the names of the old program,
+and the discounts of an invoice, which have to be percentages.
 
 If the new file needs more than the old one contains, such as the client of an order,
 the library does not add it. The test therefore uses the official schema in a form in

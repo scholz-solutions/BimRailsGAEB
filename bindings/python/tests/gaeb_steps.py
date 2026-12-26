@@ -97,9 +97,15 @@ def _with_bill_in_place(document: Document, phase: str) -> Document:
     if has_costs(phase) and bill:
         costs = costs or CostDetermination()
         bills = [*costs.bills_of_quantities, bill]
-        currency = costs.currency or (document.award and document.award.currency)
+        currency, award = costs.currency, document.award
+        if award and not currency:
+            currency, award = award.currency, award.__replace__(currency=None)
         costs = costs.__replace__(bills_of_quantities=bills, currency=currency)
-        return document.__replace__(bill_of_quantities=None, cost_determination=costs)
+        return document.__replace__(
+            award=None if award == AwardInfo() else award,
+            bill_of_quantities=None,
+            cost_determination=costs,
+        )
     if has_costs(phase) or bill or not costs:
         return document
     bills = costs.bills_of_quantities
@@ -124,12 +130,13 @@ def _with_bill_in_place(document: Document, phase: str) -> Document:
 
 def _with_discounts(document: Document, phase: str) -> Document:
     """Writes the markups of a time contract as discounts, if the phase has only these."""
-    bill = document.bill_of_quantities
-    has_markups = is_time_contract(document.phase)
-    if not bill or not has_markups or is_time_contract(phase):
+    if not is_time_contract(document.phase) or is_time_contract(phase):
         return document
-    content = _with_discount(bill.content, None)
-    return document.__replace__(bill_of_quantities=bill.__replace__(content=content))
+    return edit(
+        document,
+        BillOfQuantities,
+        lambda it: it.__replace__(content=_with_discount(it.content, None)),
+    )
 
 
 def _with_discount(value: Any, above: str | None) -> Any:

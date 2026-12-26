@@ -329,7 +329,7 @@ class Bill:
             lambda it: it is not node, self.entries(next(node.iterancestors()))
         )
         for it in above:
-            if name(it) == "MarkupItem":
+            if name(it) in MARKUPS:
                 is_complete = kind == "IdentAsMark"
             elif name(it) in ITEMS:
                 if is_complete:

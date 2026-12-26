@@ -178,8 +178,8 @@ impl Document {
 /// Changes every value of type `T` in a document or a part of one, at any depth.
 ///
 /// This includes `within` itself. Otherwise it does the same as [`Document::edit`], which
-/// also calculates the amounts. Any other part has none afterwards, until they are
-/// calculated in a document.
+/// also calculates the amounts and full numbers. Any other part has neither afterwards,
+/// until they are calculated in a document.
 ///
 /// # Examples
 ///

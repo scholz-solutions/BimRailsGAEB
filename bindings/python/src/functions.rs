@@ -36,8 +36,9 @@ impl AsRef<[u8]> for File {
 /// every change of the document.
 ///
 /// A bid (84) does not say which items are alternatives, for example, so its sums
-/// are taken from the file. If a change affects them, such as another price,
-/// everything is calculated again, and all items count.
+/// are taken from the file. If a change can affect them, such as another price or an
+/// entry that is inserted, moved or removed, everything is calculated again. Then
+/// every item with a quantity and a price counts, but no markup item.
 ///
 /// Errors in the XML are accepted if the content is still clear, e.g. control
 /// characters, which are dropped, or a `&` that is not escaped. White space around
@@ -128,7 +129,7 @@ impl PyLoss {
 /// Amounts are calculated from what the new document contains. A bid (84) cannot
 /// mark an item as an alternative, for example. So it keeps the sums from before,
 /// unless entries that it cannot contain are left out. Do not change the prices
-/// after the conversion: then all items count.
+/// after the conversion: then other items count, see `from_xml`.
 ///
 /// Args:
 ///     document: The document. It is not changed.

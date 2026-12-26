@@ -71,8 +71,9 @@ Sum of the items
 A discount is distributed to the tax rates in proportion to their sums. What rounding leaves
 over goes to the largest sum, or to the one with the higher rate if several are the largest.
 
-A bid (84) has the totals but not the marks for alternatives, provisional items and markup
-items. So nobody can check its totals without the tender.
+A bid (84) has the totals but not the marks for alternatives and provisional items, and it
+does not say which items a markup item applies to. So nobody can check its totals without
+the tender.
 
 ## Change orders
 

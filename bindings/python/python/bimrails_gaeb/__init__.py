@@ -49,7 +49,8 @@ def edit(within: P, kind: type[T], change: Callable[[T], T]) -> P:
 
         document = edit(document, Item, fill_in)
 
-    A part has no amounts after the change, until it is put into a document.
+    A part has no amounts and no `full_number` after the change, until it is put into a
+    document.
 
     Args:
         within: The document, or any object of the model. It is not changed.

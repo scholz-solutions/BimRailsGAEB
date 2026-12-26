@@ -6,6 +6,7 @@
 //! express in different ways; [`simplify`] and [`adapt`] convert that.
 
 use std::any::Any;
+use std::collections::HashMap;
 use std::{fmt, mem};
 
 use Piece::{Inside, Outside};
@@ -15,9 +16,10 @@ use super::structure::{drop_references, ids};
 use crate::Error;
 use crate::calc::{Known, Number};
 use crate::model::{
-    CatalogueAssignment, ComponentKind, ComponentLabel, Content, CostElement, CostEntry, Creation,
-    Description, Document, Entry, Item, MarkedQuantity, MarkupKind, MasterAgreement, Phase, Span,
-    SubDescription, Table, Text, TextComplement, TextNode, Totals, Version, YesNo, markup_or,
+    AwardInfo, BillOfQuantities, CatalogueAssignment, ComponentKind, ComponentLabel, Content,
+    CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
+    MarkupKind, MasterAgreement, Phase, Span, SubDescription, Table, Text, TextComplement,
+    TextNode, Totals, Version, YesNo, markup_or,
 };
 use crate::node::{Node, Slot, edit, find};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
@@ -40,7 +42,8 @@ impl Document {
     ///   structure of the tender.
     /// - In an invoice (89 and 89B) made from another phase, a discount that is an amount
     ///   becomes a percentage of the total, with six decimals. A partial invoice then
-    ///   contains only a part of the discount. An agreed lump sum stays.
+    ///   contains only a part of the discount. An agreed lump sum stays. The quantities to
+    ///   which a markup item applies are reduced to the part that is billed.
     /// - If the version or phase changes, the names and the certificate of the programs
     ///   in [`creation`](Self::creation) are left out, because they belong to the old
     ///   file. The date and time stay, and so do the names in a time contract, whose
@@ -67,7 +70,7 @@ impl Document {
     ///   the discount of each item: a markup of 20 % is a discount of -20 %
     /// - the reference of an individual order (86ZE) to the time contract: the
     ///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
-    ///   [full ordinal number](crate::Item::full_number) in the converted bill, such as
+    ///   [full ordinal number](Item::full_number) in the converted bill, such as
     ///   `10.0020`. It stays empty if that contains letters or underscores, which the
     ///   reference cannot contain.
     ///
@@ -88,7 +91,7 @@ impl Document {
     /// Amounts are calculated from what the new document contains. A bid (84) cannot mark
     /// an item as an alternative, for example. So it keeps the sums from before, unless
     /// entries that it cannot contain are left out. Do not change the prices after the
-    /// conversion: then [all items count](Self::calculate).
+    /// conversion: then [other items count](Self::calculate).
     ///
     /// # Version 3.1
     ///
@@ -122,14 +125,19 @@ impl Document {
         if (version, phase) != (self.version, self.phase) {
             forget_program(&mut self.creation, phase, &mut losses);
         }
-        if is_invoice(phase) && !is_invoice(self.phase) {
+        let is_new_invoice = is_invoice(phase) && !is_invoice(self.phase);
+        if is_new_invoice {
             // The user may have assigned to a field since the last calculation.
             self.calculate();
-            discounts_to_percent(self, &Path::Document, &mut losses);
         }
         let is_new_phase = self.phase != phase;
         (self.version, self.phase) = (version, phase);
         move_bill(self);
+        if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
+            let path = Path::Field(&Path::Document, "bill_of_quantities");
+            discounts_to_percent(bill, &path, &mut losses);
+            bill_marked_quantities(bill);
+        }
         if is_new_phase && phase == Phase::TimeContractOrder {
             refer_to_contract(self);
         }
@@ -137,14 +145,14 @@ impl Document {
         {
             numbers.apply(&mut costs.content, "");
         }
-        if let Some(bill) = &mut self.bill_of_quantities {
-            // First, because these markups do not apply to hourly work.
-            if !is_time_contract(phase) {
+        // First, because these markups do not apply to hourly work.
+        if !is_time_contract(phase) {
+            edit(self, &mut |bill: &mut BillOfQuantities| {
                 markups_to_discounts(&mut bill.content, Ok(None));
-            }
-            if !has_master_agreements(&cx) {
-                edit(&mut bill.content, &mut replace_agreement_item);
-            }
+            });
+        }
+        if !has_master_agreements(&cx) {
+            edit(self, &mut replace_agreement_item);
         }
         simplify(self);
         if phase == Phase::Bid {
@@ -465,9 +473,12 @@ fn move_bill(document: &mut Document) {
     if has_costs && let Some(bill) = document.bill_of_quantities.take() {
         let costs = document.cost_determination.get_or_insert_default();
         costs.bills_of_quantities.push(bill);
-        if costs.currency.is_none() {
-            costs.currency = (document.award.as_ref()).and_then(|award| award.currency.clone());
+        if costs.currency.is_none()
+            && let Some(award) = &mut document.award
+        {
+            costs.currency = award.currency.take();
         }
+        document.award.take_if(|it| *it == AwardInfo::default());
     } else if !has_costs
         && document.bill_of_quantities.is_none()
         && let Some(costs) = &mut document.cost_determination
@@ -552,6 +563,29 @@ fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, losses: &mut Vec<L
         totals.discount_amount = None;
         totals.discount_percent = Some(percent);
     }
+}
+
+/// Reduces the quantities to which a markup item applies as far as the items are billed,
+/// because an invoice contains a markup only in proportion. The whole quantity of an item
+/// is left out, which means that the billed one counts.
+fn bill_marked_quantities(bill: &mut BillOfQuantities) {
+    let parse = |text: Option<&String>| Number::parse(text?).ok();
+    let items = find::<Item>(bill).into_iter().filter_map(|it| {
+        let billed = parse(it.billed_quantity.as_ref());
+        Some((it.id.clone()?, (parse(it.quantity.as_ref())?, billed)))
+    });
+    let items: HashMap<_, _> = items.collect();
+    edit(bill, &mut |it: &mut MarkedQuantity| {
+        let item = it.item.as_ref().and_then(|id| items.get(id.trim_ascii()));
+        let (Some(part), Some((ordered, billed))) = (parse(it.quantity.as_ref()), item) else {
+            return;
+        };
+        if part == *ordered {
+            it.quantity = None;
+        } else if let Some(Ok(part)) = billed.map(|billed| part.scaled(billed, *ordered)) {
+            it.quantity = Some(part.to_string());
+        }
+    });
 }
 
 /// Makes the markups of a time contract part of the discounts of the items. They do not

@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::Error;
 use crate::model::{
-    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, LotGroup, MarkupItem,
-    TextSource, Usage, WageChangePart,
+    BillOfQuantities, Breakdown, BreakdownKind, Content, CostElement, CostSection, Document, Entry,
+    LotGroup, MarkupItem, Reference, ReferenceGroup, TextSource, Usage, WageChangePart,
 };
 use crate::node::{Node, edit, find};
 
@@ -193,14 +193,18 @@ fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
     bill.ok_or_else(|| refuse("missing"))
 }
 
-/// The identifiers of the bills, entries and lot groups in `node`.
+/// The identifiers of the bills, entries, lot groups and parts of the costs in `node`.
 pub(super) fn ids(node: &dyn Node) -> HashSet<String> {
     let bills = find::<BillOfQuantities>(node).into_iter();
     let groups = find::<LotGroup>(node).into_iter();
     let entries = find::<Entry>(node).into_iter();
+    let sections = find::<CostSection>(node).into_iter();
+    let elements = find::<CostElement>(node).into_iter();
     (bills.map(|it| it.id.as_deref()))
         .chain(groups.map(|it| it.id.as_deref()))
         .chain(entries.map(Entry::id))
+        .chain(sections.map(|it| it.id.as_deref()))
+        .chain(elements.map(|it| it.id.as_deref()))
         .flatten()
         .map(str::to_owned)
         .collect()
@@ -252,13 +256,10 @@ pub(super) fn drop_references(document: &mut Document, before: &HashSet<String>)
     }
 }
 
-/// Calls `keep`, which may change it, with the target of every reference to a bill, an
-/// entry or a lot group. Removes the references for which it returns false, and the lot
+/// Calls `keep`, which may change it, with the target of every reference to something that
+/// [`ids`] finds. Removes the references for which it returns false, and the lot
 /// groups and wage changes that apply to nothing without them. The source of a text
 /// always stays.
-///
-/// Cost elements refer to entries too, but only to those of the bills in the cost
-/// determination, whose structure is never changed.
 fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) {
     edit(node, &mut |it: &mut TextSource| {
         for id in [&mut it.item, &mut it.performance_description] {
@@ -271,6 +272,16 @@ fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) {
     edit(node, &mut |it: &mut MarkupItem| {
         it.items.retain_mut(&mut *keep);
         (it.marked_quantities).retain_mut(|it| it.item.as_mut().is_none_or(&mut *keep));
+    });
+    edit(node, &mut |it: &mut ReferenceGroup| {
+        it.references.retain_mut(|it| match it {
+            Reference::Item(it)
+            | Reference::ItemCategory(it)
+            | Reference::Element(it)
+            | Reference::Category(it)
+            | Reference::Dimension(it) => it.id.as_mut().is_none_or(&mut *keep),
+            Reference::ConsortiumMember(_) | Reference::ProjectItem(_) => true,
+        });
     });
     edit(node, &mut |it: &mut BillOfQuantities| {
         (it.lot_groups).retain_mut(|group| retain(&mut group.lots, &mut *keep));

@@ -149,6 +149,10 @@ A **markup item** applies to one of these:
 
 If two markup items follow each other directly, both apply to the same items.
 
+For the first kind, the official sample file of version 3.1 contradicts the documentation of
+all versions: it starts after the previous markup item and not at the start of the category.
+The library follows the documentation.
+
 Further flags ask the bidder for something, such as a breakdown of the unit price, or are
 only set later: "not offered", "provisional item awarded", and for base and alternative
 items "awarded". If an alternative is awarded, it is marked as awarded (`AltAccept`) and

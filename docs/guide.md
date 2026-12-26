@@ -152,10 +152,10 @@ rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded. The base
 item then no longer counts. Dropped items and those of a rejected or withdrawn change order
-never count. An item without a quantity or a price has no amount and is missing from the
+do not count either. In an [invoice](#invoices), everything that is billed counts. An item without a quantity or a price has no amount and is missing from the
 totals without a warning.
 
-Amounts exist only in a document. An item or another part that you create or change has
+Amounts and full numbers exist only in a document. An item or another part that you create or change has
 none until you put it into a document.
 
 There are no sums by catalogue, for example by cost group of DIN 276. If you add up the
@@ -195,7 +195,12 @@ or a markup item. If another item takes its text from the removed one (`text_sou
 reference stays, and you have to give the item a text of its own.
 
 Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
-to stay the same in the bid, and those of an order up to the invoice.
+to stay the same in the bid, and those of an order up to the invoice. For a change order
+(Nachtrag), insert the items with a free `number` of your own and
+`change_order=gaeb.ChangeOrderMark(number="1", status="Approved")`.
+
+An entry from another bill keeps its `catalogue_assignments`. Check that these catalogues
+mean the same in your bill.
 
 ## Convert to another version or phase
 
@@ -206,8 +211,9 @@ for loss in losses:
 ```
 
 `convert` leaves out or replaces what the target does not allow and lists it in `losses`.
-These are also the names of the programs that wrote the old file. An item that is marked as
-dropped is left out as a whole if the target does not have this mark.
+This includes the names of the programs that wrote the old file. An item or category that
+is marked as dropped is left out as a whole if the target does not have this mark. Only a
+bid (84) keeps it, because it has the same items as the tender.
 
 You can give only a version, only a phase, or both. The versions are `3.1-2007`,
 `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` and `3.4`. In 3.1 and 3.3, the year of the
@@ -240,10 +246,13 @@ open_items = [
 bid, losses = gaeb.convert(work, phase="84")
 ```
 
+In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
+price. A bid also has to name the bidder (`contractor`).
+
 Do not enter the prices after `convert`. A bid contains neither the short texts nor the
-information which items are alternatives, provisional or markup items. It therefore keeps
-the totals from before. If you change something that they depend on, they are calculated
-again, and then every item counts.
+information which items are alternatives or provisional and what a markup item applies to.
+It therefore keeps the totals from before. If you change something that they depend on, they are calculated
+again. Then every item with a quantity and a price counts, but no markup item.
 
 For the order, the client needs both the tender and the bid:
 
@@ -259,7 +268,8 @@ order, losses = gaeb.convert(offer, phase="86")
 and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
 bid belongs to another tender. If the two totals differ, the bidder has calculated
 something else. To compare several bids, combine each one with the tender and not with your
-estimate, because prices that a bidder does not give stay as they are.
+estimate, because items that a bid does not contain would keep your prices. An item without
+a price is missing from the total, so look for such items first, as in `open_items` above.
 
 If you award an alternative or a provisional item, mark it before you convert:
 `alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
@@ -269,11 +279,11 @@ If you award an alternative or a provisional item, mark it before you convert:
 In a request for bids on a time contract (Zeitvertrag, 83Z), the client gives the prices.
 The bid (84Z) sets the `markup` of an item or category, in percent and negative for a
 markdown. The steps up to the award (86ZR) are the same as [from the tender to the
-order](#from-the-tender-to-the-order). In phases without a field for the markup, `convert`
-makes it part of the discount: a markup of 20 % is a discount of -20 %.
+order](#from-the-tender-to-the-order). In phases other than those of a time contract,
+`convert` makes the markup part of the discount: a markup of 20 % is a discount of -20 %.
 
 An individual order (86ZE) refers to the items of the time contract and contains the
-ordered quantities. `convert` turns the ordinal number of each item into the reference,
+ordered quantities, but no prices. `convert` turns the ordinal number of each item into the reference,
 `description.catalogue_number`, which stays the same when you renumber the order. You
 remove the items that are not ordered and add the quantities.
 
@@ -299,6 +309,10 @@ print(invoice.bill_of_quantities.totals.total_net)
 Only the billed quantity counts. An item without it has no amount, even if it is a lump sum.
 Every item that has one counts, also alternatives and provisional items, because an invoice
 contains only work that was done.
+
+The `kind` of an interim invoice (Abschlagsrechnung) is `"deduction"`. `settlement` says
+whether the billed quantities contain all work so far (`"accumulated"`) or only that of the
+period (`"periodic"`).
 
 If the order has a discount that is an amount, `convert` turns it into a percentage, so that
 a partial invoice contains only a part of it. An agreed `lump_sum` stays; remove it if the
@@ -340,7 +354,7 @@ def row(expression: str, address: str) -> str:
 line = gaeb.QuantityDeterminationLine(takeoff=row("2.5*3.0=", "0001A0"))
 ```
 
-It has three decimals. It is `None` if a row does not follow the rules, for example
+The calculated quantity has three decimals. It is `None` if a row does not follow the rules, for example
 because it refers to a row that does not exist or contains `3 * -4` instead of
 `3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
 calculation, the library keeps the quantity from the file or the one you set.
@@ -383,8 +397,8 @@ GAEB has two ways to write the numbers. In 50.1 and 51.1, every level has only i
 part (`number`); in 50.2 and 51.2, it has the full number (`full_number`), such as
 `133.0.1`. `convert` changes one into the other. If a cost determination has a single bill
 of quantities, `convert` also turns it into a file with this bill, and back.
-A full number that does not start with the one above it, such as 310 below 300, has no place
-in 50.1 and 51.1 and is left out.
+A full number that does not start with the one above it, such as 310 below 300, cannot be
+restored from 50.1 and 51.1: it comes back as `300.310`. `losses` contains it.
 
 ## Calculation of the prices
 
@@ -454,8 +468,9 @@ The documentation of a field names the texts of its value list. Most lists accep
 texts too, because a file may contain them.
 
 Documents and their parts can be pickled, for example to send them to another process. A
-document keeps its amounts, but a part on its own loses them. A `Loss` cannot be pickled;
-send `str(loss)` instead.
+document keeps its amounts, but a part on its own loses them. So does a bid (84) with the
+totals that the bidder states: send its XML instead. A `Loss` cannot be pickled; send
+`str(loss)` instead.
 
 ### Performance
 
@@ -496,6 +511,7 @@ After you have assigned to a field directly, call `calculate` to update the amou
 a bid (84) only with the methods, which notice when its totals no longer fit.
 
 The free functions `edit` and `find_all` do the same as the methods for a part of a document.
+A changed part has no amounts until you call `calculate`.
 
 For the full Rust documentation, run `cargo doc --open -p bimrails-gaeb` in the
 repository.
