@@ -10,7 +10,7 @@ use super::{
     CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase,
     Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
-use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown};
+use crate::calc::{Amount, Computed, Known, Number, Parts, Tax, Unknown, number};
 use crate::node;
 use crate::takeoff;
 
@@ -164,10 +164,6 @@ impl Property {
 
 /// The VAT rate, if there is one.
 type Rate = Known<Option<Number>>;
-
-fn number(text: Option<&String>) -> Known<Option<Number>> {
-    text.map(|text| Number::parse(text)).transpose()
-}
 
 fn amount(text: Option<&String>) -> Known<Option<Amount>> {
     number(text)?.map(Number::amount).transpose()
@@ -422,21 +418,15 @@ impl Content {
     /// Fills in the full numbers. `above` is the one of the category.
     fn number(&mut self, above: Option<&str>) {
         for entry in self.entries_mut() {
-            let (number, index, full_number) = match entry {
-                Entry::Category(it) => (&it.number, &None, &mut it.full_number),
-                Entry::Item(it) | Entry::Hourly(it) => (&it.number, &it.index, &mut it.full_number),
-                Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
-                    (&it.number, &it.index, &mut it.full_number)
-                }
-                Entry::Material(it) => (&it.number, &it.index, &mut it.full_number),
-                Entry::Remark(_) | Entry::PerformanceDescription(_) => continue,
-            };
-            let part = |text| Some(key(text)).filter(|part| !part.is_empty());
-            let full = part(number.as_ref()).map(|number| {
-                let parts = [above, Some(number), part(index.as_ref())];
-                parts.into_iter().flatten().collect::<Vec<_>>().join(".")
-            });
-            *full_number = Computed::new(full);
+            if let Some(own) = entry.numbering() {
+                let part = |text| Some(key(text)).filter(|part| !part.is_empty());
+                let index = own.index.and_then(|index| part(index.as_ref()));
+                let full = part(own.number.as_ref()).map(|number| {
+                    let parts = [above, Some(number), index];
+                    parts.into_iter().flatten().collect::<Vec<_>>().join(".")
+                });
+                *own.full_number = Computed::new(full);
+            }
             if let Entry::Category(it) = entry
                 && let Some(content) = &mut it.content
             {
@@ -487,7 +477,7 @@ impl Priced {
         };
         let total = |price| {
             let total = quantity.times(price)?.less_percent(self.discount)?;
-            total.less_percent(self.markup.map(Number::negated))
+            total.plus_percent(self.markup)
         };
         Ok(Some(Sums {
             parts: Parts::of(self.rate, total(unit)?),
@@ -814,10 +804,7 @@ impl CostElement {
             _ => parts,
         };
         let total = own().and_then(|own| match own {
-            Some(own) => {
-                let markup = number(self.markup.as_ref())?.unwrap_or(Number::ZERO);
-                own.plus(own.percent(markup)?).map(Some)
-            }
+            Some(own) => own.plus_percent(number(self.markup.as_ref())?).map(Some),
             None => Ok(None),
         });
         if let Ok(None) = total {

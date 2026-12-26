@@ -251,7 +251,7 @@ def test_a_new_structure_keeps_all_the_work(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     schema = schemas.load(edition, phase)
-    source = data.draw(documents(schema.root, edition.header(phase)))
+    source = data.draw(documents(schemas, edition, phase))
     document = from_xml(canonical(source))
     bill = document.bill_of_quantities
     assume(bill is not None)

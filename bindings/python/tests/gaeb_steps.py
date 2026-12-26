@@ -200,29 +200,14 @@ def _with_references(document: Document, phase: str) -> Document:
     """Gives the items of an individual order their numbers in the time contract."""
     if phase != "86ZE" or document.phase == phase:
         return document
-    bill = document.bill_of_quantities
-    if not bill:
-        return document
-    return document.__replace__(bill_of_quantities=_with_reference(bill, []))
+    for kind in (Item, MarkupItem, MaterialItem):
+        document = edit(document, kind, _with_reference)
+    return document
 
 
-def _with_reference(value: Any, above: list[str]) -> Any:
-    if isinstance(value, tuple):
-        return [_with_reference(it, above) for it in value]
-    if hasattr(value, "__match_args__"):
-        return type(value)(_with_reference(value.value, above))
-    if isinstance(value, Item | MarkupItem | MaterialItem):
-        return _with_own_reference(value, above)
-    if isinstance(value, Category):
-        above = [*above, value.number or ""]
-    if getattr(value, "content", None) is None:
-        return value
-    return value.__replace__(content=_with_reference(value.content, above))
-
-
-def _with_own_reference(item: Any, above: list[str]) -> Any:
-    number = ".".join(filter(None, [*above, item.number, item.index]))
-    if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", number):
+def _with_reference(item: Any) -> Any:
+    number = item.full_number
+    if number and not re.fullmatch(r"[0-9]+(\.[0-9]+)*", number):
         number = None
     if number is None and item.description is None:
         return item

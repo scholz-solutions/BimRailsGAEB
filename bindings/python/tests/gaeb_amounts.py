@@ -287,7 +287,7 @@ class Bill:
                 # A given total counts only if there is no other.
                 return number(element, "IT")
             total = add_up(parts)
-        return rounded(total + rounded(total * (number(element, "Markup") or 0) / 100))
+        return less(total, -(number(element, "Markup") or Fraction(0)))
 
     def replaced(self, item: Node) -> Fraction | None:
         """The total of an item, of which `AddItem` replaces some values."""

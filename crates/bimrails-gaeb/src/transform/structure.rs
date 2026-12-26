@@ -139,32 +139,24 @@ struct Levels<'a> {
 impl Levels<'_> {
     fn number(self, content: &mut Content) -> Result<(), Error> {
         let (mut categories, mut items) = (0, 0);
-        let mut number_item = |own: &mut Option<String>, index: &mut Option<String>| {
-            items += u64::from(self.step);
-            *own = Some(number(items, self.items, "items")?);
-            *index = None;
-            Ok(())
-        };
         for entry in content.entries_mut() {
-            match entry {
-                Entry::Category(category) => {
-                    let (own, below) = self.categories.split_first().unzip();
-                    categories += 1;
-                    category.number = Some(number(categories, own.copied(), "categories")?);
-                    let below = Self {
-                        categories: below.unwrap_or_default(),
-                        ..self
-                    };
-                    if let Some(content) = &mut category.content {
-                        below.number(content)?;
-                    }
+            if let Entry::Category(category) = entry {
+                let (own, below) = self.categories.split_first().unzip();
+                categories += 1;
+                category.number = Some(number(categories, own.copied(), "categories")?);
+                let below = Self {
+                    categories: below.unwrap_or_default(),
+                    ..self
+                };
+                if let Some(content) = &mut category.content {
+                    below.number(content)?;
                 }
-                Entry::Item(it) | Entry::Hourly(it) => number_item(&mut it.number, &mut it.index)?,
-                Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
-                    number_item(&mut it.number, &mut it.index)?;
+            } else if let Some(own) = entry.numbering() {
+                items += u64::from(self.step);
+                *own.number = Some(number(items, self.items, "items")?);
+                if let Some(index) = own.index {
+                    *index = None;
                 }
-                Entry::Material(it) => number_item(&mut it.number, &mut it.index)?,
-                Entry::Remark(_) | Entry::PerformanceDescription(_) => {}
             }
         }
         Ok(())

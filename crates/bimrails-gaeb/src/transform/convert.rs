@@ -14,7 +14,7 @@ use Piece::{Inside, Outside};
 use super::Loss;
 use super::structure::{drop_references, ids};
 use crate::Error;
-use crate::calc::{Known, Number};
+use crate::calc::{Known, Number, number};
 use crate::model::{
     AwardInfo, BillOfQuantities, CatalogueAssignment, Category, ComponentKind, ComponentLabel,
     Content, CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
@@ -547,15 +547,15 @@ fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, losses: &mut Vec<L
 /// because an invoice contains a markup only in proportion. The whole quantity of an item
 /// is left out, which means that the billed one counts.
 fn bill_marked_quantities(bill: &mut BillOfQuantities) {
-    let parse = |text: Option<&String>| Number::parse(text?).ok();
     let items = find::<Item>(bill).into_iter().filter_map(|it| {
-        let billed = parse(it.billed_quantity.as_ref());
-        Some((it.id.clone()?, (parse(it.quantity.as_ref())?, billed)))
+        let ordered = number(it.quantity.as_ref()).ok()??;
+        let billed = number(it.billed_quantity.as_ref()).ok().flatten();
+        Some((it.id.clone()?, (ordered, billed)))
     });
     let items: HashMap<_, _> = items.collect();
     edit(bill, &mut |it: &mut MarkedQuantity| {
         let item = it.item.as_ref().and_then(|id| items.get(id.trim_ascii()));
-        let (Some(part), Some((ordered, billed))) = (parse(it.quantity.as_ref()), item) else {
+        let (Ok(Some(part)), Some((ordered, billed))) = (number(it.quantity.as_ref()), item) else {
             return;
         };
         if part == *ordered {
@@ -641,17 +641,15 @@ fn refer_to_contract(document: &mut Document) {
         return;
     };
     edit(bill, &mut |entry: &mut Entry| {
-        let (full_number, description) = match entry {
-            Entry::Item(it) | Entry::Hourly(it) => (&it.full_number, &mut it.description),
-            Entry::Material(it) => (&it.full_number, &mut it.description),
-            Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
-                (&it.full_number, &mut it.description)
-            }
+        let is_allowed = |number: &&str| number.bytes().all(|c| c.is_ascii_digit() || c == b'.');
+        let reference = entry.full_number().filter(is_allowed).map(str::to_owned);
+        let description = match entry {
+            Entry::Item(it) | Entry::Hourly(it) => &mut it.description,
+            Entry::Material(it) => &mut it.description,
+            Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => &mut it.description,
             // An individual order has no items of the other kinds.
             _ => return,
         };
-        let is_allowed = |number: &String| number.bytes().all(|c| c.is_ascii_digit() || c == b'.');
-        let reference = (**full_number).clone().filter(is_allowed);
         if reference.is_some() || description.is_some() {
             description.get_or_insert_default().catalogue_number = reference;
         }

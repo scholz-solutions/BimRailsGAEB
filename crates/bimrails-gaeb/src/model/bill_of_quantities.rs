@@ -404,6 +404,34 @@ impl Entry {
         };
         number.as_deref()
     }
+
+    /// The parts of the ordinal number, if this kind of entry has one.
+    pub(crate) fn numbering(&mut self) -> Option<Numbering<'_>> {
+        let (number, index, full_number) = match self {
+            Self::Category(it) => (&mut it.number, None, &mut it.full_number),
+            Self::Item(it) | Self::Hourly(it) => {
+                (&mut it.number, Some(&mut it.index), &mut it.full_number)
+            }
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                (&mut it.number, Some(&mut it.index), &mut it.full_number)
+            }
+            Self::Material(it) => (&mut it.number, Some(&mut it.index), &mut it.full_number),
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        };
+        Some(Numbering {
+            number,
+            index,
+            full_number,
+        })
+    }
+}
+
+/// The ordinal number of an entry.
+pub(crate) struct Numbering<'a> {
+    pub(crate) number: &'a mut Option<String>,
+    /// `None` for a category, which cannot have an index.
+    pub(crate) index: Option<&'a mut Option<String>>,
+    pub(crate) full_number: &'a mut Computed<Option<String>>,
 }
 
 /// A category, e.g. a lot, section or title.

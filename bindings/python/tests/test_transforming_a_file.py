@@ -121,7 +121,7 @@ def test_only_what_has_no_place_is_left_out(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     own = data.draw(st.sampled_from(CASES))
-    source = data.draw(documents(schemas.load(*own).root, own[0].header(own[1])))
+    source = data.draw(documents(schemas, *own))
     before = from_xml(canonical(source))
     document, losses = convert(before, version=edition.name, phase=phase)
     # What is only written in another way is not lost.
@@ -197,9 +197,7 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
     bid_phase, order_phase = {"83": ("84", "86"), "83Z": ("84Z", "86ZR")}[phase]
-    source = data.draw(
-        documents(schemas.load(edition, phase).root, edition.header(phase))
-    )
+    source = data.draw(documents(schemas, edition, phase))
     tender = from_xml(canonical(source))
     assume(tender.bill_of_quantities is not None)
     assume(can_be_answered(source))
@@ -239,8 +237,7 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
     schemas: Schemas, data: st.DataObject
 ):
     edition, phase = data.draw(st.sampled_from(CASES))
-    schema = schemas.load(edition, phase)
-    source = with_quantities(data.draw(documents(schema.root, edition.header(phase))))
+    source = with_quantities(data.draw(documents(schemas, edition, phase)))
     kind, field, places = data.draw(
         st.sampled_from(
             [

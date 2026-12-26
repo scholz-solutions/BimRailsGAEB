@@ -54,8 +54,7 @@ def _lines(texts: Iterable[str]) -> list[list[list[list[str]]]]:
 def test_nothing_in_a_file_is_lost(
     schemas: Schemas, edition: Edition, phase: str, data: st.DataObject
 ):
-    schema = schemas.load(edition, phase)
-    source = data.draw(documents(schema.root, edition.header(phase)))
+    source = data.draw(documents(schemas, edition, phase))
     # Programs write a file with or without line breaks and in several encodings.
     encoding = data.draw(st.sampled_from(["utf-8", "utf-16", "windows-1252"]))
     xml = etree.tostring(
@@ -107,8 +106,7 @@ def test_nothing_in_a_file_is_lost(
 @given(data=st.data())
 def test_a_damaged_file_does_no_harm(schemas: Schemas, data: st.DataObject):
     edition, phase = data.draw(st.sampled_from(CASES))
-    schema = schemas.load(edition, phase)
-    xml = canonical(data.draw(documents(schema.root, edition.header(phase)))).decode()
+    xml = canonical(data.draw(documents(schemas, edition, phase))).decode()
     start = data.draw(st.integers(0, len(xml) - 1))
     with pytest.raises(Error, match=": "):
         from_xml(xml[:start])
@@ -127,8 +125,7 @@ def test_a_damaged_file_does_no_harm(schemas: Schemas, data: st.DataObject):
 @given(data=st.data())
 def test_small_errors_in_the_xml_are_accepted(schemas: Schemas, data: st.DataObject):
     edition, phase = data.draw(st.sampled_from(CASES))
-    schema = schemas.load(edition, phase)
-    xml = canonical(data.draw(documents(schema.root, edition.header(phase)))).decode()
+    xml = canonical(data.draw(documents(schemas, edition, phase))).decode()
     # Without a `;` before the next tag or quote, a `&` cannot start a reference.
     damaged = re.sub(r"&amp;(?=[^&;<>\"]*[<\"])", "&", xml)
     ends = [match.start() for match in re.finditer("</", damaged)]

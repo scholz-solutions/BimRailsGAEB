@@ -100,6 +100,12 @@ impl Amount {
         Self::from_cents(divide(product, whole))
     }
 
+    /// Returns the amount raised by `percent` percent, if there is a percentage. A
+    /// negative markup has the same effect as a discount.
+    pub(crate) fn plus_percent(self, percent: Option<Number>) -> Known<Self> {
+        self.less_percent(percent.map(Number::negated))
+    }
+
     /// Returns the amount in percent of `total`.
     pub(crate) fn in_percent_of(self, total: Self) -> Known<Number> {
         let dividend = 100 * 1000 * i128::from(self.0);
@@ -140,6 +146,11 @@ impl Amount {
 /// is rounded away from zero. The divisor must be positive.
 fn divide(dividend: i128, divisor: i128) -> i128 {
     dividend.signum() * ((2 * dividend.abs() + divisor) / (2 * divisor))
+}
+
+/// Parses an optional number.
+pub(crate) fn number(text: Option<&String>) -> Known<Option<Number>> {
+    text.map(|text| Number::parse(text)).transpose()
 }
 
 /// The decimal number `digits / 10^scale`.
@@ -254,7 +265,7 @@ impl Number {
         10_i128.pow(self.scale)
     }
 
-    pub(crate) fn negated(self) -> Self {
+    fn negated(self) -> Self {
         Self {
             digits: -self.digits,
             ..self
