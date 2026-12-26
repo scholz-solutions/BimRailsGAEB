@@ -94,7 +94,7 @@ impl Document {
     /// room for later additions. Categories are always numbered in steps of 1.
     ///
     /// Use it only before the bill is sent to anyone. GAEB requires the numbers of
-    /// a tender (83) to stay the same in the bid (84), and those of an order (86)
+    /// a tender to stay the same in the bid, and those of an order
     /// up to the invoice.
     ///
     /// # Errors
@@ -205,21 +205,21 @@ pub(super) fn ids(node: &dyn Node) -> HashSet<String> {
     ids
 }
 
-/// Gives a new identifier to `entry` and the entries in it if they have none, or one
-/// that `document` already uses. The references between them follow.
-fn identify(entry: &mut Entry, document: &mut Document) {
+/// Gives a new identifier to the entries in `part` that have none, or one that `document`
+/// already uses. The references between them follow.
+pub(super) fn identify(part: &mut dyn Node, document: &mut Document) {
     let mut used = ids(document);
     // A new identifier must not make a reference to a missing entry valid.
-    let mut unfit = &used | &ids(entry);
+    let mut unfit = &used | &ids(part);
     let mut collect = |id: &mut String| {
         unfit.insert(id.clone());
         true
     };
     references(document, &mut collect);
-    references(entry, &mut collect);
+    references(part, &mut collect);
     let mut free = (1_u64..).map(|number| format!("_{number}"));
     let mut names = HashMap::new();
-    edit(entry, &mut |it: &mut Entry| {
+    edit(part, &mut |it: &mut Entry| {
         let old = it.id_mut().take();
         let own = old.clone().filter(|id| used.insert(id.clone()));
         let new = own.or_else(|| free.find(|id| !unfit.contains(id)));
@@ -228,7 +228,7 @@ fn identify(entry: &mut Entry, document: &mut Document) {
         }
         *it.id_mut() = new;
     });
-    references(entry, &mut |id| {
+    references(part, &mut |id| {
         if let Some(new) = names.get(id) {
             id.clone_from(new);
         }
@@ -255,7 +255,7 @@ pub(super) fn drop_references(document: &mut Document, before: &HashSet<String>)
 /// references for which it returns false, and the parts that make no sense without them,
 /// such as a lot group without lots. The source of a text always stays. Returns false if
 /// `node` itself makes no sense any more.
-fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) -> bool {
+pub(super) fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) -> bool {
     let is_source = (&*node as &dyn Any).is::<TextSource>();
     let is_choice = node.variant().is_some();
     let mut is_whole = true;
@@ -279,7 +279,7 @@ fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) ->
 }
 
 impl Entry {
-    fn id_mut(&mut self) -> &mut Option<String> {
+    pub(super) fn id_mut(&mut self) -> &mut Option<String> {
         match self {
             Self::Category(it) => &mut it.id,
             Self::Item(it) | Self::Hourly(it) | Self::Material(it) => &mut it.id,

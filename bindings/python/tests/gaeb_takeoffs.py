@@ -502,7 +502,7 @@ class _Takeoff:
 
 
 # The quantity in the file, which stays only if there is nothing to calculate.
-GIVEN = "42"
+GIVEN = "42.000"
 
 
 @st.composite

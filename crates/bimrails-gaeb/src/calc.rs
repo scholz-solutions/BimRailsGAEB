@@ -24,7 +24,7 @@ const MAX_DIGITS: u32 = 17;
 const PERCENT_DIGITS: u32 = 9;
 
 /// A calculated field. It cannot be set, and its value in a file only counts if the file
-/// lacks something to calculate it from, as in a bid (84).
+/// lacks something to calculate it from, as in a bid.
 /// [`Document::calculate`](crate::Document::calculate) fills it.
 ///
 /// If the file states something else than the result,
@@ -260,7 +260,7 @@ pub(crate) fn number(text: Option<&String>) -> Known<Option<Number>> {
 }
 
 /// The decimal number `digits / 10^scale`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Number {
     digits: i128,
     scale: u32,
@@ -317,6 +317,15 @@ impl Number {
         let dividend = product([self.digits, factor.digits, divisor.unit()])?;
         let below = product([self.unit(), factor.unit(), divisor.digits])?;
         Self::quantity(dividend, below, 13)
+    }
+
+    /// Returns the sum of two quantities.
+    pub(crate) fn plus(self, other: Self) -> Known<Self> {
+        let part = |it: Self, other: Self| it.digits.checked_mul(other.unit());
+        let parts = part(self, other).zip(part(other, self)).ok_or(Unknown)?;
+        let dividend = parts.0.checked_add(parts.1).ok_or(Unknown)?;
+        let divisor = self.unit().checked_mul(other.unit()).ok_or(Unknown)?;
+        Self::quantity(dividend, divisor, 11)
     }
 
     /// Orders parsed numbers by their value.

@@ -4,7 +4,7 @@ use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
 use crate::Error;
 use crate::calc::{Amount, Compare, Computed, Figure, Number};
-use crate::model::{Document, Phase, Version};
+use crate::model::{Document, DocumentKind, Version};
 use crate::rules::Cx;
 
 impl Document {
@@ -24,7 +24,7 @@ impl Document {
     /// calculated are not taken from the file but calculated, as by
     /// [`calculate`](Self::calculate). [`notices`](Self::notices) says where the file
     /// states something else. If an item has a total and a unit price but no
-    /// quantity, as in most bids (84), its quantity is calculated from them.
+    /// quantity, as in most bids, its quantity is calculated from them.
     ///
     /// White space around texts is dropped, except in formatted text, images, style
     /// sheets and rows of quantity takeoffs.
@@ -32,13 +32,13 @@ impl Document {
     /// # Errors
     ///
     /// If the file is truncated, is not XML or is nested too deeply, its encoding is
-    /// unknown or wrong, or the version or phase is missing or unknown.
+    /// unknown or wrong, or the version or kind is missing or unknown.
     pub fn from_xml(data: impl AsRef<[u8]>) -> Result<Self, Error> {
         let root = tree::parse(data.as_ref())?;
         // They come first, because the location of other fields depends on them.
         let version: Version = first(&root, "version")?;
-        let phase: Phase = first(&root, "phase")?;
-        let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
+        let kind: DocumentKind = first(&root, "kind")?;
+        let mut document = Document::read(&root, &Cx::new(version, kind.code()))?;
         document.derive_from_totals();
         document.calculate();
         document.compare_with_file();
@@ -46,7 +46,7 @@ impl Document {
     }
 }
 
-/// Reads a field of the document from wherever any version or phase has it.
+/// Reads a field of the document from wherever any version or kind has it.
 fn first<T: Read>(root: &Element, name: &str) -> Result<T, Error> {
     let mut bindings = Document::BINDINGS.iter();
     let binding = bindings.find(|binding| binding.member.name == name);

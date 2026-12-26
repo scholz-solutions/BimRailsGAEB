@@ -16,7 +16,7 @@
 //! complements. The complements are those of the client and are not inside a
 //! paragraph or division. Short texts have none.
 //!
-//! In a bid (84), a `detail` text keeps its structure, its attributes and the
+//! In a bid, a `detail` text keeps its structure, its attributes and the
 //! text complements, but not the text itself.
 
 use std::{fmt, slice};
@@ -495,7 +495,7 @@ pub struct AdditionalText {
     fields = "83Z 86ZR: stlb_bau standard_number standard_library client_complements detail outline_client_complements outline | 86ZE: catalogue_number"
 )]
 pub struct Description {
-    /// Identifier. It is the same in tender (83) and bid (84).
+    /// Identifier. It is the same in tender and bid.
     #[gaeb(path = "@ID", since = "3.2", format = "3.2: text 36")]
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
@@ -507,7 +507,7 @@ pub struct Description {
     /// The library of the standard text.
     #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
     pub standard_library: Option<StandardLibrary>,
-    /// Number in the catalogue the text comes from. In an individual order (86ZE),
+    /// Number in the catalogue the text comes from. In a call order,
     /// it is the ordinal number in the bill of the time contract.
     #[gaeb(
         path = "WICNo",
@@ -546,8 +546,8 @@ pub struct Description {
         required = "Z"
     )]
     pub outline: Option<Text>,
-    /// Comment on a bid in a price comparison (84P). The schemas also allow it in the
-    /// phases 80 to 82, but GAEB does not intend it there.
+    /// Comment on a bid in a price comparison (84P). The schemas also allow it in a
+    /// catalogue, a specification and a cost estimate, but GAEB does not intend it there.
     #[gaeb(
         path = "SubmissionComment",
         since = "3.2",
@@ -577,7 +577,7 @@ pub struct TextComplement {
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
-    /// Identifier. It is the same in tender (83) and bid (84).
+    /// Identifier. It is the same in tender and bid.
     #[gaeb(path = "@ID", since = "3.2", format = "3.2: text 36")]
     pub id: Option<String>,
     /// Number of the mark in the text.

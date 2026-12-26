@@ -1,5 +1,6 @@
 """The amounts of a bill of quantities. README.md explains each test."""
 
+from collections import Counter
 from collections.abc import Callable
 from decimal import Decimal
 from itertools import count
@@ -33,22 +34,19 @@ from bimrails_gaeb import (
     Reference,
     ReferenceGroup,
     Totals,
-    convert,
+    WorkPackage,
     edit,
     find_all,
-    from_xml,
-    notices,
-    remove_entry,
-    take_over_bid,
-    to_xml,
 )
 from gaeb_amounts import check_amounts, costs_by_type, name
 from gaeb_schemas import (
     Edition,
     each_with_amounts,
     each_with_takeoffs,
+    has_costs,
+    kind_of,
 )
-from gaeb_steps import has_costs
+from gaeb_steps import in_phase
 from gaeb_takeoffs import GIVEN, formulas, mostly, rounded, takeoffs
 from hypothesis import given, note
 from hypothesis import strategies as st
@@ -82,6 +80,7 @@ WITH_RESULTS = {
     "VATPart": {"TotalNetPart", "VATAmount"},
 }
 
+NONE = st.just([])
 UNIT_PRICE = st.builds(Price, unit=PRICES)
 PRICE = st.builds(
     Price,
@@ -281,11 +280,13 @@ NESTED_COSTS = _costs(
 def _with_ids(document: Document) -> Document:
     """Gives the items and categories numbers, and identifiers for the references."""
     for kind, label in [(Item, "item"), (Category, "category"), (MarkupItem, "markup")]:
-        numbers = map(str, count())
+        numbers = count()
 
         def identify(it: Any, label: str = label, numbers: Any = numbers) -> Any:
             number = next(numbers)
-            return it.__replace__(id=f"{label}{number}", number=number)
+            # An item and a markup item cannot have the same number.
+            own = number + 100 * (label == "markup")
+            return it.__replace__(id=f"{label}{number}", number=str(own))
 
         document = edit(document, kind, identify)
     return document
@@ -320,11 +321,17 @@ CHANGES = [
     _each(Totals, lump_sum="3"),
     _each(Category, content=None),
     lambda document: edit(document, Content, lambda it: type(it)(it.value[1:])),
-    lambda document: remove_entry(document, "category0"),
+    lambda document: document.remove_entry("category0"),
     lambda document: document.__replace__(
         bill_of_quantities=document.bill_of_quantities.__replace__(lot_groups=())
     ),
 ]
+
+
+def _price(it: Item | MarkupItem) -> str | None:
+    """The price that is given for an item, or the markup in percent."""
+    price = it.price if isinstance(it, Item) else None
+    return (price and price.unit) or it.markup
 
 
 def _check_bid(document: Document, data: st.DataObject) -> None:
@@ -336,7 +343,7 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     document = edit(document, MarkupItem, known)
     figures = _figures(document)
     # The document still has the marks for them, but its file does not.
-    bid, _ = convert(document, phase="84")
+    bid, _ = WorkPackage().create_bid(document)
     assert _figures(bid) == figures
     change = data.draw(st.sampled_from(CHANGES))
     assert _figures(change(bid)) == _figures(change(document))
@@ -349,14 +356,27 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     if any(it.lump_sum or it.discount_amount for it in levels):
         marks = {"alternative": None, "change_order": None, "not_applicable": None}
         document = _each(Category, **marks)(document)
-    written = to_xml(convert(document, phase="84")[0])
+    written = WorkPackage().create_bid(document)[0].to_xml()
     note(written)
-    sent = from_xml(written)
+    sent = Document.from_xml(written)
     # No quantity follows from a price of zero, so the total of such an item may be missing.
     totals = [it.total or 0 for it in find_all(document, Item)]
     assert [it.total or 0 for it in find_all(sent, Item)] == totals
-    tender = document.__replace__(phase="83")
-    assert _figures(take_over_bid(tender, sent)) == _figures(document)
+    tender = document.__replace__(kind="tender")
+    package = WorkPackage([tender, sent, document])
+    order, _ = package.create_order(sent)
+    assert _figures(order) == _figures(package.create_order(document)[0])
+    comparison = package.compare_bids()
+    assert [it.kind for it in comparison.offers] == ["cost estimate", "bid"]
+    for column, own in enumerate([document, sent]):
+        assert own.bill_of_quantities
+        total = own.bill_of_quantities.totals.total_net
+        assert comparison.offers[column].total_net == total
+        prices = [it.prices[column] for it in comparison.items]
+        wanted = [*find_all(own, Item), *find_all(own, MarkupItem)]
+        assert Counter(it.total for it in prices if it) == Counter(
+            it.total for it in wanted if it.total is not None or _price(it)
+        )
     # It does not show the items of a markup and the lots of a group, whose VAT matters.
     if find_all(document, MarkupItem) or find_all(document, LotGroup):
         shown = [it[:2] for it in _figures(document)]
@@ -382,10 +402,37 @@ def _check_percent(percent: str | None, share: Decimal) -> None:
         assert abs(Decimal(percent or 0) / 100 - share) <= Decimal("5e-9")
 
 
+def _check_invoice(order: Document, data: st.DataObject) -> None:
+    """Checks the invoice for an order that consists of several documents."""
+    invoice, _ = WorkPackage().create_invoice(order, version="3.4")
+    ids = [it.id for it in find_all(order, Item)]
+    # The first order lacks some items, which a change order adds.
+    first = order
+    for id in data.draw(st.lists(st.sampled_from(ids), unique=True) if ids else NONE):
+        first = first.remove_entry(id)
+    package = WorkPackage([first, order])
+    assert package.create_invoice(first, version="3.4")[0] == invoice
+    package.add(invoice)
+    later, _ = package.create_invoice(order, version="3.4")
+    assert invoice.bill_of_quantities
+    assert later.invoice
+    total = invoice.bill_of_quantities.totals.total_net
+    earlier = [it.total_net for it in later.invoice.previous_invoices]
+    assert earlier == [None if total is None else str(total)]
+
+    # A call order has no prices. They are those of the order.
+    call, _ = package.create_call_order(order, version="3.4")
+    assert not find_all(call, Price)
+    called, _ = package.create_invoice(call)
+    prices = {it.full_number: it.price for it in find_all(invoice, Item)}
+    for it in find_all(called, Item):
+        assert it.price == prices.get(it.full_number, it.price)
+
+
 def _check_as_percentages(order: Document, markup: str) -> None:
     """Checks what was agreed where another file can only express it as a percentage."""
     # An invoice for a part of the work gets only a part of a discount.
-    invoice, _ = convert(order, phase="89", version="3.4")
+    invoice, _ = WorkPackage().create_invoice(order, version="3.4")
     invoiced = {it.id: it.totals for it in find_all(invoice, Category)}
     for it in find_all(order, Category):
         total, discount = it.totals.total, it.totals.discount_amount
@@ -410,7 +457,7 @@ def _check_as_percentages(order: Document, markup: str) -> None:
     # A zero is the same as none.
     marked = edit(order, Item, lambda it: it.__replace__(markup=it.markup and "0"))
     marked = edit(marked, Category, lambda it: it.__replace__(markup=markup))
-    converted, _ = convert(marked, phase=order.phase)
+    converted, _ = marked.convert(order.version)
     items = zip(find_all(order, Item), find_all(converted, Item), strict=True)
     for old, new in items:
         if old.price and new.price:
@@ -421,8 +468,8 @@ def _check_as_percentages(order: Document, markup: str) -> None:
 
 def _deviating(file: etree._Element) -> int:
     """How many results in the file are not those of the library."""
-    document = from_xml(etree.tostring(file))
-    return sum(it.kind == "deviating" for it in notices(document))
+    document = Document.from_xml(etree.tostring(file))
+    return sum(it.kind == "deviating" for it in document.notices())
 
 
 @each_with_amounts
@@ -440,9 +487,9 @@ def test_all_amounts_are_right_to_the_cent(
         content = {"bill_of_quantities": data.draw(bills)}
     # The file of a bid does not say what counts, so it is checked as an estimate first.
     shown = "82" if phase == "84" else phase
-    document = Document(version=edition.name, phase=shown).__replace__(**content)
-    document = _with_ids(document)
-    written = to_xml(document)
+    document = Document(version=edition.name, kind=kind_of(shown), **content)
+    document = _with_ids(in_phase(document, edition, shown))
+    written = document.to_xml()
     note(written)
     file = etree.fromstring(written)
     check_amounts(file)
@@ -459,6 +506,7 @@ def test_all_amounts_are_right_to_the_cent(
         assert _deviating(file) == 1
     if phase == "86":
         _check_as_percentages(document, data.draw(PERCENT))
+        _check_invoice(document, data)
     if phase == "84":
         _check_bid(document, data)
 
@@ -483,14 +531,16 @@ def test_all_quantities_follow_from_the_takeoff(
     for i, (rows, _) in enumerate(items):
         lines = [QuantityDeterminationLine(takeoff=row) for row in rows]
         takeoff = QuantityDetermination(quantity=GIVEN, lines=lines)
-        entries.append(Entry.Item(Item(id=f"id{i}", quantity_determination=takeoff)))
+        item = Item(id=f"id{i}", number=str(i), quantity_determination=takeoff)
+        entries.append(Entry.Item(item))
     bill = BillOfQuantities(id="bill", name="LV", content=Content.Items(entries))
-    document = Document(version=edition.name, phase=phase, bill_of_quantities=bill)
+    kind = kind_of(phase)
+    document = Document(version=edition.name, kind=kind, bill_of_quantities=bill)
 
     quantities = [quantity for _, quantity in items]
     takeoffs = find_all(document, QuantityDetermination)
     assert [it.quantity for it in takeoffs] == quantities
-    file = etree.fromstring(to_xml(document))
+    file = etree.fromstring(document.to_xml())
     nodes = [*file.iterfind(".//{*}Item/{*}QtyDeterm/{*}Qty")]
     written = [quantity for quantity in quantities if quantity]
     assert [node.text for node in nodes] == written
@@ -498,3 +548,20 @@ def test_all_quantities_follow_from_the_takeoff(
     for node in nodes:
         node.text = "1234567.891"
     assert _deviating(file) == len(written) - written.count(GIVEN)
+
+    # An invoice bills the rows of several files, which can refer to each other.
+    if phase in {"31", "86", "87"}:
+        first = edit(
+            document,
+            QuantityDetermination,
+            lambda it: it.__replace__(quantity=GIVEN, lines=it.lines[:1]),
+        )
+        second = edit(
+            document,
+            QuantityDetermination,
+            lambda it: it.__replace__(quantity=None, lines=it.lines[1:]),
+        )
+        package = WorkPackage()
+        invoice, _ = package.create_invoice(document, [first, second], version="3.4")
+        billed = [it.billed_quantity for it in find_all(invoice, Item)]
+        assert billed == quantities

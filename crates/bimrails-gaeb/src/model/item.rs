@@ -168,7 +168,7 @@ pub struct Item {
     /// Status in an alternative bid.
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
-    /// Cost approaches, only in the phases 50 to 52 and 80.
+    /// Cost approaches, only in documents about costs, calculations and catalogues.
     #[gaeb(path = "CostApproach", only = "50 51 52 80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).

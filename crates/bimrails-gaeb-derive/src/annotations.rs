@@ -41,6 +41,9 @@ pub(crate) struct Container {
     /// The elements that hold the texts of a value list with `texts`, separated
     /// by spaces.
     pub(crate) elements: Option<String>,
+    /// The API names the values of a value list by their variants instead of the texts in
+    /// the file: `call order` stands for `CallOrder`. `name` at a variant sets another one.
+    pub(crate) names: Flag,
     /// A condition and the names of the only fields or variants that are allowed where
     /// it holds, e.g. `31: id number`. It is short for `forbidden` on all others.
     /// Several are separated by `|`.
@@ -91,6 +94,8 @@ pub(crate) struct Field {
     raw: Flag,
     /// The elements above the value are written even without a value.
     wrapper: Flag,
+    /// The text belongs to another field, which writes it. This one only says how.
+    shared: Flag,
     /// Name of the element in front of which the value is written, if there is
     /// one. Otherwise the elements have the order of the fields.
     before: Option<String>,
@@ -151,6 +156,9 @@ pub(crate) struct Variant {
     /// Texts of the variant if the list is spread over several `elements`, separated
     /// by spaces. They can have conditions like `value`.
     texts: Option<String>,
+    /// The name in the API if it does not follow from that of the variant; see `names` of
+    /// the type.
+    name: Option<String>,
     /// Another text that is read as this variant; with `texts`, of the first
     /// element.
     pub(crate) alias: Option<String>,
@@ -278,6 +286,7 @@ impl Field {
     fn binding(&self) -> Tokens {
         let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
+        let shared = self.shared.is_present();
         let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
         let ty = &self.ty;
         let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
@@ -285,6 +294,7 @@ impl Field {
             path: #path,
             raw: #raw,
             wrapper: #wrapper,
+            shared: #shared,
             before: #before,
             bare: false,
             variants: || <#value as crate::xml::binding::Bindings>::BINDINGS,
@@ -324,6 +334,18 @@ impl Field {
 }
 
 impl Variant {
+    /// The name in the API: the words of the identifier, unless it is given.
+    pub(crate) fn name(&self) -> String {
+        self.name.clone().unwrap_or_else(|| {
+            let ident = self.ident.to_string();
+            let words = ident.chars().flat_map(|c| {
+                let space = c.is_uppercase().then_some(' ');
+                space.into_iter().chain(c.to_lowercase())
+            });
+            words.collect::<String>().trim().to_owned()
+        })
+    }
+
     /// The type of the variant's value; none for a unit variant.
     pub(crate) fn ty(&self) -> Option<&syn::Type> {
         self.fields.fields.first()
@@ -399,6 +421,7 @@ impl Variant {
             path: #path,
             raw: false,
             wrapper: #wrapper,
+            shared: false,
             before: &[],
             bare: #bare,
             variants: #variants,

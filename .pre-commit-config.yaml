@@ -78,22 +78,27 @@ repos:
         name: the model does not use XML
         entry: \b(xml::|quick_xml)
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|notices|transform|node|rules|format|error)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|notices|transform|package|node|rules|format|error)(/.+)?\.rs$
       - id: layers-base
         name: the base modules only use each other
-        entry: '^\s*use (crate|super)::(?!(Version|Error|calc|format|node|rules|takeoff)\b)|crate::(model|notices|transform)\b'
+        entry: '^\s*use (crate|super)::(?!(Version|Error|calc|format|node|rules|takeoff)\b)|crate::(model|notices|transform|package)\b'
         language: pygrep
         files: ^crates/bimrails-gaeb/src/(calc|takeoff|node|rules|format|error)\.rs$
       - id: layers-model
         name: the model does not use the modules above it
-        entry: use crate::(\{|(notices|transform|Notice|NoticeKind|Place)\b)|crate::(notices|transform)\b
+        entry: use crate::(\{|(notices|transform|package|Notice|NoticeKind|Place)\b)|crate::(notices|transform|package)\b
         language: pygrep
         files: ^crates/bimrails-gaeb/src/model(/.+)?\.rs$
       - id: layers-notices
         name: the notices only read the model
-        entry: use crate::(\{|Place\b)|crate::transform\b|&mut dyn (Node|Slot)
+        entry: use crate::(\{|Place\b)|crate::(transform|package)\b|&mut dyn (Node|Slot)
         language: pygrep
         files: ^crates/bimrails-gaeb/src/notices\.rs$
+      - id: layers-transform
+        name: the conversions do not use the package
+        entry: crate::package\b|use crate::WorkPackage
+        language: pygrep
+        files: ^crates/bimrails-gaeb/src/transform(/.+)?\.rs$
       # Regenerates the stubs and fails if they were out of date.
       - id: stubs
         name: Python stubs

@@ -1,34 +1,30 @@
 //! The document: information about the file, the project and the award.
 
 use std::any::Any;
-use std::fmt;
-use std::str::FromStr;
 
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
     AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
-    CostDetermination, Currency, IndividualOrder, Invoice, NamedAddress, Order, Site, Text,
-    WageChange, YesNo,
+    CostDetermination, CostNumbers, Currency, IndividualOrder, Invoice, NamedAddress, Order, Site,
+    Text, WageChange, YesNo,
 };
-use crate::Error;
 use crate::node::{self, Part};
 
 /// A GAEB DA XML document.
 ///
-/// Its phase decides what it contains: a bill of quantities (80 to 87), its
-/// calculation (52) or quantity determination (31), a time contract (83Z to 86ZE), an
-/// invoice (89 and 89B), the costs of a construction project (50 and 51), or an order
-/// between a trade business and a wholesaler (93, 94, 96 and 97).
+/// Its [`kind`](Self::kind) decides what it contains: most kinds a bill of quantities,
+/// others the costs of a construction project, or an order between a trade business and a
+/// wholesaler.
 ///
 /// A method that fails leaves the document as it was.
-// A new phase adds fields here and a variant to `Phase`. This way it breaks no user.
+// A new kind adds fields here and a variant to `DocumentKind`. This way it breaks no user.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[non_exhaustive]
 #[gaeb(
     root = "GAEB",
     namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project phase award client contractor bill_of_quantities | 50 51: version creation project phase cost_determination additional_texts | 93 94 96 97: version creation project phase order additional_texts white_space | Z: version creation phase award individual_order client contractor sites bill_of_quantities"
+    fields = "31: version creation project kind award client contractor bill_of_quantities | 50 51: version creation project kind cost_determination additional_texts | 93 94 96 97: version creation project kind order additional_texts white_space | Z: version creation kind award individual_order client contractor sites bill_of_quantities"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
@@ -41,12 +37,12 @@ pub struct Document {
     /// The project.
     #[gaeb(path = "31: QtyDeterm/PrjInfo | PrjInfo", forbidden = "3.2 31")]
     pub project: Option<Project>,
-    /// Exchange phase.
+    /// What kind of document it is, e.g. `bid`. GAEB calls it the exchange phase.
     #[gaeb(
         path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | 89: Invoice/DP | Award/DP",
         required
     )]
-    pub phase: Phase,
+    pub kind: DocumentKind,
     /// Information about the award.
     #[gaeb(
         path = "31: QtyDeterm/. | Award/AwardInfo",
@@ -54,7 +50,7 @@ pub struct Document {
         required = "Z"
     )]
     pub award: Option<AwardInfo>,
-    /// Information about an individual order of a master agreement.
+    /// Information about a call order.
     #[gaeb(
         path = "Award/IndivAgrInfo",
         since = "3.2",
@@ -125,12 +121,12 @@ pub struct Document {
 impl Document {
     /// Creates an empty document.
     #[must_use]
-    pub fn new(version: Version, phase: Phase) -> Self {
+    pub fn new(version: Version, kind: DocumentKind) -> Self {
         Self {
             version,
             creation: Creation::default(),
             project: None,
-            phase,
+            kind,
             award: None,
             individual_order: None,
             client: None,
@@ -145,6 +141,17 @@ impl Document {
             wage_change: None,
             additional_texts: Vec::new(),
             white_space: None,
+        }
+    }
+
+    /// The number that a file has for the kind. For costs, it also says how they are
+    /// numbered.
+    pub(crate) fn phase(&self) -> &'static str {
+        let numbers = self.cost_determination.as_ref().and_then(|it| it.numbers);
+        match (self.kind, numbers) {
+            (DocumentKind::CostCatalogue, Some(CostNumbers::Full)) => "50.2",
+            (DocumentKind::CostDetermination, Some(CostNumbers::Full)) => "51.2",
+            (kind, _) => kind.code(),
         }
     }
 
@@ -236,159 +243,120 @@ pub fn find_all<T: Part>(within: &dyn Part) -> Vec<&T> {
     node::find(within)
 }
 
-/// Version and edition of the GAEB DA XML standard.
+/// Version and edition of the GAEB DA XML standard. The name is the number, with the year
+/// of the edition if there are several, e.g. `3.2` or `3.3-2021`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Gaeb)]
-#[gaeb(elements = "Version VersDate")]
+#[gaeb(elements = "Version VersDate", names)]
 pub enum Version {
     /// 3.1, edition 2007-11; also read for unknown editions of 3.1.
-    #[gaeb(texts = "3.1 2007-11")]
+    #[gaeb(texts = "3.1 2007-11", name = "3.1-2007")]
     V3_1_2007,
     /// 3.1, edition 2009-12; also read for version 3.0.
-    #[gaeb(texts = "3.1 2009-12", alias = "3.0")]
+    #[gaeb(texts = "3.1 2009-12", alias = "3.0", name = "3.1-2009")]
     V3_1_2009,
     /// 3.2, edition 2013-10; the files of a time contract name the edition 2014-03.
-    #[gaeb(texts = "Z: 3.2 2014-03 | 3.2 2013-10")]
+    #[gaeb(texts = "Z: 3.2 2014-03 | 3.2 2013-10", name = "3.2")]
     V3_2,
     /// 3.3, edition 2021-05; also read for unknown editions of 3.3.
-    #[gaeb(texts = "3.3 2021-05")]
+    #[gaeb(texts = "3.3 2021-05", name = "3.3-2021")]
     V3_3_2021,
-    /// 3.3, edition 2023-01, which has only phase 31.
-    #[gaeb(texts = "3.3 2023-01")]
+    /// 3.3, edition 2023-01, which has only the quantity determination.
+    #[gaeb(texts = "3.3 2023-01", name = "3.3-2023")]
     V3_3_2023,
     /// 3.4, edition 2026-09.
-    #[gaeb(texts = "3.4 2026-09")]
+    #[gaeb(texts = "3.4 2026-09", name = "3.4")]
     V3_4,
 }
 
 impl Version {
-    const NAMES: [(Self, &str); 6] = [
-        (Self::V3_1_2007, "3.1-2007"),
-        (Self::V3_1_2009, "3.1-2009"),
-        (Self::V3_2, "3.2"),
-        (Self::V3_3_2021, "3.3-2021"),
-        (Self::V3_3_2023, "3.3-2023"),
-        (Self::V3_4, "3.4"),
-    ];
-
     /// The version number without the edition, e.g. `3.1`.
     pub(crate) fn number(self) -> &'static str {
         self.code().split(' ').next().unwrap_or_default()
     }
 }
 
-/// Formats the number, with the year of the edition if there are several, e.g. `3.2`
-/// or `3.3-2021`.
-impl fmt::Display for Version {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut names = Self::NAMES.iter();
-        let (_, name) = names.find(|(own, _)| own == self).ok_or(fmt::Error)?;
-        f.pad(name)
-    }
-}
-
-/// Reads what [`Display`](fmt::Display) writes.
-impl FromStr for Version {
-    type Err = Error;
-
-    fn from_str(text: &str) -> Result<Self, Error> {
-        let found = Self::NAMES.iter().find(|(_, name)| *name == text);
-        found.map(|(own, _)| *own).ok_or_else(|| {
-            let known = Self::NAMES.map(|(_, name)| name).join(", ");
-            Error::new("Version", format!("{text:?} is none of {known}"))
-        })
-    }
-}
-
-/// Exchange phase.
+/// The kind of a document. The number in brackets is what GAEB calls the exchange phase
+/// (Austauschphase), e.g. in the file name `bid.x84`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Gaeb)]
+#[gaeb(names)]
 #[non_exhaustive]
-pub enum Phase {
-    /// 31, quantity determination (Mengenermittlung); not in 3.1. The only phase of
-    /// 3.3 edition 2023-01.
+pub enum DocumentKind {
+    /// Quantity determination (Mengenermittlung, 31); not in 3.1. The only kind in 3.3
+    /// edition 2023-01.
     #[gaeb(value = "31", since = "3.2")]
     QuantityDetermination,
-    /// 50.1, construction cost catalogue (Baukostenkatalog) whose sections and
-    /// elements have only the part of the number for their level.
-    #[gaeb(value = "50.1", only = "3.3-2021 3.4")]
-    CostCatalogue1,
-    /// 50.2, construction cost catalogue whose sections and elements have the
-    /// full number.
-    #[gaeb(value = "50.2", only = "3.3-2021 3.4")]
-    CostCatalogue2,
-    /// 51.1, cost determination (Kostenermittlung) with numbers as in 50.1.
-    #[gaeb(value = "51.1", only = "3.3-2021 3.4")]
-    CostDetermination1,
-    /// 51.2, cost determination with numbers as in 50.2.
-    #[gaeb(value = "51.2", only = "3.3-2021 3.4")]
-    CostDetermination2,
-    /// 52, calculation of a bill of quantities (Kalkulationsdaten); not in 3.1.
+    /// Construction cost catalogue (Baukostenkatalog, 50.1 and 50.2); only since 3.3.
+    #[gaeb(value = "50.2: 50.2 | 50.1", only = "3.3-2021 3.4")]
+    CostCatalogue,
+    /// Cost determination (Kostenermittlung, 51.1 and 51.2); only since 3.3.
+    #[gaeb(value = "51.2: 51.2 | 51.1", only = "3.3-2021 3.4")]
+    CostDetermination,
+    /// Calculation of a bill of quantities (Kalkulationsdaten, 52); not in 3.1.
     #[gaeb(value = "52", only = "3.2..3.3-2021 3.4")]
     Calculation,
-    /// 80, bill data for any purpose (Universelle LV-Daten), e.g. a catalogue of items
+    /// Bill data for any purpose (Universelle LV-Daten, 80), e.g. a catalogue of items
     /// (LV-Katalog); not in 3.1.
     #[gaeb(value = "80", only = "3.2..3.3-2021 3.4")]
     Catalogue,
-    /// 81, description of works (Leistungsbeschreibung).
+    /// Description of works (Leistungsbeschreibung, 81).
     #[gaeb(value = "81", only = "..3.3-2021 3.4")]
-    TenderSpecification,
-    /// 82, cost estimate (Kostenanschlag).
+    Specification,
+    /// Cost estimate (Kostenanschlag, 82).
     #[gaeb(value = "82", only = "..3.3-2021 3.4")]
     CostEstimate,
-    /// 83, request for bids, also called tender (Angebotsaufforderung).
+    /// Tender, the request of the client for bids (Angebotsaufforderung, 83).
     #[gaeb(value = "83", only = "..3.3-2021 3.4")]
-    RequestForBids,
-    /// 84, bid (Angebotsabgabe).
+    Tender,
+    /// Bid (Angebotsabgabe, 84).
     #[gaeb(value = "84", only = "..3.3-2021 3.4")]
     Bid,
-    /// 85, alternative bid (Nebenangebot).
+    /// Alternative bid (Nebenangebot, 85).
     #[gaeb(value = "85", only = "..3.3-2021 3.4")]
     AlternativeBid,
-    /// 86, contract award, also called order (Auftragserteilung).
+    /// Order, the award of the contract (Auftragserteilung, 86).
     #[gaeb(value = "86", only = "..3.3-2021 3.4")]
-    ContractAward,
-    /// 83Z, request for bids on a time contract with given prices (Zeitvertragsarbeiten,
-    /// Auf- und Abgebotsverfahren); not in 3.1.
+    Order,
+    /// Tender for a time contract with given prices (Zeitvertragsarbeiten, Auf- und
+    /// Abgebotsverfahren, 83Z); not in 3.1.
     #[gaeb(value = "83Z", only = "3.2..3.3-2021 3.4")]
-    TimeContractRequest,
-    /// 84Z, bid on a time contract: a markup or markdown on the given prices; not in
-    /// 3.1.
+    TimeContractTender,
+    /// Bid on a time contract, a markup or markdown on the given prices (84Z); not in 3.1.
     #[gaeb(value = "84Z", only = "3.2..3.3-2021 3.4")]
     TimeContractBid,
-    /// 86ZR, award of a time contract (Rahmenauftrag); not in 3.1.
+    /// Time contract, the award of the bid on it (Rahmenauftrag, 86ZR); not in 3.1.
     #[gaeb(value = "86ZR", only = "3.2..3.3-2021 3.4")]
-    TimeContractAward,
-    /// 86ZE, individual order under a time contract (Einzelauftrag); not in 3.1.
+    TimeContract,
+    /// Call order, an individual order under a time contract (Einzelauftrag, 86ZE); not in
+    /// 3.1.
     #[gaeb(value = "86ZE", only = "3.2..3.3-2021 3.4")]
-    TimeContractOrder,
-    /// 87, order confirmation (Auftragsbestätigung); not in 3.1 edition
-    /// 2007-11.
+    CallOrder,
+    /// Order confirmation (Auftragsbestätigung, 87); not in 3.1 edition 2007-11.
     #[gaeb(value = "87", only = "3.1-2009..3.3-2021 3.4")]
     OrderConfirmation,
-    /// 89, invoice (Rechnung); not in 3.1.
+    /// Invoice (Rechnung, 89); not in 3.1.
     #[gaeb(value = "89", only = "3.2..3.3-2021 3.4")]
     Invoice,
-    /// 89B, information that supplements an electronic invoice of another format,
-    /// e.g. `XRechnung` (Rechnungsbegründende Unterlage); only since 3.3.
+    /// Supplement to an electronic invoice of another format, e.g. `XRechnung`
+    /// (Rechnungsbegründende Unterlage, 89B); only since 3.3.
     #[gaeb(value = "89B", only = "3.3-2021 3.4")]
     InvoiceSupplement,
-    /// 93, price inquiry of a trade business (Handel-Preisanfrage); not in 3.1
-    /// edition 2009-12.
+    /// Price inquiry of a trade business (Handel-Preisanfrage, 93); not in 3.1 edition
+    /// 2009-12.
     #[gaeb(value = "93", only = "3.1-2007 3.2..3.3-2021 3.4")]
     PriceInquiry,
-    /// 94, quotation of a wholesaler (Handel-Preisangebot); not in 3.1 edition
-    /// 2009-12.
+    /// Quotation of a wholesaler (Handel-Preisangebot, 94); not in 3.1 edition 2009-12.
     #[gaeb(value = "94", only = "3.1-2007 3.2..3.3-2021 3.4")]
-    PriceQuotation,
-    /// 96, purchase order (Handel-Bestellung); not in 3.1 edition 2009-12.
+    Quotation,
+    /// Purchase order (Handel-Bestellung, 96); not in 3.1 edition 2009-12.
     #[gaeb(value = "96", only = "3.1-2007 3.2..3.3-2021 3.4")]
     PurchaseOrder,
-    /// 97, confirmation of a purchase order (Handel-Auftragsbestätigung); not in
-    /// 3.1 edition 2009-12.
+    /// Confirmation of a purchase order (Handel-Auftragsbestätigung, 97); not in 3.1
+    /// edition 2009-12.
     #[gaeb(value = "97", only = "3.1-2007 3.2..3.3-2021 3.4")]
     PurchaseOrderConfirmation,
 }
 
-impl Phase {
+impl DocumentKind {
     pub(crate) fn is_time_contract(self) -> bool {
         self.code().contains('Z')
     }
@@ -397,11 +365,22 @@ impl Phase {
     pub(crate) fn is_order(self) -> bool {
         matches!(
             self,
-            Self::ContractAward
-                | Self::OrderConfirmation
-                | Self::TimeContractAward
-                | Self::TimeContractOrder
+            Self::Order | Self::OrderConfirmation | Self::TimeContract | Self::CallOrder
         )
+    }
+
+    /// Whether it contains only the answers to a tender.
+    pub(crate) fn is_answer(self) -> bool {
+        matches!(self, Self::Bid | Self::TimeContractBid)
+    }
+
+    pub(crate) fn is_bid(self) -> bool {
+        self.is_answer() || self == Self::AlternativeBid
+    }
+
+    /// Whether it contains costs by building elements instead of a bill of quantities.
+    pub(crate) fn has_costs(self) -> bool {
+        matches!(self, Self::CostCatalogue | Self::CostDetermination)
     }
 
     pub(crate) fn is_invoice(self) -> bool {

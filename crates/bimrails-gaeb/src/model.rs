@@ -1,4 +1,4 @@
-//! The types of the model: one set for all versions and phases.
+//! The types of the model: one set for all versions and kinds of documents.
 //!
 //! The types follow the meaning of the data, not the structure of the XML. Each
 //! meaning has one type, no matter where in a document it occurs. What the version

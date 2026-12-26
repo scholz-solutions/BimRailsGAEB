@@ -16,7 +16,7 @@ name = "_core"
 
 [dependencies]
 bimrails-gaeb.workspace = true
-pyo3 = { workspace = true, features = ["abi3-py311"] }
+pyo3 = { workspace = true, features = ["abi3-py311", "multiple-pymethods"] }
 
 [build-dependencies]
 proc-macro2.workspace = true

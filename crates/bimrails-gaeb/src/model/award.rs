@@ -177,7 +177,7 @@ pub struct ChangeOrder {
     /// (Hauptauftrag) and 999 for all work ordered so far.
     #[gaeb(path = "CONo", format = "range 0 999", required)]
     pub number: Option<String>,
-    /// Exchange phase of the change order.
+    /// Step of the negotiation of the change order.
     #[gaeb(path = "COPhase")]
     pub phase: Option<ChangeOrderPhase>,
     /// Status.
@@ -249,7 +249,7 @@ pub struct ChangeOrderMark {
     pub status: Option<ChangeOrderStatus>,
 }
 
-/// Exchange phase of a change order.
+/// Step of the negotiation of a change order.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ChangeOrderPhase {
     /// Request for a change order bid.
@@ -452,8 +452,7 @@ pub struct MasterAgreement {
     pub requester: Option<Text>,
 }
 
-/// Information about an individual order of a master agreement
-/// (Einzelauftrag).
+/// Information about a call order (Einzelauftrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct IndividualOrder {
     /// Contact person.

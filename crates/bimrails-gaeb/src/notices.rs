@@ -1,5 +1,5 @@
 //! What a person should know about the content of a document: what a conversion left
-//! out, and what is missing or wrong in the current version and phase.
+//! out, and what is missing or wrong in the current version and kind.
 //!
 //! All rules are annotations of the model. This module only reads the document.
 
@@ -10,7 +10,7 @@ use std::{fmt, iter};
 
 use crate::calc::Figure;
 use crate::format::{Fault, Format, is_xml_char};
-use crate::model::{BillOfQuantities, Document, Phase, Text};
+use crate::model::{BillOfQuantities, Document, DocumentKind, Text};
 use crate::node::{Node, Slot, id};
 use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
@@ -45,17 +45,17 @@ pub enum NoticeKind {
     LeftOut,
     /// Another value was put in its place.
     Replaced,
-    /// The version and phase require the field.
+    /// The version and kind require the field.
     Missing,
     /// The bidder has not answered yet: a price, a percentage, a requested quantity
     /// or a text complement. The file is valid without it.
     Unanswered,
-    /// The text or number is longer than the version and phase allow.
+    /// The text or number is longer than the version and kind allow.
     TooLong,
     /// The value is not written as it has to be, e.g. a number with a comma, or a number is
     /// out of range.
     Malformed,
-    /// The version and phase do not allow the value here, or it has to be unique.
+    /// The version and kind do not allow the value here, or it has to be unique.
     NotAllowed,
     /// The file states something else than what the library has calculated, e.g. as the total
     /// of an item. The document contains the calculated value, and only this one is written.
@@ -65,7 +65,7 @@ pub enum NoticeKind {
 impl NoticeKind {
     /// Returns the name of the kind, e.g. `too long`.
     #[must_use]
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::LeftOut => "left out",
             Self::Replaced => "replaced",
@@ -86,7 +86,7 @@ impl fmt::Display for Notice {
 }
 
 impl Document {
-    /// Returns what is missing or wrong in the document for its version and phase, in
+    /// Returns what is missing or wrong in the document for its version and kind, in
     /// the order of the document.
     ///
     /// If there are none, or only those of the kinds [`NoticeKind::Unanswered`] and
@@ -100,7 +100,7 @@ impl Document {
     /// the amounts and full numbers are taken as they are: after assigning to a field
     /// directly, call [`calculate`](Self::calculate) first.
     ///
-    /// Content without a place in the file of a bid (84) is no notice, because `to_xml`
+    /// Content without a place in the file of a bid is no notice, because `to_xml`
     /// leaves it out.
     ///
     /// # Examples
@@ -117,8 +117,12 @@ impl Document {
     /// ```
     #[must_use]
     pub fn notices(&self) -> Vec<Notice> {
-        let cx = Cx::new(self.version, self.phase.code());
-        let mut search = Search::default();
+        let cx = Cx::new(self.version, self.phase());
+        let document = format!("{}, version {}", self.kind, self.version);
+        let mut search = Search {
+            document: document.clone(),
+            ..Search::default()
+        };
         search.node(self, &Path::Document, &cx);
         // Whether a name is unique and a reference has a target is only known at the end.
         let Search { names, targets, .. } = &search;
@@ -129,6 +133,7 @@ impl Document {
         let wrong: HashSet<_> = wrong.collect();
         if !wrong.is_empty() {
             search = Search {
+                document,
                 wrong,
                 ..Search::default()
             };
@@ -150,6 +155,8 @@ enum Name<'a> {
 /// The notices found so far, and what is needed for them.
 #[derive(Default)]
 struct Search<'a> {
+    /// Kind and version of the document, for the texts.
+    document: String,
     notices: Vec<Notice>,
     /// How many bills of quantities were reached.
     bills: usize,
@@ -164,7 +171,7 @@ struct Search<'a> {
 }
 
 /// The first field or the variant that rules are for, and what they depend on besides the
-/// version and phase: `within` and `role`.
+/// version and kind: `within` and `role`.
 type RulesKey = (*const Member, &'static str, &'static str);
 
 /// What the annotations of a field or variant mean in one place of the model.
@@ -277,7 +284,7 @@ impl<'a> Search<'a> {
         assign_id(&mut self.notices[before..], node);
     }
 
-    /// Returns the values that have a place in the version and phase, and reports the
+    /// Returns the values that have a place in the version and kind, and reports the
     /// others.
     fn with_place(
         &mut self,
@@ -300,12 +307,9 @@ impl<'a> Search<'a> {
                 // In a list, even a struct without content is a mistake.
                 return member.holds == Holds::Many || !is_nothing(member, *value, cx);
             }
-            if cx.phase != Phase::Bid.code() && !is_empty(*value) {
+            if cx.phase != DocumentKind::Bid.code() && !is_empty(*value) {
                 let path = path.of_value(member, *number);
-                let text = format!(
-                    "not allowed here in phase {} of version {}",
-                    cx.phase, cx.version
-                );
+                let text = format!("not allowed here ({})", self.document);
                 self.add(&path, NoticeKind::NotAllowed, text);
                 assign_id(self.notices.last_mut(), *value);
             }
@@ -458,7 +462,7 @@ impl<'a> Field<'a, '_> {
     }
 
     /// Adds the names of the fields that have a value, also of one without a place: a bid
-    /// (84) keeps what the tender asks for. Those of a struct that has no element of its
+    /// keeps what the tender asks for. Those of a struct that has no element of its
     /// own and always exists belong to the same element, e.g. the flags of an item.
     fn add_present(&self, present: &mut Vec<Present<'a>>) {
         let first = self.slot.values().next();

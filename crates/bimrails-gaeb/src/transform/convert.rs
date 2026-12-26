@@ -1,8 +1,8 @@
-//! Conversion to another version or phase.
+//! Conversion to another version or kind of document.
 //!
 //! [`fit`] leaves out what the target does not allow. It reads the rules
 //! from the annotations of the model and needs no change for a new field,
-//! version or phase. The annotations do not cover content that the versions
+//! version or kind. The annotations do not cover content that the versions
 //! express in different ways; [`simplify`] and [`adapt`] convert that.
 
 use std::any::Any;
@@ -15,130 +15,124 @@ use super::structure::{drop_references, ids};
 use crate::Error;
 use crate::calc::{Known, Number, number};
 use crate::model::{
-    AwardInfo, BillOfQuantities, CatalogueAssignment, Category, ComponentKind, ComponentLabel,
-    Content, CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
-    MarkupKind, Phase, SubDescription, Table, Text, TextComplement, TextNode, Totals, Version,
-    YesNo, markup_or,
+    AwardInfo, BillOfQuantities, Catalogue, CatalogueAssignment, Category, ComponentKind,
+    ComponentLabel, Content, CostElement, CostEntry, CostNumbers, Creation, Description, Document,
+    DocumentKind, Entry, Item, MarkedQuantity, MarkupKind, SubDescription, Table, Text,
+    TextComplement, TextNode, Totals, Version, YesNo, markup_or,
 };
 use crate::node::{Node, Slot, edit, find};
 use crate::notices::{Notice, Path, assign_id, is_nothing};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 
 impl Document {
-    /// Converts the document to another version, phase or both. `None` keeps the
-    /// current one. Giving the current phase removes everything it does not allow.
+    /// Converts the document to another version. A [`WorkPackage`](crate::WorkPackage)
+    /// makes a document of another kind.
     ///
-    /// Content that the target does not allow is left out and reported as a
-    /// [`Notice`]. This is also how one phase becomes another: a tender (83) made
-    /// from a cost estimate (82) has no prices.
-    ///
-    /// A bid (84) keeps such content, because its amounts depend on it: the file does not
-    /// say, for example, which items are alternatives. It is reported here, and
+    /// Content that the version does not allow is left out and reported as a [`Notice`]. A
+    /// bid keeps such content, because its amounts depend on it: the file does not say, for
+    /// example, which items are alternatives. It is reported here, and
     /// [`to_xml`](Self::to_xml) leaves it out.
+    ///
+    /// Some content is only written differently in another version. It is rewritten and not
+    /// reported:
+    ///
+    /// - nested lists, and text complements within a paragraph
+    /// - formatting that an older version lacks; the text stays
+    /// - the numbers of cost elements, which follow
+    ///   [`CostDetermination::numbers`](crate::model::CostDetermination::numbers). A full
+    ///   number that does not start with the number above it, such as 310 below 300, cannot
+    ///   be restored from the parts and is reported.
+    ///
+    /// Version 3.1 hardly says what belongs to which kind of document, so what 3.2 does not
+    /// allow is left out too, e.g. prices in a tender.
+    ///
+    /// Nothing is made up or shortened. If the version requires more, or allows less, such as
+    /// a shorter name, the caller has to change the document. The names and the certificate
+    /// of the programs in [`creation`](Self::creation) are left out, because they belong to
+    /// the old file. The date and time stay.
+    ///
+    /// # Errors
+    ///
+    /// If the version does not have this kind of document.
+    pub fn convert(&mut self, version: Version) -> Result<Vec<Notice>, Error> {
+        self.turn_into(self.kind, version)
+    }
+
+    /// Turns the document into one of another kind, e.g. a cost estimate into a tender, which
+    /// has no prices. Leaves out what the kind does not allow, as
+    /// [`convert`](Self::convert) does.
     ///
     /// GAEB has special rules for this:
     ///
     /// - An entry that is marked as dropped (entfällt) is left out as a whole if the
     ///   target does not allow the mark, for example in a tender (items) or an invoice.
-    ///   Otherwise it would count again. Only a bid (84) keeps it, because it has the
+    ///   Otherwise it would count again. Only a bid keeps it, because it has the
     ///   structure of the tender.
-    /// - In an invoice (89 and 89B) made from another phase, a discount that is an amount
-    ///   becomes a percentage of the total, with six decimals. A partial invoice then
-    ///   contains only a part of the discount. An agreed lump sum stays. The quantities to
-    ///   which a markup item applies are reduced to the part that is billed.
-    /// - If the version or phase changes, the names and the certificate of the programs
-    ///   in [`creation`](Self::creation) are left out, because they belong to the old
-    ///   file. The date and time stay.
+    /// - In an invoice made from another kind, a discount that is an amount becomes a
+    ///   percentage of the total, with six decimals. A partial invoice then contains only
+    ///   a part of the discount. An agreed lump sum stays. The quantities to which a markup
+    ///   item applies are reduced to the part that is billed.
     ///
-    /// Some content is only written differently in another version or phase. It is
-    /// rewritten and not reported:
+    /// This is rewritten and not reported:
     ///
-    /// - nested lists, lists in the long texts of a time contract, and text complements
-    ///   within a paragraph
-    /// - formatting that an older version lacks; the text stays
-    /// - the bill of quantities, which is inside the cost determination in the phases
-    ///   50 and 51. It is moved out of it only if it is the only one. It takes the
-    ///   currency along and, out of the costs, the catalogues of the cost determination
-    ///   that it uses.
-    /// - the numbers of cost elements, which are full numbers in 50.2 and 51.2 and
-    ///   parts of them in 50.1 and 51.1. A full number that does not start with the
-    ///   number above it, such as 310 below 300, cannot be restored from the parts and
-    ///   is reported.
-    /// - hourly paid work and markups of a master agreement, which only the phases 50 to
-    ///   52 and those of a time contract have. They become an [`Entry::Item`] with the
-    ///   mark for hourly work and an [`Entry::MarkupItem`] with a list of items.
+    /// - lists in the long texts of a time contract
+    /// - the bill of quantities, which is inside the cost determination if the kind has
+    ///   one. It is moved out of it only if it is the only one. It takes the currency along
+    ///   and, out of the costs, the catalogues of the cost determination that it uses.
+    /// - hourly paid work and markups of a master agreement, which only costs, calculations
+    ///   and time contracts have. They become an [`Entry::Item`] with the mark for hourly
+    ///   work and an [`Entry::MarkupItem`] with a list of items.
     /// - the markup of the bidder on the prices of a time contract, which becomes part of
     ///   the discount of each item: a markup of 20 % is a discount of -20 %
-    /// - the reference of an individual order (86ZE) to the time contract: the
+    /// - the reference of a call order to the time contract: the
     ///   [`catalogue_number`](Description::catalogue_number) of each item becomes its
     ///   [full ordinal number](Item::full_number) in the converted bill, such as
     ///   `10.0020`. It stays empty if that contains letters or underscores, which the
     ///   reference cannot contain.
-    ///
-    /// # What the caller has to do
-    ///
-    /// Nothing is made up or shortened. If the target requires more, such as the bidder
-    /// of a bid, or allows less, such as a shorter name, the caller has to change the
-    /// document. The same applies to [`creation`](Self::creation), which says who wrote a
-    /// file and when. An individual order, for example, needs the ordered quantities,
-    /// which the time contract does not contain.
-    ///
-    /// The references to an entry that was left out disappear with it, as in
-    /// [`remove_entry`](Self::remove_entry). Only a text that has it as its source keeps the
-    /// reference.
-    ///
-    /// # Version 3.1
-    ///
-    /// Version 3.1 allows nearly the same content in all phases, even prices in a
-    /// tender. When a phase other than the bid (84) is given, the rules of version 3.2
-    /// decide what a document of 3.1 may contain. The bid has a schema of its own.
-    /// Without a phase, everything that 3.1 allows stays.
-    ///
-    /// # Errors
-    ///
-    /// If the version does not have the phase.
-    pub fn convert(
+    pub(crate) fn turn_into(
         &mut self,
-        version: Option<Version>,
-        phase: Option<Phase>,
+        kind: DocumentKind,
+        version: Version,
     ) -> Result<Vec<Notice>, Error> {
-        let is_given = phase.is_some();
-        let version = version.unwrap_or(self.version);
-        let phase = phase.unwrap_or(self.phase);
-        let mut cx = Cx::new(version, phase.code());
-        if !holds(phase.allowed(), &cx) {
-            let reason = format!("{:?} is not in version {version}", phase.code());
-            return Err(Error::new("phase", reason));
-        }
-        // Version 3.1 has a single schema for all phases but 84, so it does not
-        // say what belongs to a phase. The schemas of 3.2 do.
-        if is_given && phase != Phase::Bid {
-            cx.phases_of = version.max(Version::V3_2);
+        if !holds(kind.allowed(), &Cx::new(version, kind.code())) {
+            let reason = format!("version {version} has no document of the kind `{kind}`");
+            return Err(Error::new("kind", reason));
         }
         let mut changes = Vec::new();
-        if (version, phase) != (self.version, self.phase) {
+        if (version, kind) != (self.version, self.kind) {
             forget_program(&mut self.creation, &mut changes);
         }
         // The user may have assigned to a field since the last calculation.
         self.calculate();
-        let is_new_phase = self.phase != phase;
-        let is_new_invoice = phase.is_invoice() && !self.phase.is_invoice();
-        (self.version, self.phase) = (version, phase);
+        let is_new_kind = self.kind != kind;
+        let is_new_invoice = kind.is_invoice() && !self.kind.is_invoice();
+        (self.version, self.kind) = (version, kind);
         move_bill(self);
         if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
             let path = Path::Field(&Path::Document, "bill_of_quantities");
             discounts_to_percent(bill, &path, &mut changes);
             bill_marked_quantities(bill);
         }
-        if is_new_phase && phase == Phase::TimeContractOrder {
+        if is_new_kind && kind == DocumentKind::CallOrder {
             refer_to_contract(self);
         }
-        if let (Some(numbers), Some(costs)) = (CostNumbers::of(phase), &mut self.cost_determination)
+        if kind.has_costs()
+            && let Some(costs) = &mut self.cost_determination
         {
+            let numbers = costs.numbers.unwrap_or(CostNumbers::Part);
             numbers.apply(&mut costs.content, "");
         }
+        let cx = Cx {
+            // Version 3.1 has a single schema for all kinds but the bid, so it does not say
+            // what belongs to a kind. The schemas of 3.2 do.
+            phases_of: match kind {
+                DocumentKind::Bid => version,
+                _ => version.max(Version::V3_2),
+            },
+            ..Cx::new(version, self.phase())
+        };
         // First, because these markups do not apply to hourly work.
-        if !phase.is_time_contract() {
+        if !kind.is_time_contract() {
             edit(self, &mut |bill: &mut BillOfQuantities| {
                 markups_to_discounts(&mut bill.content, Ok(None));
             });
@@ -151,7 +145,7 @@ impl Document {
         fit(self, &Path::Document, &cx, &mut changes);
         drop_references(self, &ids_before);
         adapt(self);
-        if phase == Phase::Bid {
+        if kind == DocumentKind::Bid {
             // The recipient does not know these markups, so no later price may include them.
             edit(self, &mut |it: &mut Category| it.markup = None);
             edit(self, &mut |it: &mut Item| it.markup = None);
@@ -161,11 +155,11 @@ impl Document {
     }
 }
 
-/// Leaves out the parts of `node`, which is at `path`, that the version and phase
+/// Leaves out the parts of `node`, which is at `path`, that the version and kind
 /// do not allow, and adds them to `changes`. Returns false if it lost a part
 /// without which it makes no sense.
 ///
-/// In a bid (84), content without a place counts as lost but stays, because the amounts
+/// In a bid, content without a place counts as lost but stays, because the amounts
 /// depend on it.
 fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, changes: &mut Vec<Notice>) -> bool {
     let is_choice = node.variant().is_some();
@@ -202,7 +196,7 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, changes: &mut Vec<Noti
                 fits
             } else {
                 changes.push(path.left_out());
-                free > 0 && cx.phase == Phase::Bid.code()
+                free > 0 && cx.phase == DocumentKind::Bid.code()
             };
             assign_id(&mut changes[before..], value);
             stays
@@ -221,7 +215,7 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, changes: &mut Vec<Noti
 }
 
 /// The context of a value of the field or variant `member`, which says whether it has a
-/// place in the version and phase.
+/// place in the version and kind.
 fn place(member: &Member, value: &dyn Node, cx: &Cx<'_>) -> Cx<'static> {
     let mut inner = member.cx(cx);
     if member.holds == Holds::Variant {
@@ -268,7 +262,7 @@ fn keep(
     let mut is_whole = fit(value, path, inner, changes);
     // Without its mark, a dropped entry would count again. Only a bid keeps it,
     // because a bid has the entries of the tender.
-    is_whole &= !was_dropped || is_dropped(value) || cx.phase == Phase::Bid.code();
+    is_whole &= !was_dropped || is_dropped(value) || cx.phase == DocumentKind::Bid.code();
     if !is_whole {
         // The loss of a variant is that of the choice, which has the same path.
         if member.holds != Holds::Variant {
@@ -340,25 +334,7 @@ fn moves(node: &TextNode) -> bool {
     is_list(node) || (may_answer && !find::<TextComplement>(node).is_empty())
 }
 
-/// How the phases of a cost determination number the sections and elements.
-#[derive(Clone, Copy)]
-enum CostNumbers {
-    /// Only the part for the own level (50.1 and 51.1).
-    Part,
-    /// The full number (50.2 and 51.2).
-    Full,
-}
-
 impl CostNumbers {
-    /// `None` for a phase without a cost determination.
-    fn of(phase: Phase) -> Option<Self> {
-        match phase {
-            Phase::CostCatalogue1 | Phase::CostDetermination1 => Some(Self::Part),
-            Phase::CostCatalogue2 | Phase::CostDetermination2 => Some(Self::Full),
-            _ => None,
-        }
-    }
-
     /// Changes the numbers of the entries. `above` is the full number of the
     /// level that contains them.
     fn apply(self, entries: &mut [CostEntry], above: &str) {
@@ -414,11 +390,11 @@ impl CostNumbers {
     }
 }
 
-/// Moves the bill of quantities to where the phase has it: into the cost
+/// Moves the bill of quantities to where the kind of document has it: into the cost
 /// determination or out of it. The bill takes along what it needs and does not
 /// contain: its currency and, out of the costs, the catalogues it uses.
 fn move_bill(document: &mut Document) {
-    let has_costs = CostNumbers::of(document.phase).is_some();
+    let has_costs = document.kind.has_costs();
     if has_costs && let Some(bill) = document.bill_of_quantities.take() {
         let costs = document.cost_determination.get_or_insert_default();
         costs.bills_of_quantities.push(bill);
@@ -438,13 +414,20 @@ fn move_bill(document: &mut Document) {
             let award = document.award.get_or_insert_default();
             award.currency.get_or_insert_with(|| currency.clone());
         }
-        let assignments = find::<CatalogueAssignment>(&bill).into_iter();
-        let used: Vec<_> = assignments.map(|it| it.catalogue_id.clone()).collect();
-        let own: Vec<_> = bill.catalogues.iter().map(|it| it.id.clone()).collect();
-        let is_needed = |id| used.contains(id) && !own.contains(id);
-        let catalogues = costs.catalogues.iter().filter(|it| is_needed(&it.id));
-        bill.catalogues.extend(catalogues.cloned());
+        bill.take_catalogues(&costs.catalogues);
         document.bill_of_quantities = Some(bill);
+    }
+}
+
+impl BillOfQuantities {
+    /// Adds those of the catalogues that the bill uses and does not contain.
+    pub(crate) fn take_catalogues(&mut self, catalogues: &[Catalogue]) {
+        let assignments = find::<CatalogueAssignment>(self).into_iter();
+        let used: Vec<_> = assignments.map(|it| it.catalogue_id.clone()).collect();
+        let own: Vec<_> = self.catalogues.iter().map(|it| it.id.clone()).collect();
+        let is_needed = |id| used.contains(id) && !own.contains(id);
+        let needed = catalogues.iter().filter(|it| is_needed(&it.id));
+        self.catalogues.extend(needed.cloned());
     }
 }
 
@@ -593,7 +576,7 @@ fn refer_to_contract(document: &mut Document) {
         let description = match entry {
             Entry::Item(it) | Entry::Hourly(it) | Entry::Material(it) => &mut it.description,
             Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => &mut it.description,
-            // An individual order has no items of the other kinds.
+            // A call order has no items of the other kinds.
             _ => return,
         };
         if reference.is_some() || description.is_some() {
@@ -609,7 +592,7 @@ fn simplify(document: &mut Document) {
     }
     // A free quantity (freie Menge) is always a requested quantity. 3.1 allows
     // only one of the two marks, and a bid neither.
-    if document.phase != Phase::Bid {
+    if document.kind != DocumentKind::Bid {
         edit(document, &mut |sub: &mut SubDescription| {
             if sub.quantity_to_be_determined == Some(YesNo::Yes) {
                 sub.quantity_requested = None;
@@ -618,11 +601,11 @@ fn simplify(document: &mut Document) {
     }
 }
 
-/// Rewrites content the way its version and phase write it. Everything still in
+/// Rewrites content the way its version and kind write it. Everything still in
 /// the document is allowed there, or [`moves`] is true for it.
 fn adapt(document: &mut Document) {
-    let (version, phase) = (document.version, document.phase);
-    if phase == Phase::Bid {
+    let (version, kind) = (document.version, document.kind);
+    if kind == DocumentKind::Bid {
         // A bid has only long texts, so one is needed to hold the answers. The
         // description keeps its identifier, which links tender and bid.
         edit(document, &mut |description: &mut Description| {
@@ -631,7 +614,7 @@ fn adapt(document: &mut Document) {
     }
     // Up to 3.2, a bid contains only the text complements and not the text
     // around them.
-    let only_complements = phase == Phase::Bid && version <= Version::V3_2;
+    let only_complements = kind == DocumentKind::Bid && version <= Version::V3_2;
     if only_complements || version < Version::V3_2 {
         // Here text complements stand between texts, not inside them.
         edit(document, &mut |description: &mut Description| {
@@ -643,7 +626,10 @@ fn adapt(document: &mut Document) {
             }
         });
     }
-    if matches!(phase, Phase::TimeContractRequest | Phase::TimeContractAward) {
+    if matches!(
+        kind,
+        DocumentKind::TimeContractTender | DocumentKind::TimeContract
+    ) {
         edit(document, &mut simplify_long_text);
     }
     if version < Version::V3_2 {

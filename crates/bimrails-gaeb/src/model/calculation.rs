@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use super::{
     Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category,
     ChangeOrderStatus, Content, CostApproach, CostDetermination, CostElement, CostEntry,
-    CostReference, CostSection, Document, Entry, Item, ItemFlags, MarkupItem, MarkupKind, Phase,
-    Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
+    CostReference, CostSection, Document, DocumentKind, Entry, Item, ItemFlags, MarkupItem,
+    MarkupKind, Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart,
+    YesNo,
 };
 use crate::calc::{Amount, Computed, Figure, Known, Number, Parts, Tax, Unknown, number};
 use crate::node::{self, Slot};
@@ -53,7 +54,7 @@ impl Document {
     /// Alternatives and provisional items without total count only if they are
     /// awarded. A base does not count if one of its alternatives is awarded, for items
     /// in the same category and for categories on the same level. Dropped entries never
-    /// count. In an order (86) and its confirmation (87), entries of a change order count
+    /// count. In an order and its confirmation, entries of a change order count
     /// only if it is approved. Before that, they count unless it is withdrawn, rejected or
     /// the contractor objects to the rejection. In an invoice everything that is billed
     /// counts, because it contains only work that was done.
@@ -72,7 +73,7 @@ impl Document {
     ///
     /// # Bids that were read from a file
     ///
-    /// The file of a bid (84) does not mark the items that do not count, such as
+    /// The file of a bid does not mark the items that do not count, such as
     /// alternatives, but they have only a unit price in it and no total. So
     /// [`from_xml`](Self::from_xml) makes them provisional items without total.
     ///
@@ -91,7 +92,7 @@ impl Document {
     /// ```
     pub fn calculate(&mut self) {
         // Only a bid has sums without what they are calculated from.
-        let forget = self.phase != Phase::Bid;
+        let forget = self.kind != DocumentKind::Bid;
         let mut takeoffs = Vec::new();
         // All in one walk, because it takes most of the time.
         let mut clear = |slot: &mut dyn Slot| {
@@ -119,9 +120,9 @@ impl Document {
             self.determine_quantities(&takeoffs);
         }
         if let Some(bill) = &mut self.bill_of_quantities {
-            bill.calculate(match self.phase {
-                phase if phase.is_invoice() => Counting::All,
-                phase if phase.is_order() => Counting::Ordered,
+            bill.calculate(match self.kind {
+                kind if kind.is_invoice() => Counting::All,
+                kind if kind.is_order() => Counting::Ordered,
                 _ => Counting::Awarded,
             });
         }
@@ -131,17 +132,17 @@ impl Document {
     }
 
     /// Derives from the stated totals what a file lacks to calculate them: the quantity of
-    /// an item, and in a bid (84) which items do not count.
+    /// an item, and in a bid which items do not count.
     pub(crate) fn derive_from_totals(&mut self) {
-        // They have no place for the quantity. Only an individual order (86ZE) has one, but no
+        // They have no place for the quantity. Only a call order has one, but no
         // prices.
-        if self.phase.is_invoice() || self.phase.is_time_contract() {
+        if self.kind.is_invoice() || self.kind.is_time_contract() {
             return;
         }
         node::edit(self, &mut |bill: &mut BillOfQuantities| {
             node::edit(bill, &mut Item::derive_quantity);
         });
-        if let (Phase::Bid, Some(bill)) = (self.phase, &mut self.bill_of_quantities) {
+        if let (DocumentKind::Bid, Some(bill)) = (self.kind, &mut self.bill_of_quantities) {
             node::edit(bill, &mut Item::derive_mark);
             node::edit(bill, &mut MarkupItem::derive_mark);
         }
@@ -208,7 +209,7 @@ fn rate_or(own: Option<&String>, above: Rate) -> Rate {
 }
 
 /// The markup of an item or category: its own, or else the one from above. A zero
-/// is none, because a markup is given on one level only and the bid (84Z) has to
+/// is none, because a markup is given on one level only and the bid has to
 /// contain a value for every item.
 pub(crate) fn markup_or(
     own: Option<&String>,
