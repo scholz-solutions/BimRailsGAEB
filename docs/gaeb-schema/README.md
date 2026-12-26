@@ -24,7 +24,8 @@ an order, an invoice, a measurement, a purchase order. It answers three question
 
 1. [Structure of a GAEB document](01-document-structure.md): the parts of a document and
    how they fit together
-2. [Processes and phases](02-processes-and-phases.md): all phases, with a page for each
+2. [Processes and phases](02-processes-and-phases.md): all phases, who writes which document
+   and why, with a page for each
    process
 3. [Cross-cutting patterns](03-cross-cutting-patterns.md): parties, catalogues, change
    orders, alternatives, references, totals

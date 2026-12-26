@@ -22,16 +22,19 @@ flowchart LR
     P86 --> P89
 ```
 
-| Phase | Purpose | From → to |
-|---|---|---|
-| 80 Universal BoQ data (Universelle LV-Daten) | Any BoQ data, independent of a step in the process, e.g. a library of items | any |
-| 81 Description of works (Leistungsbeschreibung) | The work to be done, usually without prices | not defined; typically planner → client |
-| 82 Cost estimate (Kostenanschlag) | The BoQ with estimated prices, a basis for the award and, if it is kept up to date, for cost control during construction | not defined; typically planner → client |
-| 83 Request for bids (Angebotsaufforderung) | The tender, without prices | client → bidders |
-| 84 Bid (Angebotsabgabe) | The prices of the bidder | bidder → client |
-| 85 Alternative bid (Nebenangebot) | A proposal for a different execution, if the client allows it | bidder → client |
-| 86 Contract award (Auftragserteilung) | The contract: agreed work and prices | client → contractor |
-| 87 Order confirmation (Auftragsbestätigung) | The contractor confirms the contract | contractor → client |
+| Phase | Purpose |
+|---|---|
+| 80 Universal BoQ data (Universelle LV-Daten) | Any BoQ data, independent of a step in the process, e.g. a library of items |
+| 81 Description of works (Leistungsbeschreibung) | The work to be done, usually without prices |
+| 82 Cost estimate (Kostenanschlag) | The BoQ with estimated prices, a basis for the award and, if it is kept up to date, for cost control during construction |
+| 83 Request for bids (Angebotsaufforderung) | The tender, without prices |
+| 84 Bid (Angebotsabgabe) | The prices of the bidder |
+| 85 Alternative bid (Nebenangebot) | A proposal for a different execution, if the client allows it |
+| 86 Contract award (Auftragserteilung) | The contract: agreed work and prices |
+| 87 Order confirmation (Auftragsbestätigung) | The contractor confirms the contract |
+
+The overview shows
+[who writes which document, and why](../02-processes-and-phases.md#who-writes-which-document-and-why).
 
 ### Content per phase
 
