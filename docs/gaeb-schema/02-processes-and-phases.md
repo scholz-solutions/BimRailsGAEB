@@ -72,20 +72,72 @@ only says what is needed and how much of it.
 
 The universal BoQ data (80) can go from anyone to anyone and stands for no step.
 
+### The rules behind it
+
+The GAEB documents did not invent these steps. They carry what fee regulations, procurement
+rules and contract law ask for anyway:
+
+| Step | Service phase of the planner (HOAI) | Documents | Why the step exists |
+|---|---|---|---|
+| Preliminary design | 2 | 51 Kostenschätzung | the client compares the costs with the money there is |
+| Final design | 3 | 51 Kostenberechnung | it is compared with the Kostenschätzung |
+| Preparing the tender | 6 | 81, 82 | the planner writes the bills by trade, determines the quantities, enters own prices and compares them with the Kostenberechnung |
+| Tender | 7 | 83, 84, 85 | the bids are obtained, checked and compared item by item, also with the prices of the planner |
+| Award | 7 | 51 Kostenanschlag, 86, 87 | the planner puts the contract documents together and helps with the award |
+| Construction | 8, bids for change orders 7 | 31, 89, 83 to 86 for change orders | the planner measures together with the contractor, checks the invoices and compares them with the contract |
+| Final costs | 8 | 51 Kostenfeststellung | it shows what the building has really cost |
+
+The [stages of a cost determination](processes/costs-and-calculation.md#the-stages-of-a-cost-determination)
+are described on their own page.
+
+- **The tender has to be complete.** Every bidder must understand it in the same way and be
+  able to calculate safely (VOB/A § 7). For a contract with unit prices, the client states
+  the quantities (VOB/A § 4). Standard texts such as STLB-Bau help with the wording.
+- **The bid is the offer to conclude a contract**, and it binds the bidder (BGB § 145).
+  Texts and quantities therefore belong to the bid just like the prices. The bidder must not
+  change the tender documents, but may hand in a short version of the bill. For that, the
+  bidder accepts the wording of the client as the only binding one, and the short version
+  has all ordinal numbers in the same order and with the same numbers (VOB/A § 13).
+- **The award accepts the bid.** An acceptance with changes counts as a new offer
+  (BGB § 150), so the bidder then has to declare whether they accept it (VOB/A § 18).
+- **What was really done is paid**, at the unit prices of the contract (VOB/B § 2). The
+  quantity of the contract still matters: if the work differs from it by more than 10 %, a
+  new price can be demanded. GAEB has a separate unit price for quantities above 110 %.
+- **The invoice must be verifiable.** It keeps the order and the names of the contract, comes
+  with the measurements, and shows changes to the contract separately (VOB/B § 14). Interim
+  payments need such a proof as well (VOB/B § 16).
+- **Changes need a new price**, which is derived from how the price of the contract was
+  calculated (VOB/B § 2, BGB § 650c). That is one reason why clients ask for the components
+  of the unit prices.
+- **Tax law has its own rules for the invoice.** An electronic invoice follows the European
+  standard EN 16931, e.g. as XRechnung, unless both sides agree on another suitable format
+  (UStG § 14). The invoice information (89B) explains such an invoice.
+- **Recurring maintenance** is the only case in which the client may set the prices and the
+  bidders go above or below them, and even there it is the exception (VOB/A § 4). This is the
+  [time contract](processes/time-contract.md).
+
+VOB/A and the procurement manual of the federation (VHB) bind public clients; others can
+agree on something else. The VHB also says what a file is worth: it is only a working aid, and
+the written version prevails, unless the files are exchanged through a tender platform.
+Beyond the bill, a file can be linked to the building model, so that each item points to its
+building components (DIN SPEC 91350).
+
+Sources: HOAI 2021 annex 10 (buildings), VOB/A 2019, VOB/B 2016, BGB, UStG and the VHB of 2017 with its updates up to 2020.
+
 ### What follows from this
 
 This is our reading of the sources:
 
-- **A document leaves out what the recipient already has.** The bid does not repeat the
-  texts and quantities of the client, and the measurement does not repeat the prices. Such a
-  document only makes sense together with the one it answers. The invoice information (89B)
-  is the opposite: it has to be enough to check the invoice without any other file.
+- **The bid is complete, the file (84) is its short version.** The schema has no place for
+  the texts of the items in this phase, only for the text complements of the bidder. The
+  texts of the client still apply. The ordinal numbers connect both, which is why they must
+  not change. The contract (86) states everything again.
 - **From step to step, less is open.** The tender may leave a choice: the client names a base
   and alternatives, and nobody knows the prices yet. A bid can only have one price. So the
   base counts, and an alternative is only offered with its unit price, just like a
   provisional item without a total. The client usually makes the choice before the award,
-  and the invoice only contains what was done.
+  and the invoice only contains what was done. Public clients should avoid such items: VOB/A
+  allows provisional items only as an exception, and the VHB forbids both kinds.
 - **Everybody only decides their own part.** The client decides on the work and the
-  quantities, the bidder on the prices. The bidder must not change the tender; anyone who
-  wants to offer something different writes an alternative bid. The ordinal numbers stay
-  the same from the tender to the bid and from the contract to the invoice.
+  quantities, the bidder on the prices. Anyone who wants to offer something different writes
+  an alternative bid.

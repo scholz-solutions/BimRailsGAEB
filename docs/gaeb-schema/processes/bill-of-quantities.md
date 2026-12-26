@@ -44,10 +44,10 @@ needed in its step:
 - **80** has almost everything that can occur in the other phases, except for "not offered",
   audit notes and everything about time contracts.
 - **81 and 82** have the same content. Only the meaning of the prices differs.
-- **84** is a response, not a complete bill: prices, quantities, text complements, products
-  and comments, matched to the tender by the ordinal numbers. The texts are left out, except
-  for the text complements, which keep the numbers they have in the tender. Only together
-  with the tender does the bid form a complete bill.
+- **84** is the short version of the bid: prices, quantities, text complements, products and
+  comments, matched to the tender by the ordinal numbers. The schema has no place for the
+  other texts. They still belong to the bid, in the
+  [wording of the client](../02-processes-and-phases.md#the-rules-behind-it).
 - **85** is a complete bid. Each category, item, markup item, remark and performance
   description can be marked as identical, modified, new or dropped; without a mark it is
   identical. Only modified and new items are given in full. Identical ones have only the
