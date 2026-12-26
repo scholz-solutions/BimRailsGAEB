@@ -89,10 +89,26 @@ impl Text {
     /// The same text in one line and without formatting.
     pub(crate) fn unformatted(&self) -> Self {
         let text = match &self.content[..] {
+            // A line break inside a span is only white space.
             [TextNode::Span(span)] => span.text.clone(),
             _ => self.to_string().replace('\n', " "),
         };
-        Self::from(text.trim_ascii())
+        Self {
+            content: TextNode::plain(text.trim_ascii()).into_iter().collect(),
+            ..Self::default()
+        }
+    }
+}
+
+impl TextNode {
+    /// A piece of text without formatting, unless it is empty.
+    fn plain(text: &str) -> Option<Self> {
+        (!text.is_empty()).then(|| {
+            Self::Span(Span {
+                text: text.to_owned(),
+                ..Span::default()
+            })
+        })
     }
 }
 
@@ -118,12 +134,7 @@ impl From<&str> for Text {
         let mut content = Vec::new();
         for (number, line) in text.lines().enumerate() {
             content.extend((number > 0).then_some(TextNode::LineBreak));
-            content.extend((!line.is_empty()).then(|| {
-                TextNode::Span(Span {
-                    text: line.to_owned(),
-                    ..Span::default()
-                })
-            }));
+            content.extend(TextNode::plain(line));
         }
         Self {
             content,
