@@ -92,11 +92,13 @@ def net(level: Node, total: Fraction) -> Fraction:
     own = totals(level)
     agreed = number(own, "TotalLSUM")
     if agreed is not None:
-        # What the agreement takes off is an amount too, so its digits are limited.
-        rounded(agreed - total)
-        return rounded(agreed)
-    total = rounded(total - (number(own, "DiscountAmt") or 0))
-    return less(total, number(own, "DiscountPcnt"))
+        after = rounded(agreed)
+    else:
+        after = rounded(total - (number(own, "DiscountAmt") or 0))
+        after = less(after, number(own, "DiscountPcnt"))
+    # What this takes off is an amount too, so its digits are limited.
+    rounded(total - after)
+    return after
 
 
 def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
