@@ -13,7 +13,7 @@ use Piece::{Inside, Outside};
 
 use super::structure::{drop_references, ids};
 use crate::Error;
-use crate::calc::{Known, Number, number};
+use crate::calc::number;
 use crate::model::{
     AwardInfo, BillOfQuantities, Catalogue, CatalogueAssignment, Category, ComponentKind,
     ComponentLabel, Content, CostElement, CostEntry, CostNumbers, Creation, Description, Document,
@@ -47,9 +47,9 @@ impl Document {
     /// allow is left out too, e.g. prices in a tender.
     ///
     /// Nothing is made up or shortened. If the version requires more, or allows less, such as
-    /// a shorter name, the caller has to change the document. The names and the certificate
-    /// of the programs in [`creation`](Self::creation) are left out, because they belong to
-    /// the old file. The date and time stay.
+    /// a shorter name, the caller has to change the document. If the version
+    /// changes, the names and the certificate of the programs in [`creation`](Self::creation)
+    /// are left out, because they belong to the old file. The date and time stay.
     ///
     /// # Errors
     ///
@@ -105,6 +105,9 @@ impl Document {
         // The user may have assigned to a field since the last calculation.
         self.calculate();
         let is_new_kind = self.kind != kind;
+        if is_new_kind {
+            self.forget_file();
+        }
         let is_new_invoice = kind.is_invoice() && !self.kind.is_invoice();
         (self.version, self.kind) = (version, kind);
         move_bill(self);
@@ -134,7 +137,7 @@ impl Document {
         // First, because these markups do not apply to hourly work.
         if !kind.is_time_contract() {
             edit(self, &mut |bill: &mut BillOfQuantities| {
-                markups_to_discounts(&mut bill.content, Ok(None));
+                markups_to_discounts(&mut bill.content);
             });
         }
         if !has_master_agreements(&cx) {
@@ -506,37 +509,24 @@ fn bill_marked_quantities(bill: &mut BillOfQuantities) {
 
 /// Makes the markups of a time contract part of the discounts of the items. They do not
 /// apply to other entries. An item without a price keeps the markup, so that the
-/// conversion reports the loss. `above` is the markup of the category.
-fn markups_to_discounts(content: &mut Content, above: Known<Option<Number>>) {
-    for entry in content.entries_mut() {
-        match entry {
-            Entry::Category(it) => {
-                let markup = markup_or(it.markup.as_ref(), above);
-                if markup.is_ok() {
-                    it.markup = None;
-                }
-                if let Some(content) = &mut it.content {
-                    markups_to_discounts(content, markup);
-                }
-            }
-            Entry::Item(it) => {
-                let Ok(markup) = markup_or(it.markup.as_ref(), above) else {
-                    continue;
-                };
-                it.markup = markup.and_then(|markup| {
-                    let price = it.price.as_mut();
-                    match price.and_then(|it| Some((it.discount_with_markup(markup)?, it))) {
-                        Some((discount, price)) => {
-                            price.discount_percent = Some(discount);
-                            None
-                        }
-                        None => Some(markup.to_string()),
-                    }
-                });
-            }
-            _ => {}
+/// conversion reports the loss.
+fn markups_to_discounts(content: &mut Content) {
+    content.hand_down(&Ok(None), &|above, entry| {
+        let own = match entry {
+            Entry::Category(it) => &mut it.markup,
+            Entry::Item(it) => &mut it.markup,
+            _ => return Ok(None),
+        };
+        let markup = markup_or(own.as_ref(), *above);
+        let Ok(known) = markup else { return markup };
+        *own = None;
+        if let (Entry::Item(it), Some(markup)) = (entry, known)
+            && !it.add_markup(markup)
+        {
+            it.markup = Some(markup.to_string());
         }
-    }
+        markup
+    });
 }
 
 fn has_master_agreements(cx: &Cx<'_>) -> bool {

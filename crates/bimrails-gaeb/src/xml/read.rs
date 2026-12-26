@@ -13,7 +13,7 @@ impl Document {
     /// `data` is the content of a file, or its text. The encoding is that of the byte
     /// order mark, UTF-8 if that fits, or else the one named in the XML declaration.
     ///
-    /// Only the version and the phase are required. Elements can be in any order, and
+    /// Only the version and the kind are required. Elements can be in any order, and
     /// unknown ones are ignored. If an element that may occur once is repeated, the
     /// first one counts.
     ///

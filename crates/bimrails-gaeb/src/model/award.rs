@@ -249,6 +249,27 @@ pub struct ChangeOrderMark {
     pub status: Option<ChangeOrderStatus>,
 }
 
+/// How far the client has agreed to a change order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Approval {
+    Given,
+    Open,
+    Refused,
+}
+
+impl ChangeOrderMark {
+    /// `None` without a status.
+    pub(crate) fn approval(&self) -> Option<Approval> {
+        self.status.as_ref().map(|status| match status {
+            ChangeOrderStatus::Approved => Approval::Given,
+            ChangeOrderStatus::Rejected
+            | ChangeOrderStatus::ObjectionToRejection
+            | ChangeOrderStatus::Withdrawn => Approval::Refused,
+            _ => Approval::Open,
+        })
+    }
+}
+
 /// Step of the negotiation of a change order.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum ChangeOrderPhase {
@@ -454,7 +475,7 @@ pub struct MasterAgreement {
 
 /// Information about a call order (Einzelauftrag).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct IndividualOrder {
+pub struct CallOrder {
     /// Contact person.
     #[gaeb(path = "InfoPerson", format = "text 80")]
     pub contact: Option<String>,

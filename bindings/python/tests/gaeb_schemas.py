@@ -204,11 +204,11 @@ def _each(cases: list[tuple[Edition, str]]) -> pytest.MarkDecorator:
 each_version_and_phase = _each(CASES)
 # Runs a test once per version and phase in which a client asks for bids.
 each_tender = _each([(e, p) for e, p in CASES if p in {"83", "83Z"}])
-# Orders and time contracts have no calculated amounts.
+# The phases of the trade and of time contracts have no calculated amounts.
 each_with_amounts = _each(
     [(e, p) for e, p in CASES if not is_trade(p) and not is_time_contract(p)]
 )
-# Neither version 3.1 nor costs, calculations, orders and time contracts have
+# Neither version 3.1 nor costs, calculations, the trade and time contracts have
 # quantity takeoffs.
 each_with_takeoffs = _each(
     [

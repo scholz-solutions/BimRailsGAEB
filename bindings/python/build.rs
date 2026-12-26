@@ -399,7 +399,7 @@ fn functions(parts: &[&Ident]) -> TokenStream {
             let all = [#((py.get_type::<#classes>(), Functions::of::<#parts>())),*];
             let found = all.into_iter().find(|(class, _)| is(class));
             found.map(|(_, functions)| functions).ok_or_else(|| {
-                PyTypeError::new_err(format!("{kind} is no class of the model"))
+                PyTypeError::new_err(format!("{kind} is no class of the model, or only a variant of one"))
             })
         }
     }

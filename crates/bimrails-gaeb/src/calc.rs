@@ -371,7 +371,7 @@ impl Number {
         10_i128.pow(self.scale)
     }
 
-    fn negated(self) -> Self {
+    pub(crate) fn negated(self) -> Self {
         Self {
             digits: -self.digits,
             ..self

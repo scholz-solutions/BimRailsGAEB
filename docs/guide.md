@@ -41,7 +41,8 @@ Path("copy.x82").write_bytes(document.to_xml())
 ```
 
 GAEB requires `creation` to name the program that writes the file, not the one that wrote
-the file you read. Every new document loses the old names; you have to set the new ones.
+the file you read. A document that is converted to another version or created from another one
+loses the old names; you have to set the new ones.
 
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
@@ -164,12 +165,16 @@ Every result is rounded to the cent, with half a cent rounded away from zero. VA
 rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded. The base
-item then no longer counts. Dropped items do not count either. In an order and its
-confirmation, items of a change order (Nachtrag) count only with the status `Approved`,
-because the client orders nothing else. Before that, only those with the status `Withdrawn`,
-`Rejected` or `ObjToRecj` (objection to the rejection) do not count. In an
-[invoice](#invoices), everything that is billed counts. An item without a quantity or a
-price has no amount and is missing from the totals. Only a lump sum needs no quantity.
+item then no longer counts. Dropped items (`flags.not_applicable`) do not count either. An
+item without a quantity or a price has no amount and is missing from the totals. Only a lump
+sum needs no quantity.
+
+An item can belong to a change order (Nachtrag), whose status is `change_order.status`. If the
+item has none, the status of its category or bill applies. In an order and its confirmation,
+it counts only with the status `Approved`, because the client orders nothing else. Before
+that, only the statuses `Withdrawn`, `Rejected` and `ObjToRecj` (objection to the rejection)
+do not count. Without any status, it counts like other items, and `notices` reports it. In an
+[invoice](#invoices), everything that is billed counts.
 
 Amounts and full numbers exist only in a document. An item or another part that you create
 or change has none until you put it into a document.
@@ -273,6 +278,7 @@ or without notices. A `Notice` has these attributes:
 | `id` | the identifier of the item, category or other part that contains the field, if any |
 | `kind` | see below |
 | `text` | what is wrong, e.g. `longer than 20 characters` |
+| `replacement` | only from [`convert`](#versions-and-kinds-of-documents) and `create_…`: the new value, if there is one |
 
 | Kind | Meaning |
 | --- | --- |
@@ -335,10 +341,9 @@ for change in changes:
 ```
 
 It leaves out or replaces what the version does not allow and lists it in `changes`. These are
-notices too, of the kind `left out` or `replaced`. A replaced value has the new one in
-`replacement`, and `path` is the place in the old document. Content that the version only
-writes in another way is not listed, for example a list in the long text of a time contract,
-which becomes paragraphs without numbers.
+notices too, of the kind `left out` or `replaced`, and `path` is the place in the old document.
+Content that the version only writes in another way is not listed, for example a list inside
+a list item, which stands behind the item in 3.1.
 
 Nothing is made up. If the version requires more, you have to add it. Texts that are too long
 for an older version are not shortened either. `notices` lists both for the new document.
@@ -382,7 +387,8 @@ There is one method for each kind of document, such as `create_tender`, `create_
   the tender nor the bid named one. `order.notices()` lists it as missing.
 - `version` creates the document in another version, e.g. `create_order(bid, version="3.4")`.
 
-Which documents belong to a package is your decision, and the library does not check it. Where
+Which documents belong to a package is your decision. The library does not check it. You only get
+a `gaeb.Error` if a document answers an item that the other one does not contain. Where
 several documents of a kind are possible, the one that you added last counts. The package only
 exists in memory. Store the files as you like, and put the documents into a new `WorkPackage`
 when you need it.
@@ -449,31 +455,41 @@ for item in comparison.items:
 
 The first offer is your own cost estimate, if the package contains one. `prices` has the same
 order as `offers`, and `None` where a price is missing. A total lacks these items, so look at
-them before you compare the totals.
+them before you compare the totals. Which items count comes from the tender, because a bid
+does not say it.
 
 `create_order(bid)` then combines the tender with everything that the bidder may fill in, for
-example prices, products and text complements. It raises a `gaeb.Error` if the bid belongs to
-another tender. If you award an alternative or a provisional item, mark it in the order:
-`alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
+example prices, products and text complements. If you award an alternative or a provisional
+item, mark it in the order: `alternative.awarded` becomes `"AltAccept"`, or
+`flags.provisional_awarded` becomes `"Yes"`.
 
 `create_alternative_bid` makes an alternative bid (Nebenangebot) from the tender. The bidder
 sets the `alternative_bid_status` of each item: `"Modified"`, `"New"`, `"N/A"` for one that is
 dropped, or `"Identical"`. `create_order` takes modified and new items as a whole from the
-alternative bid, leaves out dropped ones, and treats the rest as in a normal bid.
+alternative bid and treats identical ones as in a normal bid. An alternative bid is complete:
+what is dropped or missing in it is not in the order.
 
 ## Change orders
 
 A change order (Nachtrag) adds or changes work after the order. Its steps are the same as for
-the order itself: a tender with only the additional items, a bid and an order. Its items have a
-free ordinal number and a mark:
+the order itself: a tender with only the additional items, a bid and an order. Its items have
+ordinal numbers that are not used yet and a mark, which can also be on the category or bill:
 
 ```python
 change = gaeb.ChangeOrderMark(number="1", status="Approved")
 ```
 
-In an order, only change orders with the status `Approved` count. Add the order for the change
-to the package after the main order. `create_invoice` takes the items of both and leaves out
-those that are not approved.
+Add the order for the change to the package after the main order. Whenever you create a
+quantity determination, a call order or an invoice from the main order, the package adds the
+items of the later orders. An item with a number that already exists replaces the old one.
+What has another status than `Approved` neither adds nor replaces anything. Pass the main
+order as it is in the package, because the package does not know a changed copy, and then only
+this copy counts.
+
+Each order has its own VAT rate and discounts. If there are several orders, the items therefore
+get the rate of their order, and a discount or lump sum of a bill or category becomes a
+percentage of its items, in `price.discount_percent`. If this is not possible, for example
+because the items have no prices, the agreed amount stays where it is.
 
 If the contractor offers additional work that nobody has asked for, they send an alternative
 bid, which already contains the texts of the new items.
@@ -508,10 +524,11 @@ number of each item becomes the reference to the time contract,
 `description.catalogue_number`, which stays the same when you renumber the order.
 
 Each call order has invoices of its own, so it gets a package of its own, together with the
-time contract. [`create_invoice`](#invoices) then takes the prices and texts from the contract.
-The titles of the categories are missing in a call order, so you have to set them again. Each item
-is rounded after the markup. The total can therefore differ by some cents from a calculation
-that applies the markup to a whole sum.
+time contract. [`create_invoice`](#invoices) then takes the parties, the prices with their
+markups and discounts, the VAT rate and the texts from the contract. The titles of the
+categories are missing in a call order, so you have to set them again. Each item is rounded
+after the markup. The total can therefore differ by some cents from a calculation that applies
+the markup to a whole sum.
 
 ## Measured quantities
 
@@ -580,14 +597,14 @@ print(invoice.bill_of_quantities.totals.total_net)
 
 The billed quantity of an item follows from the rows of all these quantity determinations
 together, because a contractor may send only the new rows each month, and they can refer to
-earlier ones. An item without rows is billed with the quantity 0. If you know the quantities
-but have no rows, set `quantity` in the quantity determination of the item, as in
-`gaeb.QuantityDetermination(quantity="7.5")`.
+earlier ones. If you know a quantity but have no rows, set `quantity` in the quantity
+determination of the item, as in `gaeb.QuantityDetermination(quantity="7.5")`. It is added to
+the result of the rows. An item without either is billed with the quantity 0.
 
 The package also takes into account:
 
-- **Change orders:** the orders that you added after this one add their items or replace those
-  with the same number.
+- **Change orders:** the orders that you added after this one add or replace items, as
+  [described above](#change-orders).
 - **Earlier invoices:** `previous_invoices` contains the number, date, kind and totals of each
   invoice in the package.
 - **Discounts:** a discount that is an amount becomes a percentage, so that a partial invoice
@@ -596,7 +613,9 @@ The package also takes into account:
 
 Only the billed quantity counts. An item without it has no amount, even if it is a lump sum.
 Every item that has one counts, also alternatives and provisional items, because an invoice
-contains only work that was done.
+contains only work that was done. The whole quantity has the price `price.unit`: if there is
+another one for the quantity above 110 % (`price.above_110`), bill that part as an item of its
+own.
 
 The `kind` of an interim invoice (Abschlagsrechnung) is `"deduction"`, and that of the last
 one `"final account"`. `settlement` says whether the billed quantities contain all work so far
@@ -605,7 +624,8 @@ determinations you pass.
 
 You have to fill in the total of the invoice and the `shares` that lead to it, such as
 retentions and earlier payments. The client defines how they are calculated. In the simplest
-case they are the totals of the bill:
+case they are the totals of the bill. The bill needs a VAT rate for this: without one,
+`vat_amount` and `total_gross` are `None`.
 
 ```python
 totals = invoice.bill_of_quantities.totals
@@ -736,15 +756,16 @@ texts too, because a file may contain them.
 Documents and their parts can be pickled, for example to send them to another process. A
 document keeps its amounts, but a part on its own loses them. A bid that was read from a file
 loses the sums that its markup items apply to, and its totals become `None`: send its XML
-instead. A `Notice` cannot be pickled; send `str(notice)` instead.
+instead. A `Notice` and a `PriceComparison` cannot be pickled: send `str(notice)`, or the package.
 
 ### Performance
 
 Reading a field copies its value. In a loop, store large values such as
 `document.bill_of_quantities` in a variable.
 
-All methods of a document and a package that work on whole documents release the GIL, so other threads can run in the
-meantime. In `asyncio`, use a thread to avoid blocking the event loop:
+The methods of `Document` and `WorkPackage` that work on a whole document release the GIL, so
+other threads can run in the meantime. `edit`, `find_all` and `__replace__` do not. In
+`asyncio`, use a thread to avoid blocking the event loop:
 
 ```python
 document = await asyncio.to_thread(gaeb.Document.from_xml, xml)
@@ -752,7 +773,8 @@ document = await asyncio.to_thread(gaeb.Document.from_xml, xml)
 
 ## Rust
 
-The names are the same as in Python. Documents are mutable, and a method that fails leaves
+The names are the same as in Python, except for those in the [table](#types) above. The classes
+of the model are in the module `model`. Documents are mutable, and a method that fails leaves
 the document as it was:
 
 ```rust

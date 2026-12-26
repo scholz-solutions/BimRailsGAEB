@@ -3,7 +3,7 @@
 ## Setup
 
 The easiest way is the dev container: open the repository in VS Code and choose
-*Reopen in Container*. It installs all tools, builds the Python extension and sets up
+*Reopen in Container*. It installs all tools except `cargo-deny`, builds the Python extension and sets up
 the Git hooks.
 
 Without the container, install [rustup](https://rustup.rs) and
@@ -16,8 +16,7 @@ just hooks  # Git hooks
 ```
 
 After a change to the Rust dependencies, run `just deny` too. It needs
-[cargo-deny](https://github.com/EmbarkStudios/cargo-deny), which the container does not
-contain: `cargo install --locked cargo-deny`.
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny): `cargo install --locked cargo-deny`.
 
 ## Making a change
 

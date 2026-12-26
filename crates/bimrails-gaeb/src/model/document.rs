@@ -5,9 +5,9 @@ use std::any::Any;
 use bimrails_gaeb_derive::Gaeb;
 
 use super::{
-    AdditionalText, AwardInfo, BillOfQuantities, CatalogueAssignment, ContractParty,
-    CostDetermination, CostNumbers, Currency, IndividualOrder, Invoice, NamedAddress, Order, Site,
-    Text, WageChange, YesNo,
+    AdditionalText, AwardInfo, BillOfQuantities, CallOrder, CatalogueAssignment, ContractParty,
+    CostDetermination, CostNumbers, Currency, Invoice, NamedAddress, Order, Site, Text, WageChange,
+    YesNo,
 };
 use crate::node::{self, Part};
 
@@ -16,15 +16,13 @@ use crate::node::{self, Part};
 /// Its [`kind`](Self::kind) decides what it contains: most kinds a bill of quantities,
 /// others the costs of a construction project, or an order between a trade business and a
 /// wholesaler.
-///
-/// A method that fails leaves the document as it was.
 // A new kind adds fields here and a variant to `DocumentKind`. This way it breaks no user.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 #[non_exhaustive]
 #[gaeb(
     root = "GAEB",
     namespace = "3.1 93 94 96 97: http://www.gaeb.de/GAEB_DA_XML/200706 | 3.1: http://www.gaeb.de/GAEB_DA_XML/200407 | http://www.gaeb.de/GAEB_DA_XML/DA{phase}/{version}",
-    fields = "31: version creation project kind award client contractor bill_of_quantities | 50 51: version creation project kind cost_determination additional_texts | 93 94 96 97: version creation project kind order additional_texts white_space | Z: version creation kind award individual_order client contractor sites bill_of_quantities"
+    fields = "31: version creation project kind award client contractor bill_of_quantities | 50 51: version creation project kind cost_determination additional_texts | 93 94 96 97: version creation project kind order additional_texts white_space | Z: version creation kind award call_order client contractor sites bill_of_quantities"
 )]
 pub struct Document {
     /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
@@ -57,7 +55,7 @@ pub struct Document {
         forbidden = "80 83 84 85 86 !86ZE | 87 89",
         required = "86ZE"
     )]
-    pub individual_order: Option<IndividualOrder>,
+    pub call_order: Option<CallOrder>,
     /// The client (Auftraggeber).
     #[gaeb(
         path = "31: QtyDeterm/OWN | 89: Invoice/OWN | Award/OWN",
@@ -128,7 +126,7 @@ impl Document {
             project: None,
             kind,
             award: None,
-            individual_order: None,
+            call_order: None,
             client: None,
             requesters: Vec::new(),
             contractor: None,
@@ -298,7 +296,7 @@ pub enum DocumentKind {
     /// (LV-Katalog); not in 3.1.
     #[gaeb(value = "80", only = "3.2..3.3-2021 3.4")]
     Catalogue,
-    /// Description of works (Leistungsbeschreibung, 81).
+    /// Specification of the work (Leistungsbeschreibung, 81).
     #[gaeb(value = "81", only = "..3.3-2021 3.4")]
     Specification,
     /// Cost estimate (Kostenanschlag, 82).
@@ -326,7 +324,7 @@ pub enum DocumentKind {
     /// Time contract, the award of the bid on it (Rahmenauftrag, 86ZR); not in 3.1.
     #[gaeb(value = "86ZR", only = "3.2..3.3-2021 3.4")]
     TimeContract,
-    /// Call order, an individual order under a time contract (Einzelauftrag, 86ZE); not in
+    /// Call order under a time contract (Einzelauftrag, 86ZE); not in
     /// 3.1.
     #[gaeb(value = "86ZE", only = "3.2..3.3-2021 3.4")]
     CallOrder,

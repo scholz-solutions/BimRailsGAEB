@@ -4,14 +4,16 @@
 //! also contains the entries that it changes, and an order for a change order those that it
 //! adds. Entries belong together if they have the same ordinal number.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::structure::{drop_references, identify, ids, references};
 use crate::Error;
+use crate::calc::Number;
+use crate::format::without_zeros;
 use crate::model::{
     AlternativeBidStatus, AwardInfo, BillOfQuantities, Category, Content, Description, Document,
-    DocumentKind, Entry, Item, PartyRole, SubDescription, TextComplement, Totals, WageChange,
-    YesNo,
+    DocumentKind, Entry, Item, LotGroup, PartyRole, SubDescription, TextComplement, Totals,
+    WageChange, YesNo,
 };
 use crate::node::{edit, find};
 
@@ -30,23 +32,26 @@ impl Document {
     ///   indicators, and the marks of items that are not offered
     /// - quantities that the bidder had to determine
     ///
-    /// An alternative bid also says which entries it changes, adds or drops. From any other
-    /// document, all entries are taken as they are, but not the other fields of the bill and
-    /// of the categories that both have.
+    /// An alternative bid also says which entries it changes, adds or drops. It is complete,
+    /// so an item or category that it does not contain is not offered and is removed.
+    ///
+    /// An order is for changes. It adds entries or replaces those with the same number, but
+    /// one that is not approved replaces nothing. Each order has its own VAT rate, discounts
+    /// and lump sums, so those of the bills and categories become part of the items, in
+    /// percent. The VAT rate of this document stays where it is.
     ///
     /// Entries are matched by their ordinal numbers and text complements by their marks.
     /// Numbers that differ only in leading zeros match too, unless this document contains
-    /// both. Entries that `other` does not contain stay as they are.
+    /// both. Remarks without a number can only be matched in a bid, by their order.
     ///
     /// # Errors
     ///
     /// If a bid answers something that this document does not contain, such as an item, a
     /// text complement or a wage change. The document is then half changed.
-    pub(crate) fn join(&mut self, other: &Self) -> Result<(), Error> {
-        let mut other = other.clone();
+    pub(crate) fn join(&mut self, mut other: Self) -> Result<(), Error> {
         if other.kind.is_bid() {
-            self.contractor = other.contractor;
-            if let Some(award) = other.award {
+            self.contractor = other.contractor.take();
+            if let Some(award) = other.award.take() {
                 take_award(self.award.get_or_insert_default(), award);
             }
             match (&mut self.wage_change, &other.wage_change) {
@@ -54,12 +59,17 @@ impl Document {
                 (None, Some(_)) => return Err(unknown("wage_change", "the wage change")),
                 (_, None) => {}
             }
+        } else {
+            self.discounts_to_items();
+            other.discounts_to_items();
+            other.rates_to_items();
         }
-        let ids_before = ids(self);
+        let mut ids_before = ids(self);
         if let Some(theirs) = &mut other.bill_of_quantities {
             // Only then, entries come into the document.
             if !other.kind.is_answer() {
                 identify(theirs, self);
+                ids_before.extend(ids(theirs));
             }
             let Some(ours) = &mut self.bill_of_quantities else {
                 return Err(unknown(BILL, "the bill of quantities"));
@@ -72,6 +82,9 @@ impl Document {
                 take_totals(ours, theirs)?;
             }
             join.contents(&mut ours.content, std::mem::take(&mut theirs.content))?;
+            if !other.kind.is_answer() {
+                ours.take_catalogues(&theirs.catalogues);
+            }
             references(self, &mut |id| {
                 if let Some(own) = join.ids.get(id) {
                     id.clone_from(own);
@@ -82,6 +95,50 @@ impl Document {
         drop_references(self, &ids_before);
         self.calculate();
         Ok(())
+    }
+
+    /// Makes the discounts and lump sums of the bill and its categories part of the discounts
+    /// of the items. Those that cannot be a percentage stay, for example without a total.
+    pub(crate) fn discounts_to_items(&mut self) {
+        /// A discount of 5 % is a markup of -5 %.
+        fn markup(totals: &mut Totals, above: Option<Number>) -> Option<Number> {
+            let own = totals.discount_in_percent();
+            let all = own.and_then(|it| it.after_markup(above.unwrap_or(Number::ZERO)).ok());
+            let Some(all) = all else { return above };
+            totals.lump_sum = None;
+            totals.discount_amount = None;
+            totals.discount_percent = None;
+            Some(all.negated())
+        }
+        self.calculate();
+        let Some(bill) = &mut self.bill_of_quantities else {
+            return;
+        };
+        let above = markup(&mut bill.totals, None);
+        bill.content.hand_down(&above, &|above, entry| match entry {
+            Entry::Category(it) => markup(&mut it.totals, *above),
+            Entry::Item(it) => {
+                above.map(|markup| it.add_markup(markup));
+                None
+            }
+            _ => None,
+        });
+    }
+
+    /// Gives the VAT rates of the bill and its categories to the items.
+    pub(crate) fn rates_to_items(&mut self) {
+        let Some(bill) = &mut self.bill_of_quantities else {
+            return;
+        };
+        let rate = bill.totals.vat_percent.clone();
+        bill.content.hand_down(&rate, &|above, entry| match entry {
+            Entry::Category(it) => it.totals.vat_percent.clone().or_else(|| above.clone()),
+            Entry::Item(it) => {
+                it.vat_percent = it.vat_percent.take().or_else(|| above.clone());
+                None
+            }
+            _ => None,
+        });
     }
 }
 
@@ -114,24 +171,52 @@ impl Join {
     }
 
     fn contents(&mut self, ours: &mut Content, theirs: Content) -> Result<(), Error> {
-        if ours.entries().is_empty() && matches!(theirs, Content::Items(_)) {
-            *ours = Content::Items(Vec::new());
-        }
-        let theirs = match theirs {
+        let mut theirs = match theirs {
             Content::Categories(entries) | Content::Items(entries) => entries,
         };
-        let positions = pair(ours.entries(), &theirs, key);
-        // The entries by their old position. A new one goes behind the one that it follows.
+        if let Some(entry) = theirs.iter().find(|it| !it.is_text()) {
+            ours.make_room(entry)?;
+        }
+        let statuses: Vec<_> = theirs.iter_mut().map(|it| status_mut(it).take()).collect();
+        let our_keys: Vec<_> = ours.entries().iter().map(key).collect();
+        let their_keys = theirs.iter().zip(&statuses).map(|(entry, status)| {
+            let key = key(entry);
+            // Without a number, only the order of the entries says which belong together.
+            let is_known = self.kind.is_bid() && *status != Some(AlternativeBidStatus::New);
+            (is_known || !key.number.is_empty()).then_some(key)
+        });
+        let their_keys: Vec<_> = their_keys.collect();
+        let positions = pair(
+            our_keys.iter().cloned().map(Some),
+            their_keys.iter().cloned(),
+        );
+        // The entries by their old position, each with the new ones behind it.
         let own = ours.entries_mut().drain(..).map(|entry| vec![entry]);
         let mut entries: Vec<_> = std::iter::once(Vec::new()).chain(own).collect();
-        let mut last = 0;
-        for (mut their, position) in theirs.into_iter().zip(positions) {
-            let status = status_mut(&mut their).take();
+        if self.kind == DocumentKind::AlternativeBid {
+            let kept: HashSet<_> = positions.iter().flatten().collect();
+            for (position, own) in entries.iter_mut().skip(1).enumerate() {
+                own.retain(|it| kept.contains(&position) || it.is_text());
+            }
+        }
+        // A bid is complete, so new entries keep their place in it.
+        let is_bid = self.kind.is_bid();
+        let mut last = if is_bid { 0 } else { entries.len() - 1 };
+        for (((their, status), key), position) in (theirs.into_iter().zip(statuses))
+            .zip(their_keys)
+            .zip(positions)
+        {
             let change = self.change(status.as_ref());
             let Some(position) = position else {
                 match change {
                     Change::Answer => return Err(unknown(BILL, &name(&their))),
-                    Change::Replace => entries[last].push(their),
+                    Change::Replace => {
+                        if let Some(key) = key.filter(|_| !is_bid) {
+                            let before = our_keys.iter().rposition(|it| it.is_before(&key));
+                            last = before.map_or(0, |position| position + 1);
+                        }
+                        entries[last].push(their);
+                    }
                     Change::Remove => {}
                 }
                 continue;
@@ -144,11 +229,16 @@ impl Join {
             let Some(our) = entries[last].first_mut() else {
                 continue;
             };
+            let is_approved = is_bid || their.is_approved();
             match (change, our, their) {
                 (change, Entry::Category(our), Entry::Category(it)) => {
+                    if is_approved && it.not_applicable == Some(YesNo::Yes) {
+                        our.not_applicable = Some(YesNo::Yes);
+                    }
                     self.category(our, it, &change)?;
                 }
                 (Change::Answer, our, their) => take_answers(our, &their, self.kind)?,
+                _ if !is_approved => {}
                 (_, our, mut their) => {
                     let id = std::mem::replace(their.id_mut(), our.id_mut().clone());
                     self.ids.extend(id.zip(our.id_mut().take()));
@@ -205,39 +295,68 @@ fn unknown(path: &str, what: &str) -> Error {
     Error::new(path, format!("{what} of the bid is not in the tender"))
 }
 
-/// Kind, number and index of an entry. Those without a number are paired in their order.
-type Key = (&'static str, String, String);
-
-fn key_of(kind: &'static str, number: Option<&String>, index: Option<&String>) -> Key {
-    // The white space around a number is not part of it.
-    let text = |part: Option<&String>| part.map_or("", |it| it.trim_ascii()).to_owned();
-    (kind, text(number), text(index))
+/// By what entries belong together.
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct Key {
+    kind: &'static str,
+    /// Empty for an entry without a number.
+    number: String,
+    index: String,
 }
 
-/// The number without leading zeros. In a number with letters, they count.
-fn without_zeros(number: String) -> String {
-    match number.trim_start_matches('0') {
-        _ if !number.bytes().all(|c| c.is_ascii_digit()) => number,
-        "" if !number.is_empty() => "0".to_owned(),
-        digits => digits.to_owned(),
+impl Key {
+    fn new(kind: &'static str, number: Option<&String>, index: Option<&String>) -> Self {
+        // The white space around a number is not part of it.
+        let text = |part: Option<&String>| part.map_or("", |it| it.trim_ascii()).to_owned();
+        Self {
+            kind,
+            number: text(number),
+            index: text(index),
+        }
+    }
+
+    fn without_zeros(self) -> Self {
+        let number = without_zeros(&self.number).to_owned();
+        Self { number, ..self }
+    }
+
+    /// Whether the number is lower than another one.
+    fn is_before(&self, other: &Self) -> bool {
+        let rank = |key: &Self| {
+            let number = without_zeros(&key.number).to_owned();
+            (number.len(), number, key.index.clone())
+        };
+        !self.number.is_empty() && rank(self) < rank(other)
     }
 }
 
 /// Returns for each of `theirs` the position of the first of `ours` that has the same key
 /// and is not taken yet. For those left over, leading zeros do not matter.
-fn pair<T>(ours: &[T], theirs: &[T], key: impl Fn(&T) -> Key) -> Vec<Option<usize>> {
-    let mut free: Vec<_> = (0..ours.len()).collect();
+fn pair(
+    ours: impl Iterator<Item = Option<Key>>,
+    theirs: impl Iterator<Item = Option<Key>>,
+) -> Vec<Option<usize>> {
+    let (ours, theirs): (Vec<_>, Vec<_>) = (ours.collect(), theirs.collect());
     let mut positions = vec![None; theirs.len()];
-    for is_exact in [true, false] {
-        let key = |entry: &T| match key(entry) {
-            (kind, number, index) if !is_exact => (kind, without_zeros(number), index),
-            key => key,
-        };
-        for (position, their) in positions.iter_mut().zip(theirs) {
-            if position.is_none() {
-                let wanted = key(their);
-                let at = free.iter().position(|our| key(&ours[*our]) == wanted);
-                *position = at.map(|at| free.remove(at));
+    let mut taken = HashSet::new();
+    let exact: fn(Key) -> Key = |key| key;
+    for form in [exact, Key::without_zeros] {
+        let mut free = HashMap::<_, VecDeque<_>>::new();
+        for (position, our) in ours.iter().enumerate() {
+            if let Some(our) = our
+                && !taken.contains(&position)
+            {
+                let same = free.entry(form(our.clone())).or_default();
+                same.push_back(position);
+            }
+        }
+        for (position, their) in positions.iter_mut().zip(&theirs) {
+            if position.is_none()
+                && let Some(their) = their
+            {
+                let same = free.get_mut(&form(their.clone()));
+                *position = same.and_then(VecDeque::pop_front);
+                taken.extend(*position);
             }
         }
     }
@@ -276,9 +395,11 @@ fn take_total(ours: &mut Totals, theirs: &Totals) {
 
 fn take_totals(ours: &mut BillOfQuantities, theirs: &BillOfQuantities) -> Result<(), Error> {
     take_total(&mut ours.totals, &theirs.totals);
-    let positions = pair(&ours.lot_groups, &theirs.lot_groups, |group| {
-        key_of("lot group", group.number.as_ref(), None)
-    });
+    let key = |group: &LotGroup| Some(Key::new("lot group", group.number.as_ref(), None));
+    let positions = pair(
+        ours.lot_groups.iter().map(key),
+        theirs.lot_groups.iter().map(key),
+    );
     for (their, position) in theirs.lot_groups.iter().zip(positions) {
         let position = position.ok_or_else(|| {
             let number = their.number.as_deref().unwrap_or_default();
@@ -301,12 +422,12 @@ fn key(entry: &Entry) -> Key {
         Entry::Remark(_) => ("remark", &None, &None),
         Entry::PerformanceDescription(it) => ("performance description", &it.number, &None),
     };
-    key_of(kind, number.as_ref(), index.as_ref())
+    Key::new(kind, number.as_ref(), index.as_ref())
 }
 
 /// Kind and number of an entry, for error messages.
 fn name(entry: &Entry) -> String {
-    let (kind, number, _) = key(entry);
+    let Key { kind, number, .. } = key(entry);
     format!("{kind} {}", entry.full_number().unwrap_or(&number))
 }
 
@@ -360,9 +481,11 @@ fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
         ours.quantity.clone_from(&theirs.quantity);
     }
     take_texts(&mut ours.description, &theirs.description, name)?;
-    let positions = pair(&ours.sub_descriptions, &theirs.sub_descriptions, |sub| {
-        key_of("sub-description", sub.number.as_ref(), None)
-    });
+    let key = |sub: &SubDescription| Some(Key::new("sub-description", sub.number.as_ref(), None));
+    let positions = pair(
+        ours.sub_descriptions.iter().map(key),
+        theirs.sub_descriptions.iter().map(key),
+    );
     for (their, position) in theirs.sub_descriptions.iter().zip(positions) {
         let name = sub_name(name, their);
         let position = position.ok_or_else(|| unknown(BILL, &name))?;

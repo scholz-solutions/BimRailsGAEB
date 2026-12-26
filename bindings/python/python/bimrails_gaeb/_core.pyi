@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, Literal, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComparedItem", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "Notice", "Offer", "OfferedPrice", "Order", "OrderItem", "OrderItemReference", "Payment", "PerformanceDescription", "Price", "PriceChange", "PriceComparison", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "WorkPackage", "_edit", "_find_all"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CallOrder", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComparedItem", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "Notice", "Offer", "OfferedPrice", "Order", "OrderItem", "OrderItemReference", "Payment", "PerformanceDescription", "Price", "PriceChange", "PriceComparison", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "WorkPackage", "_edit", "_find_all"]
 
 @final
 class AdditionalText:
@@ -651,6 +651,38 @@ class Breakdown:
         Whether only digits are allowed.
 
         Texts in GAEB: `Yes`, `No`.
+        """
+
+@final
+class CallOrder:
+    """
+    Information about a call order (Einzelauftrag).
+    """
+    def __copy__(self, /) -> CallOrder: ...
+    def __deepcopy__(self, /, _memo: Any) -> CallOrder: ...
+    def __eq__(self, value: object, /) -> bool: ...
+    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> CallOrder: ...
+    def __replace__(self, /, *, contact: str | None = ..., attestor: str | None = ..., location: Text | None = ...) -> CallOrder:
+        """
+        Returns a copy with changed fields, as `copy.replace` does.
+        """
+    def __repr__(self, /) -> str: ...
+    @property
+    def attestor(self, /) -> str | None:
+        """
+        Who signs the time sheets (Stundenlohnzettel).
+        """
+    @property
+    def contact(self, /) -> str | None:
+        """
+        Contact person.
+        """
+    @property
+    def location(self, /) -> Text | None:
+        """
+        Where the work is done.
         """
 
 @final
@@ -1390,8 +1422,7 @@ class CostDetermination:
     @property
     def numbers(self, /) -> Literal["part", "full"] | None:
         """
-        Which number the sections and elements have. Without it, `CostNumbers.Part`
-        applies.
+        Which number the sections and elements have. Without it, `part` applies.
         """
     @property
     def price_date(self, /) -> str | None:
@@ -1949,16 +1980,14 @@ class Document:
     Its `kind` decides what it contains: most kinds a bill of quantities,
     others the costs of a construction project, or an order between a trade business and a
     wholesaler.
-
-    A method that fails leaves the document as it was.
     """
     def __copy__(self, /) -> Document: ...
     def __deepcopy__(self, /, _memo: Any) -> Document: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"], creation: Creation = ..., project: Project | None = None, kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"], award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, client: ContractParty | None = None, requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = None, sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = None) -> Document: ...
-    def __replace__(self, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] = ..., creation: Creation = ..., project: Project | None = ..., kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"] = ..., award: AwardInfo | None = ..., individual_order: IndividualOrder | None = ..., client: ContractParty | None = ..., requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = ..., sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = ..., invoice: Invoice | None = ..., cost_determination: CostDetermination | None = ..., order: Order | None = ..., wage_change: WageChange | None = ..., additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = ...) -> Document:
+    def __new__(cls, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"], creation: Creation = ..., project: Project | None = None, kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"], award: AwardInfo | None = None, call_order: CallOrder | None = None, client: ContractParty | None = None, requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = None, sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __replace__(self, /, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] = ..., creation: Creation = ..., project: Project | None = ..., kind: Literal["quantity determination", "cost catalogue", "cost determination", "calculation", "catalogue", "specification", "cost estimate", "tender", "bid", "alternative bid", "order", "time contract tender", "time contract bid", "time contract", "call order", "order confirmation", "invoice", "invoice supplement", "price inquiry", "quotation", "purchase order", "purchase order confirmation"] = ..., award: AwardInfo | None = ..., call_order: CallOrder | None = ..., client: ContractParty | None = ..., requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = ..., sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = ..., invoice: Invoice | None = ..., cost_determination: CostDetermination | None = ..., order: Order | None = ..., wage_change: WageChange | None = ..., additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = ...) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1984,6 +2013,11 @@ class Document:
         The bill of quantities. A cost determination has its own list of bills.
         """
     @property
+    def call_order(self, /) -> CallOrder | None:
+        """
+        Information about a call order.
+        """
+    @property
     def client(self, /) -> ContractParty | None:
         """
         The client (Auftraggeber).
@@ -2006,8 +2040,8 @@ class Document:
 
         Nothing is made up. If the version requires more, the caller has to add it.
 
-        `creation` loses the names and the certificate of the programs that wrote the old file.
-        The caller sets the new ones.
+        If the version changes, `creation` loses the names and the certificate of the programs
+        that wrote the old file. The caller sets the new ones.
 
         Args:
             version: The version. The number behind the hyphen is the year of the edition.
@@ -2055,11 +2089,6 @@ class Document:
         Raises:
             Error: The file is truncated, is not XML or is nested too deeply, its
                 encoding is unknown or wrong, or its version or kind is missing or unknown.
-        """
-    @property
-    def individual_order(self, /) -> IndividualOrder | None:
-        """
-        Information about a call order.
         """
     def insert_entry(self, /, entry: Entry, *, before: str | None = None, into: str | None = None) -> Document:
         """
@@ -2407,38 +2436,6 @@ class Image:
     def width(self, /) -> str | None:
         """
         Width.
-        """
-
-@final
-class IndividualOrder:
-    """
-    Information about a call order (Einzelauftrag).
-    """
-    def __copy__(self, /) -> IndividualOrder: ...
-    def __deepcopy__(self, /, _memo: Any) -> IndividualOrder: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> IndividualOrder: ...
-    def __replace__(self, /, *, contact: str | None = ..., attestor: str | None = ..., location: Text | None = ...) -> IndividualOrder:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def attestor(self, /) -> str | None:
-        """
-        Who signs the time sheets (Stundenlohnzettel).
-        """
-    @property
-    def contact(self, /) -> str | None:
-        """
-        Contact person.
-        """
-    @property
-    def location(self, /) -> Text | None:
-        """
-        Where the work is done.
         """
 
 @final
@@ -3425,6 +3422,8 @@ class Notice:
     `Document.convert` and the methods of `WorkPackage` say with it what they changed, and
     `Document.notices` what is still to be done.
     """
+    def __copy__(self, /) -> Notice: ...
+    def __deepcopy__(self, /, _memo: Any) -> Notice: ...
     def __eq__(self, value: object, /) -> bool: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
@@ -3457,8 +3456,7 @@ class Notice:
     def path(self, /) -> str:
         """
         The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
-        0. For a change it is the path in the old
-        document.
+        0. For a change it is the path in the old document.
         """
     @property
     def replacement(self, /) -> str | None:
@@ -6016,14 +6014,24 @@ class WorkPackage:
     - Content that the new kind does not allow is left out, e.g. the prices of a cost
       estimate in a tender. Entries that are marked as dropped are left out if the kind does
       not allow the mark.
-    - `Document.creation` keeps the date and the time but loses the names of the programs. The
-      caller sets all of it.
+    - `Document.creation` keeps the date and the time but loses the names of the programs if the
+      version or kind changes. The caller sets all of it.
 
     Each document can be made from any other one that contains the information.
 
     The package trusts the caller that its documents belong together. If several documents of
     a kind are possible, the one added last counts. A call order under a time contract has
     invoices of its own, so it needs a package of its own, together with the time contract.
+
+    The orders that were added after an order are for changes (Nachträge). A quantity
+    determination, a call order and an invoice for the first one also contain their entries.
+    An entry with the same number replaces the old one. The first order has to be in the
+    package as it is: a changed copy is another document, without later orders.
+
+    - Entries of a change order whose status is not `Approved` are left out. Without a status
+      of its own, an entry has that of its category or bill.
+    - Each order has its own VAT rate, discounts and lump sums. The items therefore get the
+      rate, and the discounts and lump sums of bills and categories in percent.
 
     Several threads can use a package at the same time.
     """
@@ -6039,8 +6047,8 @@ class WorkPackage:
         Compares the prices of all bids in the package, and those of the last cost estimate,
         item by item.
 
-        The amounts are those of each document. Bids for something else, such as a change
-        order, belong in another package for this.
+        The tender in the package says which items count, because a bid does not. Bids for
+        something else, such as a change order, belong in another package for this.
         """
     def create_alternative_bid(self, /, tender: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6072,7 +6080,8 @@ class WorkPackage:
     def create_call_order(self, /, contract: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a call order under a time contract, or under an order. Its items refer to
-        those of the contract and have no prices.
+        those of the contract and have no prices. Changes of the contract are part of it, as
+        described at `WorkPackage`.
 
         The caller sets the ordered quantities and removes what is not ordered. If this
         happens before, in a copy of the contract, it can mark the other entries as dropped.
@@ -6115,14 +6124,13 @@ class WorkPackage:
         Creates an invoice for an order, or for a call order.
 
         - The billed quantity of an item follows from the rows of all given quantity
-          determinations, oldest first, because a row can refer to one of an earlier file. It
-          is the sum of the given quantities if there are no rows, and 0 if they do not contain
-          the item. Without a quantity determination, the caller sets the billed quantities.
-        - Orders that were added after this one add their entries to the bill or replace
-          those with the same number, because they are for changes. Entries of a change order
-          that is not approved are left out.
+          determinations, oldest first, because a row can refer to one of an earlier file.
+          Quantities that are given without rows are added. It is 0 if there is neither. Without
+          a quantity determination, the caller sets the billed quantities.
+        - The orders for changes are part of it, as described at `WorkPackage`.
         - A call order has no prices and texts. They come from the last time contract in the
-          package, or else from the last order.
+          package, or else from the first order, with the VAT rate, markups, discounts and
+          parties. The discounts become part of those of the items.
         - The invoices in the package become the
           `previous_invoices`.
         - A discount that is an amount becomes a percentage of the total, with six decimals, so
@@ -6148,8 +6156,9 @@ class WorkPackage:
 
         The work comes from the tender in the package, and from the bid only the answers of
         the bidder: prices, markups, products, text complements and so on. In an alternative
-        bid, entries can also be modified, new or dropped. If there are several tenders, such as
-        one for each change order, it is the last one with all entries that the bid answers.
+        bid, entries can also be modified or new, and those that are dropped or missing are not in
+        the order. If there are several tenders, such as one for each change order, it is the last
+        one with all entries that the bid answers.
 
         The document can also be another one with prices, such as a cost estimate.
 
@@ -6190,7 +6199,8 @@ class WorkPackage:
         """
     def create_quantity_determination(self, /, order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
-        Creates a quantity determination from an order, for the rows of the measurements.
+        Creates a quantity determination from an order and the later ones for changes, for the
+        rows of the measurements.
 
         Raises:
             Error: The version does not have this kind of document.

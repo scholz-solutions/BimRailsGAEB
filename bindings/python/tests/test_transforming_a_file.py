@@ -36,7 +36,6 @@ from gaeb_schemas import (
     Schemas,
     each_tender,
     each_version_and_phase,
-    is_invoice,
     is_time_contract,
     kind_of,
 )
@@ -74,6 +73,8 @@ ANSWERS = {
 }
 ENTRIES = ["{*}Item", "{*}MarkupItem", "{*}Remark", "{*}PerfDescr"]
 NUMBERED = (Item, MarkupItem, Category)
+# What is made out of an order with those for changes.
+WORK = {"31", "86ZE", "89", "89B"}
 PLACEHOLDER = re.compile(r"[\s._…]*")
 # Notices with which a file is still valid.
 VALID = {"unanswered", "deviating"}
@@ -211,12 +212,40 @@ def _dropped(document: Document) -> set[str | None]:
     return {id for id, mark in marks.items() if mark == "Yes"}
 
 
-def _refused(document: Document) -> set[str | None]:
-    """The identifiers of the entries of change orders that are not approved."""
+def _with_change_orders(level: Any, above: Any = None) -> Any:
+    """A bill or a part of one in which each entry has the change order it belongs to."""
+    mark = level.change_order or above
+    if above and not mark.status:
+        mark = mark.__replace__(status=above.status)
+    level = level.__replace__(change_order=mark)
+    if not getattr(level, "content", None):
+        return level
+
+    def entry(it: Any) -> Any:
+        is_text = not isinstance(it.value, NUMBERED)
+        return it if is_text else type(it)(_with_change_orders(it.value, mark))
+
+    entries = [entry(it) for it in level.content.value]
+    return level.__replace__(content=type(level.content)(entries))
+
+
+def _as_work(document: Document, phase: str) -> tuple[Document, set[str | None]]:
+    """What a new file of the phase takes from an order, if it is about the work done.
+
+    Each entry says to which change order it belongs. Those that the client has not
+    approved are neither measured nor called nor billed; it returns their identifiers.
+    """
+    if document.kind == kind_of(phase) or phase not in WORK:
+        return document, set()
+    document = edit(document, BillOfQuantities, _with_change_orders)
     parts = [part for kind in NUMBERED for part in find_all(document, kind)]
-    orders = {part.id: part.change_order for part in parts}
-    status = {id: it.status for id, it in orders.items() if it}
-    return {id for id, it in status.items() if it not in {None, "Approved"}}
+    marks = {part.id: part.change_order for part in parts}
+    agreed = {None, "Approved"}
+    refused = {id for id, it in marks.items() if it and it.status not in agreed}
+    gone = refused | _dropped(document)
+    # A category stays if an entry in it is approved.
+    within = {it.id: [x.id for k in NUMBERED for x in find_all(it, k)] for it in parts}
+    return document, {id for id in refused if gone.issuperset(within[id])}
 
 
 def _can_become(own: str, phase: str) -> bool:
@@ -246,13 +275,11 @@ def test_only_what_has_no_place_is_left_out(
     before = with_numbering(Document.from_xml(canonical(source)), phase)
     document, left_out = _created(before, edition, phase)
     # What is only written in another way is not lost.
-    before = as_written_in(before, phase)
+    before, refused = _as_work(as_written_in(before, phase), phase)
     # Some changes depend on the kind of document that the file comes from.
     is_new = (own[0], kind_of(own[1])) != (edition, kind_of(phase))
     new_file = [it for it in left_out if "creation." in it.path or "%" in str(it)]
     assert is_new or not new_file
-    # A new invoice does not contain what the client has not approved.
-    refused = _refused(before) if is_new and is_invoice(phase) else set()
     # Otherwise it does not matter whether the user has already changed the phase, except
     # that a bid would keep the sums of an invoice, in which other entries count. A markup
     # does not apply to hourly work, which is now an item like any other.
@@ -278,8 +305,7 @@ def test_only_what_has_no_place_is_left_out(
     if is_new:
         assert document.creation.__replace__(date=None, time=None) == Creation()
 
-    # What the client has dropped must not come back, and what was not approved must not be
-    # billed. Only a bid has the same entries.
+    # What does not count must not come back. Only a bid has the same entries.
     left = {it.id for kind in NUMBERED for it in find_all(document, kind)}
     gone = _dropped(before) | refused
     assert phase == "84" or gone & left <= _dropped(document)
@@ -340,9 +366,10 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
     assume(can_be_answered(source))
     # The bidder's program may use another version.
     theirs = data.draw(st.sampled_from([e for e, p in CASES if p == bid_phase]))
-    # A tender for something else does not matter.
+    # An older tender does not matter, and neither does one for something else.
+    older = edit(tender, Item, lambda it: it.__replace__(unit="old"))
     other = tender.__replace__(bill_of_quantities=None)
-    package = WorkPackage([tender, other])
+    package = WorkPackage([older, tender, other])
     bid, _ = package.create_bid(tender, version=theirs.name)
     for step in steps_to_a_bid(bid, data):
         bid = step(bid)

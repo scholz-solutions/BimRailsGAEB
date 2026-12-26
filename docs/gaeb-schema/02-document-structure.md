@@ -49,7 +49,7 @@ transaction.
 Award
 ├── Phase
 ├── Award information        see "Contract and award frame"
-├── Individual order         only in 81, 82, 52 and in the individual order (86ZE)
+├── Call order         only in 81, 82, 52 and in the call order (86ZE)
 ├── Client
 ├── Requester                repeatable
 ├── Bidder / contractor
@@ -145,7 +145,7 @@ Bill of quantities
 either further categories or items. Lower levels can be left out: in one BoQ, some items
 can be in a subtitle and others directly in a title.
 
-An **item** is the actual work: a **description of works**, a **quantity** and a **price**.
+An **item** is the actual work: a **description**, a **quantity** and a **price**.
 Its kind says how it counts in the contract. The page on the
 [bill of quantities](processes/bill-of-quantities.md#the-item) describes all of this, and
 the other processes name their deviations.

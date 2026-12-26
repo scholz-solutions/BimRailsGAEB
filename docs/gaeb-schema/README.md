@@ -51,35 +51,41 @@ The documentation uses the terms of the library:
 | Angebotsabgabe | bid | `DocumentKind::Bid` |
 | Angebotsaufforderung | request for bids, tender | `DocumentKind::Tender` |
 | Artikelposition | order item | `OrderItem` |
-| Auf- und Abgebotsverfahren | mark-up/mark-down procedure | `MasterAgreement::bidding_up_down` |
+| Auf- und Abgebotsverfahren | markup/markdown procedure | `MasterAgreement::bidding_up_down` |
 | Aufmaß, Mengenermittlung | measurement, quantity determination | `QuantityDetermination` |
 | Auftraggeber | client | `Document::client` |
 | Auftragnehmer, Bieter | contractor, bidder | `Document::contractor` |
 | Auftragserteilung | contract award, order | `DocumentKind::Order` |
 | Ausführungsbeschreibung | performance description | `PerformanceDescription` |
 | Ausführungsort | construction site | `Site` |
+| Baukostenkatalog | cost catalogue | `DocumentKind::CostCatalogue` |
 | Bedarfsposition | provisional item | `ItemFlags::provisional` |
 | Bedarfsträger | requester | `Document::requesters` |
+| Bestellung | purchase order | `DocumentKind::PurchaseOrder` |
 | DEL-Notierung | raw material price | `RawMaterialPrice` |
 | Einheitspreis (EP) | unit price | `Price` |
-| Einzelauftrag | call order, individual order | `DocumentKind::CallOrder`, `IndividualOrder` |
+| Einzelauftrag | call order | `CallOrder`, `DocumentKind::CallOrder` |
 | freie Menge | free quantity | `quantity_to_be_determined` |
 | Handel-Preisangebot | quotation | `DocumentKind::Quotation` |
 | Hinweistext | remark | `Remark` |
 | Jumbo-Position | set | `OrderItemRole::Set`, `PartOfSet` |
+| Kalkulationsdaten | calculation of the prices | `DocumentKind::Calculation` |
 | Kostenansatz | cost approach | `CostApproach` |
 | Kostenanschlag | cost estimate | `DocumentKind::CostEstimate` |
 | Kostenart | cost type | `CostType` |
 | Kostenermittlung | cost determination | `CostDetermination` |
+| Leistungsbeschreibung | specification | `DocumentKind::Specification` |
 | Leistungsverzeichnis (LV) | bill of quantities (BoQ) | `BillOfQuantities` |
 | Los, Abschnitt (LV-Bereich) | lot, section (category) | `Category` |
 | Nachlass | discount | `discount_percent`, `discount_amount` |
 | Nachtrag | change order | `ChangeOrder` |
+| Nebenangebot | alternative bid | `DocumentKind::AlternativeBid` |
 | Ordnungszahl (OZ) | ordinal number | `number`, `full_number` |
 | Pauschalposition | lump sum item | `ItemFlags::lump_sum` |
 | Position, Teilleistung | item | `Item` |
-| Rahmenvertrag | master agreement | `MasterAgreement` |
+| Preisanfrage | price inquiry | `DocumentKind::PriceInquiry` |
 | Preisspiegel | price comparison | `PriceComparison` |
+| Rahmenvertrag | master agreement | `MasterAgreement` |
 | Rechnung | invoice | `Invoice`, `DocumentKind::Invoice` |
 | Rechnungsanteil | invoice share | `InvoiceShare` |
 | Skonto | cash discount | `CashDiscount` |

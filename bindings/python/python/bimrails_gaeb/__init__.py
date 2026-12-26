@@ -13,6 +13,9 @@ from bimrails_gaeb._core import *
 
 __all__: list[str] = ["Error", "edit", "find_all"]
 __all__ += _core.__all__
+# `edit` and `find_all` below wrap them.
+__all__.remove("_edit")
+__all__.remove("_find_all")
 
 P = TypeVar("P")
 T = TypeVar("T")

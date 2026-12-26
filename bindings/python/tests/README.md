@@ -102,14 +102,16 @@ calculated amounts. The test therefore puts the markups of a time contract into 
 
 An order (86) also becomes an invoice. A discount that was agreed as an amount then has the
 same share of the total, and so has the markup of a time contract, which becomes a discount.
-The invoice bills the change orders in the package too and lists the earlier invoices, and that
-for a call order has the prices of the contract.
+The invoice also bills the approved change orders in the package, with the discounts of each
+order, but not the rejected ones. It lists the earlier invoices, and that for a call order has
+the prices of the contract.
 
 A bid (84) made from a bill has the same amounts, also after a change of a price, a
 quantity, a discount or the structure. Its file lacks the marks for alternatives and the
 like, but only the items that count have a total in it. So the amounts are the same after
 the file is read, and also after another price is entered or the bid becomes an order. The
-price comparison shows the prices of the bid and of the cost estimate.
+price comparison shows the prices of the cost estimate and of the bid, in which the same items
+count as in the tender.
 
 If one of the results in the file is changed, `notices` says that it deviates.
 
@@ -120,7 +122,7 @@ to follow from the figures next to it and one level below it.
 
 The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
 the file says, and `notices` reports another result in the file. An invoice bills the same
-quantities if the rows are spread over two files. The schemas only require 80 characters per
+quantities if the rows are spread over two files, and adds a quantity without rows. The schemas only require 80 characters per
 row, so [gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
 REB 23.003, and with references, subtotals and errors. It draws each row together with a
 function for its result and calculates with 50 digits. So the test never has to read a row
@@ -136,9 +138,12 @@ A document made from another one, or converted to another version, contains ever
 nothing else, and the library reports everything it leaves out. In particular, a tender
 never contains prices, because bidders must not see the client's estimate, and an entry
 that the client has dropped does not come back as a normal one. The new file does not name
-the program and the certificate of the old one. Apart from these names and the discounts of
-a new invoice, the result is the same if the user has already changed the kind. This is
-not checked for an invoice that becomes a bid, because other entries count in it.
+the program and the certificate of the old one. What belongs to a change order that the client
+has not approved is neither measured nor called nor billed.
+
+Apart from these exceptions, the discounts of a new invoice and the markup on hourly work, the
+result is the same if the user has already changed the kind. This is not checked for an invoice
+that becomes a bid, because other entries count in it.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
@@ -166,7 +171,7 @@ the tender. The order then has exactly the prices, products and texts of the bid
 everything else is as in the tender. The bidder may use another version than the client,
 and write the ordinal numbers with more leading zeros. In a time contract, the bidder sets
 markups instead of most prices. In an alternative bid, items are also changed, added and
-dropped. The package may contain other tenders.
+dropped. The package also contains an older tender and one for something else.
 
 ### A change applies everywhere and to nothing else
 

@@ -338,7 +338,7 @@ impl Content {
 
     /// Switches to categories or items, whichever `entry` needs. Fails if the
     /// content already has entries of the other kind.
-    fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
+    pub(super) fn make_room(&mut self, entry: &Entry) -> Result<(), Error> {
         // `None` for entries that can be next to both.
         let is_category = |entry: &Entry| match entry {
             Entry::Category(_) => Some(true),

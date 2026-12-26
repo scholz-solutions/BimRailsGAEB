@@ -205,7 +205,7 @@ def _with_numbers(document: Document, phase: str) -> Document:
 
 
 def _with_references(document: Document, phase: str) -> Document:
-    """Gives the items of an call order their numbers in the time contract."""
+    """Gives the items of a call order their numbers in the time contract."""
     if phase != "86ZE" or document.kind == "call order":
         return document
     for kind in (Item, MarkupItem):

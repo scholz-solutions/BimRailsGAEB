@@ -9,7 +9,7 @@ pay for the finished work, and the material is only one part of its price.
 flowchart LR
     P93["93 Price inquiry"] --> P94["94 Quotation"]
     P94 --> P96["96 Purchase order"]
-    P96 --> P97["97 Order confirmation"]
+    P96 --> P97["97 Purchase order confirmation"]
     P97 --> P98["98 Delivery note<br/>(beta)"]
     P98 --> P99["99 Invoice<br/>(beta)"]
 ```

@@ -118,6 +118,9 @@ pub(crate) trait Slot {
     /// Compares the first result with what the file states if the field is calculated.
     fn compare(&mut self) {}
 
+    /// Forgets what the file states if the field is calculated.
+    fn forget_file(&mut self) {}
+
     /// What the file states and what was calculated instead, if they differ and the result
     /// is still the same.
     fn deviation(&self) -> Option<(String, String)> {
@@ -251,6 +254,10 @@ impl<T: Compare> Slot for Computed<T> {
             *own = result;
             stated.differences(own).is_empty()
         });
+    }
+
+    fn forget_file(&mut self) {
+        self.stated = None;
     }
 
     fn deviation(&self) -> Option<(String, String)> {

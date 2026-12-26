@@ -185,18 +185,32 @@ class Bill:
     def counts(self, node: Node) -> bool:
         if self.is_invoice:
             return name(node) not in ITEMS or text(node, "BillQty") is not None
-        above = node.iterancestors("{*}BoQCtgy")
-        return not any(map(self._is_out, [node, *above]))
+        levels = [node, *node.iterancestors("{*}BoQCtgy")]
+        return not self._is_refused(node) and not any(map(self._is_out, levels))
+
+    def _is_refused(self, node: Node) -> bool:
+        """Whether the change order does not count, and in a category nothing in it."""
+        # The status of an item takes precedence over that of the change order.
+        nearest = [node, *node.iterancestors("{*}BoQCtgy")]
+        nearest += self.root.iterfind("{*}BoQInfo")
+        status = next(filter(None, (text(it, "COStatus") for it in nearest)), None)
+        # An order says what is ordered, and that is only what is approved.
+        is_open = self.is_order and status not in {None, "Approved"}
+        if not is_open and status not in {"Rejected", "ObjToRecj", "Withdrawn"}:
+            return False
+        return all(
+            "Yes" in (text(it, "NotAppl"), text(it, "NotApplBoQ"))
+            or self._is_refused(it)
+            for level in node.iterfind("{*}BoQBody")
+            for it in self.entries(level)
+        )
 
     def _is_out(self, node: Node) -> bool:
-        accepted, status = text(node, "Accepted"), text(node, "COStatus")
+        accepted = text(node, "Accepted")
         is_replaced = self._serial(node) or self._group(node) in self.awarded
         return (
             accepted == "BasReject"
             or (bool(is_replaced) and accepted != "AltAccept")
-            or status in {"Rejected", "ObjToRecj", "Withdrawn"}
-            # An order says what is ordered, and that is only what is approved.
-            or (self.is_order and status not in {None, "Approved"})
             or "Yes" in (text(node, "NotAppl"), text(node, "NotApplBoQ"))
             or text(node, "AlterBidStatus") == "N/A"
             # A bid has no marks, but only a unit price for what does not count.

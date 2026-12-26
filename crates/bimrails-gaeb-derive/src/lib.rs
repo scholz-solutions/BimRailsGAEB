@@ -26,7 +26,7 @@
 mod annotations;
 mod condition;
 
-use annotations::{Container, Entry, Field, Variant, words};
+use annotations::{Container, Entry, Field, Variant, spaced, words};
 use darling::FromDeriveInput;
 use darling::ast::Data;
 use proc_macro2::TokenStream;
@@ -329,7 +329,8 @@ fn value_list(container: &Container, variants: &[Variant]) -> Result<TokenStream
     let other = other.unwrap_or_else(|| {
         let known: Vec<_> = values.iter().map(|(text, _)| text.as_str()).collect();
         let reason = format!("{{text:?}} is none of {}", known.join(", "));
-        quote!(Err(crate::Error::new(stringify!(#name), format!(#reason))))
+        let what = spaced(name);
+        quote!(Err(crate::Error::new(#what, format!(#reason))))
     });
     let xml = value_xml(name, elements, has_names, values, &other, &writes);
     let public = if has_names {
@@ -386,6 +387,7 @@ fn names(name: &Ident, variants: &[Variant]) -> TokenStream {
     let idents: Vec<_> = variants.iter().map(|variant| &variant.ident).collect();
     let names: Vec<_> = variants.iter().map(Variant::name).collect();
     let reason = format!("{{name:?}} is none of {}", names.join(", "));
+    let what = spaced(name);
     quote! {
         impl #name {
             /// Returns the name of the value, which `FromStr` reads.
@@ -409,7 +411,7 @@ fn names(name: &Ident, variants: &[Variant]) -> TokenStream {
             fn from_str(name: &str) -> Result<Self, crate::Error> {
                 match name {
                     #(#names => Ok(Self::#idents),)*
-                    _ => Err(crate::Error::new(stringify!(#name), format!(#reason))),
+                    _ => Err(crate::Error::new(#what, format!(#reason))),
                 }
             }
         }

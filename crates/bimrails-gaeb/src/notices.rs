@@ -1,7 +1,7 @@
 //! What a person should know about the content of a document: what a conversion left
 //! out, and what is missing or wrong in the current version and kind.
 //!
-//! All rules are annotations of the model. This module only reads the document.
+//! The rules for the fields are annotations of the model. This module only reads the document.
 
 use std::any::Any;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -16,13 +16,13 @@ use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
 /// Something in a document that a person should look at.
 ///
-/// [`Document::convert`] says with it what it changed, and [`Document::notices`] what is
-/// still to be done.
+/// [`Document::convert`] and the methods `create_…` of a [`WorkPackage`](crate::WorkPackage)
+/// say with it what they changed, and [`Document::notices`] what is still to be done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Notice {
     /// The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
-    /// 0. From [`Document::convert`] it is the path in the old document.
+    /// 0. For a change it is the path in the old document.
     pub path: String,
     /// The identifier of the item, category or other part that contains the field, if
     /// there is one around it.
@@ -36,12 +36,12 @@ pub struct Notice {
     pub replacement: Option<String>,
 }
 
-/// The kinds of a [`Notice`]. The first two come from [`Document::convert`], all others
-/// from [`Document::notices`].
+/// The kinds of a [`Notice`]. The first two are for changes, all others come from
+/// [`Document::notices`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum NoticeKind {
-    /// The target of the conversion does not allow the value, so it was left out.
+    /// The new version or kind does not allow the value, so it was left out.
     LeftOut,
     /// Another value was put in its place.
     Replaced,

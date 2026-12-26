@@ -83,8 +83,8 @@ impl PyDocument {
     ///
     /// Nothing is made up. If the version requires more, the caller has to add it.
     ///
-    /// `creation` loses the names and the certificate of the programs that wrote the old file.
-    /// The caller sets the new ones.
+    /// If the version changes, `creation` loses the names and the certificate of the programs
+    /// that wrote the old file. The caller sets the new ones.
     ///
     /// Args:
     ///     version: The version. The number behind the hyphen is the year of the edition.
@@ -240,8 +240,7 @@ impl PyNotice {
 #[pymethods]
 impl PyNotice {
     /// The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
-    /// 0. For a change it is the path in the old
-    /// document.
+    /// 0. For a change it is the path in the old document.
     #[getter]
     fn path(&self) -> &str {
         &self.0.path
@@ -288,6 +287,14 @@ impl PyNotice {
 
     fn __str__(&self) -> String {
         self.0.to_string()
+    }
+
+    fn __copy__(slf: Py<Self>) -> Py<Self> {
+        slf
+    }
+
+    fn __deepcopy__(slf: Py<Self>, _memo: &Bound<'_, PyAny>) -> Py<Self> {
+        slf
     }
 
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {

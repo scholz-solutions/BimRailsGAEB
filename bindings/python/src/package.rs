@@ -34,14 +34,24 @@ use crate::model::{PyDocument, PyPriceComparison};
 /// - Content that the new kind does not allow is left out, e.g. the prices of a cost
 ///   estimate in a tender. Entries that are marked as dropped are left out if the kind does
 ///   not allow the mark.
-/// - `Document.creation` keeps the date and the time but loses the names of the programs. The
-///   caller sets all of it.
+/// - `Document.creation` keeps the date and the time but loses the names of the programs if the
+///   version or kind changes. The caller sets all of it.
 ///
 /// Each document can be made from any other one that contains the information.
 ///
 /// The package trusts the caller that its documents belong together. If several documents of
 /// a kind are possible, the one added last counts. A call order under a time contract has
 /// invoices of its own, so it needs a package of its own, together with the time contract.
+///
+/// The orders that were added after an order are for changes (Nachträge). A quantity
+/// determination, a call order and an invoice for the first one also contain their entries.
+/// An entry with the same number replaces the old one. The first order has to be in the
+/// package as it is: a changed copy is another document, without later orders.
+///
+/// - Entries of a change order whose status is not `Approved` are left out. Without a status
+///   of its own, an entry has that of its category or bill.
+/// - Each order has its own VAT rate, discounts and lump sums. The items therefore get the
+///   rate, and the discounts and lump sums of bills and categories in percent.
 ///
 /// Several threads can use a package at the same time.
 #[pyclass(frozen, name = "WorkPackage", module = "bimrails_gaeb")]
@@ -78,8 +88,8 @@ impl PyWorkPackage {
     /// Compares the prices of all bids in the package, and those of the last cost estimate,
     /// item by item.
     ///
-    /// The amounts are those of each document. Bids for something else, such as a change
-    /// order, belong in another package for this.
+    /// The tender in the package says which items count, because a bid does not. Bids for
+    /// something else, such as a change order, belong in another package for this.
     fn compare_bids(&self, py: Python<'_>) -> PyPriceComparison {
         let package = self.lock().clone();
         py.detach(|| package.compare_bids()).to_python()

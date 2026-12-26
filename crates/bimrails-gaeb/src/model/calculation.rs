@@ -5,11 +5,10 @@
 use std::collections::HashMap;
 
 use super::{
-    Alternative, AlternativeAward, AlternativeBidStatus, BillOfQuantities, Category,
-    ChangeOrderStatus, Content, CostApproach, CostDetermination, CostElement, CostEntry,
+    Alternative, AlternativeAward, AlternativeBidStatus, Approval, BillOfQuantities, Category,
+    ChangeOrderMark, Content, CostApproach, CostDetermination, CostElement, CostEntry,
     CostReference, CostSection, Document, DocumentKind, Entry, Item, ItemFlags, MarkupItem,
-    MarkupKind, Price, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart,
-    YesNo,
+    MarkupKind, Property, Provisional, QuantityDetermination, Reference, Totals, VatPart, YesNo,
 };
 use crate::calc::{Amount, Computed, Figure, Known, Number, Parts, Tax, Unknown, number};
 use crate::node::{self, Slot};
@@ -150,9 +149,18 @@ impl Document {
 
     /// Compares the results with what the file states, before anything else changes.
     pub(crate) fn compare_with_file(&mut self) {
-        node::walk(self, &mut |slot| slot.compare(), &mut |value| {
+        self.each_result(|slot| slot.compare());
+    }
+
+    /// Forgets what the file states, because this document is no longer that of the file.
+    pub(crate) fn forget_file(&mut self) {
+        self.each_result(|slot| slot.forget_file());
+    }
+
+    fn each_result(&mut self, act: fn(&mut dyn Slot)) {
+        node::walk(self, &mut |slot| act(slot), &mut |value| {
             if let Some(it) = value.downcast_mut::<Figure>() {
-                Slot::compare(&mut it.0);
+                act(&mut it.0);
             }
         });
     }
@@ -167,6 +175,14 @@ impl Document {
                 Figure::put(&mut it.quantity, quantity);
             }
         });
+    }
+}
+
+impl QuantityDetermination {
+    /// Whether the quantity follows from the lines.
+    pub(crate) fn is_calculated(&self) -> bool {
+        let rows = self.lines.iter().filter_map(|line| line.takeoff.clone());
+        takeoff::quantities(&[rows.collect()]) != [None]
     }
 }
 
@@ -291,6 +307,8 @@ struct Above<'a> {
     /// Markup of a time contract on the prices of the items, in percent.
     markup: Known<Option<Number>>,
     counting: Counting,
+    /// How far the client has agreed to the change order.
+    approval: Approval,
     /// The groups of the entries, and then of each level of categories below them.
     awarded: &'a [Groups],
 }
@@ -301,6 +319,7 @@ impl Above<'_> {
         rate: Ok(None),
         markup: Ok(None),
         counting: Counting::Awarded,
+        approval: Approval::Given,
         awarded: &[],
     };
 
@@ -315,11 +334,12 @@ impl Above<'_> {
     /// What applies to an entry, and to everything in a category.
     fn of(self, entry: &Entry) -> Self {
         let own = Self {
-            counting: if self.counts(entry) {
+            counting: if self.is_agreed(entry) && self.counts(entry) {
                 self.counting
             } else {
                 Counting::Nothing
             },
+            approval: self.approval(entry),
             ..self
         };
         match entry {
@@ -338,28 +358,45 @@ impl Above<'_> {
         }
     }
 
+    /// The status of an entry takes precedence over that of its category.
+    fn approval(&self, entry: &Entry) -> Approval {
+        let own = entry.change_order().and_then(ChangeOrderMark::approval);
+        own.unwrap_or(self.approval)
+    }
+
+    /// Whether the change order of the entry counts, or in a category that of one in it.
+    fn is_agreed(&self, entry: &Entry) -> bool {
+        let approval = self.approval(entry);
+        let is_agreed = match self.counting {
+            Counting::Ordered => approval == Approval::Given,
+            Counting::Awarded => approval != Approval::Refused,
+            Counting::All | Counting::Nothing => true,
+        };
+        match entry {
+            Entry::Category(it) if !is_agreed => {
+                let below = Self { approval, ..*self };
+                let mut entries = it.content.iter().flat_map(Content::entries);
+                entries.any(|it| !it.is_dropped() && !it.is_text() && below.is_agreed(it))
+            }
+            _ => is_agreed,
+        }
+    }
+
     fn counts(&self, entry: &Entry) -> bool {
         if self.counting == Counting::All {
             // Only an item can lack a billed quantity.
             let is_billed = |it: &Item| it.billed_quantity.is_some();
             return !matches!(entry, Entry::Item(it) | Entry::Hourly(it) if !is_billed(it));
         }
-        let (alternative, change_order, status, is_optional) = match entry {
-            Entry::Category(it) => (
-                &it.alternative,
-                &it.change_order,
-                &it.alternative_bid_status,
-                false,
-            ),
+        let (alternative, status, is_optional) = match entry {
+            Entry::Category(it) => (&it.alternative, &it.alternative_bid_status, false),
             Entry::Item(it) | Entry::Hourly(it) => (
                 &it.alternative,
-                &it.change_order,
                 &it.alternative_bid_status,
                 it.flags.is_optional(),
             ),
             Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => (
                 &it.alternative,
-                &it.change_order,
                 &it.alternative_bid_status,
                 it.flags.is_optional(),
             ),
@@ -368,18 +405,8 @@ impl Above<'_> {
                 return true;
             }
         };
-        let is_refused = match change_order.as_ref().and_then(|it| it.status.as_ref()) {
-            None | Some(ChangeOrderStatus::Approved) => false,
-            Some(
-                ChangeOrderStatus::Rejected
-                | ChangeOrderStatus::ObjectionToRejection
-                | ChangeOrderStatus::Withdrawn,
-            ) => true,
-            Some(_) => self.counting == Counting::Ordered,
-        };
         !entry.is_dropped()
             && !is_optional
-            && !is_refused
             && *status != Some(AlternativeBidStatus::NotApplicable)
             && !alternative.as_ref().is_some_and(|it| self.is_replaced(it))
     }
@@ -551,10 +578,15 @@ impl BillOfQuantities {
     fn calculate(&mut self, counting: Counting) -> Index {
         let mut awarded = Vec::new();
         self.content.add_awarded(0, &mut awarded);
+        let approval = self
+            .change_order
+            .as_ref()
+            .and_then(ChangeOrderMark::approval);
         let above = Above {
             rate: number(self.totals.vat_percent.as_ref()),
             markup: Ok(None),
             counting,
+            approval: approval.unwrap_or(Approval::Given),
             awarded: &awarded,
         };
         let mut index = Index::default();
@@ -950,6 +982,17 @@ impl Totals {
         }
     }
 
+    /// What the agreed lump sum or the discount takes off the total, in percent. `None` if
+    /// there is neither, or if the total is zero.
+    pub(crate) fn discount_in_percent(&self) -> Option<Number> {
+        if self.lump_sum.is_none() && self.discount_amount.is_none() {
+            return number(self.discount_percent.as_ref()).ok()?;
+        }
+        let total = (*self.total)?;
+        let discount = total.minus(self.net(total).ok()?).ok()?;
+        discount.in_percent_of(total).ok()
+    }
+
     /// The discount that is an amount, in percent of the total. `None` if there is none
     /// that counts, or if the total is zero.
     pub(crate) fn discount_amount_in_percent(&self) -> Option<String> {
@@ -978,13 +1021,18 @@ impl Totals {
     }
 }
 
-impl Price {
-    /// The discount in percent that has the same effect as a markup of `markup` percent
-    /// and the discount of the price. `None` without a unit price.
-    pub(crate) fn discount_with_markup(&self, markup: Number) -> Option<String> {
-        self.unit.as_ref()?;
-        let discount = number(self.discount_percent.as_ref()).ok()?;
-        let discount = discount.unwrap_or(Number::ZERO).after_markup(markup);
-        Some(discount.ok()?.to_string())
+impl Item {
+    /// Makes a markup in percent part of the discount of the price. Returns false if there
+    /// is no price or the discount has too many digits.
+    pub(crate) fn add_markup(&mut self, markup: Number) -> bool {
+        let Some(price) = self.price.as_mut().filter(|it| it.unit.is_some()) else {
+            return false;
+        };
+        let discount = number(price.discount_percent.as_ref());
+        let discount = discount.and_then(|it| it.unwrap_or(Number::ZERO).after_markup(markup));
+        if let Ok(discount) = discount {
+            price.discount_percent = Some(discount.to_string());
+        }
+        discount.is_ok()
     }
 }

@@ -6,6 +6,7 @@ from decimal import Decimal
 from itertools import count
 from typing import Any
 
+import pytest
 from bimrails_gaeb import (
     Alternative,
     BillOfQuantities,
@@ -22,6 +23,8 @@ from bimrails_gaeb import (
     CostType,
     Document,
     Entry,
+    Error,
+    Invoice,
     Item,
     ItemFlags,
     LotGroup,
@@ -368,12 +371,13 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     assert _figures(order) == _figures(package.create_order(document)[0])
     comparison = package.compare_bids()
     assert [it.kind for it in comparison.offers] == ["cost estimate", "bid"]
-    for column, own in enumerate([document, sent]):
-        assert own.bill_of_quantities
-        total = own.bill_of_quantities.totals.total_net
-        assert comparison.offers[column].total_net == total
+    # The tender says what the file of the bid does not show.
+    assert document.bill_of_quantities
+    total = document.bill_of_quantities.totals.total_net
+    for column, offer in enumerate(comparison.offers):
+        assert offer.total_net == total
         prices = [it.prices[column] for it in comparison.items]
-        wanted = [*find_all(own, Item), *find_all(own, MarkupItem)]
+        wanted = [*find_all(document, Item), *find_all(document, MarkupItem)]
         assert Counter(it.total for it in prices if it) == Counter(
             it.total for it in wanted if it.total is not None or _price(it)
         )
@@ -396,37 +400,120 @@ def _cost_per_unit(it: CostApproach) -> str | None:
     return rounded(lambda: value * output / quantity, 13)
 
 
-def _check_percent(percent: str | None, share: Decimal) -> None:
+def _check_percent(
+    percent: str | None, share: Decimal, tolerance: str = "5e-9"
+) -> None:
     """Checks a percentage, which has six decimals and three digits before the point."""
     if abs(share) < 9:
-        assert abs(Decimal(percent or 0) / 100 - share) <= Decimal("5e-9")
+        assert abs(Decimal(percent or 0) / 100 - share) <= Decimal(tolerance)
+
+
+def _agreed(document: Document) -> dict[str | None, tuple[str | None, Decimal | None]]:
+    """The VAT rate of each item, and what is left of its price after all percentages.
+
+    This is unknown if a total is zero, or if a number has too many digits.
+    """
+    agreed: dict[str | None, tuple[str | None, Decimal | None]] = {}
+
+    def given(it: Category | Item) -> Decimal:
+        return Decimal(it.markup or 0)
+
+    def add(level: Any, rate: Any, markup: Any, share: Decimal | None) -> None:
+        totals = level.totals
+        if totals.lump_sum or totals.discount_amount:
+            left = totals.total and totals.total_net and totals.total_net / totals.total
+        else:
+            left = 1 - Decimal(totals.discount_percent or 0) / 100
+        is_known = share is not None and left and abs(left) < 9
+        share = share * left if is_known else None
+        rate = totals.vat_percent or rate
+        for entry in level.content.value if level.content else ():
+            it = entry.value
+            if isinstance(it, Category):
+                add(it, rate, given(it) or markup, share)
+            elif isinstance(it, Item):
+                if it.price is None or it.price.unit is None:
+                    continue
+                own = 1 - Decimal(it.price.discount_percent or 0) / 100
+                own *= 1 + (given(it) or markup or Decimal(0)) / 100
+                all = None if share is None else share * own
+                agreed[it.full_number] = it.vat_percent or rate, all
+
+    add(document.bill_of_quantities, None, None, Decimal(1))
+    return agreed
+
+
+def _check_same_work(
+    invoice: Document, wanted: Document, orders: list[Document]
+) -> None:
+    """Checks an invoice in which the discounts of the orders are part of the items."""
+    shown = [
+        [(it.full_number, it.billed_quantity, it.price and it.price.unit) for it in own]
+        for own in (find_all(document, Item) for document in (invoice, wanted))
+    ]
+    assert shown[0] == shown[1]
+    shares = _agreed(orders[-1])
+    # An amount far from the total cannot be a percentage of the items, so it stays.
+    totals = [it for order in orders for it in find_all(order, Totals)]
+    amounts = [it for it in totals if it.lump_sum or it.discount_amount]
+    stays = any(abs(it.total_net or 0) >= 2 * abs(it.total or 0) for it in amounts)
+    if stays or any(share is None for _, share in shares.values()):
+        return
+    for number, (rate, share) in _agreed(invoice).items():
+        old_rate, old_share = shares[number]
+        assert rate == old_rate
+        assert share is not None
+        assert old_share is not None
+        _check_percent(str(100 - 100 * share), 1 - old_share, "1e-6")
+
+
+def _refused(order: Document) -> Document:
+    """The order as one for a change to which the client does not agree."""
+    refused = ChangeOrderMark(number="2", status="Rejected")
+    order = _each(Item, change_order=None)(_each(Category, change_order=None)(order))
+    order = _each(MarkupItem, change_order=None, markup="99")(order)
+    return edit(
+        order, BillOfQuantities, lambda it: it.__replace__(change_order=refused)
+    )
 
 
 def _check_invoice(order: Document, data: st.DataObject) -> None:
     """Checks the invoice for an order that consists of several documents."""
     invoice, _ = WorkPackage().create_invoice(order, version="3.4")
     ids = [it.id for it in find_all(order, Item)]
-    # The first order lacks some items, which a change order adds.
+    # The first order lacks some items, which a change order adds. Another one is refused.
     first = order
     for id in data.draw(st.lists(st.sampled_from(ids), unique=True) if ids else NONE):
         first = first.remove_entry(id)
-    package = WorkPackage([first, order])
-    assert package.create_invoice(first, version="3.4")[0] == invoice
-    package.add(invoice)
-    later, _ = package.create_invoice(order, version="3.4")
+    package = WorkPackage([first, order, _each(Item, price=None)(_refused(order))])
+    joined, _ = package.create_invoice(first, version="3.4")
+    _check_same_work(joined, invoice, [first, order])
+    markups = [it.markup for it in find_all(joined, MarkupItem)]
+    assert markups == [it.markup for it in find_all(invoice, MarkupItem)]
+    measured, _ = package.create_quantity_determination(first, version="3.4")
+    numbers = {it.full_number for it in find_all(measured, Item)}
+    assert numbers >= {it.full_number for it in find_all(invoice, Item)}
     assert invoice.bill_of_quantities
+    totals = invoice.bill_of_quantities.totals
+    sent = Invoice(
+        number="1", date="2026-01-31", kind="PartInvoice", service_start="2026"
+    )
+    package = WorkPackage([order, invoice.__replace__(invoice=sent)])
+    later, _ = package.create_invoice(order, version="3.4")
     assert later.invoice
-    total = invoice.bill_of_quantities.totals.total_net
-    earlier = [it.total_net for it in later.invoice.previous_invoices]
-    assert earlier == [None if total is None else str(total)]
+    results = {"total_net": totals.total_net, "vat_amount": totals.vat_amount}
+    amounts: Any = {key: str(it) for key, it in results.items() if it is not None}
+    before = sent.__replace__(service_start=None, **amounts)
+    assert later.invoice.previous_invoices == (before,)
 
-    # A call order has no prices. They are those of the order.
-    call, _ = package.create_call_order(order, version="3.4")
+    # A call order has no prices. They are those of the order or the time contract.
+    kind: Any = data.draw(st.sampled_from(["order", "time contract"]))
+    contract = order.__replace__(kind=kind)
+    package = WorkPackage([contract])
+    call, _ = package.create_call_order(contract, version="3.4")
     assert not find_all(call, Price)
     called, _ = package.create_invoice(call)
-    prices = {it.full_number: it.price for it in find_all(invoice, Item)}
-    for it in find_all(called, Item):
-        assert it.price == prices.get(it.full_number, it.price)
+    _check_same_work(called, invoice, [order])
 
 
 def _check_as_percentages(order: Document, markup: str) -> None:
@@ -554,14 +641,28 @@ def test_all_quantities_follow_from_the_takeoff(
         first = edit(
             document,
             QuantityDetermination,
-            lambda it: it.__replace__(quantity=GIVEN, lines=it.lines[:1]),
+            lambda it: it.__replace__(quantity=None, lines=it.lines[:1]),
         )
         second = edit(
             document,
             QuantityDetermination,
             lambda it: it.__replace__(quantity=None, lines=it.lines[1:]),
         )
+        # The quantity can also be given without rows.
+        third = edit(
+            document,
+            QuantityDetermination,
+            lambda it: it.__replace__(quantity="1", lines=()),
+        )
         package = WorkPackage()
-        invoice, _ = package.create_invoice(document, [first, second], version="3.4")
-        billed = [it.billed_quantity for it in find_all(invoice, Item)]
-        assert billed == quantities
+        files = [first, second, third]
+        invoice, _ = package.create_invoice(document, files, version="3.4")
+        for it, quantity in zip(find_all(invoice, Item), quantities, strict=True):
+            rows = Decimal(0 if quantity == GIVEN else quantity or 0)
+            if quantity is None or rows > 10**8 - 2:
+                assert it.billed_quantity is None
+            else:
+                assert Decimal(it.billed_quantity or 0) == rows + 1
+        if items:
+            with pytest.raises(Error, match="item 0 .* is not in the order"):
+                package.create_invoice(document.remove_entry("id0"), files)

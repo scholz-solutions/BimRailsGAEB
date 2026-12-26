@@ -1,20 +1,22 @@
 //! All documents about one bill of quantities, and the documents that follow from them.
 //!
-//! The model and the module `transform` know a single document. Only this module knows which
-//! documents belong together, and who gets what from whom.
+//! The module `transform` changes a document and joins two of them. Only this module knows
+//! which documents belong together, and who gets what from whom.
 
 mod comparison;
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 
 pub use comparison::{ComparedItem, Offer, OfferedPrice, PriceComparison};
 
 use crate::Error;
-use crate::calc::{Known, Number, number};
+use crate::calc::{Known, Number, Unknown, number};
+use crate::format::without_zeros;
 use crate::model::{
-    ChangeOrderStatus, Document, DocumentKind, Entry, Invoice, Item, QuantityDetermination,
-    Version, YesNo,
+    BillOfQuantities, Content, Description, Document, DocumentKind, Entry, Invoice, Item,
+    MarkupItem, QuantityDetermination, QuantityDeterminationLine, Version, YesNo,
 };
 use crate::notices::Notice;
 
@@ -43,8 +45,8 @@ type Created = Result<(Document, Vec<Notice>), Error>;
 /// - Content that the new kind does not allow is left out, e.g. the prices of a cost
 ///   estimate in a tender. Entries that are marked as dropped are left out if the kind does
 ///   not allow the mark.
-/// - [`Document::creation`] keeps the date and the time but loses the names of the programs.
-///   The caller sets all of it.
+/// - [`Document::creation`] keeps the date and the time but loses the names of the programs if
+///   the version or kind changes. The caller sets all of it.
 ///
 /// Each document can be made from any other one that contains the information.
 ///
@@ -56,17 +58,31 @@ type Created = Result<(Document, Vec<Notice>), Error>;
 ///
 /// Documents are shared and not copied, so a second package costs nearly nothing.
 ///
+/// # Change orders
+///
+/// The orders that were added after an order are for changes (Nachträge). A quantity
+/// determination, a call order and an invoice for the first one also contain their entries.
+/// An entry with the same number replaces the old one. The first order has to be in the
+/// package as it is: a changed copy is another document, without later orders.
+///
+/// - Entries of a change order whose status is not `Approved` are left out. Without a status
+///   of its own, an entry has that of its category or bill.
+/// - Each order has its own VAT rate, discounts and lump sums. The items therefore get the
+///   rate, and the discounts and lump sums of bills and categories in percent.
+///
 /// # Examples
 ///
 /// ```
 /// use bimrails_gaeb::{Document, Error, WorkPackage};
 ///
-/// fn order(tender: &[u8], bid: &[u8]) -> Result<String, Error> {
+/// /// The invoice for an order, a later one for a change, and the work done so far.
+/// fn invoice(order: &[u8], change: &[u8], measured: &[u8]) -> Result<Document, Error> {
 ///     let mut package = WorkPackage::default();
-///     package.add(Document::from_xml(tender)?);
-///     let bid = package.add(Document::from_xml(bid)?);
-///     let (order, _changes) = package.create_order(&bid, None)?;
-///     order.to_xml()
+///     let order = package.add(Document::from_xml(order)?);
+///     package.add(Document::from_xml(change)?);
+///     let measured = Document::from_xml(measured)?;
+///     let (invoice, _changes) = package.create_invoice(&order, [&measured], None)?;
+///     Ok(invoice)
 /// }
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -219,8 +235,9 @@ impl WorkPackage {
     ///
     /// The work comes from the tender in the package, and from the bid only the answers of
     /// the bidder: prices, markups, products, text complements and so on. In an alternative
-    /// bid, entries can also be modified, new or dropped. If there are several tenders, such as
-    /// one for each change order, it is the last one with all entries that the bid answers.
+    /// bid, entries can also be modified or new, and those that are dropped or missing are not in
+    /// the order. If there are several tenders, such as one for each change order, it is the last
+    /// one with all entries that the bid answers.
     ///
     /// The document can also be another one with prices, such as a cost estimate.
     ///
@@ -250,7 +267,8 @@ impl WorkPackage {
     }
 
     /// Creates a call order under a time contract, or under an order. Its items refer to
-    /// those of the contract and have no prices.
+    /// those of the contract and have no prices. Changes of the contract are part of it, as
+    /// described at [`WorkPackage`].
     ///
     /// The caller sets the ordered quantities and removes what is not ordered. If this
     /// happens before, in a copy of the contract, it can mark the other entries as dropped.
@@ -259,10 +277,15 @@ impl WorkPackage {
     ///
     /// If the version does not have this kind of document.
     pub fn create_call_order(&self, contract: &Document, version: Option<Version>) -> Created {
-        create(contract.clone(), DocumentKind::CallOrder, version)
+        create(
+            self.ordered_work(contract)?,
+            DocumentKind::CallOrder,
+            version,
+        )
     }
 
-    /// Creates a quantity determination from an order, for the rows of the measurements.
+    /// Creates a quantity determination from an order and the later ones for changes, for the
+    /// rows of the measurements.
     ///
     /// # Errors
     ///
@@ -272,20 +295,20 @@ impl WorkPackage {
         order: &Document,
         version: Option<Version>,
     ) -> Created {
-        create(order.clone(), DocumentKind::QuantityDetermination, version)
+        let kind = DocumentKind::QuantityDetermination;
+        create(self.ordered_work(order)?, kind, version)
     }
 
     /// Creates an invoice for an order, or for a call order.
     ///
     /// - The billed quantity of an item follows from the rows of all given quantity
-    ///   determinations, oldest first, because a row can refer to one of an earlier file. It
-    ///   is the sum of the given quantities if there are no rows, and 0 if they do not contain
-    ///   the item. Without a quantity determination, the caller sets the billed quantities.
-    /// - Orders that were added after this one add their entries to the bill or replace
-    ///   those with the same number, because they are for changes. Entries of a change order
-    ///   that is not approved are left out.
+    ///   determinations, oldest first, because a row can refer to one of an earlier file.
+    ///   Quantities that are given without rows are added. It is 0 if there is neither. Without
+    ///   a quantity determination, the caller sets the billed quantities.
+    /// - The orders for changes are part of it, as described at [`WorkPackage`].
     /// - A call order has no prices and texts. They come from the last time contract in the
-    ///   package, or else from the last order.
+    ///   package, or else from the first order, with the VAT rate, markups, discounts and
+    ///   parties. The discounts become part of those of the items.
     /// - The invoices in the package become the
     ///   [`previous_invoices`](Invoice::previous_invoices).
     /// - A discount that is an amount becomes a percentage of the total, with six decimals, so
@@ -373,8 +396,8 @@ impl WorkPackage {
     /// Compares the prices of all bids in the package, and those of the last cost estimate,
     /// item by item.
     ///
-    /// The amounts are those of each document. Bids for something else, such as a change
-    /// order, belong in another package for this.
+    /// The tender in the package says which items count, because a bid does not. Bids for
+    /// something else, such as a change order, belong in another package for this.
     #[must_use]
     pub fn compare_bids(&self) -> PriceComparison {
         let is_tender = |kind| {
@@ -384,8 +407,13 @@ impl WorkPackage {
             )
         };
         let estimates = self.of_kind(|kind| kind == DocumentKind::CostEstimate);
-        let offers = (estimates.last().into_iter()).chain(self.of_kind(DocumentKind::is_bid));
-        PriceComparison::of(self.of_kind(is_tender), &offers.collect::<Vec<_>>())
+        let estimates = estimates.last().into_iter().map(Cow::Borrowed);
+        let bids = self.of_kind(DocumentKind::is_bid).map(|bid| {
+            let document = self.with_tender(bid).map_or(Cow::Borrowed(bid), Cow::Owned);
+            (bid.kind, document)
+        });
+        let offers = estimates.map(|it| (it.kind, it)).chain(bids);
+        PriceComparison::of(self.of_kind(is_tender), offers)
     }
 
     /// The documents of some kinds, oldest first.
@@ -408,7 +436,7 @@ impl WorkPackage {
         let mut problem = None;
         for tender in self.of_kind(|kind| kind == wanted).rev() {
             let mut document = tender.clone();
-            match document.join(bid) {
+            match document.join(bid.clone()) {
                 Ok(()) => return Ok(document),
                 Err(error) => problem = problem.or(Some(error)),
             }
@@ -423,25 +451,36 @@ impl WorkPackage {
         quantity_determinations: impl IntoIterator<Item = &'a Document>,
         version: Option<Version>,
     ) -> Result<Document, Error> {
-        let mut document = order.clone();
+        let mut document = self.ordered_work(order)?;
         if order.kind == DocumentKind::CallOrder {
             let contracts = self.of_kind(|kind| kind == DocumentKind::TimeContract);
-            let orders = self.of_kind(|kind| kind == DocumentKind::Order);
-            if let Some(contract) = contracts.last().or(orders.last()) {
+            let mut orders = self.of_kind(|kind| kind == DocumentKind::Order);
+            if let Some(contract) = contracts.last().or(orders.next()) {
+                let contract = self.ordered_work(contract)?;
                 take_rates(&mut document, contract, version.unwrap_or(order.version))?;
             }
-        } else {
-            let later = self
-                .documents
-                .iter()
-                .skip_while(|it| ***it != *order)
-                .skip(1);
-            for change in later.filter(|it| it.kind == DocumentKind::Order) {
+        }
+        measure(&mut document, quantity_determinations)?;
+        Ok(document)
+    }
+
+    /// An order with the later ones for changes. Entries of a change order that is not
+    /// approved are marked as dropped.
+    fn ordered_work(&self, order: &Document) -> Result<Document, Error> {
+        let mut document = order.clone();
+        document.edit(change_orders_to_entries);
+        if matches!(
+            order.kind,
+            DocumentKind::Order | DocumentKind::OrderConfirmation
+        ) {
+            let later = self.documents.iter().skip_while(|it| ***it != *order);
+            for change in later.skip(1).filter(|it| it.kind == DocumentKind::Order) {
+                let mut change = Document::clone(change);
+                change.edit(change_orders_to_entries);
                 document.join(change)?;
             }
         }
         document.edit(drop_unapproved);
-        measure(&mut document, quantity_determinations)?;
         Ok(document)
     }
 }
@@ -452,17 +491,35 @@ fn create(mut document: Document, kind: DocumentKind, version: Option<Version>) 
     Ok((document, changes))
 }
 
-/// Gives the items of a call order the prices and texts of the contract to which they refer.
-fn take_rates(call: &mut Document, contract: &Document, version: Version) -> Result<(), Error> {
-    // In an invoice, the markups of the contract are part of the discounts.
-    let (contract, _) = create(contract.clone(), DocumentKind::Invoice, Some(version))?;
-    let rates = contract.find_all::<Item>().into_iter();
-    let rates: HashMap<_, _> = rates.filter_map(|it| Some((key(it)?, it))).collect();
+/// Gives a call order what only its contract contains: the parties, the VAT rate, and the
+/// prices, markups and texts of the entries to which its own refer. Discounts of the contract
+/// become part of those of the items.
+fn take_rates(call: &mut Document, mut contract: Document, version: Version) -> Result<(), Error> {
+    contract.discounts_to_items();
+    contract.rates_to_items();
+    // In an invoice, the markups of the contract are part of the discounts, too.
+    let (contract, _) = create(contract, DocumentKind::Invoice, Some(version))?;
+    for (ours, theirs) in [
+        (&mut call.client, &contract.client),
+        (&mut call.contractor, &contract.contractor),
+    ] {
+        match (ours, theirs) {
+            (Some(ours), Some(theirs)) if ours.address.is_none() => {
+                ours.address.clone_from(&theirs.address);
+            }
+            (ours @ None, theirs) => ours.clone_from(theirs),
+            _ => {}
+        }
+    }
+    let rates = contract.find_all::<Entry>().into_iter();
+    let rates = rates.filter_map(|it| Some((number_key(it.full_number()?), it)));
+    let rates: HashMap<_, _> = rates.collect();
+    let rate = |description: &Option<Description>| {
+        let number = description.as_ref()?.catalogue_number.as_deref()?;
+        rates.get(&number_key(number)).copied()
+    };
     call.edit(|it: &mut Item| {
-        let number = it.description.as_ref();
-        let number = number.and_then(|it| it.catalogue_number.as_deref());
-        let rate = number.and_then(|number| rates.get(&without_zeros(number)));
-        if let Some(rate) = rate {
+        if let Some(Entry::Item(rate)) = rate(&it.description) {
             let own = std::mem::take(it);
             *it = Item {
                 id: own.id,
@@ -470,33 +527,76 @@ fn take_rates(call: &mut Document, contract: &Document, version: Version) -> Res
                 index: own.index,
                 quantity: own.quantity,
                 quantity_determination: own.quantity_determination,
-                ..(*rate).clone()
+                ..rate.clone()
+            };
+        }
+    });
+    call.edit(|it: &mut MarkupItem| {
+        if let Some(Entry::MarkupItem(rate)) = rate(&it.description) {
+            let own = std::mem::take(it);
+            *it = MarkupItem {
+                id: own.id,
+                number: own.number,
+                index: own.index,
+                kind: own.kind,
+                marked_quantities: own.marked_quantities,
+                ..rate.clone()
             };
         }
     });
     if let (Some(ours), Some(theirs)) = (&mut call.bill_of_quantities, &contract.bill_of_quantities)
     {
+        let vat_percent = &mut ours.totals.vat_percent;
+        *vat_percent = vat_percent
+            .take()
+            .or_else(|| theirs.totals.vat_percent.clone());
         ours.take_catalogues(&theirs.catalogues);
     }
     Ok(())
 }
 
-/// Marks an entry as dropped if it belongs to a change order that is not approved.
+/// Gives the entries the change order of the bill or category that they are in. The status of
+/// an entry takes precedence.
+fn change_orders_to_entries(bill: &mut BillOfQuantities) {
+    let mark = bill.change_order.clone().map(Box::new);
+    bill.content.hand_down(&mark, &|above, entry| {
+        let own = entry.marks_mut()?.0;
+        match (&mut *own, above) {
+            (Some(own), Some(above)) if own.status.is_none() => {
+                own.status.clone_from(&above.status);
+            }
+            (None, above) => own.clone_from(above),
+            _ => {}
+        }
+        own.clone()
+    });
+}
+
+/// Marks an entry as dropped if it belongs to a change order that is not approved. A category
+/// stays if an entry in it is approved, which [`Document::edit`] visits first.
 fn drop_unapproved(entry: &mut Entry) {
-    let (change_order, mark) = match entry {
-        Entry::Category(it) => (&it.change_order, &mut it.not_applicable),
-        Entry::Item(it) | Entry::Hourly(it) | Entry::Material(it) => {
-            (&it.change_order, &mut it.flags.not_applicable)
+    if let Entry::Category(it) = entry {
+        let mut entries = it.content.iter().flat_map(Content::entries);
+        if entries.any(|it| !it.is_text() && !it.is_dropped()) {
+            return;
         }
-        Entry::MarkupItem(it) | Entry::ClientMarkup(it) | Entry::ContractorMarkup(it) => {
-            (&it.change_order, &mut it.flags.not_applicable)
-        }
-        Entry::Remark(_) | Entry::PerformanceDescription(_) => return,
-    };
-    let status = change_order.as_ref().and_then(|it| it.status.as_ref());
-    if status.is_some_and(|status| *status != ChangeOrderStatus::Approved) {
+    }
+    if !entry.is_approved()
+        && let Some((_, mark)) = entry.marks_mut()
+    {
         *mark = Some(YesNo::Yes);
     }
+}
+
+/// What the quantity determinations say about an item.
+#[derive(Default)]
+struct Measured {
+    lines: Vec<QuantityDeterminationLine>,
+    /// Whether a quantity follows from the lines.
+    is_calculated: bool,
+    /// The sum of the quantities that are given without a calculation.
+    given: Option<Known<Number>>,
+    is_billed: bool,
 }
 
 /// Puts the rows of the quantity determinations into the items, and bills the quantities that
@@ -505,51 +605,62 @@ fn measure<'a>(
     order: &mut Document,
     quantity_determinations: impl IntoIterator<Item = &'a Document>,
 ) -> Result<(), Error> {
-    let mut documents = quantity_determinations.into_iter().peekable();
-    if documents.peek().is_none() {
+    let documents: Vec<_> = quantity_determinations.into_iter().collect();
+    if documents.is_empty() {
         return Ok(());
     }
-    let mut measured = HashMap::<_, (Known<Number>, Vec<_>)>::new();
-    let mut attachments = Vec::new();
-    for document in documents {
-        for item in document.find_all::<Item>() {
-            let Some(own) = &item.quantity_determination else {
-                continue;
-            };
-            // Without a number, the item has no counterpart in the order.
-            let (sum, rows) = measured
-                .entry(key(item))
-                .or_insert((Ok(Number::ZERO), Vec::new()));
-            let quantity = number(own.quantity.as_deref()).map(Option::unwrap_or_default);
-            *sum = (*sum).and_then(|sum| sum.plus(quantity?));
-            rows.extend_from_slice(&own.lines);
+    let mut measured = HashMap::<_, Measured>::new();
+    for item in documents.iter().flat_map(|it| it.find_all::<Item>()) {
+        let Some(own) = &item.quantity_determination else {
+            continue;
+        };
+        // Without a number, the item has no counterpart in the order.
+        let all = measured.entry(key(item)).or_default();
+        if own.is_calculated() {
+            all.is_calculated = true;
+        } else if let Some(quantity) = number(own.quantity.as_deref()).transpose() {
+            let sum = all.given.unwrap_or(Ok(Number::ZERO));
+            all.given = Some(sum.and_then(|sum| sum.plus(quantity?)));
         }
-        let bill = document.bill_of_quantities.iter();
-        attachments.extend(bill.flat_map(|it| it.attachments.iter().cloned()));
+        all.lines.extend_from_slice(&own.lines);
     }
     order.edit(|it: &mut Item| {
-        let own = key(it).and_then(|key| measured.remove(&Some(key)));
-        it.quantity_determination = own.map(|(sum, lines)| {
+        let own = key(it).and_then(|key| measured.get_mut(&Some(key)));
+        it.quantity_determination = own.filter(|it| !it.is_billed).map(|own| {
+            own.is_billed = true;
+            let given = own.given.and_then(Result::ok);
             Box::new(QuantityDetermination {
-                // The calculation replaces it as soon as there are rows for one.
-                quantity: sum.ok().map(|sum| sum.to_string().into()),
-                lines,
+                // The calculation replaces it if there are rows for one.
+                quantity: given.map(|it| it.to_string().into()),
+                lines: std::mem::take(&mut own.lines),
             })
         });
     });
-    if let Some(number) = measured.into_keys().next() {
-        let number = number.unwrap_or_default();
+    if let Some((number, _)) = measured.iter().find(|(_, it)| !it.is_billed) {
+        let number = number.as_deref().unwrap_or_default();
         let reason = format!("item {number} of the quantity determination is not in the order");
         return Err(Error::new("bill_of_quantities", reason));
     }
     order.edit(|it: &mut Item| {
         it.billed_quantity = match &it.quantity_determination {
-            Some(it) => it.quantity.as_deref().cloned(),
+            Some(own) => own.quantity.as_deref().cloned(),
             None => Some("0".to_owned()),
         };
+        // The files with a calculation do not contain the quantities of the others.
+        let own = measured.get(&key(it)).filter(|it| it.is_calculated);
+        if let Some(given) = own.and_then(|it| it.given) {
+            let all =
+                number(it.billed_quantity.as_ref()).and_then(|it| it.ok_or(Unknown)?.plus(given?));
+            it.billed_quantity = all.ok().map(|it| it.to_string());
+        }
     });
     if let Some(bill) = &mut order.bill_of_quantities {
-        bill.attachments.extend(attachments);
+        for theirs in documents
+            .iter()
+            .filter_map(|it| it.bill_of_quantities.as_ref())
+        {
+            bill.take_catalogues(&theirs.catalogues);
+        }
     }
     Ok(())
 }
@@ -574,16 +685,11 @@ fn previous_invoice(document: &Document) -> Invoice {
 
 /// By what the items of two documents belong together.
 fn key(item: &Item) -> Option<String> {
-    item.full_number.as_deref().map(without_zeros)
+    item.full_number.as_deref().map(number_key)
 }
 
 /// A full number without the leading zeros of its parts, which some programs leave out.
-fn without_zeros(number: &str) -> String {
-    let parts = number
-        .split('.')
-        .map(|part| match part.trim_start_matches('0') {
-            "" => "0",
-            part => part,
-        });
-    parts.collect::<Vec<_>>().join(".")
+fn number_key(number: &str) -> String {
+    let parts: Vec<_> = number.split('.').map(without_zeros).collect();
+    parts.join(".")
 }

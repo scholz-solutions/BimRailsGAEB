@@ -6,8 +6,8 @@ use darling::util::{Flag, Override};
 use darling::{FromDeriveInput, FromField, FromMeta, FromVariant, ast};
 use proc_macro2::{Literal, Span, TokenStream};
 use quote::{format_ident, quote, quote_spanned};
-use syn::Error;
 use syn::spanned::Spanned;
+use syn::{Error, Ident};
 
 use crate::condition::{Cond, valued};
 
@@ -333,17 +333,20 @@ impl Field {
     }
 }
 
+/// The words of an identifier, e.g. `document kind` for `DocumentKind`.
+pub(crate) fn spaced(ident: &Ident) -> String {
+    let ident = ident.to_string();
+    let words = ident.chars().flat_map(|c| {
+        let space = c.is_uppercase().then_some(' ');
+        space.into_iter().chain(c.to_lowercase())
+    });
+    words.collect::<String>().trim().to_owned()
+}
+
 impl Variant {
     /// The name in the API: the words of the identifier, unless it is given.
     pub(crate) fn name(&self) -> String {
-        self.name.clone().unwrap_or_else(|| {
-            let ident = self.ident.to_string();
-            let words = ident.chars().flat_map(|c| {
-                let space = c.is_uppercase().then_some(' ');
-                space.into_iter().chain(c.to_lowercase())
-            });
-            words.collect::<String>().trim().to_owned()
-        })
+        self.name.clone().unwrap_or_else(|| spaced(&self.ident))
     }
 
     /// The type of the variant's value; none for a unit variant.

@@ -19,8 +19,7 @@ pub struct CostDetermination {
     /// The bills of quantities that the cost elements refer to.
     #[gaeb(path = "BoQ")]
     pub bills_of_quantities: Vec<BillOfQuantities>,
-    /// Which number the sections and elements have. Without it, [`CostNumbers::Part`]
-    /// applies.
+    /// Which number the sections and elements have. Without it, `part` applies.
     #[gaeb(path = "DP", shared)]
     pub numbers: Option<CostNumbers>,
     /// Short name.

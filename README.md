@@ -4,8 +4,10 @@ Read, edit and write GAEB DA XML files in Python and Rust.
 
 [GAEB DA XML](https://www.gaeb.de) is the format in which the German construction
 industry exchanges bills of quantities (Leistungsverzeichnisse). BimRailsGAEB
-supports versions 3.1 to 3.4 and the phases 80 to 87, from the first description of
-the works to the order confirmation, and the files that go with a bill
+supports versions 3.1 to 3.4 and the phases 80 to 87, from the first specification of
+the works to the order confirmation. A phase is the number that GAEB gives a kind of
+document: 83 is a tender, 84 a bid and 86 an order. It also supports the files that go
+with a bill of quantities
 ([not every version has every phase](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#versions-and-kinds-of-documents)):
 
 - the costs of a project (phase 51) and construction cost catalogues (phase 50)
@@ -23,10 +25,12 @@ It can:
 - create the next document from those you have, for example the order from tender and bid,
   or the invoice from the order and the measured quantities
 - compare the prices of several bids
+- list what is missing or wrong in a document for its version and kind
 - convert files between versions
 
-It does not check files against the official GAEB schemas. Phases that GAEB publishes as
-beta are [not supported on principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
+It also reads files with mistakes, and does not contain the official GAEB schemas. Phases that
+GAEB publishes as beta are [not supported on
+principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
 
 ## Installation
 
@@ -78,8 +82,9 @@ as GAEB requires.
 ## Documentation
 
 - [User guide](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md): the functions with examples, also for Rust
-- [Python API](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/_core.pyi): all classes and
-  functions with their types
+- [Python API](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/_core.pyi): all classes with
+  their types; `edit`, `find_all` and `Error` are in
+  [`__init__.py`](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/bindings/python/python/bimrails_gaeb/__init__.py)
 - [Model](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/model/README.md): diagram of the entities and their relations
 - [GAEB DA XML](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md): the processes, phases and terms of the
   standard
