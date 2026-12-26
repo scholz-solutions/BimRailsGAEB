@@ -3,11 +3,11 @@
 This process covers the costs of a construction project and the prices of a bill of
 quantities. The schemas provide no reference between the phases.
 
-| Phase | Content |
+| Phase | Question |
 |---|---|
-| 50 Construction cost catalogue (Baukostenkatalog) | Prices of building components and elements, independent of a project. The elements can be described by items of a BoQ. |
-| 51 Cost determination (Kostenermittlung) | The costs of a project, e.g. according to DIN 276, the German standard for building costs, in one of [four stages](#the-stages-of-a-cost-determination) |
-| 52 Calculation data (Kalkulationsdaten) | How the prices of a BoQ come about. The members of a consortium exchange them while they prepare a bid, and databases provide standard costs in this way. |
+| 50 Construction cost catalogue (Baukostenkatalog) | What do building components usually cost? |
+| 51 Cost determination (Kostenermittlung) | What will this building cost, or what has it cost? |
+| 52 Calculation data (Kalkulationsdaten) | How does a bidder arrive at a price? |
 
 Phases 50 and 51 have two variants, which differ in the numbers of sections and elements:
 
@@ -16,9 +16,20 @@ Phases 50 and 51 have two variants, which differ in the numbers of sections and 
 - **.2**: each has the full number. This is common for the cost groups of DIN 276, such as
   300 / 310 / 314.
 
-## Cost determination (50, 51)
+## Construction cost catalogue (50)
 
-A cost determination looks at the building not by work but by **costs**. It consists of cost
+Early in a project there are no bills yet, so the planner estimates with prices from other
+buildings. A cost catalogue contains such prices of building components and elements,
+independent of a project. The elements can be described by items of a BoQ. The structure is
+that of a cost determination.
+
+## Cost determination (51)
+
+The planner tells the client what the building costs, at first as a rough estimate and in the
+end as a fact. The client uses it to decide on the design and to provide the money.
+
+A cost determination looks at the building not by work but by **costs**, e.g. according to
+DIN 276, the German standard for building costs. It consists of cost
 sections and cost elements, which are linked to BoQ items as needed.
 
 ```mermaid
@@ -52,26 +63,40 @@ in another file, by the BoQ name and the ordinal number.
 ### The stages of a cost determination
 
 The planning status decides which of four stages a cost determination has. All of them use
-phase 51.
+phase 51. Each stage is compared with the one before, so that the client notices early if the
+building gets too expensive.
 
-| Stage | Purpose |
-|---|---|
-| Kostenschätzung (rough estimate) | for decisions in preliminary planning |
-| Kostenberechnung (cost calculation) | detailed determination of the expected costs |
-| Kostenanschlag (cost estimate) | basis for the award decision and cost control during construction |
-| Kostenfeststellung (final cost statement) | determination of the costs actually incurred on the basis of the checked final invoice |
+| Stage | Service phase (HOAI) | Purpose |
+|---|---|---|
+| Kostenschätzung (rough estimate) | 2 | for decisions in preliminary planning; compared with the money there is |
+| Kostenberechnung (cost calculation) | 3 | detailed determination of the expected costs |
+| Kostenanschlag (cost estimate) | – | basis for the award decision and cost control during construction |
+| Kostenfeststellung (final cost statement) | 8 | determination of the costs actually incurred on the basis of the checked final invoice |
+
+HOAI 2021 no longer names the Kostenanschlag. In its place, the planner prices the bills of
+quantities.
 
 The cost determination has no field for the stage. Its optional kind seems to be meant for
 it, but GAEB does not say which of the English values (cost estimate, cost estimation, cost
 determination, cost planning, other) stands for which stage.
 
 The Kostenanschlag exists twice: as a stage of cost determination, broken down by costs, and
-as [phase 82](bill-of-quantities.md#phases), a BoQ with estimated prices, broken down by
+as [phase 82](bill-of-quantities.md#cost-estimate-82), a BoQ with estimated prices, broken down by
 work.
 
 ## Calculation (52)
 
-The calculation is a bill of quantities that shows **how the prices come about**:
+A bidder calculates each unit price from the costs of wages, materials, plant and
+subcontractors, and adds a markup. This phase carries that calculation. The members of a
+consortium exchange it while they prepare a bid together, and databases provide standard
+costs in this way.
+
+The calculation matters again after the award. If the work changes, the new price is derived
+from how the price of the contract was calculated (VOB/B § 2). The contractor can also refer
+to a calculation that was deposited with the client (Urkalkulation, BGB § 650c). The bid
+itself (84) has only the components of the unit prices, if the client asks for them.
+
+The calculation is a bill of quantities with these additions:
 
 - **Cost types** are defined once for the BoQ, e.g. wages, material, plant, subcontractors.
   Each has a key, a label, a unit and a markup in percent.

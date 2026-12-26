@@ -22,37 +22,85 @@ flowchart LR
     P86 --> P89
 ```
 
-| Phase | Purpose |
-|---|---|
-| 80 Universal BoQ data (Universelle LV-Daten) | Any BoQ data, independent of a step in the process, e.g. a library of items |
-| 81 Description of works (Leistungsbeschreibung) | The work to be done, usually without prices |
-| 82 Cost estimate (Kostenanschlag) | The BoQ with estimated prices, a basis for the award and, if it is kept up to date, for cost control during construction |
-| 83 Request for bids (Angebotsaufforderung) | The tender, without prices |
-| 84 Bid (Angebotsabgabe) | The prices of the bidder |
-| 85 Alternative bid (Nebenangebot) | A proposal for a different execution, if the client allows it |
-| 86 Contract award (Auftragserteilung) | The contract: agreed work and prices |
-| 87 Order confirmation (Auftragsbestätigung) | The contractor confirms the contract |
-
 The overview shows
-[who writes which document, and why](../02-processes-and-phases.md#who-writes-which-document-and-why).
+[who writes which document, and why](../01-processes-and-phases.md#who-writes-which-document-and-why).
+All phases are about **the same bill of quantities**, and each file contains only what is
+needed in its step.
 
-### Content per phase
+### Universal BoQ data (80)
 
-All phases are about **the same bill of quantities**. Each file contains only what is
-needed in its step:
+Any BoQ data, independent of a step, e.g. a library of items (Universelle LV-Daten). It has
+almost everything that can occur in the other phases, except for "not offered", audit notes
+and everything about time contracts.
 
-- **80** has almost everything that can occur in the other phases, except for "not offered",
-  audit notes and everything about time contracts.
-- **81 and 82** have the same content. Only the meaning of the prices differs.
-- **84** is the short version of the bid: prices, quantities, text complements, products and
-  comments, matched to the tender by the ordinal numbers. The schema has no place for the
-  other texts. They still belong to the bid, in the
-  [wording of the client](../02-processes-and-phases.md#the-rules-behind-it).
-- **85** is a complete bid. Each category, item, markup item, remark and performance
-  description can be marked as identical, modified, new or dropped; without a mark it is
-  identical. Only modified and new items are given in full. Identical ones have only the
-  content of a bid (84), and dropped ones only their ordinal number.
-- **87** has the same content as 86, apart from details.
+### Description of works (81)
+
+The planner describes the work (Leistungsbeschreibung), usually without prices, and the
+client checks the description. Every bidder will have to understand it in the same way and
+to calculate safely with it (VOB/A § 7). The planner therefore writes one bill per trade,
+takes the quantities from the drawings and uses standard texts such as those of STLB-Bau.
+
+### Cost estimate (82)
+
+The same bill with the prices that the planner expects (Kostenanschlag). It has the same
+content as 81; only the meaning of the prices differs. The planner compares it twice: with
+the [cost determination](costs-and-calculation.md#cost-determination-51) before the tender,
+and with the bids afterwards. If it is kept up to date, it also serves for cost control
+during construction. It is exchanged only between the client and the planner.
+
+### Request for bids (83)
+
+The client sends the bill to the bidders (Angebotsaufforderung), without prices but with the
+deadline and the conditions. In a contract with unit prices, the client states the
+quantities (VOB/A § 4). Only some gaps are left to the bidder: the prices, the text
+complements of the bidder, e.g. the product, and free quantities.
+
+A tender can contain alternatives and provisional items if the client has not decided yet.
+Public clients should avoid them: VOB/A § 7 allows provisional items only as an exception,
+and the VHB forbids both kinds.
+
+### Bid (84)
+
+The bidder enters the prices and fills the gaps (Angebotsabgabe). The bid is an offer to
+conclude a contract, and it binds the bidder (BGB § 145). What is agreed is what the bid
+says, so texts and quantities belong to it just like the prices.
+
+The file does not repeat the texts of the client, because its schema has no place for them.
+We read it as the short version of the bill that VOB/A § 13 allows. For that, the bidder
+accepts the wording of the client as the only binding one, and the short version has all
+ordinal numbers, in the same order and unchanged. The contract (86) states everything again.
+
+The file does not mark alternatives and provisional items either. It shows the difference in
+the prices: a bid has one total, so an item that is not part of it has only a unit price
+("Nur Einh.-Preis"). The quantity may be missing unless the bidder had to determine it.
+
+The client checks the calculation, the technical content and the prices, and compares the
+bids item by item. If the total of an item is not the quantity times the unit price, the
+unit price counts (VOB/A § 16c).
+
+### Alternative bid (85)
+
+The bidder proposes a different execution (Nebenangebot), if the client has not ruled that
+out (VOB/A § 8). The client has to understand work that is not in the tender, so this file is
+complete where it differs. Each category, item, markup item, remark and performance
+description can be marked as identical, modified, new or dropped; without a mark it is
+identical. Only modified and new items are given in full. Identical ones have only the
+content of a bid (84), and dropped ones only their ordinal number.
+
+### Contract award (86)
+
+The client accepts a bid (Auftragserteilung), which concludes the contract. From now on, this
+bill says what is owed and at what price: it has the texts of the tender, the prices of the
+bid and the decision about alternatives and provisional items. If the client changes anything
+in the bid, the award is a new offer (BGB § 150), and the bidder has to declare whether they
+accept it (VOB/A § 18).
+
+### Order confirmation (87)
+
+The contractor confirms the contract (Auftragsbestätigung). The content is that of 86, apart
+from details.
+
+## Content per phase
 
 ● = included, ○ = partly, – = not included. The columns 31 and 89 belong to the processes
 [quantity determination](quantity-determination.md) and [invoice](invoice.md).
@@ -89,7 +137,7 @@ needed in its step:
 ## Breakdown of the work
 
 The page on the document structure describes the
-[general structure](../01-document-structure.md#the-subject-the-bill-of-quantities):
+[general structure](../02-document-structure.md#the-subject-the-bill-of-quantities):
 categories, items and ordinal numbers.
 
 ```mermaid
@@ -216,6 +264,6 @@ the long text is binding for the work.
 In the phases 80 to 82, the texts are optional, and a standard text key alone is enough. From
 the request for bids (83) on, there is a long text (with or without a short text) or only a
 short text; a standard text key can only be added to it. The bid (84) is the exception
-described [above](#content-per-phase).
+described [above](#bid-84).
 
 A category has only a label, which can have several lines.

@@ -1,6 +1,15 @@
 # Invoice (89, 89B)
 
-The contractor bills the executed work to the client.
+The contractor bills the executed work to the client. The client, or the planner on their
+behalf, has to be able to check the invoice against the contract. It therefore has to keep
+the order and the names of the contract, come with the measurements and show changes to the
+contract separately (VOB/B § 14). This also applies to interim payments (VOB/B § 16). During
+the check, the client adds audit notes and pays the amount that remains.
+
+Tax law has rules of its own. An electronic invoice between businesses follows the European
+standard EN 16931, e.g. as XRechnung, unless both sides agree on another suitable format
+(UStG § 14). Such a format has no place for the structure of a bill of quantities. That is
+why there are two phases:
 
 | Phase | Purpose |
 |---|---|
@@ -8,14 +17,15 @@ The contractor bills the executed work to the client.
 | 89B Invoice information (rechnungsbegründende Unterlage) | Supplements an electronic invoice of another format, e.g. XRechnung or ZUGFeRD, with the BoQ. It contains what the client needs to check the invoice, but is not an invoice in the legal sense. |
 
 The page on the document structure shows [the parts of an
-invoice](../01-document-structure.md#invoice-89-89b). An invoice contains no award or
+invoice](../02-document-structure.md#invoice-89-89b). An invoice contains no award or
 contract data (dates, order, warranty), only the parties.
 
 ## Bill of quantities
 
 The BoQ of the invoice has the ordinal numbers of the contract BoQ (86). Each item has a
 **billed quantity**, which is required, instead of the tendered one and can have **audit
-notes** (only in 89 and 89B).
+notes** (only in 89 and 89B). The unit price of the contract applies. If the quantity differs
+from the contract by more than 10 %, a new price can be demanded (VOB/B § 2).
 
 It follows the page [bill of quantities](bill-of-quantities.md) with these deviations:
 

@@ -1,14 +1,16 @@
 # Time contract (83Z, 84Z, 86ZR, 86ZE)
 
-For recurring work that is not known exactly in advance (e.g. building maintenance), the
-client concludes a master agreement on the basis of a master BoQ (Rahmen-LV). Later, the
-client calls off work from it in individual orders. There are two procedures:
+In building maintenance, nobody knows in advance what will break and when. So the client
+agrees on the conditions once, in a master agreement with a master BoQ (Rahmen-LV), and later
+only calls off work from it in individual orders. VOB/A § 4a limits such an agreement to four
+years as a rule. There are two procedures:
 
 - **Bid procedure** (Angebotsverfahren): hardly differs from a conventional tender and uses
   the phases 81, 82, 83, 84 and 86 of the [bill of quantities](bill-of-quantities.md).
 - **Mark-up/mark-down procedure** (Auf- und Abgebotsverfahren): the client sets the unit
   prices, and the bidders offer a **percentage mark-up or mark-down** on them or leave them
-  unchanged. It has phases of its own.
+  unchanged. It has phases of its own. It is the exception: VOB/A § 4 allows it only for
+  recurring maintenance.
 
 ```mermaid
 flowchart LR
@@ -68,7 +70,7 @@ In the individual order, both kinds of markup name the items they apply to.
 ## Deviations from the bill of quantities
 
 The time contract uses the
-[structure of the BoQ](../01-document-structure.md#the-subject-the-bill-of-quantities), but
+[structure of the BoQ](../02-document-structure.md#the-subject-the-bill-of-quantities), but
 not everything that the page [bill of quantities](bill-of-quantities.md) describes:
 
 - no lots and lot groups

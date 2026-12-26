@@ -71,11 +71,11 @@ Sum of the items
 A discount is distributed to the tax rates in proportion to their sums. What rounding leaves
 over goes to the largest sum, or to the one with the higher rate if several are the largest.
 
-A bid (84) has the totals but not the marks for alternatives and provisional items, and it
-does not say which items a markup item applies to. The quantity of an item is only given if
-the bidder has to determine it. So nobody can check the totals without the tender. An item
-that does not count has a unit price but no total ("Nur Einh.-Preis"). The official sample
-file of version 3.1 shows a total for alternatives all the same.
+A [bid](processes/bill-of-quantities.md#bid-84) (84) can lack quantities and has no marks for
+alternatives and provisional items. Both follow from its totals: the quantity is the total
+divided by the unit price, and an item that does not count has no total. Only what a markup
+item applies to is not in the file. The official sample file of version 3.1 shows a total for
+alternatives all the same, so read on its own, its sum is too high.
 
 ## Change orders
 
@@ -84,7 +84,9 @@ be assigned to a **change order** (Nachtrag) by its number. BoQ, category, item 
 item also have a status. The status of an item takes precedence over that of the change
 order.
 
-Change orders are exchanged in the same phases as the main contract:
+During construction, it often turns out that other or more work is needed. The contract does
+not have a price for it, so the contractor makes an offer (BGB § 650b). Change orders are
+exchanged in the same phases as the main contract:
 
 | Phase | Step | Status of the items |
 |---|---|---|

@@ -4,7 +4,7 @@ A client sends a tender, a bidder returns prices, and both rely on what is in th
 These tests check that they can: nothing gets lost, the amounts are right, and other
 programs accept the result. They cover all phases that the library supports, in versions
 3.1 to 3.4. The
-[domain documentation](../../../docs/gaeb-schema/02-processes-and-phases.md) explains the
+[domain documentation](../../../docs/gaeb-schema/01-processes-and-phases.md) explains the
 processes behind them.
 
 ## Running the tests
@@ -45,7 +45,8 @@ Code: [test_exchanging_a_file.py](test_exchanging_a_file.py)
 
 A valid file has the same content after it is read and written again. Only the amounts
 and measured quantities are recalculated, so the test checks the amounts by the rules
-[below](#all-amounts-are-right-to-the-cent). In a bid (84), all amounts have to stay.
+[below](#all-amounts-are-right-to-the-cent). A missing quantity that follows from a total and
+a unit price is added.
 The test compares every other element and attribute, for files that range from almost empty
 to deeply nested ones with lots, long texts and tables, in UTF-8, UTF-16 or Windows-1252.
 The full number of each category and item has to consist of the numbers in the file. The two
@@ -104,8 +105,9 @@ same share of the total, and so has the markup of a time contract, which becomes
 
 A bid (84) made from a bill has the same amounts, also after a change of a price, a
 quantity, a discount or the structure. Its file lacks the marks for alternatives and the
-like, but only the items that count have a total in it. After the file is read, the amounts
-stay until such a change. Then they are missing until the bid is combined with the tender.
+like, but only the items that count have a total in it. So the amounts are the same after
+the file is read, and also after another price is entered or the bid is combined with the
+tender.
 
 [gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
 to follow from the figures next to it and one level below it.

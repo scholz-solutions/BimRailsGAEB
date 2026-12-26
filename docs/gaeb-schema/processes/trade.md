@@ -2,7 +2,8 @@
 
 A trade business (customer) and a wholesaler or manufacturer (supplier) exchange data about
 articles and services. Trade follows a different logic than the award: **flat article lists
-instead of a structured breakdown of work**.
+instead of a structured breakdown of work**. The client of the building is not involved. They
+pay for the finished work, and the material is only one part of its price.
 
 ```mermaid
 flowchart LR
