@@ -500,13 +500,13 @@ pub struct Description {
     pub id: Option<String>,
     /// Key of the standard text library STLB-Bau.
     #[gaeb(path = "STLBBau", forbidden = "84", excludes = "standard_number")]
-    pub stlb_bau: Option<StlbBau>,
+    pub stlb_bau: Option<Box<StlbBau>>,
     /// Number of the standard text (Standardleistungsnummer).
     #[gaeb(path = "StLNo", forbidden = "84", format = "digits 17")]
     pub standard_number: Option<String>,
     /// The library of the standard text.
     #[gaeb(path = "StLNo/@Type", forbidden = "84", requires = "standard_number")]
-    pub standard_library: Option<StandardLibrary>,
+    pub standard_library: Option<Box<StandardLibrary>>,
     /// Number in the catalogue the text comes from. In a call order,
     /// it is the ordinal number in the bill of the time contract.
     #[gaeb(
@@ -553,7 +553,7 @@ pub struct Description {
         since = "3.2",
         forbidden = "50 51 52 83 84 85 86 87 89"
     )]
-    pub submission_comment: Option<Text>,
+    pub submission_comment: Option<Box<Text>>,
     /// Assignments to catalogues, only of performance descriptions.
     #[gaeb(path = "CtlgAssign", only = "3.3.. @performance", forbidden = "84")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,

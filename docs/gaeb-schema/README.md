@@ -48,27 +48,27 @@ The documentation uses the terms of the library:
 | German | English | In the library |
 |---|---|---|
 | Alternativposition | alternative | `Alternative` |
-| Angebotsabgabe | bid | `Phase::Bid` |
-| Angebotsaufforderung | request for bids, tender | `Phase::RequestForBids` |
+| Angebotsabgabe | bid | `DocumentKind::Bid` |
+| Angebotsaufforderung | request for bids, tender | `DocumentKind::Tender` |
 | Artikelposition | order item | `OrderItem` |
 | Auf- und Abgebotsverfahren | mark-up/mark-down procedure | `MasterAgreement::bidding_up_down` |
 | Aufmaß, Mengenermittlung | measurement, quantity determination | `QuantityDetermination` |
 | Auftraggeber | client | `Document::client` |
 | Auftragnehmer, Bieter | contractor, bidder | `Document::contractor` |
-| Auftragserteilung | contract award, order | `Phase::ContractAward` |
+| Auftragserteilung | contract award, order | `DocumentKind::Order` |
 | Ausführungsbeschreibung | performance description | `PerformanceDescription` |
 | Ausführungsort | construction site | `Site` |
 | Bedarfsposition | provisional item | `ItemFlags::provisional` |
 | Bedarfsträger | requester | `Document::requesters` |
 | DEL-Notierung | raw material price | `RawMaterialPrice` |
 | Einheitspreis (EP) | unit price | `Price` |
-| Einzelauftrag | individual order | `IndividualOrder` |
+| Einzelauftrag | call order, individual order | `DocumentKind::CallOrder`, `IndividualOrder` |
 | freie Menge | free quantity | `quantity_to_be_determined` |
-| Handel-Preisangebot | quotation | `Phase::PriceQuotation` |
+| Handel-Preisangebot | quotation | `DocumentKind::Quotation` |
 | Hinweistext | remark | `Remark` |
 | Jumbo-Position | set | `OrderItemRole::Set`, `PartOfSet` |
 | Kostenansatz | cost approach | `CostApproach` |
-| Kostenanschlag | cost estimate | `Phase::CostEstimate` |
+| Kostenanschlag | cost estimate | `DocumentKind::CostEstimate` |
 | Kostenart | cost type | `CostType` |
 | Kostenermittlung | cost determination | `CostDetermination` |
 | Leistungsverzeichnis (LV) | bill of quantities (BoQ) | `BillOfQuantities` |
@@ -79,15 +79,17 @@ The documentation uses the terms of the library:
 | Pauschalposition | lump sum item | `ItemFlags::lump_sum` |
 | Position, Teilleistung | item | `Item` |
 | Rahmenvertrag | master agreement | `MasterAgreement` |
-| Rechnung | invoice | `Invoice`, `Phase::Invoice` |
+| Preisspiegel | price comparison | `PriceComparison` |
+| Rechnung | invoice | `Invoice`, `DocumentKind::Invoice` |
 | Rechnungsanteil | invoice share | `InvoiceShare` |
 | Skonto | cash discount | `CashDiscount` |
 | Stundenlohnarbeiten | hourly paid work | `ItemFlags::hourly` |
 | Textergänzung | text complement | `TextComplement` |
 | Unterbeschreibung | sub-description | `SubDescription` |
+| Vergabeeinheit | work package | `WorkPackage` |
 | Vorhalteleistung | use of provided plant | `Usage` |
-| Zeitvertrag | time contract | `Phase::TimeContractRequest` and others |
+| Zeitvertrag | time contract | `DocumentKind::TimeContract` and others |
 | Zuschlagsposition | markup item | `MarkupItem` |
 
 The names are those of Rust. The [user guide](../guide.md#python-details) shows how they
-look in Python.
+look in Python, and [which phase is which kind of document](../guide.md#versions-and-kinds-of-documents).

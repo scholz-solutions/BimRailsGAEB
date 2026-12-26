@@ -6048,7 +6048,7 @@ class WorkPackage:
         dropped with the field `alternative_bid_status` of the entries.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_bid(self, /, tender: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6060,14 +6060,14 @@ class WorkPackage:
         `Document.to_xml` leaves it out.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_calculation(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a calculation of the prices, e.g. from a tender.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_call_order(self, /, contract: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6078,21 +6078,21 @@ class WorkPackage:
         happens before, in a copy of the contract, it can mark the other entries as dropped.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_catalogue(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a catalogue of items from any bill.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_cost_catalogue(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a cost catalogue, e.g. from a cost determination.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_cost_determination(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6100,7 +6100,7 @@ class WorkPackage:
         whose bill it then contains.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_cost_estimate(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6108,7 +6108,7 @@ class WorkPackage:
         a single bill.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_invoice(self, /, order: Document, quantity_determinations: Sequence[Document] = ..., *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6130,7 +6130,7 @@ class WorkPackage:
           item applies are reduced to the billed part. An agreed lump sum stays.
 
         Raises:
-            Error: If a quantity determination contains an item that is not in the order, or the version
+            Error: A quantity determination contains an item that is not in the order, or the version
                 does not have this kind of document.
         """
     def create_invoice_supplement(self, /, order: Document, quantity_determinations: Sequence[Document] = ..., *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
@@ -6157,7 +6157,7 @@ class WorkPackage:
         change order counts only with the status `Approved`.
 
         Raises:
-            Error: If the bid contains an item, a text complement or a wage change that no tender in the
+            Error: The bid contains an item, a text complement or a wage change that no tender in the
                 package contains, or the version does not have this kind of document.
         """
     def create_order_confirmation(self, /, order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
@@ -6165,56 +6165,56 @@ class WorkPackage:
         Creates the confirmation of an order.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_price_inquiry(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a price inquiry of a trade business from another document of the trade.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_purchase_order(self, /, quotation: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a purchase order from a quotation.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_purchase_order_confirmation(self, /, purchase_order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates the confirmation of a purchase order.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_quantity_determination(self, /, order: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a quantity determination from an order, for the rows of the measurements.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_quotation(self, /, inquiry: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates the quotation for a price inquiry. The caller sets the prices.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_specification(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a specification of the works, e.g. from a catalogue.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_tender(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
         Creates a tender without prices, e.g. from a cost estimate.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     def create_time_contract_tender(self, /, source: Document, *, version: Literal["3.1-2007", "3.1-2009", "3.2", "3.3-2021", "3.3-2023", "3.4"] | None = None) -> tuple[Document, tuple[Notice, ...]]:
         """
@@ -6222,7 +6222,7 @@ class WorkPackage:
         from a cost estimate.
 
         Raises:
-            Error: If the version does not have this kind of document.
+            Error: The version does not have this kind of document.
         """
     @property
     def documents(self, /) -> tuple[Document, ...]:

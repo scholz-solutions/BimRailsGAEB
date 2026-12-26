@@ -1,7 +1,8 @@
 """Reads, edits and writes GAEB DA XML.
 
-`from_xml` turns the bytes of a file into a `Document`, `to_xml` turns it back into XML.
-All objects are immutable: a change returns a new document.
+`Document.from_xml` turns the bytes of a file into a `Document`, `Document.to_xml` turns it
+back into XML. A `WorkPackage` makes the next document, such as an order from tender and bid.
+The documents and everything in them are immutable: a change returns a new document.
 """
 
 from collections.abc import Callable

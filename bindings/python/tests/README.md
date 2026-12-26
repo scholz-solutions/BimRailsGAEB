@@ -2,10 +2,10 @@
 
 A client sends a tender, a bidder returns prices, and both rely on what is in the file.
 These tests check that they can: nothing gets lost, the amounts are right, and other
-programs accept the result. They cover all phases that the library supports, in versions
-3.1 to 3.4. The
-[domain documentation](../../../docs/gaeb-schema/01-processes-and-phases.md) explains the
-processes behind them.
+programs accept the result. They cover versions 3.1 to 3.4 and all kinds of documents that the
+library supports. The tests call the kinds by the numbers of their phases, as the official
+schemas do. The [domain documentation](../../../docs/gaeb-schema/01-processes-and-phases.md)
+explains the processes behind them.
 
 ## Running the tests
 
@@ -57,7 +57,7 @@ merged.
 Without its format, each text of an item has the same words in the same lines and cells
 as in the file, with the marks of list items and the answers of text complements.
 
-The user can also save the document in any other version and phase, even if it contains
+The user can also save the document as any other version and kind, even if it contains
 more than they allow. Nothing is missing when it is read again. If the official schema
 allows the content, the file follows it exactly.
 
@@ -102,12 +102,14 @@ calculated amounts. The test therefore puts the markups of a time contract into 
 
 An order (86) also becomes an invoice. A discount that was agreed as an amount then has the
 same share of the total, and so has the markup of a time contract, which becomes a discount.
+The invoice bills the change orders in the package too and lists the earlier invoices, and that
+for a call order has the prices of the contract.
 
 A bid (84) made from a bill has the same amounts, also after a change of a price, a
 quantity, a discount or the structure. Its file lacks the marks for alternatives and the
 like, but only the items that count have a total in it. So the amounts are the same after
-the file is read, and also after another price is entered or the bid is combined with the
-tender.
+the file is read, and also after another price is entered or the bid becomes an order. The
+price comparison shows the prices of the bid and of the cost estimate.
 
 If one of the results in the file is changed, `notices` says that it deviates.
 
@@ -117,8 +119,9 @@ to follow from the figures next to it and one level below it.
 ### All quantities follow from the takeoff
 
 The quantity of an item is the result of its measurement rows (Aufmaßzeilen), whatever
-the file says, and `notices` reports another result in the file. The schemas only require 80 characters per row, so
-[gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
+the file says, and `notices` reports another result in the file. An invoice bills the same
+quantities if the rows are spread over two files. The schemas only require 80 characters per
+row, so [gaeb_takeoffs.py](gaeb_takeoffs.py) draws rows with every formula of the official rules
 REB 23.003, and with references, subtotals and errors. It draws each row together with a
 function for its result and calculates with 50 digits. So the test never has to read a row
 and cannot misunderstand one in the same way as the library.
@@ -129,12 +132,12 @@ Code: [test_transforming_a_file.py](test_transforming_a_file.py)
 
 ### Only what has no place is left out
 
-A file converted to another version or phase contains everything that is allowed there and
+A document made from another one, or converted to another version, contains everything that is allowed there and
 nothing else, and the library reports everything it leaves out. In particular, a tender
 never contains prices, because bidders must not see the client's estimate, and an entry
 that the client has dropped does not come back as a normal one. The new file does not name
 the program and the certificate of the old one. Apart from these names and the discounts of
-a new invoice, the result is the same if the user has already changed the phase. This is
+a new invoice, the result is the same if the user has already changed the kind. This is
 not checked for an invoice that becomes a bid, because other entries count in it.
 
 The test removes the reported entries from the original and compares the rest. It also
@@ -152,8 +155,9 @@ longer than allowed.
 exactly if the schema rejects the file. It checks this again with one mistake in the file:
 an element is missing, is there several times, or has a wrong text, such as a date that does
 not exist. The schemas do not say that an ordinal number may occur only once in a bill of
-quantities, so the test counts the numbers itself. For a bid, the test also compares the prices, percentages and text complements
-that `notices` calls unanswered with the gaps in the file.
+quantities, so the test counts the numbers itself. For a bid, the test also compares the
+prices, percentages and text complements that `notices` calls unanswered with the gaps in the
+file.
 
 ### The order has the work of the tender and the prices of the bid
 
@@ -161,7 +165,8 @@ A bid contains prices but hardly any descriptions, so the client has to combine 
 the tender. The order then has exactly the prices, products and texts of the bidder, and
 everything else is as in the tender. The bidder may use another version than the client,
 and write the ordinal numbers with more leading zeros. In a time contract, the bidder sets
-markups instead of most prices.
+markups instead of most prices. In an alternative bid, items are also changed, added and
+dropped. The package may contain other tenders.
 
 ### A change applies everywhere and to nothing else
 

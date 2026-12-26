@@ -443,7 +443,11 @@ impl Content {
                 if levels.len() == depth {
                     levels.push(Groups::new());
                 }
-                levels[depth].extend(it.alternative.as_ref().and_then(Alternative::awarded_group));
+                levels[depth].extend(
+                    it.alternative
+                        .as_deref()
+                        .and_then(Alternative::awarded_group),
+                );
                 if let Some(content) = &it.content {
                     content.add_awarded(depth + 1, levels);
                 }

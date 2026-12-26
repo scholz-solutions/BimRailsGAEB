@@ -529,10 +529,12 @@ fn measure<'a>(
     }
     order.edit(|it: &mut Item| {
         let own = key(it).and_then(|key| measured.remove(&Some(key)));
-        it.quantity_determination = own.map(|(sum, lines)| QuantityDetermination {
-            // The calculation replaces it as soon as there are rows for one.
-            quantity: sum.ok().map(|sum| sum.to_string().into()),
-            lines,
+        it.quantity_determination = own.map(|(sum, lines)| {
+            Box::new(QuantityDetermination {
+                // The calculation replaces it as soon as there are rows for one.
+                quantity: sum.ok().map(|sum| sum.to_string().into()),
+                lines,
+            })
         });
     });
     if let Some(number) = measured.into_keys().next() {

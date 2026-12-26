@@ -51,6 +51,33 @@ pub(crate) trait Node: Any {
     fn substitute(&mut self) -> bool {
         false
     }
+
+    /// The value itself, also if it is in a [`Box`].
+    fn inner(&self) -> &dyn Node
+    where
+        Self: Sized,
+    {
+        self
+    }
+
+    /// The same for editing.
+    fn inner_mut(&mut self) -> &mut dyn Node
+    where
+        Self: Sized,
+    {
+        self
+    }
+}
+
+/// A box is no value of its own. It keeps the types small that contain a rarely used value.
+impl<T: Node> Node for Box<T> {
+    fn inner(&self) -> &dyn Node {
+        &**self
+    }
+
+    fn inner_mut(&mut self) -> &mut dyn Node {
+        &mut **self
+    }
 }
 
 impl Node for String {
@@ -146,11 +173,11 @@ impl<T: Node> Slot for Option<T> {
     }
 
     fn value(&self, _: usize) -> Option<&dyn Node> {
-        self.as_ref().map(|value| value as &dyn Node)
+        self.as_ref().map(Node::inner)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
-        self.take_if(|value| !keep(0, value));
+        self.take_if(|value| !keep(0, value.inner_mut()));
     }
 }
 

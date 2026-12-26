@@ -10,11 +10,13 @@ the same functions.
 - [Create a new bill](#create-a-new-bill)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
 - [See what is missing or wrong](#see-what-is-missing-or-wrong)
-- [Convert to another version or phase](#convert-to-another-version-or-phase)
+- [Versions and kinds of documents](#versions-and-kinds-of-documents)
+- [The documents of a work package](#the-documents-of-a-work-package)
 - [From the tender to the order](#from-the-tender-to-the-order)
+- [Change orders](#change-orders)
 - [Time contracts](#time-contracts)
-- [Invoices](#invoices)
 - [Measured quantities](#measured-quantities)
+- [Invoices](#invoices)
 - [Costs of a project](#costs-of-a-project)
 - [Calculation of the prices](#calculation-of-the-prices)
 - [Orders in the trade](#orders-in-the-trade)
@@ -23,8 +25,8 @@ the same functions.
 
 ## Read, change and write a file
 
-`from_xml` turns the bytes of a file into a `Document`, and `to_xml` turns it back into
-XML:
+`Document.from_xml` turns the bytes of a file into a `Document`, and `to_xml` turns it back
+into XML:
 
 ```python
 from datetime import date
@@ -32,27 +34,27 @@ from pathlib import Path
 
 import bimrails_gaeb as gaeb
 
-document = gaeb.from_xml(Path("estimate.x82").read_bytes())
+document = gaeb.Document.from_xml(Path("estimate.x82").read_bytes())
 creation = gaeb.Creation(date=date.today().isoformat(), software="My program")
 document = document.__replace__(creation=creation)
-Path("copy.x82").write_bytes(gaeb.to_xml(document))
+Path("copy.x82").write_bytes(document.to_xml())
 ```
 
 GAEB requires `creation` to name the program that writes the file, not the one that wrote
-the file you read. `convert` removes the old names; you have to set the new ones.
+the file you read. Every new document loses the old names; you have to set the new ones.
 
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
 
 Read the file as bytes, not as text: `from_xml` finds out the encoding. It accepts small
 errors in the XML, such as control characters or a `&` that is not escaped. It raises a
-`gaeb.Error` if the file is truncated, or if its version or phase is missing or unknown.
+`gaeb.Error` if the file is truncated, or if its version or kind is missing or unknown.
 The older formats GAEB 90 and GAEB 2000 are not XML and not supported.
 
 Elements and attributes that are not part of GAEB DA XML, such as those of a vendor, are
 dropped on reading and therefore missing when you write the document.
 
-You can save a document that is still incomplete, or that contains more than its phase
+You can save a document that is still incomplete, or that contains more than its kind
 allows, and read it again later. [`notices`](#see-what-is-missing-or-wrong) tells you what is
 missing or wrong.
 
@@ -162,8 +164,8 @@ Every result is rounded to the cent, with half a cent rounded away from zero. VA
 rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded. The base
-item then no longer counts. Dropped items do not count either. In an order (86) and its
-confirmation (87), items of a change order (Nachtrag) count only with the status `Approved`,
+item then no longer counts. Dropped items do not count either. In an order and its
+confirmation, items of a change order (Nachtrag) count only with the status `Approved`,
 because the client orders nothing else. Before that, only those with the status `Withdrawn`,
 `Rejected` or `ObjToRecj` (objection to the rejection) do not count. In an
 [invoice](#invoices), everything that is billed counts. An item without a quantity or a
@@ -200,7 +202,7 @@ bill = gaeb.BillOfQuantities(
     ),
 )
 estimate = gaeb.Document(
-    version="3.3-2021", phase="82", creation=creation, bill_of_quantities=bill
+    version="3.3-2021", kind="cost estimate", creation=creation, bill_of_quantities=bill
 )
 
 wall = gaeb.Item(
@@ -213,8 +215,8 @@ concrete_works = gaeb.Category(
     title=gaeb.Text.from_str("Concrete works"),
     content=gaeb.Content.Items((gaeb.Entry.Item(wall),)),
 )
-estimate = gaeb.insert_entry(estimate, gaeb.Entry.Category(concrete_works))
-estimate = gaeb.renumber(estimate, step=10)
+estimate = estimate.insert_entry(gaeb.Entry.Category(concrete_works))
+estimate = estimate.renumber(step=10)
 ```
 
 Insert a category together with all its items. Every call of `insert_entry` copies the
@@ -232,13 +234,13 @@ entry is a copy. If you choose one, it has to start with a letter or an undersco
 ```python
 new_item = wall.__replace__(id="new-1", quantity="3")
 
-document = gaeb.move_entry(document, item_id, into=category_id)
-document = gaeb.insert_entry(document, gaeb.Entry.Item(new_item), before=item_id)
-document = gaeb.remove_entry(document, other_id)
-document = gaeb.renumber(document, step=10)
+document = document.move_entry(item_id, into=category_id)
+document = document.insert_entry(gaeb.Entry.Item(new_item), before=item_id)
+document = document.remove_entry(other_id)
+document = document.renumber(step=10)
 ```
 
-These functions work on `document.bill_of_quantities`, not on the bills in a cost
+These methods work on `document.bill_of_quantities`, not on the bills in a cost
 determination. Without `before` or `into`, an entry goes to the end of the top level.
 Moving and inserting do not change any numbers. If two entries then have the same full
 number, `notices` reports both, because bid, order and invoice find an item by its number.
@@ -251,24 +253,17 @@ reference stays, and you have to give the item a text of its own.
 Renumber only before you send the bill to anyone. GAEB requires the numbers of a tender
 to stay the same in the bid, and those of an order up to the invoice.
 
-For a change order (Nachtrag), insert the items into the order with a free `number` of your
-own and `change_order=gaeb.ChangeOrderMark(number="1", status="Approved")`. If the
-contractor offers the prices in a bid (84), combine it with the tender (83) for the change
-order, as described [below](#from-the-tender-to-the-order), and insert the items of the
-result. An unrequested offer (85) already contains the texts of its new items, so you can
-insert them directly.
-
 An entry from another bill keeps its `catalogue_assignments`. Check that these catalogues
 mean the same in your bill.
 
 ## See what is missing or wrong
 
 ```python
-for notice in gaeb.notices(document):
+for notice in document.notices():
     print(notice)  # e.g. "contractor: missing"
 ```
 
-`notices` compares the document with the rules of its version and phase. It only reads the
+`notices` compares the document with the rules of its version and kind. It only reads the
 document: nothing is shortened, rounded or filled in, and `to_xml` writes the document with
 or without notices. A `Notice` has these attributes:
 
@@ -281,131 +276,221 @@ or without notices. A `Notice` has these attributes:
 
 | Kind | Meaning |
 | --- | --- |
-| `missing` | The version and phase require the field. |
+| `missing` | The version and kind require the field. |
 | `too long` | The text or number is longer than allowed. |
 | `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`, or a number is out of range. |
-| `not allowed` | The version and phase do not allow the value here, and `convert` can leave it out. Or it has to be unique, as an identifier or full ordinal number. |
-| `unanswered` | A bid (84) lacks an answer of the bidder: a price, the percentage of a markup item, a requested quantity or a text complement. The file is valid without it. |
+| `not allowed` | The version and kind do not allow the value here, and `convert` can leave it out. Or it has to be unique, as an identifier or full ordinal number. |
+| `unanswered` | A bid lacks an answer of the bidder: a price, the percentage of a markup item, a requested quantity or a text complement. The file is valid without it. |
 | `deviating` | The file states another result than the library has calculated, e.g. `999.00 in the file, but 50.00 calculated` for the total of an item. The document contains the calculated one. The notice disappears when this result changes. |
 
-If there are no notices or only those of the kinds `unanswered` and `deviating`, the file is valid by the
-official GAEB schema. The schema does not check that every ordinal number is unique, although
+If there are no notices or only those of the kinds `unanswered` and `deviating`, the file is
+valid by the official GAEB schema. The schema does not check that every ordinal number is unique, although
 GAEB requires it, so `notices` goes further here.
 
 In an editor, call `notices` after every change and group the result by `id`, to show each
 notice next to its item.
 
-## Convert to another version or phase
+## Versions and kinds of documents
+
+`document.version` and `document.kind` say what a document is. GAEB calls the kind the
+exchange phase (Austauschphase) and gives it a number, which is also in the file name, such as
+`bid.x84`. The library uses names instead:
+
+| Kind | German | Number | Versions |
+| --- | --- | --- | --- |
+| `quantity determination` | Mengenermittlung | 31 | since 3.2 |
+| `cost catalogue` | Baukostenkatalog | 50.1, 50.2 | since 3.3 |
+| `cost determination` | Kostenermittlung | 51.1, 51.2 | since 3.3 |
+| `calculation` | Kalkulationsdaten | 52 | since 3.2 |
+| `catalogue` | Universelle LV-Daten | 80 | since 3.2 |
+| `specification` | Leistungsbeschreibung | 81 | all |
+| `cost estimate` | Kostenanschlag | 82 | all |
+| `tender` | Angebotsaufforderung | 83 | all |
+| `bid` | Angebotsabgabe | 84 | all |
+| `alternative bid` | Nebenangebot | 85 | all |
+| `order` | Auftragserteilung | 86 | all |
+| `order confirmation` | Auftragsbestätigung | 87 | since 3.1-2009 |
+| `time contract tender` | Zeitvertrag, Angebotsaufforderung | 83Z | since 3.2 |
+| `time contract bid` | Zeitvertrag, Angebotsabgabe | 84Z | since 3.2 |
+| `time contract` | Zeitvertrag, Rahmenauftrag | 86ZR | since 3.2 |
+| `call order` | Zeitvertrag, Einzelauftrag | 86ZE | since 3.2 |
+| `invoice` | Rechnung | 89 | since 3.2 |
+| `invoice supplement` | Rechnungsbegründende Unterlage | 89B | since 3.3 |
+| `price inquiry` | Handel, Preisanfrage | 93 | all except 3.1-2009 |
+| `quotation` | Handel, Preisangebot | 94 | all except 3.1-2009 |
+| `purchase order` | Handel, Bestellung | 96 | all except 3.1-2009 |
+| `purchase order confirmation` | Handel, Auftragsbestätigung | 97 | all except 3.1-2009 |
+
+The versions are `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`, `3.3-2023` and `3.4`. In 3.1 and
+3.3, the year of the edition is part of the name. The edition `3.3-2023` contains only the
+quantity determination.
+
+`convert` changes the version, for example because the recipient's program does not know the
+new one:
 
 ```python
-document, changes = gaeb.convert(document, version="3.2", phase="83")
+document, changes = document.convert("3.2")
 for change in changes:
     print(change)  # e.g. "project.id: left out"
 ```
 
-`convert` leaves out or replaces what the target does not allow and lists it in `changes`.
-These are notices too, of the kind `left out` or `replaced`. A replaced value has the new one
-in `replacement`, and `path` is the place in the old document. Content that the target only
+It leaves out or replaces what the version does not allow and lists it in `changes`. These are
+notices too, of the kind `left out` or `replaced`. A replaced value has the new one in
+`replacement`, and `path` is the place in the old document. Content that the version only
 writes in another way is not listed, for example a list in the long text of a time contract,
 which becomes paragraphs without numbers.
 
-The names of the programs that wrote the old file are left out too. An item or category that
-is marked as dropped is left out as a whole if the target does not have this mark. Only a
-bid (84) keeps it, because it has the same items as the tender.
+Nothing is made up. If the version requires more, you have to add it. Texts that are too long
+for an older version are not shortened either. `notices` lists both for the new document.
 
-You can give only a version, only a phase, or both. In 3.1 and 3.3, the year of the edition
-is part of the name:
+The kind does not change: a tender stays a tender. A document of another kind is a new
+document, and the next section describes how to make one.
 
-| Version | Phases |
-| --- | --- |
-| `3.1-2007` | 81 to 86, 93, 94, 96, 97 |
-| `3.1-2009` | 81 to 87 |
-| `3.2` | all except 50, 51 and 89B |
-| `3.3-2021`, `3.4` | all |
-| `3.3-2023` | only 31 |
+## The documents of a work package
 
-`convert` never makes anything up. If the new phase requires more, such as the client of
-an order, you have to add it. Texts that are too long for an older version are not
-shortened either. `notices` lists both for the new document.
+A work package (Vergabeeinheit) is the part of the construction work that is awarded with one
+bill of quantities, such as the carpentry. Several documents about it are created over time.
+Each has one author and one recipient, and each answers an earlier one: the bid answers the
+tender, and the invoice the order. None of them replaces the other, so your program keeps them
+all.
+
+A `WorkPackage` holds these documents and makes the next one. You name the document that you
+answer, and the package looks up what else is needed:
+
+```python
+package = gaeb.WorkPackage([tender])
+package.add(bid)
+package.add(other_bid)
+
+order, changes = package.create_order(bid)
+order = order.__replace__(client=client, creation=creation)
+package.add(order)
+```
+
+Here the package looks up the tender, because a bid has prices but no texts. It finds the items
+by their ordinal number.
+
+There is one method for each kind of document, such as `create_tender`, `create_bid` or
+`create_invoice`. They have in common:
+
+- The result is a draft. It is not in the package until you `add` it, so you can complete it
+  first. The document that it is made from does not change.
+- `changes` lists what the new kind does not allow, as with `convert`: the tender loses the
+  prices of the cost estimate. An item or category that is marked as dropped is left out as a
+  whole if the kind does not have this mark.
+- Nothing is made up. The order in the example does not contain the client, because neither
+  the tender nor the bid named one. `order.notices()` lists it as missing.
+- `version` creates the document in another version, e.g. `create_order(bid, version="3.4")`.
+
+Which documents belong to a package is your decision, and the library does not check it. Where
+several documents of a kind are possible, the one that you added last counts. The package only
+exists in memory. Store the files as you like, and put the documents into a new `WorkPackage`
+when you need it.
+
+Several bids take little memory: the package shares the documents with your program and does not
+copy them.
 
 ## From the tender to the order
 
-The bidder enters the prices in the tender (83) and turns it into a bid (84):
+The client turns a cost estimate into a tender, which has no prices:
 
 ```python
+tender, changes = gaeb.WorkPackage().create_tender(estimate)
+```
+
+The bidder makes a bid from the tender and enters the prices:
+
+```python
+bid, changes = gaeb.WorkPackage().create_bid(tender)
+
+
 def add_price(item: gaeb.Item) -> gaeb.Item:
     price = prices.get(item.full_number)
     return item.__replace__(price=gaeb.Price(unit=price)) if price else item
 
 
-work = gaeb.edit(tender, gaeb.Item, add_price)
-draft = gaeb.to_xml(work)  # save the draft and continue later
-
-bid, changes = gaeb.convert(work, phase="84")
-to_do = gaeb.notices(bid)
+bid = gaeb.edit(bid, gaeb.Item, add_price)
 
 address = gaeb.Address(
     name="Muster AG", street="Hauptstr. 1", postal_code="10115", city="Berlin"
 )
 bid = bid.__replace__(contractor=gaeb.ContractParty(address=address), creation=creation)
-Path("bid.x84").write_bytes(gaeb.to_xml(bid))
+to_do = bid.notices()
+Path("bid.x84").write_bytes(bid.to_xml())
 ```
 
 In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
 price. The VAT rate goes into `bill_of_quantities.totals.vat_percent`; without it, there is
 no gross total. Items that the bidder does not offer (`flags.not_offered`) need no price,
-and 0 is a price.
+and 0 is a price. `to_do` lists what the bidder still has to answer.
 
-`to_do` lists what the bidder still has to answer and what the schema requires, here the
-bidder's address. It does not list that `creation` still has the date of the tender and no
-program. While prices are entered in an editor, show these notices of the bid and not those
-of `work`: `work` is still a tender, in which every price is `not allowed`.
+While `bid` is in memory, it contains everything of the tender, and its totals are right. Its
+file, however, lacks the texts and titles of the client and, since 3.2, the units. It does not
+say either which items are alternatives or provisional, or what a markup item applies to. Items
+that do not count have only a unit price in it and no total, as GAEB defines. `changes` lists
+everything that `to_xml` will leave out.
 
-You can still change prices in `bid`, and its totals stay right. Its file, however, lacks
-the texts and titles of the client and, since 3.2, the units. It does not say either which
-items are alternatives or provisional, or what a markup item applies to. Items that do not
-count have only a unit price in it and no total, as GAEB defines. `changes` lists everything
-that `to_xml` will leave out. So save a draft of `work` and not of `bid`.
+To save an unfinished bid, enter the prices in a copy of the tender instead, whose file keeps
+everything. `create_bid` takes the prices along when you are done.
 
 When you read a bid from its file, an item with a unit price but no total does not count.
 The quantity of an item can be missing in the file. It is then calculated from the total and
 the unit price.
 
-For the order, the client needs both the tender and the bid:
+The client puts all bids into one package and compares them (Preisspiegel):
 
 ```python
-offer = gaeb.take_over_bid(tender, bid)
-print(offer.bill_of_quantities.totals.total_net)
-
-order, changes = gaeb.convert(offer, phase="86")
+package = gaeb.WorkPackage([estimate, tender, *bids])
+comparison = package.compare_bids()
+for offer in comparison.offers:
+    print(offer.kind, offer.bidder, offer.total_net)
+for item in comparison.items:
+    print(item.full_number, item.outline, [it and it.unit for it in item.prices])
 ```
 
-`take_over_bid` copies everything the bidder may fill in, for example prices, products
-and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
-bid belongs to another tender. To compare several bids, combine each one with the tender and
-not with your estimate, because items that a bid does not contain would keep your prices. An
-item without a price is missing from the total, so look for such items first with
-`gaeb.notices(bid)`.
+The first offer is your own cost estimate, if the package contains one. `prices` has the same
+order as `offers`, and `None` where a price is missing. A total lacks these items, so look at
+them before you compare the totals.
 
-If you award an alternative or a provisional item, mark it before you convert:
+`create_order(bid)` then combines the tender with everything that the bidder may fill in, for
+example prices, products and text complements. It raises a `gaeb.Error` if the bid belongs to
+another tender. If you award an alternative or a provisional item, mark it in the order:
 `alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
-If you order a change order, its items need the `change_order.status` `"Approved"`.
 
-An alternative bid (Nebenangebot, 85) is not combined with the tender. It contains the
-texts only of the items that are new or modified.
+`create_alternative_bid` makes an alternative bid (Nebenangebot) from the tender. The bidder
+sets the `alternative_bid_status` of each item: `"Modified"`, `"New"`, `"N/A"` for one that is
+dropped, or `"Identical"`. `create_order` takes modified and new items as a whole from the
+alternative bid, leaves out dropped ones, and treats the rest as in a normal bid.
+
+## Change orders
+
+A change order (Nachtrag) adds or changes work after the order. Its steps are the same as for
+the order itself: a tender with only the additional items, a bid and an order. Its items have a
+free ordinal number and a mark:
+
+```python
+change = gaeb.ChangeOrderMark(number="1", status="Approved")
+```
+
+In an order, only change orders with the status `Approved` count. Add the order for the change
+to the package after the main order. `create_invoice` takes the items of both and leaves out
+those that are not approved.
+
+If the contractor offers additional work that nobody has asked for, they send an alternative
+bid, which already contains the texts of the new items.
 
 ## Time contracts
 
-In a request for bids on a time contract (Zeitvertrag, 83Z), the client gives the prices.
-The bid (84Z) sets the `markup` of an item or category, in percent and negative for a
-markdown. The steps up to the award (86ZR) are the same as [from the tender to the
-order](#from-the-tender-to-the-order). In phases other than those of a time contract,
-`convert` makes the markup part of the discount: a markup of 20 % is a discount of -20 %.
+For a time contract (Zeitvertrag), the client gives the prices in the tender
+(`create_time_contract_tender`). The bid sets the `markup` of an item or category, in percent
+and negative for a markdown. `create_bid` and `create_order` work as [described
+above](#from-the-tender-to-the-order), and the order is the time contract. In documents of
+other kinds, the markup is part of the discount: a markup of 20 % is a discount of -20 %.
 If the bidder sets one markup for a whole category, its items need the markup `"0"`.
 
-An individual order (86ZE) refers to the items of the time contract and contains the
-ordered quantities, but no prices. Mark everything else as dropped, so that `convert` leaves
-it out:
+A call order (Einzelauftrag) refers to the items of the time contract and contains the
+ordered quantities, but no prices. Mark everything else as dropped in a copy of the contract,
+so that it is left out:
 
 ```python
 def call_off(item: gaeb.Item) -> gaeb.Item:
@@ -414,64 +499,110 @@ def call_off(item: gaeb.Item) -> gaeb.Item:
     return item.__replace__(flags=item.flags.__replace__(not_applicable="Yes"))
 
 
-call, changes = gaeb.convert(gaeb.edit(award, gaeb.Item, call_off), phase="86ZE")
+work = gaeb.WorkPackage([contract])
+call, changes = work.create_call_order(gaeb.edit(contract, gaeb.Item, call_off))
+work.add(call)
 ```
 
-Categories without an ordered item stay, unless you set their `not_applicable` too. `convert`
-turns the ordinal number of each item into the reference to the time contract,
+Categories without an ordered item stay, unless you set their `not_applicable` too. The ordinal
+number of each item becomes the reference to the time contract,
 `description.catalogue_number`, which stays the same when you renumber the order.
 
-With this reference, the invoice gets the prices and texts from the award (86ZR):
+Each call order has invoices of its own, so it gets a package of its own, together with the
+time contract. [`create_invoice`](#invoices) then takes the prices and texts from the contract.
+The titles of the categories are missing in a call order, so you have to set them again. Each item
+is rounded after the markup. The total can therefore differ by some cents from a calculation
+that applies the markup to a whole sum.
+
+## Measured quantities
+
+A quantity determination (Mengenermittlung) shows how much of each item was built and how
+this was measured. It is a document of its own, but a bill of quantities can contain one too.
+Each item has rows that contain a small calculation, for example length × width of a wall.
+
+GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the
+rules [REB 23.003](https://www.bast.de/DE/Publikationen/Regelwerke/Verkehrstechnik/V-REB-VB/REB-VB-Inhalt.html)
+for electronic construction billing (Regelungen für die elektronische Bauabrechnung).
+
+The number of the formula for a free expression is 91. Such a row ends with `=` and has an
+address, by which other rows can refer to it:
 
 ```python
-contract, _ = gaeb.convert(award, phase="89")
-rates = {item.full_number: item for item in gaeb.find_all(contract, gaeb.Item)}
+def row(expression: str, address: str) -> str:
+    return f"{'':29}91{expression:<38}{address:<11}"
 
 
-def add_rate(item: gaeb.Item) -> gaeb.Item:
-    rate = rates[item.description.catalogue_number]
-    return rate.__replace__(
-        id=item.id, number=item.number, billed_quantity=item.quantity
+line = gaeb.QuantityDeterminationLine(takeoff=row("2.5*3.0=", "0001A0"))
+
+
+def measure(item: gaeb.Item) -> gaeb.Item:
+    if item.full_number != "01.0010":
+        return item
+    return item.__replace__(
+        quantity_determination=gaeb.QuantityDetermination(lines=(line,))
     )
 
 
-call_invoice, changes = gaeb.convert(gaeb.edit(call, gaeb.Item, add_rate), phase="89")
+takeoff, changes = package.create_quantity_determination(order)
+takeoff = gaeb.edit(takeoff, gaeb.Item, measure)
+for item in gaeb.find_all(takeoff, gaeb.Item):
+    if item.quantity_determination is not None:
+        print(item.full_number, item.quantity_determination.quantity)
 ```
 
-The titles of the categories are missing in an individual order, so you have to set them
-again. Each item is rounded after the markup. The total can therefore differ by some cents
-from a calculation that applies the markup to a whole sum.
+The library calculates `quantity_determination.quantity` from the rows instead of taking it
+from the file. It has three decimals. It is `None` if a row does not follow the rules, for
+example because it refers to a row that does not exist or contains `3 * -4` instead of
+`3 * (-4)`. A written file then contains no quantity for this item. If no row contains a
+calculation, the library keeps the quantity from the file or the one you set.
+
+The library uses the edition of 2009, which rounds only the result. A file can also name
+the edition of 1979. Other programs may round every row of it, so that the last decimal
+differs.
+
+The rows can refer to rows of other items. Attached files, such as photos and drawings,
+are in `document.bill_of_quantities.attachments`.
+
+This quantity does not change the `quantity` or `billed_quantity` of the item, and therefore
+no amount either. The invoice bills it.
 
 ## Invoices
 
-An invoice (Rechnung, phase 89) contains the bill of quantities with the billed quantities
-and an `Invoice` with the rest. Phase 89B supplements an electronic invoice of another
-format, such as XRechnung. It has the same bill, but only the number of that invoice, the
-issuer and the period of the work:
+An invoice (Rechnung) contains the bill of quantities with the billed quantities and an
+`Invoice` with the rest. It is made from the order and the quantity determinations:
 
 ```python
-def bill(item: gaeb.Item) -> gaeb.Item:
-    return item.__replace__(billed_quantity=measured.get(item.full_number, "0"))
-
-
-invoice, changes = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
-invoice = invoice.__replace__(
-    invoice=gaeb.Invoice(number="2026-17", kind="final account")
-)
+invoice, changes = package.create_invoice(order, [first_takeoff, second_takeoff])
+details = invoice.invoice or gaeb.Invoice()
+details = details.__replace__(number="2026-17", kind="deduction")
+invoice = invoice.__replace__(invoice=details, creation=creation)
 print(invoice.bill_of_quantities.totals.total_net)
 ```
+
+The billed quantity of an item follows from the rows of all these quantity determinations
+together, because a contractor may send only the new rows each month, and they can refer to
+earlier ones. An item without rows is billed with the quantity 0. If you know the quantities
+but have no rows, set `quantity` in the quantity determination of the item, as in
+`gaeb.QuantityDetermination(quantity="7.5")`.
+
+The package also takes into account:
+
+- **Change orders:** the orders that you added after this one add their items or replace those
+  with the same number.
+- **Earlier invoices:** `previous_invoices` contains the number, date, kind and totals of each
+  invoice in the package.
+- **Discounts:** a discount that is an amount becomes a percentage, so that a partial invoice
+  contains only a part of it. An agreed `lump_sum` stays; remove it if the invoice is only for
+  a part of the work.
 
 Only the billed quantity counts. An item without it has no amount, even if it is a lump sum.
 Every item that has one counts, also alternatives and provisional items, because an invoice
 contains only work that was done.
 
-The `kind` of an interim invoice (Abschlagsrechnung) is `"deduction"`. `settlement` says
-whether the billed quantities contain all work so far (`"accumulated"`) or only that of the
-period (`"periodic"`).
-
-If the order has a discount that is an amount, `convert` turns it into a percentage, so that
-a partial invoice contains only a part of it. An agreed `lump_sum` stays; remove it if the
-invoice is only for a part of the work.
+The `kind` of an interim invoice (Abschlagsrechnung) is `"deduction"`, and that of the last
+one `"final account"`. `settlement` says whether the billed quantities contain all work so far
+(`"accumulated"`) or only that of the period (`"periodic"`). This depends on which quantity
+determinations you pass.
 
 You have to fill in the total of the invoice and the `shares` that lead to it, such as
 retentions and earlier payments. The client defines how they are calculated. In the simplest
@@ -489,86 +620,20 @@ details = invoice.invoice.__replace__(
     shares=shares, total_gross=str(totals.total_gross)
 )
 invoice = invoice.__replace__(invoice=details)
-to_do = gaeb.notices(invoice)
+to_do = invoice.notices()
 ```
 
 `to_do` lists the other fields that an invoice needs, such as the issuer with the tax number.
 
-The next interim invoice is made from the order again. In `previous_invoices`, it repeats the
-number, date and kind of each earlier invoice, and `total_net` and `vat_amount` from the
-totals of its bill.
-
-## Measured quantities
-
-A quantity determination (Mengenermittlung) shows how much of each item was built and how
-this was measured. It is a file of its own (phase 31) or part of a bill of quantities.
-Each item has rows that contain a small calculation, for example length × width of a wall.
-
-GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the
-rules [REB 23.003](https://www.bast.de/DE/Publikationen/Regelwerke/Verkehrstechnik/V-REB-VB/REB-VB-Inhalt.html)
-for electronic construction billing (Regelungen für die elektronische Bauabrechnung). The
-library calculates the quantity from them instead of taking it from the file:
-
-```python
-measured = {
-    item.full_number: item.quantity_determination.quantity
-    for item in gaeb.find_all(document, gaeb.Item)
-    if item.quantity_determination is not None
-}
-```
-
-This quantity does not change the `quantity` or `billed_quantity` of the item, and
-therefore no amount either. The example for [invoices](#invoices) bills it.
-
-The number of the formula for a free expression is 91. Such a row ends with `=` and has an
-address, by which other rows can refer to it:
-
-```python
-def row(expression: str, address: str) -> str:
-    return f"{'':29}91{expression:<38}{address:<11}"
-
-
-line = gaeb.QuantityDeterminationLine(takeoff=row("2.5*3.0=", "0001A0"))
-```
-
-The calculated quantity has three decimals. It is `None` if a row does not follow the
-rules, for example because it refers to a row that does not exist or contains `3 * -4`
-instead of `3 * (-4)`. A written file then contains no quantity for this item. If no row
-contains a calculation, the library keeps the quantity from the file or the one you set.
-
-The library uses the edition of 2009, which rounds only the result. A file can also name
-the edition of 1979. Other programs may round every row of it, so that the last decimal
-differs.
-
-The rows can refer to rows of other items. Attached files, such as photos and drawings,
-are in `document.bill_of_quantities.attachments`.
-
-For each interim invoice, some contractors send only the new rows (phase 31). These can refer
-to rows of the earlier files. So put the rows of all files together before you read the
-quantities:
-
-```python
-rows = defaultdict(list)
-for file in files:  # the documents, oldest first
-    for item in gaeb.find_all(file, gaeb.Item):
-        if item.quantity_determination is not None:
-            rows[item.full_number] += item.quantity_determination.lines
-
-
-def with_all_rows(item: gaeb.Item) -> gaeb.Item:
-    lines = rows[item.full_number]
-    takeoff = gaeb.QuantityDetermination(lines=lines) if lines else None
-    return item.__replace__(quantity_determination=takeoff)
-
-
-everything = gaeb.edit(order, gaeb.Item, with_all_rows)
-```
+An invoice supplement (`create_invoice_supplement`) goes with an electronic invoice of another
+format, such as XRechnung. It has the same bill, but only the number of that invoice, the
+issuer and the period of the work.
 
 ## Costs of a project
 
-A cost determination (Kostenermittlung, phase 51) contains the costs of a construction
+A cost determination (Kostenermittlung) contains the costs of a construction
 project by building elements, for example by DIN 276. A construction cost catalogue
-(Baukostenkatalog, phase 50) has the same structure but belongs to no project. Both can
+(Baukostenkatalog) has the same structure but belongs to no project. Both can
 contain bills of quantities whose items the elements refer to:
 
 ```python
@@ -591,16 +656,19 @@ calculated, the library keeps the total or value that is in the file or that you
 GAEB does not define how the unit price of an element follows from its references and
 their share in percent. The library therefore leaves both as they are.
 
-GAEB has two ways to write the numbers. In 50.1 and 51.1, every level has only its own
-part (`number`); in 50.2 and 51.2, it has the full number (`full_number`), such as
-`133.0.1`. `convert` changes one into the other. If a cost determination has a single bill
-of quantities, `convert` also turns it into a file with this bill, and back.
-A full number that does not start with the one above it, such as 310 below 300, cannot be
-restored from 50.1 and 51.1: it comes back as `300.310`. `changes` contains it.
+GAEB has two ways to write the numbers of the elements, and `costs.numbers` says which one
+the file uses. With `"part"` (50.1 and 51.1), every level has only its own part (`number`).
+With `"full"` (50.2 and 51.2), it has the full number (`full_number`), such as `133.0.1`. To
+change it, set `numbers` and call `convert` with the version of the document. A full number
+that does not start with the one above it, such as 310 below 300, cannot be restored from the
+parts: it comes back as `300.310`, and `changes` contains it.
+
+If a cost determination has a single bill of quantities, `create_cost_estimate` makes a
+document of this bill, and `create_cost_determination` does the reverse.
 
 ## Calculation of the prices
 
-A calculation (Kalkulationsdaten, phase 52) is a bill of quantities with the costs behind
+A calculation (Kalkulationsdaten) is a bill of quantities with the costs behind
 the prices. The items have cost approaches (Kostenansätze), which refer to the cost types
 (Kostenarten) of the bill, such as wages or material:
 
@@ -616,30 +684,31 @@ value × output ÷ quantity, as GAEB defines it. Neither is in the file.
 
 ## Orders in the trade
 
-In the phases 93, 94, 96 and 97, a trade business inquires about articles, gets a
-quotation, orders and gets a confirmation. These files have no bill of quantities but an
-order with a flat list of articles. All four phases have the same content, so a quotation
-is the inquiry with prices:
+A trade business inquires about articles, gets a quotation, orders and gets a confirmation.
+These files have no bill of quantities but an order with a flat list of articles. All four
+have the same content, so a quotation is the inquiry with prices:
 
 ```python
-inquiry = gaeb.from_xml(Path("inquiry.x93").read_bytes())
+trade = gaeb.WorkPackage()
+inquiry = gaeb.Document.from_xml(Path("inquiry.x93").read_bytes())
+quotation, changes = trade.create_quotation(inquiry)
 
 
 def offer(item: gaeb.OrderItem) -> gaeb.OrderItem:
     return item.__replace__(net_price=prices[item.article_number])
 
 
-quotation = gaeb.edit(inquiry, gaeb.OrderItem, offer)
-quotation, changes = gaeb.convert(quotation, phase="94")
+quotation = gaeb.edit(quotation, gaeb.OrderItem, offer)
 ```
 
-Keep the `id` and the `references` of the articles: with them, the other side finds the
-items of its own file and of its bill of quantities.
+`create_purchase_order` and `create_purchase_order_confirmation` continue from there. Keep the
+`id` and the `references` of the articles: with them, the other side finds the items of its own
+file and of its bill of quantities.
 
 The library calculates no totals of an order, because GAEB does not define whether a net
 price is for one unit or for the whole item. The
-[domain documentation](gaeb-schema/processes/trade.md#prices) explains this. `convert`
-does not turn a bill of quantities into an order either.
+[domain documentation](gaeb-schema/processes/trade.md#prices) explains this. A bill of
+quantities does not become an order of articles either.
 
 ## Python details
 
@@ -652,8 +721,8 @@ names of Rust. This is what they are in Python:
 | --- | --- |
 | struct | immutable class; the constructor takes keyword arguments |
 | enum with content, e.g. `Entry` | one class per variant, e.g. `Entry.Item`, with the content in `value` |
-| value list, e.g. `YesNo`, `Phase` | `str` with the text used in the XML, e.g. `"Yes"`, `"83"` |
-| `Version` | `str`, e.g. `"3.2"`, `"3.3-2021"` |
+| value list, e.g. `YesNo` | `str` with the text used in the XML, e.g. `"Yes"` |
+| `DocumentKind`, `Version` | `str` with the name, e.g. `"bid"`, `"3.3-2021"` |
 | `String` | `str` |
 | `Vec`, array | `tuple` |
 | `Amount` | `Decimal` |
@@ -666,26 +735,26 @@ The documentation of a field names the texts of its value list. Most lists accep
 texts too, because a file may contain them.
 
 Documents and their parts can be pickled, for example to send them to another process. A
-document keeps its amounts, but a part on its own loses them. A bid (84) that was read from
-a file loses the sums that its markup items apply to, and its totals become `None`: send
-its XML instead. A `Notice` cannot be pickled; send `str(notice)` instead.
+document keeps its amounts, but a part on its own loses them. A bid that was read from a file
+loses the sums that its markup items apply to, and its totals become `None`: send its XML
+instead. A `Notice` cannot be pickled; send `str(notice)` instead.
 
 ### Performance
 
 Reading a field copies its value. In a loop, store large values such as
 `document.bill_of_quantities` in a variable.
 
-Reading, writing, converting and `notices` release the GIL, so other threads can run in the
+All methods of a document and a package that work on whole documents release the GIL, so other threads can run in the
 meantime. In `asyncio`, use a thread to avoid blocking the event loop:
 
 ```python
-document = await asyncio.to_thread(gaeb.from_xml, xml)
+document = await asyncio.to_thread(gaeb.Document.from_xml, xml)
 ```
 
 ## Rust
 
-The functions are methods of `Document`. Documents are mutable, and a method that fails
-leaves the document as it was:
+The names are the same as in Python. Documents are mutable, and a method that fails leaves
+the document as it was:
 
 ```rust
 use std::error::Error;
@@ -697,7 +766,7 @@ use bimrails_gaeb::{Document, Version};
 fn main() -> Result<(), Box<dyn Error>> {
     let mut document = Document::from_xml(fs::read("estimate.x82")?)?;
     document.edit(|price: &mut Price| price.discount_percent = None);
-    for change in document.convert(Some(Version::V3_2), None)? {
+    for change in document.convert(Version::V3_2)? {
         println!("{change}");
     }
     for notice in document.notices() {
@@ -707,6 +776,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 ```
+
+The methods `create_…` of a [`WorkPackage`](#the-documents-of-a-work-package) take the version
+as an `Option`. The package holds each document in an `Arc`, so it can share it with your code
+and with other packages.
 
 After you have assigned to a field directly, call `calculate` to update the amounts, also
 before you call `notices`.

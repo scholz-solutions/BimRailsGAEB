@@ -1,7 +1,7 @@
 # Model
 
 This diagram shows the entities of the model and how they relate. An **entity** (blue) has
-a key (`PK`) that other parts of the document, or the document of the next phase, use to
+a key (`PK`) that other parts of the document, or a later document, use to
 refer to it. The document (green) contains everything else.
 
 A solid line means that the upper object contains the lower one, a dashed line is a

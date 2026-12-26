@@ -441,10 +441,10 @@ pub struct Category {
     pub cpv_codes: Vec<CpvCode>,
     /// Change order (Nachtrag).
     #[gaeb(path = ".", forbidden = "84 | 3.2.. 85 89")]
-    pub change_order: Option<ChangeOrderMark>,
+    pub change_order: Option<Box<ChangeOrderMark>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
-    pub alternative: Option<Alternative>,
+    pub alternative: Option<Box<Alternative>>,
     /// The category is dropped.
     #[gaeb(path = "NotApplBoQ", forbidden = "84 | 3.2.. 85 89")]
     pub not_applicable: Option<YesNo>,

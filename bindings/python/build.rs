@@ -509,13 +509,21 @@ fn docs(attributes: &[Attribute]) -> Option<TokenStream> {
         if section.starts_with("Examples") {
             return None;
         }
-        Some(match section.strip_prefix("Errors\n\n") {
-            Some(errors) => format!(
-                " Raises:\n     Error: {}",
-                errors.trim().replace('\n', "\n        ")
-            ),
-            None => section.to_owned(),
-        })
+        let Some(errors) = section.strip_prefix("Errors\n\n") else {
+            return Some(section.to_owned());
+        };
+        let errors = errors.trim();
+        // "If the version …" is a sentence of its own in this section.
+        let errors = match errors.strip_prefix("If the ") {
+            Some(errors) => format!("The {errors}"),
+            None => errors
+                .strip_prefix("If a ")
+                .map_or_else(|| errors.to_owned(), |it| format!("A {it}")),
+        };
+        Some(format!(
+            " Raises:\n     Error: {}",
+            errors.replace('\n', "\n        ")
+        ))
     });
     let text = without_links(&sections.collect::<Vec<_>>().join("\n\n"));
     let lines = text.split('\n');
