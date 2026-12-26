@@ -3,9 +3,9 @@
 use super::binding::{Binding, Bindings, groups, variant};
 use super::tree::{self, Element};
 use crate::Error;
-use crate::calc::Computed;
+use crate::calc::{Amount, Computed, Number};
 use crate::model::{Document, Phase, Version};
-use crate::rules::{Cx, Holds};
+use crate::rules::Cx;
 
 impl Document {
     /// Reads a GAEB XML document of any version.
@@ -22,7 +22,7 @@ impl Document {
     ///
     /// Totals, VAT, the quantities of takeoffs and all other values that can be
     /// calculated are not taken from the file but calculated, as by
-    /// [`calculate`](Self::calculate).
+    /// [`calculate`](Self::calculate). Only the sums of a bid (84) are taken from it.
     ///
     /// White space around texts is dropped, except in formatted text, images, style
     /// sheets and rows of quantity takeoffs.
@@ -37,7 +37,7 @@ impl Document {
         let version: Version = first(&root, "version")?;
         let phase: Phase = first(&root, "phase")?;
         let mut document = Document::read(&root, &Cx::new(version, phase.code()))?;
-        document.calculate();
+        document.complete();
         Ok(document)
     }
 }
@@ -62,10 +62,8 @@ pub(crate) trait Read: Bindings + Sized {
     /// Whether the element has any content of this type.
     fn present(element: &Element, cx: &Cx<'_>) -> bool {
         let bindings = Self::BINDINGS;
-        let mut read = bindings
-            .iter()
-            .filter(|b| b.member.holds != Holds::Computed);
-        bindings.is_empty() || read.any(|b| !b.find(element, None, cx).is_empty())
+        let is_found = |b: &Binding| !b.find(element, None, cx).is_empty();
+        bindings.is_empty() || bindings.iter().any(is_found)
     }
 
     /// The value without the white space around it, if it is a text.
@@ -180,11 +178,22 @@ impl<T: Read, const N: usize> ReadField for [Option<T>; N] {
     }
 }
 
-/// Calculated fields are not read.
-impl<T: Default> ReadField for Computed<T> {
-    type Value = ();
-    fn read_field(_: &Binding, _: &Element, _: &Cx<'_>) -> Result<Self, Error> {
-        Ok(Self::default())
+/// Only the sums of a bid stay as they are read; `calculate` replaces all others.
+/// So one that is not a number is no error.
+impl<T: ReadField + Default> ReadField for Computed<T> {
+    type Value = T::Value;
+    fn read_field(binding: &Binding, element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
+        let value = T::read_field(binding, element, cx);
+        Ok(Self::new(value.unwrap_or_default()))
+    }
+}
+
+impl Bindings for Amount {}
+
+impl Read for Amount {
+    fn read(element: &Element, _: &Cx<'_>) -> Result<Self, Error> {
+        let amount = Number::parse(&element.text).and_then(Number::amount);
+        amount.map_err(|_| Error::new("", format!("{:?} is no amount", element.text)))
     }
 }
 

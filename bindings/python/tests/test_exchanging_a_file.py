@@ -1,17 +1,52 @@
 """A file comes from a partner or goes to one. README.md explains each test."""
 
 import re
+from collections.abc import Iterable
 
 import pytest
-from bimrails_gaeb import Error, from_xml, to_xml
-from gaeb_amounts import check_amounts
+from bimrails_gaeb import (
+    Category,
+    Description,
+    Error,
+    Item,
+    MarkupItem,
+    MaterialItem,
+    find_all,
+    from_xml,
+    to_xml,
+)
+from gaeb_amounts import check_amounts, stated_sums
 from gaeb_documents import documents
-from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
+from gaeb_schemas import CASES, XML_SPACE, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
-from gaeb_xml import as_other, canonical, expected, without_amounts
+from gaeb_xml import as_other, canonical, expected, readable, without_amounts
 from hypothesis import given, note
 from hypothesis import strategies as st
 from lxml import etree
+
+NUMBERED = (Category, Item, MarkupItem, MaterialItem)
+
+
+def _full_numbers(file: etree._Element) -> dict[str, str]:
+    """The ordinal numbers of the categories and items, by identifier."""
+    numbers = {}
+    for node in file.iterfind(".//{*}BoQBody//{*}*[@RNoPart]"):
+        above = [*node.iterancestors("{*}BoQCtgy")]
+        parts = [it.get("RNoPart", "") for it in [*reversed(above), node]]
+        parts += filter(None, [node.get("RNoIndex")])
+        id = node.get("ID", "").strip(XML_SPACE)
+        numbers[id] = ".".join(part.strip(XML_SPACE) for part in parts)
+    return numbers
+
+
+def _lines(texts: Iterable[str]) -> list[list[list[list[str]]]]:
+    """The words in each cell of each line of the texts, in any order of the texts."""
+    lines = [
+        [it.split("\t") for it in text.split("\n") if it.strip()] for text in texts
+    ]
+    return sorted(
+        [[cell.split() for cell in line] for line in it] for it in lines if it
+    )
 
 
 @each_version_and_phase
@@ -37,14 +72,29 @@ def test_nothing_in_a_file_is_lost(
     written = to_xml(document)
     assert written == canonical(etree.fromstring(written))
     assert without_amounts(written) == expected(source)
-    check_amounts(etree.fromstring(written))
+    # The sums of a bid cannot be calculated from the file.
+    is_bid = phase == "84"
+    check_amounts(etree.fromstring(written), is_stated=is_bid)
+    if is_bid:
+        assert stated_sums(source) <= stated_sums(etree.fromstring(written))
+    entries = [it for kind in NUMBERED for it in find_all(document, kind)]
+    numbers = {it.id: it.full_number for it in entries if it.full_number}
+    assert numbers == _full_numbers(source)
+    descriptions = find_all(document, Description)
+    texts = [text for it in descriptions for text in (it.detail, it.outline) if text]
+    shown = map(readable, source.iter("{*}DetailTxt", "{*}OutlTxt"))
+    assert _lines(map(str, texts)) == _lines(shown)
 
     # Another version and phase may not allow all of the content.
     other, other_phase = data.draw(st.sampled_from(CASES))
     document = document.__replace__(version=other.name, phase=other_phase)
     document = without_empty_award(document, other_phase)
     written = to_xml(document)
-    assert from_xml(written) == document
+    if (other.version, other_phase) == ("3.1", "84"):
+        # A bidder also states net totals and VAT rates, which 3.1 lacks.
+        assert to_xml(from_xml(written)) == written
+    else:
+        assert from_xml(written) == document
 
     # If its schema allows the content, the file has to be exact.
     wanted = as_other(source, (edition, phase), (other, other_phase))

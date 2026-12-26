@@ -6,6 +6,7 @@ use super::{
     Address, Align, Catalogue, CatalogueAssignment, ChangeOrderMark, CostType, Description,
     FileFormat, Item, MarkupItem, MaterialItem, SustainabilityIndicatorInfo, Text, Totals, YesNo,
 };
+use crate::calc::Computed;
 
 /// A bill of quantities (Leistungsverzeichnis).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
@@ -376,6 +377,20 @@ impl Entry {
         };
         id.as_deref()
     }
+
+    /// The full ordinal number, if this kind of entry has one.
+    pub(crate) fn full_number(&self) -> Option<&str> {
+        let number = match self {
+            Self::Category(it) => &it.full_number,
+            Self::Item(it) | Self::Hourly(it) => &it.full_number,
+            Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
+                &it.full_number
+            }
+            Self::Material(it) => &it.full_number,
+            Self::Remark(_) | Self::PerformanceDescription(_) => return None,
+        };
+        number.as_deref()
+    }
 }
 
 /// A category, e.g. a lot, section or title.
@@ -390,6 +405,11 @@ pub struct Category {
     /// The part of the ordinal number for this level.
     #[gaeb(path = "@RNoPart")]
     pub number: Option<String>,
+    /// Full ordinal number, such as `01.02`: the numbers of the categories above and the
+    /// own one, separated by dots. Levels without a number are left out. `None` without
+    /// an own number. Not in the XML.
+    #[gaeb()]
+    pub full_number: Computed<Option<String>>,
     /// Title.
     #[gaeb(path = "LblTx", forbidden = "84 86ZE")]
     pub title: Option<Text>,
@@ -422,7 +442,7 @@ pub struct Category {
     #[gaeb(path = "BidUpDownReq", only = "83Z")]
     pub markup_requested: Option<YesNo>,
     /// Markup or markdown (Aufgebot, Abgebot) of the bidder on these prices, in
-    /// percent.
+    /// percent. A markup further down replaces it, unless that is zero.
     #[gaeb(path = "BidUpDownPct", only = "84Z 86ZR")]
     pub markup: Option<String>,
 }

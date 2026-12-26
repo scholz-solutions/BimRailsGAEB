@@ -32,7 +32,9 @@ edition of their own, 2014-03 instead of 2013-10.
   also uses it internally to exchange the master BoQ.
 - **84Z Bid**: the mark-ups and mark-downs in percent per category or item, and the prices
   that the client leaves open: hourly rates, a mark-up/mark-down on material and the rates of
-  the bidder's own markups. It has no texts and no quantities.
+  the bidder's own markups. It has no texts and no quantities. Within a category of the top
+  level, the mark-ups are given on one level only. The schema requires one for every item in
+  the file, so that 0 stands for "not on this level".
 - **86ZR Award of the master agreement**: the content of 83Z together with that of 84Z.
 - **86ZE Individual order**: the ordered quantities. Its items have new ordinal numbers; the
   number in the master BoQ is given as the catalogue number.

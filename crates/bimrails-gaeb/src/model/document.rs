@@ -1,5 +1,6 @@
 //! The document: information about the file, the project and the award.
 
+use std::any::Any;
 use std::fmt;
 use std::str::FromStr;
 
@@ -147,9 +148,8 @@ impl Document {
     ///     document.edit(|item: &mut Item| item.price = None);
     /// }
     /// ```
-    pub fn edit<T: Part>(&mut self, mut change: impl FnMut(&mut T)) {
-        node::edit(self, &mut change);
-        self.calculate();
+    pub fn edit<T: Part>(&mut self, change: impl FnMut(&mut T)) {
+        edit(self, change);
     }
 
     /// Returns all values of type `T` in the document, at any depth.
@@ -171,8 +171,51 @@ impl Document {
     /// ```
     #[must_use]
     pub fn find_all<T: Part>(&self) -> Vec<&T> {
-        node::find(self)
+        find_all(self)
     }
+}
+
+/// Changes every value of type `T` in a document or a part of one, at any depth.
+///
+/// This includes `within` itself. Otherwise it does the same as [`Document::edit`], which
+/// also calculates the amounts. Any other part has none afterwards, until they are
+/// calculated in a document.
+///
+/// # Examples
+///
+/// Only the text complements of one item, inside [`Document::edit`]:
+///
+/// ```
+/// use bimrails_gaeb::model::{Item, Text, TextComplement};
+/// use bimrails_gaeb::{Document, edit};
+///
+/// fn answer(document: &mut Document, item_id: &str, mark: &str, answer: &Text) {
+///     document.edit(|item: &mut Item| {
+///         if item.id.as_deref() == Some(item_id) {
+///             edit(item, |complement: &mut TextComplement| {
+///                 if complement.mark.as_deref() == Some(mark) {
+///                     complement.body = Some(answer.clone());
+///                 }
+///             });
+///         }
+///     });
+/// }
+/// ```
+pub fn edit<T: Part>(within: &mut dyn Part, mut change: impl FnMut(&mut T)) {
+    let any: &mut dyn Any = within;
+    if let Some(document) = any.downcast_mut::<Document>() {
+        document.change(|document| node::edit(document, &mut change));
+        return;
+    }
+    node::edit(within, &mut change);
+    node::forget(within);
+}
+
+/// Returns all values of type `T` in a document or a part of one, at any depth. This
+/// includes `within` itself. Otherwise it does the same as [`Document::find_all`].
+#[must_use]
+pub fn find_all<T: Part>(within: &dyn Part) -> Vec<&T> {
+    node::find(within)
 }
 
 /// Version and edition of the GAEB DA XML standard.

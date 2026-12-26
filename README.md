@@ -67,10 +67,10 @@ tender, losses = gaeb.convert(estimate, phase="83")
 Path("tender.x83").write_bytes(gaeb.to_xml(tender))
 ```
 
-`losses` lists everything that was left out, here the prices and VAT rates.
-Before you send a file to anyone,
-[enter the name of your program](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#read-change-and-write-a-file), as GAEB
-requires.
+`losses` lists everything that was left out, here the prices, the VAT rates and the name of
+the program that wrote the estimate. Before you send a file to anyone,
+[enter the name of your own program](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#read-change-and-write-a-file),
+as GAEB requires.
 
 ## Documentation
 

@@ -15,10 +15,14 @@ const AMOUNT_LIMIT: i128 = 10_i128.pow(13);
 
 /// Longer numbers are not read, so that the product of two numbers and 100 fits
 /// into an `i128`. GAEB allows at most 16 digits.
-const MAX_DIGITS: usize = 17;
+const MAX_DIGITS: u32 = 17;
 
-/// A calculated field. It cannot be set, and its value in a file is ignored.
-/// [`Document::calculate`](crate::Document::calculate) fills it.
+/// GAEB allows nine digits in a percentage, including six decimals
+/// (`tgDecimal_9_6`).
+const PERCENT_DIGITS: u32 = 9;
+
+/// A calculated field. It cannot be set, and its value in a file is ignored, except for
+/// the sums of a bid (84). [`Document::calculate`](crate::Document::calculate) fills it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Computed<T>(T);
 
@@ -95,6 +99,12 @@ impl Amount {
         Self::from_cents(divide(product, whole))
     }
 
+    /// Returns the amount in percent of `total`.
+    pub(crate) fn in_percent_of(self, total: Self) -> Known<Number> {
+        let dividend = 100 * 1000 * i128::from(self.0);
+        Number::quantity(dividend, i128::from(total.0), PERCENT_DIGITS)?.thousandth()
+    }
+
     /// Scales the amount by `net / total`. A `total` of zero gives no ratio, so
     /// the amount stays as it is.
     pub(crate) fn in_proportion(self, net: Self, total: Self) -> Known<Self> {
@@ -105,15 +115,6 @@ impl Amount {
         let product = i128::from(self.0) * i128::from(net.0) * total.signum();
         Self::from_cents(divide(product, total.abs()))
     }
-
-    /// Returns the share `part / total` of this amount as whole cents, rounded
-    /// down, and the remainder of the division. `total` must not be zero.
-    pub(crate) fn share(self, part: Self, total: Self) -> (i128, i128) {
-        let total = i128::from(total.0);
-        let product = i128::from(self.0) * i128::from(part.0) * total.signum();
-        let total = total.abs();
-        (product.div_euclid(total), product.rem_euclid(total))
-    }
 }
 
 /// Divides with commercial rounding, as GAEB and German tax law require: a half
@@ -123,7 +124,7 @@ fn divide(dividend: i128, divisor: i128) -> i128 {
 }
 
 /// The decimal number `digits / 10^scale`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct Number {
     digits: i128,
     scale: u32,
@@ -156,7 +157,7 @@ impl Number {
         let digits = format!("{whole}{fraction}");
         let digits = digits.trim_start_matches('0');
         let is_number = digits.bytes().all(|c| c.is_ascii_digit());
-        if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS {
+        if !is_number || digits.len().max(fraction.len()) > MAX_DIGITS as usize {
             return Err(Unknown);
         }
         Ok(Self {
@@ -191,8 +192,46 @@ impl Number {
         Self::quantity(dividend, below, 13)
     }
 
+    /// Orders parsed numbers by their value.
+    fn rank(self) -> i128 {
+        self.digits * 10_i128.pow(MAX_DIGITS - self.scale)
+    }
+
+    /// Returns the discount in percent that has the same effect as a markup in percent
+    /// and this discount.
+    pub(crate) fn after_markup(self, markup: Self) -> Known<Self> {
+        let percent = |it: Self, digits| Self {
+            digits: 100 * it.unit() + digits,
+            scale: it.scale,
+        };
+        let marked_up = percent(markup, markup.digits);
+        // Dividing by 0.1 instead of 100 gives six decimals.
+        let tenth = Self {
+            digits: 1,
+            scale: 1,
+        };
+        let left = marked_up.scaled(percent(self, -self.digits), tenth)?;
+        let digits = 100 * 1000 * left.unit() - left.digits;
+        let is_short = digits.abs() < 10_i128.pow(PERCENT_DIGITS);
+        let discount = is_short.then_some(Self { digits, ..left });
+        discount.ok_or(Unknown)?.thousandth()
+    }
+
+    /// Returns the number divided by 1000, without trailing zeros.
+    fn thousandth(self) -> Known<Self> {
+        let scale = self.scale + 3;
+        Self::parse(&Self { scale, ..self }.to_string())
+    }
+
     fn unit(self) -> i128 {
         10_i128.pow(self.scale)
+    }
+
+    pub(crate) fn negated(self) -> Self {
+        Self {
+            digits: -self.digits,
+            ..self
+        }
     }
 
     /// Returns the number as an amount, rounded to the cent.
@@ -246,9 +285,12 @@ impl Parts {
         amounts.try_fold(Amount::ZERO, Amount::plus)
     }
 
-    /// Splits `amount` in the same proportions. The cents left over by rounding
-    /// down go to the parts with the largest remainders. If the sum is zero
-    /// there are no proportions, and the whole amount gets `rate`.
+    /// Splits `amount`, which is the sum after a discount, in the same proportions. As
+    /// GAEB defines for `TotalNetPart`, the discount is distributed, and what rounding
+    /// leaves over goes to the largest part, or to the one with the higher rate if two
+    /// are equal. Signs do not matter for that, so that a cancellation has the same
+    /// figures. If the sum is zero there are no proportions, and the whole amount gets
+    /// `rate`.
     pub(crate) fn split(&self, amount: Amount, rate: Option<Number>) -> Known<Self> {
         let total = self.sum()?;
         if total == amount && !self.0.is_empty() {
@@ -257,20 +299,18 @@ impl Parts {
         if total == Amount::ZERO {
             return Ok(Self::of(rate, amount));
         }
-        let shares: Vec<_> = (self.0.iter())
-            .map(|(_, part)| amount.share(*part, total))
-            .collect();
-        let given: i128 = shares.iter().map(|(cents, _)| cents).sum();
-        let left = usize::try_from(i128::from(amount.cents()) - given).unwrap_or_default();
-        let mut order: Vec<_> = (0..shares.len()).collect();
-        order.sort_by_key(|i| std::cmp::Reverse(shares[*i].1));
-        let mut parts = Vec::new();
-        for (i, (rate, _)) in self.0.iter().enumerate() {
-            let is_raised = order[..left].contains(&i);
-            let cents = shares[i].0 + i128::from(is_raised);
-            parts.push((*rate, Amount::from_cents(cents)?));
+        let discount = amount.minus(total)?;
+        let mut parts = self.clone();
+        for (_, part) in &mut parts.0 {
+            *part = part.plus(part.in_proportion(discount, total)?)?;
         }
-        Ok(Self(parts))
+        let rest = amount.minus(parts.sum()?)?;
+        let own = self.0.iter().zip(&mut parts.0);
+        let largest = own.max_by_key(|((rate, part), _)| (part.0.abs(), rate.map(Number::rank)));
+        if let Some((_, (_, part))) = largest {
+            *part = part.plus(rest)?;
+        }
+        Ok(parts)
     }
 
     /// Returns the tax for each rate, rounded once per rate. The result is

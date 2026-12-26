@@ -1,9 +1,11 @@
 """Checks the amounts in a GAEB file with its own figures, as the recipient would.
 
 Each amount has to follow from the figures next to it and one level below it, by the
-documentation of GAEB (chapters 4.5, 4.6 and 10.3.2, and the rules for markup items).
+documentation of GAEB (chapters 4.5, 4.6, 5.2 and 10.3.2, and the rules for markup
+items and `TotalNetPart` in the schema).
 """
 
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from copy import deepcopy
 from fractions import Fraction
@@ -26,7 +28,6 @@ MARKUPS = {"MarkupItem", *MASTER_MARKUPS}
 ENTRIES = {"BoQCtgy", "ECCtgy", "CostElement", *ITEMS, *MARKUPS}
 # What the parties agree on, so the library does not calculate it.
 AGREED = {"DiscountPcnt", "DiscountAmt", "TotalLSUM", "VAT"}
-CENT = Fraction(1, 100)
 
 
 class UnknownError(Exception):
@@ -96,13 +97,34 @@ def net(level: Node, total: Fraction) -> Fraction:
     return less(total, number(own, "DiscountPcnt"))
 
 
-class Bill:
-    """A bill of quantities or a cost determination."""
+def split(parts: Parts, amount: Fraction, rate: Fraction | None) -> Parts:
+    """The parts after a discount, by the rules of the schema for `TotalNetPart`."""
+    total = sum(parts.values())
+    if parts and total == amount:
+        return parts
+    if not total:
+        return {rate: amount}
+    discount = total - amount
+    left = {it: part - rounded(discount * part / total) for it, part in parts.items()}
+    # What rounding leaves over goes to the largest part, or to the higher rate. An
+    # unknown rate is the lowest.
+    largest = max(parts, key=lambda it: (abs(parts[it]), it is not None, it or 0))
+    left[largest] += amount - sum(left.values())
+    return left
 
-    def __init__(self, document: Node, root: Node) -> None:
+
+class Bill:
+    """A bill of quantities or a cost determination.
+
+    Its sums can be stated by the bidder. They are not checked themselves, only what
+    follows from them.
+    """
+
+    def __init__(self, document: Node, root: Node, *, is_stated: bool = False) -> None:
         self.root = root
+        self.is_stated = is_stated
         phase = document.findtext("*/{*}DP", "").strip(XML_SPACE)
-        # Everything in an invoice counts, because the work was done.
+        # Everything that is billed in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase)
         # Only version 3.1 allows amounts in a tender. Quantity takeoffs and time
         # contracts have none.
@@ -111,6 +133,13 @@ class Bill:
         self.has_amounts = self.is_3_1 or not has_none
         nodes = root.iter("{*}Item", "{*}HourItem", "{*}BoQCtgy")
         self.by_id = {node.get("ID"): node for node in nodes}
+        entries = root.iter("{*}Item", "{*}MarkupItem", "{*}BoQCtgy")
+        # The groups in which an alternative is awarded.
+        self.awarded = {
+            self._group(node)
+            for node in entries
+            if text(node, "Accepted") == "AltAccept" and self._serial(node)
+        }
 
     def check(self) -> None:
         for node in self.root.iter("{*}*"):
@@ -124,7 +153,7 @@ class Bill:
             self._check_totals(node)
         if name(node) in {"Item", "HourItem", "MarkupItem", "CostElement"}:
             self._check_amount(node, "IT", lambda: self.total(node))
-        if name(node) == "MarkupItem":
+        if name(node) == "MarkupItem" and not self.is_stated:
             marked = lambda: add_up(self.marked(node).values())
             self._check_amount(node, "ITMarkup", marked)
         if name(node) == "AddItem":
@@ -134,17 +163,37 @@ class Bill:
         amount = known(calculate) if self.has_amounts else None
         assert number(node, path) == amount
 
-    def counts(self, node: Node) -> bool:
-        above = node.iterancestors("{*}BoQCtgy")
-        return self.is_invoice or not any(map(self._is_out, [node, *above]))
+    @staticmethod
+    def _serial(node: Node) -> Fraction | None:
+        """The number of an alternative. The base has the number 0."""
+        return number(node, "ALNSerNo") or number(node, "ALNBSerNo")
 
     @staticmethod
-    def _is_out(node: Node) -> bool:
+    def _group(node: Node) -> tuple[object, Fraction | None]:
+        """The group of a base and its alternatives (chapter 4.5.2).
+
+        Items belong together within a category, and categories within a level of the
+        bill.
+        """
+        if name(node) == "BoQCtgy":
+            level = len([*node.iterancestors("{*}BoQCtgy")])
+            bill = next(node.iterancestors("{*}BoQ"))
+            return (bill, level), number(node, "ALNBGroupNo")
+        return next(node.iterancestors()), number(node, "ALNGroupNo")
+
+    def counts(self, node: Node) -> bool:
+        if self.is_invoice:
+            return name(node) not in ITEMS or text(node, "BillQty") is not None
+        above = node.iterancestors("{*}BoQCtgy")
+        return not any(map(self._is_out, [node, *above]))
+
+    def _is_out(self, node: Node) -> bool:
         accepted = text(node, "Accepted")
-        serial = number(node, "ALNSerNo") or number(node, "ALNBSerNo")
+        is_replaced = self._serial(node) or self._group(node) in self.awarded
         return (
             accepted == "BasReject"
-            or (bool(serial) and accepted != "AltAccept")
+            or (bool(is_replaced) and accepted != "AltAccept")
+            or text(node, "COStatus") in {"Rejected", "Withdrawn"}
             or "Yes" in (text(node, "NotAppl"), text(node, "NotApplBoQ"))
             or text(node, "AlterBidStatus") == "N/A"
             or (
@@ -178,7 +227,9 @@ class Bill:
         return [lot for lot in lots if lot is not None and name(lot) == "BoQCtgy"]
 
     def quantity(self, item: Node) -> Fraction | None:
-        kinds = ["BillQty", "Qty"] if self.is_invoice else ["Qty", "BillQty"]
+        if self.is_invoice:
+            return number(item, "BillQty")
+        kinds = ["Qty", "BillQty"]
         given = [it for kind in kinds if (it := number(item, kind)) is not None]
         if not given and text(item, "LumpSumItem") == "Yes":
             return Fraction(1)
@@ -189,18 +240,38 @@ class Bill:
         price = number(item, "UP")
         if price is None or quantity is None:
             return None
-        return less(rounded(quantity * price), number(item, "DiscountPcnt"))
+        return self.after_discount(item, quantity * price)
+
+    def after_discount(self, item: Node, amount: Fraction) -> Fraction:
+        amount = less(rounded(amount), number(item, "DiscountPcnt"))
+        return less(amount, -self.markup(item))
+
+    def markup(self, item: Node) -> Fraction:
+        """The markup of a time contract, which is set on one level only.
+
+        The other levels have none or zero. Hourly paid work has none (chapter 5.2).
+        """
+        nodes = [item, *item.iterancestors("{*}BoQCtgy")]
+        given = (number(node, "BidUpDownPct") for node in nodes)
+        return (name(item) == "Item" and next(filter(None, given), None)) or Fraction(0)
 
     def total(self, node: Node) -> Fraction | None:
         """The total of an item, a markup item or a cost element."""
         if name(node) == "CostElement":
             return self._cost(node)
         if name(node) in ITEMS:
-            return self.priced(node) if self.counts(node) else None
+            total = self.priced(node) if self.counts(node) else None
+            return number(node, "IT") if total is None and self.is_stated else total
         markup = number(node, "Markup")
-        if markup is None or not self.counts(node):
+        if self.is_stated:
+            marked = number(node, "ITMarkup")
+            if marked is None or markup is None:
+                return number(node, "IT")
+        elif markup is None or not self.counts(node):
             return Fraction(0)
-        total = rounded(add_up(self.marked(node).values()) * markup / 100)
+        else:
+            marked = add_up(self.marked(node).values())
+        total = rounded(marked * markup / 100)
         return less(total, number(node, "DiscountPcnt"))
 
     def _cost(self, element: Node) -> Fraction | None:
@@ -222,6 +293,8 @@ class Bill:
             return self.priced(item)
         # The first value counts, which is that of the item if it has one.
         both = etree.Element("Item")
+        markup = etree.SubElement(both, "BidUpDownPct")
+        markup.text = str(self.markup(item) or self.markup(base))
         both.extend(deepcopy([*item, *base]))
         quantity = self.quantity(item)
         return self.priced(both, self.quantity(base) if quantity is None else quantity)
@@ -267,7 +340,8 @@ class Bill:
         return [(it, None) for it in items]
 
     def sum(self, level: Node) -> Fraction:
-        return add_up(map(self.net, self.summands(level)))
+        stated = number(totals(level), "Total") if self.is_stated else None
+        return add_up(map(self.net, self.summands(level))) if stated is None else stated
 
     def net(self, node: Node) -> Fraction:
         """What an entry adds to the level above it."""
@@ -291,45 +365,22 @@ class Bill:
         price, quantity = number(node, f"UPComp{i}"), self.quantity(node)
         if price is None or quantity is None:
             return None
-        return less(rounded(quantity * price), number(node, "DiscountPcnt"))
+        return self.after_discount(node, quantity * price)
 
-    def parts(self, node: Node) -> tuple[Parts, Fraction]:
-        """The net amounts by VAT rate, and by how many cents each can be off.
-
-        They are exact if the file contains them.
-        """
-        shown = totals(node).findall("{*}VATPart")
-        if not shown:
-            return self._exact_parts(node)
-        rates = [Fraction(it.get("VATPcnt", "")) for it in shown]
-        nets = [number(it, "TotalNetPart") or Fraction(0) for it in shown]
-        return dict(zip(rates, nets, strict=True)), Fraction(0)
-
-    def _exact_parts(self, node: Node) -> tuple[Parts, Fraction]:
-        """The parts before rounding. A discount lowers all in the same proportion.
-
-        GAEB does not say which part gets a cent that is left over, so each of them
-        can be off by one cent.
-        """
-        amount, off = self.net(node), Fraction(0)
+    def parts(self, node: Node) -> Parts:
+        """The net amounts by VAT rate."""
+        amount = self.net(node)
         parts: Parts = {}
         if name(node) in LEVELS:
-            for it in self.summands(node):
-                own, own_off = self.parts(it)
-                off += own_off
+            for own in map(self.parts, self.summands(node)):
                 for rate, part in own.items():
-                    parts[rate] = parts.get(rate, Fraction(0)) + part
+                    parts[rate] = add_up([parts.get(rate), part])
         elif name(node) in MARKUPS and amount:
             # The markup is taxed like the items it applies to.
             parts = self.marked(node)
-        total = sum(parts.values())
-        if parts and total == amount:
-            return parts, off
-        if not total:
-            return {self.rate(node): amount}, Fraction(0)
-        ratio = amount / total
-        off = off * abs(ratio) + 1 if len(parts) > 1 else Fraction(0)
-        return {rate: part * ratio for rate, part in parts.items()}, off
+        elif name(node) in MARKUPS or self.total(node) is None:
+            return {}
+        return split(parts, amount, self.rate(node))
 
     def _check_totals(self, level: Node) -> None:
         """Checks the totals of a bill, a category or a lot group."""
@@ -346,6 +397,9 @@ class Bill:
         assert number(own, "TotAfterDisc") == (after if is_shown else None)
         if not self.is_3_1:
             assert number(own, "TotalNet") == after
+        if self.is_stated:
+            return
+        if not self.is_3_1:
             for i in range(1, 7):
                 share = known(lambda i=i: self.component(level, i))
                 assert number(own, f"TotalNetUpComp/UpComp{i}") == share
@@ -353,49 +407,55 @@ class Bill:
 
     def _check_vat(self, level: Node, after: Fraction) -> None:
         own = totals(level)
-        parts, off = self.parts(level)
-        vat = known(
-            lambda: add_up(
-                rounded(part * rate / 100)
-                for rate, part in parts.items()
-                if rate is not None
+        by_rate = self.parts(level)
+        parts = {it: part for it, part in by_rate.items() if it is not None}
+        is_unknown = bool(by_rate.get(None)) or not parts
+
+        def tax(rate: Fraction) -> Fraction:
+            return rounded(parts[rate] * rate / 100)
+
+        vat = None if is_unknown else known(lambda: add_up(map(tax, parts)))
+        gross = None if vat is None else known(lambda: rounded(after + vat))
+        assert number(own, "TotalGross") == gross
+        if self.is_3_1:
+            # It has no other figures for the VAT.
+            return
+        assert number(own, "VATAmount") == vat
+        shown = {
+            Fraction(it.get("VATPcnt", "")): (
+                number(it, "TotalNetPart"),
+                number(it, "VATAmount"),
             )
-        )
-        shown = own.findall("{*}VATPart")
-        assert number(own, "VATAmount") == (vat if shown else None)
-        if shown:
-            assert add_up(parts.values()) == after
-            exact, limit = self._exact_parts(level)
-            for rate in exact.keys() | parts.keys():
-                assert abs(parts.get(rate, 0) - exact.get(rate, 0)) <= limit * CENT
-            for part in shown:
-                rate = Fraction(part.get("VATPcnt", ""))
-                assert number(part, "VATAmount") == rounded(parts[rate] * rate / 100)
-        gross = number(own, "TotalGross")
-        if gross is None:
-            is_unknown = vat is None or parts.get(None) or not any(parts.values())
-            assert is_unknown or known(lambda: rounded(after + vat)) is None
+            for it in own.iterfind("{*}VATPart")
+        }
+        if vat is None:
+            assert not shown
         else:
-            # Version 3.1 has no other figures for the VAT.
-            assert shown or self.is_3_1
-            assert vat is not None
-            assert abs(parts.get(None, 0)) <= off * CENT
-            assert abs(gross - after - vat) <= off * len(parts) * CENT
+            assert shown == {it: (part, tax(it)) for it, part in parts.items()}
 
 
-def bills(document: Node) -> list[Bill]:
+def bills(document: Node, *, is_stated: bool = False) -> list[Bill]:
     """The bills of quantities, and the costs of the project."""
     kinds = ["Award", "Invoice", "QtyDeterm", "ElementalCosting"]
     paths = [*[f"{{*}}{kind}/{{*}}BoQ" for kind in kinds], "{*}ElementalCosting"]
     nodes = [node for path in paths for node in document.iterfind(path)]
     # An element that only names the phase has no content.
     has_content = [node for node in nodes if [name(it) for it in node] != ["DP"]]
-    return [Bill(document, node) for node in has_content]
+    return [Bill(document, node, is_stated=is_stated) for node in has_content]
 
 
-def check_amounts(document: Node) -> None:
-    for bill in bills(document):
+def check_amounts(document: Node, *, is_stated: bool = False) -> None:
+    for bill in bills(document, is_stated=is_stated):
         bill.check()
+
+
+def stated_sums(bid: Node) -> Counter[Fraction]:
+    """The sums that nobody can calculate from the bid alone."""
+    levels = [number(it, "Total") for it in bid.iter("{*}Totals")]
+    markups = [number(it, "ITMarkup") for it in bid.iter("{*}MarkupItem")]
+    items = [it for it in bid.iter("{*}Item") if text(it, "Qty") is None]
+    sums = [*levels, *markups, *[number(it, "IT") for it in items]]
+    return Counter(it for it in sums if it is not None)
 
 
 def costs_by_type(document: Node) -> list[Fraction | None]:

@@ -264,6 +264,9 @@ class _Builder:
             return
         else:
             values = _values(simple)
+            if name == "start":
+                # The schema allows any text for the first number of a list.
+                values |= st.integers(0, 99).map(str)
             if name in {"ID", "Key"}:
                 # The schema requires these to be unique (`xs:unique`).
                 values = values.filter(lambda v: (name, v.strip()) not in self.keys)

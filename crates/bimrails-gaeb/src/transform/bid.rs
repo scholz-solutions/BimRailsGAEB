@@ -29,7 +29,8 @@ impl Document {
     /// it. Entries that the bid does not contain stay as they are.
     ///
     /// As GAEB requires, entries are matched by their ordinal numbers and text
-    /// complements by their marks.
+    /// complements by their marks. Numbers that differ only in leading zeros match too,
+    /// unless the tender contains both.
     ///
     /// The document keeps its phase. Use [`convert`](Self::convert) to turn the
     /// result into an order (86 or 86ZR).
@@ -60,7 +61,7 @@ impl Document {
             (None, Some(_)) => return Err(unknown(BILL, "the bill of quantities")),
             (_, None) => {}
         }
-        document.calculate();
+        document.recalculate();
         *self = document;
         Ok(())
     }
@@ -74,21 +75,52 @@ fn unknown(path: &str, what: &str) -> Error {
     Error::new(path, format!("{what} of the bid is not in the tender"))
 }
 
+/// Kind, number and index of an entry. Those without a number are paired in their order.
+type Key = (&'static str, String, String);
+
+fn key_of(kind: &'static str, number: Option<&String>, index: Option<&String>) -> Key {
+    // The white space around a number is not part of it.
+    let text = |part: Option<&String>| part.map_or("", |it| it.trim_ascii()).to_owned();
+    (kind, text(number), text(index))
+}
+
+/// The number without leading zeros. In a number with letters, they count.
+fn without_zeros(number: String) -> String {
+    match number.trim_start_matches('0') {
+        _ if !number.bytes().all(|c| c.is_ascii_digit()) => number,
+        "" if !number.is_empty() => "0".to_owned(),
+        digits => digits.to_owned(),
+    }
+}
+
 /// Pairs each entry of the bid with the first entry of the tender that has the
-/// same key and is not paired yet.
-fn pair<'a, T, K: PartialEq>(
+/// same key and is not paired yet. For the entries left over, leading zeros do not
+/// matter.
+fn pair<'a, T>(
     ours: &'a mut [T],
     theirs: &'a [T],
-    key: impl Fn(&T) -> K,
+    key: impl Fn(&T) -> Key,
     name: impl Fn(&T) -> String,
 ) -> Result<Vec<(&'a mut T, &'a T)>, Error> {
     let mut free: Vec<_> = ours.iter_mut().collect();
-    let partner = |their: &'a T| {
-        let position = free.iter().position(|our| key(our) == key(their));
-        let position = position.ok_or_else(|| unknown(BILL, &name(their)))?;
-        Ok((free.remove(position), their))
-    };
-    theirs.iter().map(partner).collect()
+    let mut left: Vec<_> = theirs.iter().collect();
+    let mut pairs = Vec::new();
+    for is_exact in [true, false] {
+        let key = |entry: &T| match key(entry) {
+            (kind, number, index) if !is_exact => (kind, without_zeros(number), index),
+            key => key,
+        };
+        left.retain(|their| {
+            let wanted = key(their);
+            let position = free.iter().position(|our| key(our) == wanted);
+            pairs.extend(position.map(|position| (free.remove(position), *their)));
+            position.is_none()
+        });
+    }
+    match left.first() {
+        Some(their) => Err(unknown(BILL, &name(their))),
+        None => Ok(pairs),
+    }
 }
 
 fn take_award(ours: &mut AwardInfo, theirs: &AwardInfo) -> Result<(), Error> {
@@ -137,22 +169,16 @@ fn take_bill(
     let groups = pair(
         &mut ours.lot_groups,
         &theirs.lot_groups,
-        |group| group.number.clone(),
+        |group| key_of("lot group", group.number.as_ref(), None),
         |group| format!("lot group {}", group.number.as_deref().unwrap_or_default()),
     )?;
     for (our, their) in groups {
         take_totals(&mut our.totals, &their.totals);
     }
-    take_entries(
-        ours.content.entries_mut(),
-        theirs.content.entries(),
-        "",
-        phase,
-    )
+    take_entries(ours.content.entries_mut(), theirs.content.entries(), phase)
 }
 
-/// Kind, number and index. Entries without a number are paired in their order.
-fn key(entry: &Entry) -> (&'static str, String, String) {
+fn key(entry: &Entry) -> Key {
     let (kind, number, index) = match entry {
         Entry::Category(it) => ("category", &it.number, &None),
         Entry::Item(it) => ("item", &it.number, &it.index),
@@ -164,25 +190,15 @@ fn key(entry: &Entry) -> (&'static str, String, String) {
         Entry::Remark(_) => ("remark", &None, &None),
         Entry::PerformanceDescription(it) => ("performance description", &it.number, &None),
     };
-    // The white space around a number is not part of it.
-    let text = |part: &Option<String>| part.as_deref().unwrap_or_default().trim_ascii().to_owned();
-    (kind, text(number), text(index))
+    key_of(kind, number.as_ref(), index.as_ref())
 }
 
-/// Takes over entries. `above` is the ordinal number of the category that holds
-/// them, with a dot at the end; it is only used in error messages. `phase` is that
-/// of the bid.
-fn take_entries(
-    ours: &mut [Entry],
-    theirs: &[Entry],
-    above: &str,
-    phase: Phase,
-) -> Result<(), Error> {
-    let number = |entry: &Entry| {
-        let (_, number, index) = key(entry);
-        format!("{above}{number}{index}")
+/// Takes over entries. `phase` is that of the bid.
+fn take_entries(ours: &mut [Entry], theirs: &[Entry], phase: Phase) -> Result<(), Error> {
+    let name = |entry: &Entry| {
+        let (kind, number, _) = key(entry);
+        format!("{kind} {}", entry.full_number().unwrap_or(&number))
     };
-    let name = |entry: &Entry| format!("{} {}", key(entry).0, number(entry));
     for (our, their) in pair(ours, theirs, key, name)? {
         let name = name(their);
         match (our, their) {
@@ -192,12 +208,7 @@ fn take_entries(
                 let mut none = Content::default();
                 let ours = our.content.as_mut().unwrap_or(&mut none);
                 let theirs = it.content.as_ref().map_or(&[][..], Content::entries);
-                take_entries(
-                    ours.entries_mut(),
-                    theirs,
-                    &format!("{}.", number(their)),
-                    phase,
-                )?;
+                take_entries(ours.entries_mut(), theirs, phase)?;
             }
             (Entry::Item(our), Entry::Item(it)) | (Entry::Hourly(our), Entry::Hourly(it)) => {
                 // In a time contract, only the price of hourly paid work is the bidder's.
@@ -251,7 +262,7 @@ fn take_item(ours: &mut Item, theirs: &Item, name: &str) -> Result<(), Error> {
     let subs = pair(
         &mut ours.sub_descriptions,
         &theirs.sub_descriptions,
-        |sub| sub.number.clone(),
+        |sub| key_of("sub-description", sub.number.as_ref(), None),
         |sub| sub_name(name, sub),
     )?;
     for (our, their) in subs {

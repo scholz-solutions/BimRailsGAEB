@@ -1,12 +1,16 @@
 """The amounts of a bill of quantities. README.md explains each test."""
 
+from collections.abc import Callable
+from decimal import Decimal
 from itertools import count
+from typing import Any
 
 from bimrails_gaeb import (
     Alternative,
     BillOfQuantities,
     Breakdown,
     Category,
+    ChangeOrderMark,
     Content,
     CostApproach,
     CostDetermination,
@@ -15,6 +19,7 @@ from bimrails_gaeb import (
     CostReference,
     CostSection,
     CostType,
+    Creation,
     Document,
     Entry,
     Item,
@@ -29,9 +34,15 @@ from bimrails_gaeb import (
     QuantityDeterminationLine,
     Reference,
     ReferenceGroup,
+    Span,
+    Text,
+    TextNode,
     Totals,
+    convert,
     edit,
     find_all,
+    from_xml,
+    remove_entry,
     to_xml,
 )
 from gaeb_amounts import check_amounts, costs_by_type
@@ -58,8 +69,8 @@ USUAL = ["9.77", "0.01", "0.005", "150", "333.33", "-20.5"] * 3
 PRICES = st.sampled_from([*USUAL, "9999999999.99"])
 COMPONENTS = st.sampled_from([*USUAL, "9999999999.99", "not a number"])
 AMOUNTS = st.sampled_from(["0.01", "150", "333.33", "-20.5"])
-PERCENT = st.sampled_from(["1.5", "10", "33.333333", "-5", "0"])
-RATES = st.sampled_from([None, None, "19", "19.00", "7"])
+PERCENT = st.sampled_from(["1.5", "10", "33.333333", "50", "-5", "0"])
+RATES = st.sampled_from([None, None, "19", "19.00", "7", "0"])
 # The identifiers of items and categories, see `_with_ids`. Some do not exist.
 ITEM_IDS = st.integers(0, 9).map("item{}".format)
 CATEGORY_IDS = st.integers(0, 3).map("category{}".format)
@@ -79,15 +90,24 @@ FLAGS = st.builds(
     not_applicable=YES,
     marked=st.sampled_from([None, "Yes"]),
 )
-ALTERNATIVE = mostly(
+# Mostly a base and an alternative that is awarded, which then replaces the base.
+AWARDS = [("0", None), ("1", "AltAccept")] * 3
+AWARDS += [("0", "AltAccept"), ("0", "BasReject"), ("1", None), ("1", "BasReject")]
+ALTERNATIVE = st.none() | st.builds(
+    lambda group, award: Alternative(group=group, number=award[0], awarded=award[1]),
+    st.sampled_from(["1", "1", "2"]),
+    st.sampled_from(AWARDS),
+)
+CHANGE_ORDER = mostly(
     st.none(),
     st.builds(
-        Alternative,
-        group=st.just("1"),
-        number=st.sampled_from(["0", "1"]),
-        awarded=st.sampled_from([None, "AltAccept", "BasReject"]),
+        ChangeOrderMark,
+        number=st.just("1"),
+        status=st.sampled_from(["Approved", "Rejected", "Withdrawn"]),
     ),
 )
+# The markup of a time contract. The item, its title or its lot can have it.
+MARKUP_PERCENT = st.none() | PERCENT
 TOTALS = st.one_of(
     st.builds(Totals, vat_percent=RATES),
     st.builds(Totals, vat_percent=RATES, discount_percent=PERCENT),
@@ -110,6 +130,8 @@ ITEM = st.builds(
     vat_percent=RATES,
     flags=FLAGS,
     alternative=ALTERNATIVE,
+    change_order=CHANGE_ORDER,
+    markup=MARKUP_PERCENT,
     cost_approaches=st.lists(APPROACH, max_size=2),
 )
 MARKUP = st.builds(
@@ -123,6 +145,7 @@ MARKUP = st.builds(
     discount_percent=st.none() | PERCENT,
     flags=FLAGS,
     alternative=ALTERNATIVE,
+    change_order=CHANGE_ORDER,
 )
 HOURLY = st.builds(
     Item,
@@ -150,7 +173,9 @@ def _categories(content: st.SearchStrategy[Content]) -> st.SearchStrategy[Entry]
         content=content,
         totals=TOTALS,
         alternative=ALTERNATIVE,
+        change_order=CHANGE_ORDER,
         not_applicable=YES,
+        markup=MARKUP_PERCENT,
     ).map(Entry.Category)
 
 
@@ -254,12 +279,104 @@ def _with_ids(document: Document) -> Document:
     return document
 
 
+def _figures(document: Document) -> list[Any]:
+    """The amounts of the bill, the categories and the lot groups."""
+    # Whether something without a price has VAT does not matter.
+    totals = find_all(document, Totals)
+    return [(it.total, it.total_net, it.vat_amount or 0) for it in totals]
+
+
+def _each(kind: Any, **new: Any) -> Callable[[Document], Document]:
+    """Changes the fields of every value of a class."""
+
+    def change(document: Document) -> Document:
+        document = edit(document, kind, lambda it: it.__replace__(**new))
+        values = [getattr(it, name) for it in find_all(document, kind) for name in new]
+        assert set(values) <= set(new.values())
+        return document
+
+    return change
+
+
+CHANGES = [
+    _each(Price, unit="1.23"),
+    _each(Price, components=("1.23", *[None] * 5)),
+    _each(Item, quantity="2"),
+    _each(Item, vat_percent="5"),
+    _each(MarkupItem, markup="3"),
+    _each(Totals, vat_percent="5"),
+    _each(Totals, lump_sum="3"),
+    _each(Category, content=None),
+    lambda document: edit(document, Content, lambda it: type(it)(it.value[1:])),
+    lambda document: remove_entry(document, "category0"),
+    lambda document: document.__replace__(
+        bill_of_quantities=document.bill_of_quantities.__replace__(lot_groups=())
+    ),
+]
+
+
+def _check_bid(document: Document, data: st.DataObject) -> None:
+    """Checks a bid (84), which has no marks for the entries that do not count."""
+    # Only the bid on a time contract has markups.
+    document = _each(Category, markup=None)(_each(Item, markup=None)(document))
+    figures = _figures(document)
+    if any(total is None for total, *_ in figures):
+        return
+    # So it needs the sums from before the marks were left out.
+    bid, _ = convert(document, phase="84")
+    assert _figures(bid) == figures
+    written = to_xml(bid)
+    note(written)
+    check_amounts(etree.fromstring(written), is_stated=True)
+    assert to_xml(from_xml(written)) == written
+
+    # They stay as long as nothing changes that they depend on.
+    comment = Text(content=[TextNode.Span(Span(text="ab Lager"))])
+    commented = edit(bid, Item, lambda it: it.__replace__(bidder_comments=[comment]))
+    commented = commented.__replace__(creation=Creation(date="2026-12-24"))
+    assert _figures(commented) == _figures(bid)
+
+    # After any other change, everything in the bid counts.
+    changed = to_xml(data.draw(st.sampled_from(CHANGES))(bid))
+    note(changed)
+    check_amounts(etree.fromstring(changed), is_stated=changed == written)
+
+
 def _cost_per_unit(it: CostApproach) -> str | None:
     """The value times the output, divided by the quantity (chapter 10.3.2)."""
     if it.value is None or it.quantity is None:
         return None
     value, output, quantity = map(mpf, [it.value, it.output or "1", it.quantity])
     return rounded(lambda: value * output / quantity, 13)
+
+
+def _check_percent(percent: str | None, share: Decimal) -> None:
+    """Checks a percentage, which has six decimals and three digits before the point."""
+    if abs(share) < 9:
+        assert abs(Decimal(percent or 0) / 100 - share) <= Decimal("5e-9")
+
+
+def _check_as_percentages(order: Document, markup: str) -> None:
+    """Checks what was agreed where another file can only express it as a percentage."""
+    # An invoice for a part of the work gets only a part of a discount.
+    invoice, _ = convert(order, phase="89", version="3.4")
+    invoiced = {it.id: it.totals for it in find_all(invoice, Category)}
+    for it in find_all(order, Category):
+        total, discount = it.totals.total, it.totals.discount_amount
+        if it.id in invoiced and total and discount:
+            _check_percent(invoiced[it.id].discount_percent, Decimal(discount) / total)
+
+    # Without a field for the markup of a time contract, it becomes a discount.
+    # A zero is the same as none.
+    marked = edit(order, Item, lambda it: it.__replace__(markup=it.markup and "0"))
+    marked = edit(marked, Category, lambda it: it.__replace__(markup=markup))
+    converted, _ = convert(marked, phase=order.phase)
+    items = zip(find_all(order, Item), find_all(converted, Item), strict=True)
+    for old, new in items:
+        if old.price and new.price:
+            share = 1 - Decimal(old.price.discount_percent or 0) / 100
+            share *= 1 + Decimal(markup) / 100
+            _check_percent(new.price.discount_percent, 1 - share)
 
 
 @each_with_amounts
@@ -280,6 +397,10 @@ def test_all_amounts_are_right_to_the_cent(
     note(written)
     file = etree.fromstring(written)
     check_amounts(file)
+    if phase == "86":
+        _check_as_percentages(document, data.draw(PERCENT))
+    if phase == "84":
+        _check_bid(document, data)
 
     # The file does not contain these results.
     if phase != "31":

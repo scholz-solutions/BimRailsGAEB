@@ -44,6 +44,6 @@ mod xml;
 
 pub use calc::{Amount, Computed};
 pub use error::Error;
-pub use model::{Document, Phase, Version};
+pub use model::{Document, Phase, Version, edit, find_all};
 pub use node::Part;
 pub use transform::{Loss, Place};

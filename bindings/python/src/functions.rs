@@ -10,7 +10,7 @@ use pyo3::prelude::*;
 use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
 use pyo3::types::{PyBytes, PyTuple, PyType};
 
-use crate::bridge::{Bridge, Tuple, changed, error, repr};
+use crate::bridge::{Bridge, Functions, Tuple, changed, error, repr};
 use crate::model::{PyDocument, PyEntry, functions};
 
 /// The content of a file.
@@ -34,6 +34,10 @@ impl AsRef<[u8]> for File {
 /// Totals, VAT, the quantities of takeoffs and all other values that can be
 /// calculated are not taken from the file. They are calculated here and after
 /// every change of the document.
+///
+/// A bid (84) does not say which items are alternatives, for example, so its sums
+/// are taken from the file. If a change affects them, such as another price,
+/// everything is calculated again, and all items count.
 ///
 /// Errors in the XML are accepted if the content is still clear, e.g. control
 /// characters, which are dropped, or a `&` that is not escaped. White space around
@@ -85,7 +89,8 @@ impl PyLoss {
         &self.0.path
     }
 
-    /// The value it was replaced by, or `None` if it was left out.
+    /// The value it was replaced by, or `None` if it was left out. A discount that became
+    /// a percentage ends with ` %`.
     #[getter]
     fn replacement(&self) -> Option<&str> {
         self.0.replacement.as_deref()
@@ -111,9 +116,19 @@ impl PyLoss {
 /// the caller has to add it. What the document already contains is used: the items
 /// of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 ///
-/// Amounts are calculated from what the new document contains. A bid (84), for
-/// example, does not say which items are alternatives, so they count like any
-/// other item.
+/// If the version or phase changes, `creation` loses the names and the certificate of
+/// the programs that wrote the old file, unless the schema requires them. The caller
+/// sets the new ones.
+///
+/// An entry that is marked as dropped is left out as a whole if the target does not
+/// allow the mark. Only a bid (84) keeps it. In a new invoice (89, 89B), discounts that
+/// are amounts become percentages, so that a partial invoice contains only a part of
+/// them.
+///
+/// Amounts are calculated from what the new document contains. A bid (84) cannot
+/// mark an item as an alternative, for example. So it keeps the sums from before,
+/// unless entries that it cannot contain are left out. Do not change the prices
+/// after the conversion: then all items count.
 ///
 /// Args:
 ///     document: The document. It is not changed.
@@ -163,24 +178,32 @@ pub fn take_over_bid(
 /// Replaces every value of the class `kind` by the result of `change`. The
 /// Python package wraps this function to add the types.
 #[pyfunction(name = "_edit")]
-pub fn edit(
-    document: &PyDocument,
-    kind: &Bound<'_, PyType>,
-    change: &Bound<'_, PyAny>,
-) -> PyResult<PyDocument> {
-    let mut document = document.0.clone();
-    (functions(kind)?.edit)(&mut document, change)?;
-    Ok(PyDocument(document))
+pub fn edit<'py>(
+    within: &Bound<'py, PyAny>,
+    kind: &Bound<'py, PyType>,
+    change: &Bound<'py, PyAny>,
+) -> PyResult<Py<PyAny>> {
+    let edit = functions(kind, |class| kind.is(class))?.edit;
+    (functions_of(within)?.changed)(within, &|part| edit(part, change))
 }
 
 /// Returns all values of the class `kind`. The Python package wraps this function
 /// to add the types.
 #[pyfunction(name = "_find_all")]
 pub fn find_all<'py>(
-    document: &PyDocument,
+    within: &Bound<'py, PyAny>,
     kind: &Bound<'py, PyType>,
 ) -> PyResult<Bound<'py, PyTuple>> {
-    (functions(kind)?.find_all)(kind.py(), &document.0)
+    let find_all = functions(kind, |class| kind.is(class))?.find_all;
+    let part = (functions_of(within)?.part)(within)?;
+    find_all(kind.py(), &*part)
+}
+
+/// The functions for the class of an object. An `Entry.Item` is an `Entry`.
+fn functions_of<'py>(object: &Bound<'py, PyAny>) -> PyResult<Functions<'py>> {
+    functions(&object.get_type(), |class| {
+        object.is_instance(class).is_ok_and(|is| is)
+    })
 }
 
 /// Moves an entry and everything in it to another place in the bill.
@@ -212,7 +235,15 @@ pub fn move_entry(
     changed(py, document, |it| it.move_entry(id, place)).map(|(it, ())| it)
 }
 
-/// Adds an entry to the bill of quantities.
+/// Adds an entry to the bill of quantities, e.g. a new one, a copy of one that is
+/// already there, or one of another bill.
+///
+/// The entry and those in it get a new identifier if they have none, or one that is
+/// already used in the document. References from one of them to another follow. All
+/// other references stay as they are: a copy of a markup item applies to the same items
+/// as the original. In an entry of another bill, they can lead to nothing or to
+/// something else here, e.g. to another catalogue. The numbers stay too; `renumber`
+/// assigns new ones.
 ///
 /// Args:
 ///     document: The document. It is not changed.
@@ -240,6 +271,12 @@ pub fn insert_entry(
 }
 
 /// Removes the entry with the identifier `id` and everything in it.
+///
+/// It also disappears from the lists that name it: the lots of a lot group, the items
+/// of a markup item, the base items of an extended use, and the parts of a wage change.
+/// A lot group or a wage change with nothing left to apply to is removed too. A
+/// `TextSource` that names the entry stays: the text of that item is incomplete now,
+/// which nobody would notice without the reference.
 ///
 /// Raises:
 ///     Error: The entry does not exist.

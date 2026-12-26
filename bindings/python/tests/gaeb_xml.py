@@ -1,5 +1,7 @@
 """Canonical XML from libxml2, to compare with the output of the library."""
 
+import re
+
 from bimrails_gaeb import from_xml, to_xml
 from gaeb_amounts import AGREED, name
 from gaeb_schemas import XML_SPACE, Edition, is_invoice, is_trade
@@ -103,6 +105,43 @@ def expected(document: etree._Element) -> bytes:
             if (name(node), key) not in RAW_ATTRIBUTES:
                 node.set(key, value.strip(XML_SPACE))
     return canonical(document)
+
+
+def readable(text: etree._Element) -> str:
+    """What a reader sees of a text in a file. Only the words, lines and cells count."""
+    result = ""
+    for event, node in etree.iterwalk(text, events=("start", "end")):
+        kind, is_start = name(node), event == "start"
+        if kind == "span" and is_start:
+            result += re.sub(r"[\t\n\r]", " ", node.text or "")
+        elif kind in {"p", "div", "li", "tr", "br", "page"}:
+            # A row stays on one line, whatever its cells contain, and so do the mark of
+            # a list item (which ends with a `\v`) and what comes next in the item.
+            in_row = next(node.iterancestors("{*}tr"), None) is not None
+            is_marked = result.endswith("\v") and not (kind == "li" and not is_start)
+            result += "" if is_marked else " " if in_row else "\n"
+        elif kind in {"th", "td"} and is_start and node.getprevious() is not None:
+            result += "\t"
+        elif (
+            kind == "ComplBody"
+            and not is_start
+            and not "".join(node.itertext()).strip()
+        ):
+            # The body repeats the number in the element before it.
+            above = node.getprevious()
+            result += above.get("Value", "") if above is not None else ""
+        if kind == "li" and is_start:
+            result += _mark(node)
+    return result
+
+
+def _mark(item: etree._Element) -> str:
+    above = next(item.iterancestors())
+    if name(above) == "ul":
+        return "- \v"
+    start = above.get("start", "").strip(XML_SPACE)
+    first = int(start) if re.fullmatch(r"[+-]?[0-9]+", start) else 1
+    return f"{first + len(list(item.itersiblings('{*}li', preceding=True)))}. \v"
 
 
 def _kind(edition: Edition, phase: str) -> str:

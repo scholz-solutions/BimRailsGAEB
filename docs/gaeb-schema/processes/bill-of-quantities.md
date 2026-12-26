@@ -153,7 +153,9 @@ Further flags ask the bidder for something, such as a breakdown of the unit pric
 only set later: "not offered", "provisional item awarded", and for base and alternative
 items "awarded". If an alternative is awarded, it is marked as awarded (`AltAccept`) and
 its base as put aside (`BasReject`). The documentation describes these two states but not
-the English values, so the assignment is an interpretation.
+the English values, so the assignment is an interpretation. The base is put aside even if
+only the alternative is marked. Items belong to the same group only within a category,
+categories only within the same hierarchy level.
 
 ### Quantities
 

@@ -73,10 +73,13 @@ The library does not validate. It also writes unfinished documents and content t
 phase does not allow, and `Document::convert` removes the latter. Only the tests use the
 official schemas, to check the library itself.
 
-Calculated amounts have the type `Computed`. They are never read from a file, so they
-cannot contradict the rest of the document. Three values are calculated but are ordinary
-fields: a measured quantity, the total of a cost element and the value of a property. A
-file may contain them without anything to calculate them from, and then they are kept.
+Calculated amounts and the full ordinal numbers have the type `Computed`. They are not
+read from a file, so they cannot contradict the rest of the document. The exception is the
+bid (84): its schema has no marks for alternatives and the like, so only the sums in the
+file are right. They stay until something changes that they depend on. Three values are
+calculated but are ordinary fields: a measured quantity, the total of a cost element and
+the value of a property. A file may contain them without anything to calculate them from,
+and then they are kept.
 
 ## Breaking changes
 

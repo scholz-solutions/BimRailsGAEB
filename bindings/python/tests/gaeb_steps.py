@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Callable
+from decimal import Decimal
 from functools import partial
 from typing import Any, TypeAlias
 
@@ -10,7 +11,9 @@ from bimrails_gaeb import (
     Article,
     AwardInfo,
     BillOfQuantities,
+    CatalogueAssignment,
     Category,
+    Content,
     ContractParty,
     CostDetermination,
     CostEntry,
@@ -20,6 +23,7 @@ from bimrails_gaeb import (
     Entry,
     Item,
     LotGroup,
+    MarkedQuantity,
     MarkupItem,
     MaterialItem,
     Price,
@@ -70,24 +74,109 @@ def without_empty_award(document: Document, phase: str) -> Document:
     return document.__replace__(award=None) if is_nothing else document
 
 
-def with_bill_in_place(document: Document, phase: str) -> Document:
-    """Moves the bill into the cost determination or out of it, as the phase needs."""
+def as_written_in(document: Document, phase: str) -> Document:
+    """The same content in the way that another phase expresses it."""
+    ways = [
+        _with_bill_in_place,
+        _with_numbers,
+        _with_references,
+        _with_discounts,
+        _with_common_items,
+    ]
+    for way in ways:
+        document = way(document, phase)
+    return document
+
+
+def _with_bill_in_place(document: Document, phase: str) -> Document:
+    """Moves the bill into the cost determination or out of it, as the phase needs.
+
+    The currency of the bill and the catalogues that it uses are next to it.
+    """
     bill, costs = document.bill_of_quantities, document.cost_determination
     if has_costs(phase) and bill:
         costs = costs or CostDetermination()
         bills = [*costs.bills_of_quantities, bill]
-        costs = costs.__replace__(bills_of_quantities=bills)
+        currency = costs.currency or (document.award and document.award.currency)
+        costs = costs.__replace__(bills_of_quantities=bills, currency=currency)
         return document.__replace__(bill_of_quantities=None, cost_determination=costs)
     if has_costs(phase) or bill or not costs:
         return document
     bills = costs.bills_of_quantities
     if len(bills) != 1:
         return document
+    bill, award = bills[0], document.award
+    if costs.currency:
+        award = award or AwardInfo()
+        award = award.__replace__(currency=award.currency or costs.currency)
+    alone = Document(
+        version=document.version, phase=document.phase, bill_of_quantities=bill
+    )
+    used = {it.catalogue_id for it in find_all(alone, CatalogueAssignment)}
+    own = {it.id for it in bill.catalogues}
+    catalogues = [it for it in costs.catalogues if it.id in used - own]
+    bill = bill.__replace__(catalogues=[*bill.catalogues, *catalogues])
     costs = costs.__replace__(bills_of_quantities=())
-    return document.__replace__(bill_of_quantities=bills[0], cost_determination=costs)
+    return document.__replace__(
+        award=award, bill_of_quantities=bill, cost_determination=costs
+    )
 
 
-def with_numbers(document: Document, phase: str) -> Document:
+def _with_discounts(document: Document, phase: str) -> Document:
+    """Writes the markups of a time contract as discounts, if the phase has only these."""
+    bill = document.bill_of_quantities
+    has_markups = is_time_contract(document.phase)
+    if not bill or not has_markups or is_time_contract(phase):
+        return document
+    content = _with_discount(bill.content, None)
+    return document.__replace__(bill_of_quantities=bill.__replace__(content=content))
+
+
+def _with_discount(value: Any, above: str | None) -> Any:
+    """The value without markups. `above` is the markup of the category."""
+    if isinstance(value, tuple):
+        return [_with_discount(it, above) for it in value]
+    if isinstance(value, Entry.Item):
+        item, price = value.value, value.value.price
+        markup = _markup(item) or above
+        if markup and price and price.unit is not None:
+            # The prices of a time contract have no discount yet.
+            discount = f"{-Decimal(markup).normalize():f}"
+            price = price.__replace__(discount_percent=discount)
+            item, markup = item.__replace__(price=price), None
+        return Entry.Item(item.__replace__(markup=markup))
+    if isinstance(value, Category):
+        content = _with_discount(value.content, _markup(value) or above)
+        return value.__replace__(content=content, markup=None)
+    if isinstance(value, Content.Categories | Content.Items | Entry.Category):
+        return type(value)(_with_discount(value.value, above))
+    return value
+
+
+def _markup(it: Item | Category) -> str | None:
+    """The markup in percent. A zero is the same as none."""
+    return it.markup if it.markup and Decimal(it.markup) else None
+
+
+def _with_common_items(document: Document, phase: str) -> Document:
+    """Replaces the entries that only master agreements have."""
+    if is_time_contract(phase) or phase[0] == "5":
+        return document
+
+    def change(entry: Entry) -> Entry:
+        if isinstance(entry, Entry.Hourly):
+            flags = entry.value.flags.__replace__(hourly="Yes")
+            return Entry.Item(entry.value.__replace__(flags=flags))
+        if isinstance(entry, Entry.ClientMarkup | Entry.ContractorMarkup):
+            marked = [MarkedQuantity(item=id) for id in entry.value.items]
+            new = {"items": (), "kind": "ListInSubQty", "marked_quantities": marked}
+            return Entry.MarkupItem(entry.value.__replace__(**new))
+        return entry
+
+    return edit(document, Entry, change)
+
+
+def _with_numbers(document: Document, phase: str) -> Document:
     """Gives sections and elements the numbers that the phase needs."""
     costs = document.cost_determination
     if not has_costs(phase) or not costs:
@@ -96,7 +185,7 @@ def with_numbers(document: Document, phase: str) -> Document:
     return document.__replace__(cost_determination=costs.__replace__(content=content))
 
 
-def with_references(document: Document, phase: str) -> Document:
+def _with_references(document: Document, phase: str) -> Document:
     """Gives the items of an individual order their numbers in the time contract."""
     if phase != "86ZE" or document.phase == phase:
         return document
@@ -121,8 +210,8 @@ def _with_reference(value: Any, above: list[str]) -> Any:
 
 
 def _with_own_reference(item: Any, above: list[str]) -> Any:
-    number = ".".join([*above, item.number or ""])
-    if item.index is not None or not re.fullmatch(r"[0-9]+(\.[0-9]+)*", number):
+    number = ".".join(filter(None, [*above, item.number, item.index]))
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)*", number):
         number = None
     if number is None and item.description is None:
         return item
@@ -143,7 +232,8 @@ def _with_number(value: Any, above: str, phase: str) -> Any:
         full = own
     elif part is None:
         part = full.removeprefix(f"{above}.") if full and above else full
-        full = None
+        # A number that is not below the one above it cannot be put together again.
+        full = full if above and part == full else None
     elif full == joined:
         full = None
     field = "content" if isinstance(value, CostSection) else "elements"
@@ -215,6 +305,18 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     return data.draw(st.permutations(steps))
 
 
+def with_leading_zeros(bid: bytes) -> bytes:
+    """The bid with zeros in front of its numbers, if this leaves them unique."""
+    root = etree.fromstring(bid)
+    entries = [it for it in root.iter() if it.get("RNoPart", "").isdecimal()]
+    numbers = {it.get("RNoPart", "") for it in entries}
+    if len(set(map(int, numbers))) < len(numbers):
+        return bid
+    for it in entries:
+        it.set("RNoPart", f"0{it.get('RNoPart')}")
+    return etree.tostring(root)
+
+
 def vat_rates(document: Document) -> list[str | None]:
     """The VAT rates of the bill, its categories and lot groups."""
     parts = [part for kind in WITH_TOTALS for part in find_all(document, kind)]
@@ -228,7 +330,7 @@ def answers(document: Document) -> list[str | None]:
     entries = find_all(document, Entry)
     return [
         *[it.value.markup for it in entries if isinstance(it, MARKED_UP)],
-        *[str(text.body) for text in texts if text.completed_by == "Bidder"],
+        *[repr(text.body) for text in texts if text.completed_by == "Bidder"],
         *[it.markup or (it.price.unit if it.price else None) for it in items],
         *[item.product.articles[0].brand if item.product else None for item in items],
     ]

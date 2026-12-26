@@ -1,6 +1,7 @@
 //! Converts the values of the model to Python and back.
 
-use bimrails_gaeb::{Amount, Document, Part};
+use bimrails_gaeb::{Amount, Document, Part, edit, find_all};
+use pyo3::IntoPyObjectExt;
 use pyo3::PyClass;
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::PyValueError;
@@ -191,9 +192,17 @@ pub fn repr(object: &Bound<'_, PyAny>, names: &[&str]) -> PyResult<String> {
 
 /// The functions of the module that work with one type of the model.
 pub struct Functions<'py> {
-    pub edit: fn(&mut Document, &Bound<'py, PyAny>) -> PyResult<()>,
-    pub find_all: fn(Python<'py>, &Document) -> PyResult<Bound<'py, PyTuple>>,
+    /// Replaces the values of this type in a part by the results of a Python function.
+    pub edit: fn(&mut dyn Part, &Bound<'py, PyAny>) -> PyResult<()>,
+    /// The values of this type in a part.
+    pub find_all: fn(Python<'py>, &dyn Part) -> PyResult<Bound<'py, PyTuple>>,
+    /// The part in an object of this type.
+    pub part: fn(&Bound<'py, PyAny>) -> PyResult<Box<dyn Part>>,
+    /// Changes a copy of an object of this type.
+    pub changed: fn(&Bound<'py, PyAny>, &Change<'_>) -> PyResult<Py<PyAny>>,
 }
+
+type Change<'a> = dyn Fn(&mut dyn Part) -> PyResult<()> + 'a;
 
 impl<'py> Functions<'py> {
     pub fn of<T>() -> Self
@@ -201,26 +210,38 @@ impl<'py> Functions<'py> {
         T: Part + Clone + Bridge<Object: IntoPyObject<'py> + FromPyObjectOwned<'py>>,
     {
         Self {
-            edit: |document, change| {
+            edit: |within, change| {
                 let mut result = Ok(());
-                document.edit(|value: &mut T| {
+                edit(within, |value: &mut T| {
                     // Nothing is changed after the first exception.
                     if result.is_ok() {
                         result = change
                             .call1((value.clone().to_python(),))
-                            .and_then(|new| T::from_python(new.extract().map_err(Into::into)?))
+                            .and_then(|new| part_in(&new))
                             .map(|new| *value = new);
                     }
                 });
                 result
             },
-            find_all: |py, document| {
-                let found = document.find_all::<T>().into_iter();
+            find_all: |py, within| {
+                let found = find_all::<T>(within).into_iter();
                 let found: Vec<_> = found.map(|value| value.clone().to_python()).collect();
                 PyTuple::new(py, found)
             },
+            part: |object| Ok(Box::new(part_in::<T>(object)?)),
+            changed: |object, change| {
+                let mut part: T = part_in(object)?;
+                change(&mut part)?;
+                part.to_python().into_py_any(object.py())
+            },
         }
     }
+}
+
+fn part_in<'py, T: Bridge<Object: FromPyObjectOwned<'py>>>(
+    object: &Bound<'py, PyAny>,
+) -> PyResult<T> {
+    T::from_python(object.extract().map_err(Into::into)?)
 }
 
 /// Converts an error of the library to the exception.

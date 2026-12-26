@@ -13,6 +13,7 @@ from bimrails_gaeb._core import *
 __all__: list[str] = ["Error", "edit", "find_all"]
 __all__ += _core.__all__
 
+P = TypeVar("P")
 T = TypeVar("T")
 
 
@@ -20,11 +21,12 @@ class Error(ValueError):
     """A document cannot be read, written or changed. The text names the place."""
 
 
-def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Document:
-    """Changes every value of one class in the document, at any depth.
+def edit(within: P, kind: type[T], change: Callable[[T], T]) -> P:
+    """Changes every value of one class in a document or a part of it, at any depth.
 
-    Inner values are changed before the values that contain them. Calculated fields
-    are not changed. For example, to raise the unit prices by 3 %::
+    This includes `within` itself. Inner values are changed before the values that
+    contain them. Calculated fields are not changed. For example, to raise the unit
+    prices by 3 %::
 
         def increase(price: Price) -> Price:
             if price.unit is None:
@@ -34,31 +36,46 @@ def edit(document: Document, kind: type[T], change: Callable[[T], T]) -> Documen
 
         document = edit(document, Price, increase)
 
+    To change only one part of a document, use `edit` for this part too. For example, to
+    fill in the first text complement of one item::
+
+        def answer(complement: TextComplement) -> TextComplement:
+            if complement.mark != "1":
+                return complement
+            return complement.__replace__(body=text)
+
+        def fill_in(item: Item) -> Item:
+            return edit(item, TextComplement, answer) if item.id == item_id else item
+
+        document = edit(document, Item, fill_in)
+
+    A part has no amounts after the change, until it is put into a document.
+
     Args:
-        document: The document. It is not changed.
+        within: The document, or any object of the model. It is not changed.
         kind: A class of the model, e.g. `Item`.
         change: Takes a value and returns the new one.
 
     Raises:
-        TypeError: `kind` is not a class of the model, or `change` returns a
-            value of another class.
+        TypeError: `within` is no object of the model, `kind` is not a class of it, or
+            `change` returns a value of another class.
     """
-    return _core._edit(document, kind, change)
+    return _core._edit(within, kind, change)
 
 
-def find_all(document: Document, kind: type[T]) -> tuple[T, ...]:
-    """Returns all values of one class in the document, at any depth.
+def find_all(within: object, kind: type[T]) -> tuple[T, ...]:
+    """Returns all values of one class in a document or a part of it, at any depth.
 
-    Calculated fields are not searched. For the VAT of each rate, use
-    `Totals.vat_parts`. For example, the items that still need a price::
+    This includes `within` itself. Calculated fields are not searched. For the VAT of
+    each rate, use `Totals.vat_parts`. For example, the items that still need a price::
 
         [item for item in find_all(document, Item) if item.price is None]
 
     Args:
-        document: The document.
+        within: The document, or any object of the model, e.g. a `Category`.
         kind: A class of the model, e.g. `Item`.
 
     Raises:
-        TypeError: `kind` is not a class of the model.
+        TypeError: `within` is no object of the model, or `kind` is not a class of it.
     """
-    return _core._find_all(document, kind)
+    return _core._find_all(within, kind)
