@@ -5,8 +5,8 @@
 //! [`read`] and [`mod@write`] interpret these tables.
 //!
 //! Elements are read in any order and written in the order of the fields.
-//! Neither direction validates: a document may be incomplete, or contain more
-//! than its version and phase allow.
+//! In both directions, a document may be incomplete, or contain more than its version
+//! and phase allow.
 
 pub(crate) mod binding;
 pub(crate) mod read;

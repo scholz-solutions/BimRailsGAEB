@@ -158,8 +158,8 @@ fn structure(container: &Container, fields: &[Field]) -> Result<TokenStream> {
         #xml
 
         impl crate::node::Node for #name {
-            fn parts(&self) -> Vec<&dyn crate::node::Slot> {
-                vec![#(&self.#idents),*]
+            fn parts(&self) -> Vec<(&'static crate::rules::Member, &dyn crate::node::Slot)> {
+                vec![#((&Self::MEMBERS[#index], &self.#idents)),*]
             }
 
             fn parts_mut(
@@ -182,7 +182,7 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
         if variant.ty().is_some() {
             // `Node` is about the value in the box, not the box.
             let unboxed = variant.is_boxed().then(|| quote!(*));
-            parts.push(quote!(Self::#ident(value) => vec![&*#unboxed value]));
+            parts.push(quote!(Self::#ident(value) => vec![(#member, &*#unboxed value)]));
             parts_mut.push(quote!(Self::#ident(value) => vec![(#member, &mut *#unboxed value)]));
         } else {
             parts.push(quote!(Self::#ident => Vec::new()));
@@ -200,7 +200,7 @@ fn choice_parts(name: &Ident, variants: &[Variant]) -> Result<TokenStream> {
                 })
             }
 
-            fn parts(&self) -> Vec<&dyn crate::node::Slot> {
+            fn parts(&self) -> Vec<(&'static crate::rules::Member, &dyn crate::node::Slot)> {
                 match self {
                     #(#parts,)*
                 }

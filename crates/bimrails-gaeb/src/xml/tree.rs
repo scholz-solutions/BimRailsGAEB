@@ -8,15 +8,11 @@ use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 
 use crate::Error;
+use crate::format::is_xml_char;
 
 /// How deep elements may be nested. Real files stay far below this. The limit
 /// turns a broken file into an error instead of a stack overflow.
 const MAX_DEPTH: usize = 64;
-
-/// Whether XML allows the character at all, even escaped.
-pub(crate) fn is_xml_char(c: char) -> bool {
-    matches!(c, '\t' | '\n' | '\r' | ' '..='\u{fffd}' | '\u{10000}'..)
-}
 
 /// An element, or an attribute, which is stored as a child whose name starts
 /// with `@`. Names have no namespace prefix, except those of other namespaces,

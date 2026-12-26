@@ -87,19 +87,29 @@ impl Document {
     /// }
     /// ```
     pub fn calculate(&mut self) {
-        if self.phase != Phase::Bid {
-            // Only a bid has sums without what they are calculated from.
-            node::forget(self);
-            node::edit(self, &mut |it: &mut MarkupItem| {
+        // Only a bid has sums without what they are calculated from.
+        let forget = self.phase != Phase::Bid;
+        let mut takeoffs = Vec::new();
+        // All in one walk, because it takes most of the time.
+        node::walk(self, forget, &mut |value| {
+            if let Some(it) = value.downcast_mut::<QuantityDetermination>() {
+                let lines = it.lines.iter().filter_map(|line| line.takeoff.clone());
+                takeoffs.push(lines.collect::<Vec<_>>());
+            } else if let Some(it) = value.downcast_mut::<CostApproach>() {
+                it.calculate();
+            } else if let Some(it) = value.downcast_mut::<Property>() {
+                it.calculate();
+            } else if let Some(it) = value.downcast_mut::<BillOfQuantities>() {
+                it.content.number(None);
+            } else if let Some(it) = value.downcast_mut::<MarkupItem>()
+                && forget
+            {
                 it.marked_total = Computed::new(Some(Amount::ZERO));
-            });
-        }
-        self.determine_quantities();
-        node::edit(self, &mut CostApproach::calculate);
-        node::edit(self, &mut Property::calculate);
-        node::edit(self, &mut |it: &mut BillOfQuantities| {
-            it.content.number(None);
+            }
         });
+        if !takeoffs.is_empty() {
+            self.determine_quantities(&takeoffs);
+        }
         if let Some(bill) = &mut self.bill_of_quantities {
             bill.calculate(if self.phase.is_invoice() {
                 Counting::All
@@ -128,12 +138,10 @@ impl Document {
         }
     }
 
-    fn determine_quantities(&mut self) {
-        let items = self.find_all::<QuantityDetermination>().into_iter();
-        let rows = items.map(|it| it.lines.iter().filter_map(|line| line.takeoff.as_deref()));
-        let items: Vec<Vec<_>> = rows.map(Iterator::collect).collect();
-        // `find_all` and `edit` return the items in the same order.
-        let mut quantities = takeoff::quantities(&items).into_iter();
+    /// Calculates the quantities from the takeoff rows of each [`QuantityDetermination`],
+    /// in the order of [`node::edit`].
+    fn determine_quantities(&mut self, takeoffs: &[Vec<String>]) {
+        let mut quantities = takeoff::quantities(takeoffs).into_iter();
         node::edit(self, &mut |it: &mut QuantityDetermination| {
             if let Some(calculated) = quantities.next().flatten() {
                 it.quantity = calculated.ok().map(|quantity| quantity.to_string());

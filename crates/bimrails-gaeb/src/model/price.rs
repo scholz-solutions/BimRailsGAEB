@@ -9,10 +9,20 @@ use crate::calc::{Amount, Computed};
 pub struct Currency {
     /// ISO 4217 code.
     // An order has it in an attribute. The schemas also allow the code as text there.
-    #[gaeb(path = "@iso +code: Cur/@ISO | Cur", values = "Z: EUR")]
+    #[gaeb(
+        path = "@iso +code: Cur/@ISO | Cur",
+        values = "Z: EUR",
+        format = "!@iso: text 4",
+        required = "Z | @iso <invoice>"
+    )]
     pub code: Option<String>,
     /// Name.
-    #[gaeb(path = "CurLbl", forbidden = "Z", requires = "code")]
+    #[gaeb(
+        path = "CurLbl",
+        forbidden = "Z",
+        requires = "code",
+        format = "text 50"
+    )]
     pub name: Option<String>,
 }
 
@@ -21,21 +31,32 @@ pub struct Currency {
 #[gaeb(fields = "<Hourly>: unit | @cost: unit | Z: unit")]
 pub struct Price {
     /// Unit price.
-    #[gaeb(path = "UP", before = "<Hourly>: CtlgAssign")]
+    #[gaeb(
+        path = "UP",
+        before = "<Hourly>: CtlgAssign",
+        format = "decimal 13 3",
+        required = "Z"
+    )]
     pub unit: Option<String>,
     /// Unit price for quantities above 110 % of the tendered quantity.
     #[gaeb(
         path = "UP110",
         only = "<Item> <item>",
         forbidden = "84 89",
-        requires = "unit"
+        requires = "unit",
+        format = "decimal 13 3"
     )]
     pub above_110: Option<String>,
     /// Components of the unit price. Their names are in the bill.
-    #[gaeb(path = "UPComp#", requires = "unit")]
+    #[gaeb(path = "UPComp#", requires = "unit", format = "decimal 13 3")]
     pub components: [Option<String>; 6],
     /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt", only = "<Item> <item>", requires = "unit")]
+    #[gaeb(
+        path = "DiscountPcnt",
+        only = "<Item> <item>",
+        requires = "unit",
+        format = "3.1: decimal 5 2 | decimal 9 6"
+    )]
     pub discount_percent: Option<String>,
 }
 
@@ -43,13 +64,13 @@ pub struct Price {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PriceRange {
     /// Lowest price.
-    #[gaeb(path = "@wage: UPWgFrom | UPFrom")]
+    #[gaeb(path = "@wage: UPWgFrom | UPFrom", format = "decimal 13 3")]
     pub lowest: Option<String>,
     /// Mean price.
-    #[gaeb(path = "@wage: UPWgAvg | UPAvg")]
+    #[gaeb(path = "@wage: UPWgAvg | UPAvg", format = "decimal 13 3")]
     pub average: Option<String>,
     /// Highest price.
-    #[gaeb(path = "@wage: UPWgTo | UPTo")]
+    #[gaeb(path = "@wage: UPWgTo | UPTo", format = "decimal 13 3")]
     pub highest: Option<String>,
 }
 
@@ -58,22 +79,26 @@ pub struct PriceRange {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Totals {
     /// Sum of the content, before any discount.
-    #[gaeb(path = "Total")]
+    #[gaeb(path = "Total", required)]
     pub total: Computed<Option<Amount>>,
     /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt", excludes = "discount_amount lump_sum")]
+    #[gaeb(
+        path = "DiscountPcnt",
+        excludes = "discount_amount lump_sum",
+        format = "3.1: decimal 5 2 | decimal 9 6"
+    )]
     pub discount_percent: Option<String>,
     /// Discount as an amount.
-    #[gaeb(path = "DiscountAmt", excludes = "lump_sum")]
+    #[gaeb(path = "DiscountAmt", excludes = "lump_sum", format = "decimal 13 2")]
     pub discount_amount: Option<String>,
     /// Total after the discount, if there is one.
     #[gaeb(path = "TotAfterDisc")]
     pub total_after_discount: Computed<Option<Amount>>,
     /// Lump sum, which replaces the total.
-    #[gaeb(path = "TotalLSUM")]
+    #[gaeb(path = "TotalLSUM", format = "decimal 13 2")]
     pub lump_sum: Option<String>,
     /// VAT rate in percent, for entries that have no rate of their own.
-    #[gaeb(path = "VAT")]
+    #[gaeb(path = "VAT", format = "decimal 5 2")]
     pub vat_percent: Option<String>,
     /// Net total: the total after the discount, or the lump sum.
     #[gaeb(path = "TotalNet", since = "3.2")]
@@ -97,10 +122,10 @@ pub struct Totals {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct VatPart {
     /// Net total.
-    #[gaeb(path = "TotalNetPart")]
+    #[gaeb(path = "TotalNetPart", required)]
     pub total_net: Computed<Option<Amount>>,
     /// VAT, rounded once for the net total of the rate and not per item.
-    #[gaeb(path = "VATAmount")]
+    #[gaeb(path = "VATAmount", required)]
     pub vat_amount: Computed<Option<Amount>>,
     /// VAT rate in percent.
     #[gaeb(path = "@VATPcnt")]
@@ -111,13 +136,17 @@ pub struct VatPart {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CashDiscount {
     /// Period of payment in days.
-    #[gaeb(path = "CashDiscDays", excludes = "date")]
+    #[gaeb(path = "CashDiscDays", excludes = "date", required = "!+date")]
     pub days: Option<PaymentDays>,
     /// Date of payment.
-    #[gaeb(path = "CashDiscDate")]
+    #[gaeb(path = "CashDiscDate", format = "date")]
     pub date: Option<String>,
     /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt")]
+    #[gaeb(
+        path = "DiscountPcnt",
+        format = "3.1: decimal 5 2 | decimal 9 6",
+        required
+    )]
     pub percent: Option<String>,
 }
 
@@ -125,7 +154,7 @@ pub struct CashDiscount {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct PaymentDays {
     /// Number of days.
-    #[gaeb(path = "@Days")]
+    #[gaeb(path = "@Days", format = "positive")]
     pub days: Option<String>,
     /// Which days count.
     #[gaeb(path = "@TypeOfDays")]

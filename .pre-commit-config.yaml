@@ -78,12 +78,17 @@ repos:
         name: the model does not use XML
         entry: \b(xml::|quick_xml)
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|transform|node|rules|error)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|notices|transform|node|rules|format|error)(/.+)?\.rs$
       - id: layers-order
         name: the base modules and the model do not use the modules above them
-        entry: crate::(model|transform)\b
+        entry: crate::(model|notices|transform)\b
         language: pygrep
-        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|node|rules|error)(/.+)?\.rs$
+        files: ^crates/bimrails-gaeb/src/(model|calc|takeoff|node|rules|format|error)(/.+)?\.rs$
+      - id: layers-notices
+        name: the notices only read the model
+        entry: crate::transform\b|&mut dyn (Node|Slot)
+        language: pygrep
+        files: ^crates/bimrails-gaeb/src/notices\.rs$
       # Regenerates the stubs and fails if they were out of date.
       - id: stubs
         name: Python stubs

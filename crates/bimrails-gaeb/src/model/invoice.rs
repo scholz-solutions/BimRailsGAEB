@@ -15,7 +15,11 @@ use super::{AdditionalText, CashDiscount, Currency, NamedAddress, YesNo};
 )]
 pub struct Invoice {
     /// Number.
-    #[gaeb(path = "@trade @previous: InvoiceNo | InvoiceHeader/InvoiceNo")]
+    #[gaeb(
+        path = "@trade @previous: InvoiceNo | InvoiceHeader/InvoiceNo",
+        format = "!@trade !@previous: text 80",
+        required
+    )]
     pub number: Option<String>,
     /// Number of the electronic invoice that a file of phase 89B belongs to.
     #[gaeb(path = "InvoiceHeader/RefInvoiceNo", only = "89B")]
@@ -23,13 +27,16 @@ pub struct Invoice {
     /// Date.
     #[gaeb(
         path = "@trade @previous: InvoiceDate | InvoiceHeader/InvoiceDate",
-        before = "@previous: InvoiceNo"
+        before = "@previous: InvoiceNo",
+        format = "date",
+        required
     )]
     pub date: Option<String>,
     /// Kind.
     #[gaeb(
         path = "@previous: InvoiceType | InvoiceHeader/InvoiceType",
-        before = "@previous: InvoiceNo"
+        before = "@previous: InvoiceNo",
+        required
     )]
     pub kind: Option<InvoiceKind>,
     /// Whether it is a credit note (Gutschrift).
@@ -39,19 +46,27 @@ pub struct Invoice {
     #[gaeb(path = "InvoiceHeader/SettlementType")]
     pub settlement: Option<Settlement>,
     /// Position in the series, e.g. 3 for the third interim invoice.
-    #[gaeb(path = "InvoiceHeader/SequentialNo")]
+    #[gaeb(path = "InvoiceHeader/SequentialNo", format = "integer")]
     pub sequence_number: Option<String>,
     /// First day of the work.
-    #[gaeb(path = "InvoiceHeader/ServiceProvisionStartDate")]
+    #[gaeb(
+        path = "InvoiceHeader/ServiceProvisionStartDate",
+        format = "date",
+        required = "!89B"
+    )]
     pub service_start: Option<String>,
     /// Last day of the work.
-    #[gaeb(path = "InvoiceHeader/ServiceProvisionEndDate")]
+    #[gaeb(
+        path = "InvoiceHeader/ServiceProvisionEndDate",
+        format = "date",
+        required = "!89B"
+    )]
     pub service_end: Option<String>,
     /// Who issues the invoice.
-    #[gaeb(path = "InvoiceCreator", role = "invoice")]
+    #[gaeb(path = "InvoiceCreator", role = "invoice", required)]
     pub issuer: Option<NamedAddress>,
     /// Who receives the invoice.
-    #[gaeb(path = "InvoiceRecipient", role = "invoice")]
+    #[gaeb(path = "InvoiceRecipient", role = "invoice", required)]
     pub recipient: Option<NamedAddress>,
     /// Results of the audit.
     #[gaeb(path = "CheckNote")]
@@ -66,7 +81,7 @@ pub struct Invoice {
     #[gaeb(path = "QuantityDeterminationRemark")]
     pub quantity_determination_note: Option<String>,
     /// The amounts that lead to the total, in the order of their calculation.
-    #[gaeb(path = "InvoiceShare")]
+    #[gaeb(path = "InvoiceShare", required)]
     pub shares: Vec<InvoiceShare>,
     /// Currency.
     #[gaeb(path = ".", role = "iso", only = "@trade")]
@@ -75,7 +90,7 @@ pub struct Invoice {
     #[gaeb(path = "StandardText", only = "@trade")]
     pub legal_text: Option<String>,
     /// Date from which on the periods of payment count (Valuta).
-    #[gaeb(path = "ValutaDate", only = "@trade")]
+    #[gaeb(path = "ValutaDate", only = "@trade", format = "date")]
     pub value_date: Option<String>,
     /// Additional texts. Those of other invoices are in the field `award_texts` of the
     /// document.
@@ -97,16 +112,26 @@ pub struct Invoice {
     #[gaeb(
         path = "TotalVAT",
         only = "@previous",
-        before = "@previous: InvoiceDate"
+        before = "@previous: InvoiceDate",
+        format = "decimal 13 2",
+        required
     )]
     pub vat_amount: Option<String>,
     /// Net total of a previous invoice.
-    #[gaeb(path = "Total", only = "@previous", before = "@previous: InvoiceDate")]
+    #[gaeb(
+        path = "Total",
+        only = "@previous",
+        before = "@previous: InvoiceDate",
+        format = "decimal 13 2",
+        required
+    )]
     pub total_net: Option<String>,
     /// Gross total.
     #[gaeb(
         path = "@trade: InvoiceTotalsGross | TotalGross",
-        before = "@trade: CashDiscount"
+        before = "@trade: CashDiscount",
+        format = "decimal 13 2",
+        required
     )]
     pub total_gross: Option<String>,
 }
@@ -158,13 +183,13 @@ pub enum Settlement {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct AuditNote {
     /// Whether it is approved.
-    #[gaeb(path = "State")]
+    #[gaeb(path = "State", required)]
     pub status: Option<AuditStatus>,
     /// Date.
-    #[gaeb(path = "CheckDate")]
+    #[gaeb(path = "CheckDate", format = "date", required)]
     pub date: Option<String>,
     /// Text.
-    #[gaeb(path = "Annotation")]
+    #[gaeb(path = "Annotation", format = "text 256", required)]
     pub text: Option<String>,
 }
 
@@ -190,16 +215,21 @@ pub enum AuditStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct InvoiceShare {
     /// Kind.
-    #[gaeb(path = "InvoiceShareType")]
+    #[gaeb(path = "InvoiceShareType", required)]
     pub kind: Option<InvoiceShareKind>,
     /// Name.
-    #[gaeb(path = "Description")]
+    #[gaeb(path = "Description", format = "text 256", required)]
     pub name: Option<String>,
     /// The amount.
-    #[gaeb(path = "Total", excludes = "percent")]
+    #[gaeb(
+        path = "Total",
+        excludes = "percent",
+        format = "decimal 13 2",
+        required = "!+percent"
+    )]
     pub amount: Option<String>,
     /// The amount in percent.
-    #[gaeb(path = "Percent")]
+    #[gaeb(path = "Percent", format = "decimal 9 6")]
     pub percent: Option<String>,
     /// Whether it is a counterclaim (Gegenforderung), which is deducted.
     #[gaeb(path = "CounterClaim", values = "Yes")]
@@ -279,25 +309,25 @@ pub enum InvoiceShareKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Payment {
     /// VAT.
-    #[gaeb(path = "TotalVAT")]
+    #[gaeb(path = "TotalVAT", format = "decimal 13 2", required)]
     pub vat_amount: Option<String>,
     /// Deducted cash discount (Skonto).
-    #[gaeb(path = "DiscountAmt")]
+    #[gaeb(path = "DiscountAmt", format = "decimal 13 2")]
     pub cash_discount: Option<String>,
     /// VAT of the cash discount.
-    #[gaeb(path = "DiscountVATAmt")]
+    #[gaeb(path = "DiscountVATAmt", format = "decimal 13 2")]
     pub cash_discount_vat: Option<String>,
     /// Net total.
-    #[gaeb(path = "Total")]
+    #[gaeb(path = "Total", format = "decimal 13 2", required)]
     pub total_net: Option<String>,
     /// Date.
-    #[gaeb(path = "PaymentDate")]
+    #[gaeb(path = "PaymentDate", format = "date", required)]
     pub date: Option<String>,
     /// Kind of the paid invoice.
     #[gaeb(path = "InvoiceType")]
     pub invoice_kind: Option<InvoiceKind>,
     /// Number of the paid invoice.
-    #[gaeb(path = "InvoiceNo")]
+    #[gaeb(path = "InvoiceNo", required)]
     pub invoice_number: Option<String>,
     /// Number of the payment.
     #[gaeb(path = "PaymentNo")]
@@ -311,9 +341,9 @@ pub struct Payment {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct InvoiceTotal {
     /// VAT rate in percent.
-    #[gaeb(path = "VATRate")]
+    #[gaeb(path = "VATRate", format = "decimal 5 2", required)]
     pub vat_percent: Option<String>,
     /// Sum of the items.
-    #[gaeb(path = "ItemTotal")]
+    #[gaeb(path = "ItemTotal", format = "decimal 13 2", required)]
     pub total: Option<String>,
 }

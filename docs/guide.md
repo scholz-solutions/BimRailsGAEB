@@ -8,6 +8,7 @@ the same functions.
 - [Walk through a bill](#walk-through-a-bill)
 - [Amounts](#amounts)
 - [Change the structure of a bill](#change-the-structure-of-a-bill)
+- [See what is missing or wrong](#see-what-is-missing-or-wrong)
 - [Convert to another version or phase](#convert-to-another-version-or-phase)
 - [From the tender to the order](#from-the-tender-to-the-order)
 - [Time contracts](#time-contracts)
@@ -49,16 +50,19 @@ errors in the XML, such as control characters or a `&` that is not escaped. It r
 Elements and attributes that are not part of GAEB DA XML, such as those of a vendor, are
 dropped on reading and therefore missing when you write the document.
 
-The library does not validate. You can save a document that is still incomplete, or
-that contains more than its phase allows, and read it again later.
+You can save a document that is still incomplete, or that contains more than its phase
+allows, and read it again later. [`notices`](#see-what-is-missing-or-wrong) tells you what is
+missing or wrong.
 
 ## Find and edit values
 
 `find_all` returns all values of a class, wherever they are in the document:
 
 ```python
-without_price = [
-    item for item in gaeb.find_all(document, gaeb.Item) if item.price is None
+provisional_items = [
+    item
+    for item in gaeb.find_all(document, gaeb.Item)
+    if item.flags.provisional is not None
 ]
 ```
 
@@ -152,8 +156,7 @@ rounded once per rate and not per item.
 Alternatives and provisional items without total count only if they are awarded. The base
 item then no longer counts. Dropped items and those of a rejected or withdrawn change order
 do not count either. In an [invoice](#invoices), everything that is billed counts. An item
-without a quantity or a price has no amount and is missing from the totals without a
-warning.
+without a quantity or a price has no amount and is missing from the totals.
 
 Amounts and full numbers exist only in a document. An item or another part that you create
 or change has none until you put it into a document.
@@ -202,16 +205,49 @@ to stay the same in the bid, and those of an order up to the invoice. For a chan
 An entry from another bill keeps its `catalogue_assignments`. Check that these catalogues
 mean the same in your bill.
 
+## See what is missing or wrong
+
+```python
+for notice in gaeb.notices(document):
+    print(notice)  # e.g. "contractor: missing"
+```
+
+`notices` compares the document with the rules of its version and phase. It only reads the
+document: nothing is shortened, rounded or filled in, and `to_xml` writes the document with
+or without notices. A `Notice` has these attributes:
+
+| Attribute | Content |
+| --- | --- |
+| `path` | the field, e.g. `bill_of_quantities.content[0].unit`; indices start at 0 |
+| `id` | the identifier of the item, category or other part that contains the field, if any |
+| `kind` | see below |
+| `text` | what is wrong, e.g. `longer than 20 characters` |
+
+| Kind | Meaning |
+| --- | --- |
+| `missing` | The version and phase require the field. |
+| `too long` | The text or number is longer than allowed. |
+| `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`. |
+| `not allowed` | The version and phase do not allow the value here. `convert` can leave it out. |
+| `unanswered` | A bid (84) lacks an answer of the bidder: a price, the percentage of a markup item or a text complement. The file is valid without it. |
+
+If there are no notices or only those of the kind `unanswered`, the file is valid by the
+official GAEB schema.
+
+In an editor, call `notices` after every change and group the result by `id`, to show each
+notice next to its item. The library stores no notices, so they always fit the document.
+
 ## Convert to another version or phase
 
 ```python
-document, losses = gaeb.convert(document, version="3.2", phase="83")
-for loss in losses:
-    print(loss)  # e.g. "project.id: left out"
+document, changes = gaeb.convert(document, version="3.2", phase="83")
+for change in changes:
+    print(change)  # e.g. "project.id: left out"
 ```
 
-`convert` leaves out or replaces what the target does not allow and lists it in `losses`.
-This includes the names of the programs that wrote the old file. An item or category that
+`convert` leaves out or replaces what the target does not allow and lists it in `changes`.
+These are notices too, of the kind `left out` or `replaced`. A replaced value has the new one
+in `replacement`, and `path` is the place in the old document. The changes include the names of the programs that wrote the old file. An item or category that
 is marked as dropped is left out as a whole if the target does not have this mark. Only a
 bid (84) keeps it, because it has the same items as the tender.
 
@@ -221,7 +257,7 @@ edition is part of the name.
 
 `convert` never makes anything up. If the new phase requires more, such as the client of
 an order, you have to add it. Texts that are too long for an older version are not
-shortened either.
+shortened either. `notices` lists both for the new document.
 
 ## From the tender to the order
 
@@ -236,22 +272,19 @@ def add_price(item: gaeb.Item) -> gaeb.Item:
 work = gaeb.edit(tender, gaeb.Item, add_price)
 draft = gaeb.to_xml(work)  # save the draft and continue later
 
-open_items = [
-    item.full_number
-    for item in gaeb.find_all(work, gaeb.Item)
-    if item.price is None and item.flags.not_offered is None
-]
-
-bid, losses = gaeb.convert(work, phase="84")
+bid, changes = gaeb.convert(work, phase="84")
+to_do = gaeb.notices(bid)
 ```
 
 In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
-price. A bid also has to name the bidder (`contractor`).
+price. A bid also has to name the bidder (`contractor`). `to_do` lists all that is still
+missing. Items that the bidder does not offer (`flags.not_offered`) need no price, and 0 is
+a price.
 
 You can still change prices in `bid`, and its totals stay right. Its file, however, lacks
 the short texts and does not say which items are alternatives or provisional, or what a
 markup item applies to. Items that do not count have only a unit price in it and no total,
-as GAEB defines. `losses` lists everything that `to_xml` will leave out. So save a draft of
+as GAEB defines. `changes` lists everything that `to_xml` will leave out. So save a draft of
 `work` and not of `bid`.
 
 When you read a bid from its file, an item with a unit price but no total does not count.
@@ -264,15 +297,15 @@ For the order, the client needs both the tender and the bid:
 offer = gaeb.take_over_bid(tender, bid)
 print(offer.bill_of_quantities.totals.total_net)
 
-order, losses = gaeb.convert(offer, phase="86")
+order, changes = gaeb.convert(offer, phase="86")
 ```
 
 `take_over_bid` copies everything the bidder may fill in, for example prices, products
 and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
 bid belongs to another tender. To compare several bids, combine each one with the tender and
 not with your estimate, because items that a bid does not contain would keep your prices. An
-item without a price is missing from the total, so look for such items first, as in
-`open_items` above.
+item without a price is missing from the total, so look for such items first with
+`gaeb.notices(bid)`.
 
 If you award an alternative or a provisional item, mark it before you convert:
 `alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
@@ -302,7 +335,7 @@ def bill(item: gaeb.Item) -> gaeb.Item:
     return item.__replace__(billed_quantity=measured.get(item.full_number, "0"))
 
 
-invoice, losses = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
+invoice, changes = gaeb.convert(gaeb.edit(order, gaeb.Item, bill), phase="89")
 invoice = invoice.__replace__(
     invoice=gaeb.Invoice(number="2026-17", kind="final account")
 )
@@ -401,7 +434,7 @@ part (`number`); in 50.2 and 51.2, it has the full number (`full_number`), such 
 `133.0.1`. `convert` changes one into the other. If a cost determination has a single bill
 of quantities, `convert` also turns it into a file with this bill, and back.
 A full number that does not start with the one above it, such as 310 below 300, cannot be
-restored from 50.1 and 51.1: it comes back as `300.310`. `losses` contains it.
+restored from 50.1 and 51.1: it comes back as `300.310`. `changes` contains it.
 
 ## Calculation of the prices
 
@@ -435,7 +468,7 @@ def offer(item: gaeb.OrderItem) -> gaeb.OrderItem:
 
 
 quotation = gaeb.edit(inquiry, gaeb.OrderItem, offer)
-quotation, losses = gaeb.convert(quotation, phase="94")
+quotation, changes = gaeb.convert(quotation, phase="94")
 ```
 
 Keep the `id` and the `references` of the articles: with them, the other side finds the
@@ -473,14 +506,14 @@ texts too, because a file may contain them.
 Documents and their parts can be pickled, for example to send them to another process. A
 document keeps its amounts, but a part on its own loses them. A bid (84) that was read from
 a file loses the sums that its markup items apply to, and its totals become `None`: send
-its XML instead. A `Loss` cannot be pickled; send `str(loss)` instead.
+its XML instead. A `Notice` cannot be pickled; send `str(notice)` instead.
 
 ### Performance
 
 Reading a field copies its value. In a loop, store large values such as
 `document.bill_of_quantities` in a variable.
 
-Reading, writing and converting release the GIL, so other threads can run in the
+Reading, writing, converting and `notices` release the GIL, so other threads can run in the
 meantime. In `asyncio`, use a thread to avoid blocking the event loop:
 
 ```python
@@ -502,15 +535,19 @@ use bimrails_gaeb::{Document, Version};
 fn main() -> Result<(), Box<dyn Error>> {
     let mut document = Document::from_xml(fs::read("estimate.x82")?)?;
     document.edit(|price: &mut Price| price.discount_percent = None);
-    for loss in document.convert(Some(Version::V3_2), None)? {
-        println!("{loss}");
+    for change in document.convert(Some(Version::V3_2), None)? {
+        println!("{change}");
+    }
+    for notice in document.notices() {
+        println!("{notice}");
     }
     fs::write("copy.x82", document.to_xml()?)?;
     Ok(())
 }
 ```
 
-After you have assigned to a field directly, call `calculate` to update the amounts.
+After you have assigned to a field directly, call `calculate` to update the amounts, before
+`notices` too.
 
 The free functions `edit` and `find_all` do the same as the methods for a part of a document.
 A changed part has no amounts until you call `calculate`.

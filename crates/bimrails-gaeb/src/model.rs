@@ -3,7 +3,7 @@
 //! The types follow the meaning of the data, not the structure of the XML. Each
 //! meaning has one type, no matter where in a document it occurs. What the version
 //! and phase of a document do not allow is still accepted;
-//! [`Document::convert`] leaves it out.
+//! [`Document::notices`] finds it, and [`Document::convert`] leaves it out.
 //!
 //! Values are kept as they were read, even if the schema does not allow them.
 //! That is why required data is `Option`, numbers and dates are `String`, and

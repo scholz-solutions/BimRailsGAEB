@@ -13,14 +13,15 @@ from bimrails_gaeb import (
     Entry,
     Error,
     Item,
-    Loss,
     MarkupItem,
+    Notice,
     Price,
     Totals,
     convert,
     edit,
     find_all,
     from_xml,
+    notices,
     remove_entry,
     take_over_bid,
     to_xml,
@@ -53,22 +54,24 @@ from lxml import etree
 
 Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
+VERSION_AND_PHASE = {"Version", "VersDate", "DP"}
 
-def _without(document: Document, losses: Iterable[Loss]) -> Document:
+
+def _without(document: Document, changed: Iterable[Notice]) -> Document:
     """The document after making the changes that the library reports."""
     changes: Changes = {}
     entries: list[str] = []
-    for loss in losses:
-        *above, name = re.findall(r"\w+", loss.path)
-        if loss.path.startswith("bill_of_quantities.") and above[-1] == "content":
+    for notice in changed:
+        *above, name = re.findall(r"\w+", notice.path)
+        if notice.path.startswith("bill_of_quantities.") and above[-1] == "content":
             entry = _at(document, [*above, name])
             if isinstance(entry, Entry) and entry.value.id:
                 entries.append(entry.value.id)
                 continue
-        changes[*above, name] = loss.replacement
-        if name == "discount_amount" and loss.replacement:
+        changes[*above, name] = notice.replacement
+        if name == "discount_amount" and notice.replacement:
             changes[*above, name] = None
-            changes[*above, "discount_percent"] = loss.replacement.removesuffix(" %")
+            changes[*above, "discount_percent"] = notice.replacement.removesuffix(" %")
     document = _changed(document, changes)
     for id in entries:
         # This also removes the references to it.
@@ -107,6 +110,17 @@ def _changed(value: Any, changes: Changes) -> Any:
     )
 
 
+def _with_another_text(xml: bytes, data: st.DataObject) -> bytes:
+    """The file after someone has typed something else into one field."""
+    file = etree.fromstring(xml)
+    fields = [it for it in file.iter() if it.text and not len(it)]
+    fields = [it for it in fields if etree.QName(it).localname not in VERSION_AND_PHASE]
+    if fields:
+        texts = ["", "x", "1,5", "1.2345", "-1", "2026-02-30", "2026-12-24", "a" * 300]
+        data.draw(st.sampled_from(fields)).text = data.draw(st.sampled_from(texts))
+    return canonical(file)
+
+
 def _dropped(document: Document) -> set[str | None]:
     """The identifiers of the entries that the client has dropped (entfällt)."""
     items = [*find_all(document, Item), *find_all(document, MarkupItem)]
@@ -123,19 +137,19 @@ def test_only_what_has_no_place_is_left_out(
     own = data.draw(st.sampled_from(CASES))
     source = data.draw(documents(schemas, *own))
     before = from_xml(canonical(source))
-    document, losses = convert(before, version=edition.name, phase=phase)
+    document, left_out = convert(before, version=edition.name, phase=phase)
     # What is only written in another way is not lost.
     before = as_written_in(before, phase)
-    # Some losses depend on the phase that the file comes from.
+    # Some changes depend on the phase that the file comes from.
     is_new = own != (edition, phase)
     new_file = [
-        it for it in losses if it.path.startswith("creation.") or "%" in str(it)
+        it for it in left_out if it.path.startswith("creation.") or "%" in str(it)
     ]
     assert is_new or not new_file
     # Otherwise it does not matter whether the user has already changed the phase, except
     # that a bid would keep the sums of an invoice, in which other entries count. A markup
     # does not apply to hourly work, which is now an item like any other.
-    markups = [it for it in losses if it.path.endswith(".markup")]
+    markups = [it for it in left_out if it.path.endswith(".markup")]
     changed = _without(before, [*new_file, *markups]).__replace__(phase=phase)
     if (own[1][:2], phase) != ("89", "84"):
         again, _ = convert(changed, version=edition.name, phase=phase)
@@ -143,7 +157,7 @@ def test_only_what_has_no_place_is_left_out(
         is_bid = phase == "84"
         assert to_xml(again) == to_xml(document) if is_bid else again == document
     document = without_empty_award(document, own[1])
-    note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
+    note(f"from {own[0].version} {own[1]}, changes: {[str(it) for it in left_out]}")
 
     # Bidders must not see the estimated prices, though version 3.1 allows them.
     if phase == "83":
@@ -162,7 +176,7 @@ def test_only_what_has_no_place_is_left_out(
     left = {it.id for it in [*items, *find_all(document, Category)]}
     assert phase == "84" or _dropped(before) & left <= _dropped(document)
 
-    def without(some: Iterable[Loss]) -> etree._Element:
+    def without(some: Iterable[Notice]) -> etree._Element:
         file = complete_file(_without(before, some))
         return as_other(file, own, (edition, phase))
 
@@ -171,8 +185,15 @@ def test_only_what_has_no_place_is_left_out(
     written = to_xml(document)
     assert not schema.without_place(written)
 
+    # What makes the file invalid has a notice, and nothing else has.
+    for file in [written, _with_another_text(written, data)]:
+        content = from_xml(file)
+        wrong = [str(it) for it in notices(content) if it.kind != "unanswered"]
+        problem = schema.problem(to_xml(content))
+        assert bool(wrong) == (problem is not None), (wrong, problem)
+
     # The report is complete: making these changes by hand gives the same file.
-    wanted = without(losses)
+    wanted = without(left_out)
     # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
     no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
     if schema.problem(canonical(wanted)) is None and not no_text:
@@ -182,13 +203,15 @@ def test_only_what_has_no_place_is_left_out(
         assert text(without_amounts(written)) == text(expected(wanted))
         return
 
-    # Nothing is left out needlessly: with a loss put back, the file is invalid.
+    # Nothing is left out needlessly: with a value put back, the file is invalid.
     # The schemas of 3.1 do not say what belongs to a phase, so they cannot tell.
-    misplaced = [loss for loss in losses if loss not in new_file]
+    misplaced = [it for it in left_out if it not in new_file]
     if misplaced and edition.version != "3.1":
         kept = data.draw(st.sampled_from(misplaced))
-        more = without(loss for loss in losses if loss != kept)
-        assert schema.problem(canonical(more)) is not None, kept
+        more = canonical(without(it for it in left_out if it != kept))
+        # What applied only to a dropped entry goes with it, such as a wage change.
+        goes_anyway = more == canonical(wanted)
+        assert goes_anyway or schema.problem(more) is not None, kept
 
 
 @each_tender
@@ -227,8 +250,7 @@ def test_the_order_has_the_work_of_the_tender_and_the_prices_of_the_bid(
             with pytest.raises(Error, match="^wage_change: "):
                 take_over_bid(tender.__replace__(wage_change=ours), bid)
 
-    order, losses = convert(offer, phase=order_phase)
-    note(str([str(l) for l in losses]))
+    order, _ = convert(offer, phase=order_phase)
     assert answers(order) == answers(bid)
 
 

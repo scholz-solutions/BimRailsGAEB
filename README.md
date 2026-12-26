@@ -63,12 +63,13 @@ def increase(price: gaeb.Price) -> gaeb.Price:
 estimate = gaeb.edit(estimate, gaeb.Price, increase)
 print(estimate.bill_of_quantities.totals.total_net)
 
-tender, losses = gaeb.convert(estimate, phase="83")
+tender, changes = gaeb.convert(estimate, phase="83")
 Path("tender.x83").write_bytes(gaeb.to_xml(tender))
 ```
 
-`losses` lists everything that was left out, here the prices, the VAT rates and the name of
-the program that wrote the estimate. Before you send a file to anyone,
+`changes` lists everything that was left out, here the prices, the VAT rates and the name of
+the program that wrote the estimate. `gaeb.notices(tender)` lists what is still missing or
+wrong. Before you send a file to anyone,
 [enter the name of your own program](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md#read-change-and-write-a-file),
 as GAEB requires.
 

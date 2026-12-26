@@ -13,16 +13,16 @@ use super::{
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostDetermination {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id", required)]
     pub id: Option<String>,
     /// The bills of quantities that the cost elements refer to.
     #[gaeb(path = "BoQ")]
     pub bills_of_quantities: Vec<BillOfQuantities>,
     /// Short name.
-    #[gaeb(path = "ECInfo/Name")]
+    #[gaeb(path = "ECInfo/Name", format = "text 20", required)]
     pub name: Option<String>,
     /// Title.
-    #[gaeb(path = "ECInfo/LblEC")]
+    #[gaeb(path = "ECInfo/LblEC", format = "text 60")]
     pub title: Option<String>,
     /// Kind of the cost determination.
     #[gaeb(path = "ECInfo/ECType")]
@@ -31,7 +31,7 @@ pub struct CostDetermination {
     #[gaeb(path = "ECInfo/ECMethod")]
     pub method: Option<CostMethod>,
     /// Date.
-    #[gaeb(path = "ECInfo/Date")]
+    #[gaeb(path = "ECInfo/Date", format = "date")]
     pub date: Option<String>,
     /// Currency.
     #[gaeb(path = "ECInfo/.")]
@@ -40,7 +40,7 @@ pub struct CostDetermination {
     #[gaeb(path = "ECInfo/DateOfInformation")]
     pub basis: Option<CostBasis>,
     /// Date of the prices (Preisstand).
-    #[gaeb(path = "ECInfo/DateOfPrice")]
+    #[gaeb(path = "ECInfo/DateOfPrice", format = "date")]
     pub price_date: Option<String>,
     /// Structure of the numbers, from the top level to the element.
     #[gaeb(path = "ECInfo/ECBkdn", role = "cost")]
@@ -113,7 +113,7 @@ pub enum CostMethod {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostBasis {
     /// Date of the latest information.
-    #[gaeb(path = "Date")]
+    #[gaeb(path = "Date", format = "date", required)]
     pub date: Option<String>,
     /// List of the documents, e.g. plans and minutes.
     #[gaeb(path = "AddText")]
@@ -124,7 +124,7 @@ pub struct CostBasis {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ConsortiumMember {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id")]
     pub id: Option<String>,
     /// Description.
     #[gaeb(path = "Description")]
@@ -155,16 +155,16 @@ pub enum CostEntry {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostSection {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id", required)]
     pub id: Option<String>,
     /// The part of the number for this level.
     #[gaeb(path = "@ElePart")]
     pub number: Option<String>,
     /// The full number.
-    #[gaeb(path = "EleNo", forbidden = "50.1 51.1")]
+    #[gaeb(path = "EleNo", forbidden = "50.1 51.1", required)]
     pub full_number: Option<String>,
     /// Title.
-    #[gaeb(path = "Descr")]
+    #[gaeb(path = "Descr", required)]
     pub title: Option<Text>,
     /// Sections and elements.
     #[gaeb(path = "ECBody/*")]
@@ -173,7 +173,7 @@ pub struct CostSection {
     #[gaeb(path = "Property")]
     pub properties: Vec<Property>,
     /// Share in percent. The totals do not depend on it.
-    #[gaeb(path = "Portion")]
+    #[gaeb(path = "Portion", format = "decimal 9 6")]
     pub portion: Option<String>,
     /// Totals.
     #[gaeb(path = "Totals/.")]
@@ -190,16 +190,16 @@ pub struct CostSection {
 )]
 pub struct CostElement {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id", required)]
     pub id: Option<String>,
     /// The part of the number for this level.
-    #[gaeb(path = "@ElePart")]
+    #[gaeb(path = "@ElePart", required = "50.1 51.1")]
     pub number: Option<String>,
     /// The full number.
-    #[gaeb(path = "EleNo", forbidden = "50.1 51.1")]
+    #[gaeb(path = "EleNo", forbidden = "50.1 51.1", required)]
     pub full_number: Option<String>,
     /// Title.
-    #[gaeb(path = "Descr")]
+    #[gaeb(path = "Descr", required)]
     pub title: Option<Text>,
     /// Identifier in a catalogue.
     #[gaeb(path = "CatID")]
@@ -220,21 +220,21 @@ pub struct CostElement {
     #[gaeb(path = "BillElement", values = "Yes")]
     pub bill_element: Option<YesNo>,
     /// Quantity.
-    #[gaeb(path = "Qty")]
+    #[gaeb(path = "Qty", format = "decimal 11 3")]
     pub quantity: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(path = "QU")]
+    #[gaeb(path = "QU", format = "text 4", required)]
     pub unit: Option<String>,
     /// Unit price.
     #[gaeb(path = ".", role = "cost")]
     pub price: Option<Price>,
     /// Markup in percent.
-    #[gaeb(path = "Markup")]
+    #[gaeb(path = "Markup", format = "decimal 9 6")]
     pub markup: Option<String>,
     /// Total with the markup, calculated from the quantity and the unit price, or
     /// else from the elements in this one. A value set here is kept only if
     /// there is nothing to calculate it from.
-    #[gaeb(path = "IT")]
+    #[gaeb(path = "IT", format = "decimal 13 2")]
     pub total: Option<String>,
     /// Range of the unit price in a catalogue.
     #[gaeb(path = ".")]
@@ -251,10 +251,10 @@ pub struct CostElement {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Property {
     /// Identifier within the file.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id")]
     pub id: Option<String>,
     /// Name.
-    #[gaeb(path = "Name")]
+    #[gaeb(path = "Name", format = "text 80", required)]
     pub name: Option<String>,
     /// Title.
     #[gaeb(path = "LblProp")]
@@ -264,10 +264,10 @@ pub struct Property {
     pub formula: Option<String>,
     /// Value, calculated from the formula. A value set here is kept only if there
     /// is no formula that can be calculated.
-    #[gaeb(path = "ValueQuantityApproach")]
+    #[gaeb(path = "ValueQuantityApproach", format = "decimal 13 3")]
     pub value: Option<String>,
     /// Unit, e.g. `m2`.
-    #[gaeb(path = "QU")]
+    #[gaeb(path = "QU", format = "text 4", required)]
     pub unit: Option<String>,
     /// Where the value comes from.
     #[gaeb(path = "Type")]
@@ -295,7 +295,7 @@ pub enum PropertySource {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ReferenceGroup {
     /// Title.
-    #[gaeb(path = "Title")]
+    #[gaeb(path = "Title", format = "text 40")]
     pub title: Option<String>,
     /// The references.
     #[gaeb(path = "*")]
@@ -321,7 +321,7 @@ pub enum Reference {
     #[gaeb(path = "DimensionElementRef")]
     Dimension(Box<CostReference>),
     /// A member of the consortium: its identifier.
-    #[gaeb(path = "ConsortiumMemberRef/@IDRef")]
+    #[gaeb(path = "ConsortiumMemberRef/@IDRef", format = "reference")]
     ConsortiumMember(String),
     /// An item of a bill of quantities in another file.
     #[gaeb(path = "ProjectBoQItemRef", forbidden = "50")]
@@ -332,13 +332,13 @@ pub enum Reference {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostReference {
     /// Identifier of the part.
-    #[gaeb(path = "@IDRef")]
+    #[gaeb(path = "@IDRef", format = "reference", required = "!<Item>")]
     pub id: Option<String>,
     /// Kind of the reference.
     #[gaeb(path = "@Type")]
     pub kind: Option<ReferenceKind>,
     /// Share in percent.
-    #[gaeb(path = "Portion")]
+    #[gaeb(path = "Portion", format = "decimal 9 6")]
     pub portion: Option<String>,
     /// Values that replace those of the item.
     #[gaeb(path = "AddItem", only = "<Item>")]
@@ -366,10 +366,10 @@ pub enum ReferenceKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ProjectItemReference {
     /// Name of the bill of quantities.
-    #[gaeb(path = "BoQName")]
+    #[gaeb(path = "BoQName", format = "text 60", required)]
     pub bill: Option<String>,
     /// The ordinal number of the item.
-    #[gaeb(path = "BoQItemRNo")]
+    #[gaeb(path = "BoQItemRNo", format = "text 20", required)]
     pub number: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign")]
