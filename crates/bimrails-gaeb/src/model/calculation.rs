@@ -572,7 +572,8 @@ impl BillOfQuantities {
         let totals = node::find::<Totals>(self).into_iter().map(|it| *it.total);
         let items = node::find::<Item>(self).into_iter().map(|it| *it.total);
         let markups = node::find::<MarkupItem>(self).into_iter();
-        (totals.chain(items).chain(markups.map(|it| *it.total))).collect()
+        let markups = markups.flat_map(|it| [*it.marked_total, *it.total]);
+        totals.chain(items).chain(markups).collect()
     }
 
     /// Whether the sums of a bid fit its prices, quantities, discounts and VAT rates.
@@ -985,6 +986,8 @@ impl Totals {
         let given = (*stated.total).zip(rates);
         let (total, net, parts, components);
         if let Some((sum, rates)) = given {
+            // It stays, even if the total after the discount has too many digits.
+            self.total = Computed::new(Some(sum));
             (total, net) = (sum, self.net(sum)?);
             let is_only = |rate: &Number| rates.len() == 1 && rates.contains(&Some(*rate));
             parts = Parts::of(rate?.filter(is_only), net);

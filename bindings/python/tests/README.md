@@ -129,7 +129,8 @@ nothing else, and the library reports everything it leaves out. In particular, a
 never contains prices, because bidders must not see the client's estimate, and an entry
 that the client has dropped does not come back as a normal one. The new file does not name
 the program and the certificate of the old one. Apart from these names and the discounts of
-a new invoice, the result is the same if the user has already changed the phase.
+a new invoice, the result is the same if the user has already changed the phase. This is
+not checked for an invoice that becomes a bid, because other entries count in it.
 
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The

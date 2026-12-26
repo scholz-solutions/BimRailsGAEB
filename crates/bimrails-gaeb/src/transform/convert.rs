@@ -690,7 +690,10 @@ fn simplify(document: &mut Document) {
     // Before 3.2 the name of a master agreement is plain text.
     edit(document, &mut |agreement: &mut MasterAgreement| {
         if let Some(name) = &mut agreement.name {
-            let text = name.to_string().replace('\n', " ").trim_ascii().to_owned();
+            let text = match &name.content[..] {
+                [TextNode::Span(span)] => span.text.clone(),
+                _ => name.to_string().replace('\n', " ").trim_ascii().to_owned(),
+            };
             let span = (!text.is_empty()).then(|| {
                 TextNode::Span(Span {
                     text,

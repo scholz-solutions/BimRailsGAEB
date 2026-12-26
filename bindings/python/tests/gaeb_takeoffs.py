@@ -446,10 +446,12 @@ def rounded(value: Callable[[], Number], length: int) -> str | None:
         number = _real(value())
     except (UnknownError, ArithmeticError, ValueError):
         return None
-    # Programs calculate with about 15 digits, so what is as close as this to a half
-    # counts as one.
     exact = abs(number) * 1000
-    count = int(exact + min(exact * mpf(10) ** -13, mpf("0.01")) + mpf("0.5"))
+    count = int(exact + mpf(10) ** -30 + mpf("0.5"))
+    # Programs calculate with about 15 digits, so for a number as close as this below a
+    # half, both results are right.
+    if int(exact + min(exact * mpf(10) ** -13, mpf("0.01")) + mpf("0.5")) != count:
+        reject()
     sign = "-" if number < 0 and count else ""
     return f"{sign}{count // 1000}.{count % 1000:03}" if count < 10**length else None
 

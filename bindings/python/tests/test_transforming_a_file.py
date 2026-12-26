@@ -132,11 +132,13 @@ def test_only_what_has_no_place_is_left_out(
         it for it in losses if it.path.startswith("creation.") or "%" in str(it)
     ]
     assert is_new or not new_file
-    # Otherwise it does not matter whether the user has already changed the phase. A
-    # markup does not apply to hourly work, which is now an item like any other.
+    # Otherwise it does not matter whether the user has already changed the phase, except
+    # that a bid would keep the sums of an invoice, in which other entries count. A markup
+    # does not apply to hourly work, which is now an item like any other.
     markups = [it for it in losses if it.path.endswith(".markup")]
     changed = _without(before, [*new_file, *markups]).__replace__(phase=phase)
-    assert convert(changed, version=edition.name, phase=phase)[0] == document
+    if (own[1][:2], phase) != ("89", "84"):
+        assert convert(changed, version=edition.name, phase=phase)[0] == document
     document = without_empty_award(document, own[1])
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
