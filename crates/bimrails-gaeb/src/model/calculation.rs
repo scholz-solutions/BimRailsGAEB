@@ -52,10 +52,12 @@ impl Document {
     ///
     /// Alternatives and provisional items without total count only if they are
     /// awarded. A base does not count if one of its alternatives is awarded, for items
-    /// in the same category and for categories on the same level. Dropped entries and
-    /// those of a withdrawn or rejected change order never count, also if the contractor
-    /// objects to the rejection. In an invoice everything that is billed counts, because it
-    /// contains only work that was done.
+    /// in the same category and for categories on the same level. Dropped entries never
+    /// count. In an order (86) and its confirmation (87), entries of a change order count
+    /// only if it is approved. Before that, they count unless it is withdrawn, rejected or
+    /// the contractor objects to the rejection. In an invoice everything that is billed
+    /// counts, because it contains only work that was done.
+    ///
     /// The predicted quantities and totals of a master agreement do not count.
     ///
     /// It also fills in the full number of every category and item, such as
@@ -112,10 +114,10 @@ impl Document {
             self.determine_quantities(&takeoffs);
         }
         if let Some(bill) = &mut self.bill_of_quantities {
-            bill.calculate(if self.phase.is_invoice() {
-                Counting::All
-            } else {
-                Counting::Awarded
+            bill.calculate(match self.phase {
+                phase if phase.is_invoice() => Counting::All,
+                phase if phase.is_order() => Counting::Ordered,
+                _ => Counting::Awarded,
             });
         }
         if let Some(costs) = &mut self.cost_determination {
@@ -257,6 +259,8 @@ enum Counting {
     All,
     /// Those that are awarded, or need no award.
     Awarded,
+    /// Of these, only what the client has ordered.
+    Ordered,
     Nothing,
 }
 
@@ -347,18 +351,19 @@ impl Above<'_> {
                 return true;
             }
         };
-        let change_order = change_order.as_ref().and_then(|it| it.status.as_ref());
+        let is_refused = match change_order.as_ref().and_then(|it| it.status.as_ref()) {
+            None | Some(ChangeOrderStatus::Approved) => false,
+            Some(
+                ChangeOrderStatus::Rejected
+                | ChangeOrderStatus::ObjectionToRejection
+                | ChangeOrderStatus::Withdrawn,
+            ) => true,
+            Some(_) => self.counting == Counting::Ordered,
+        };
         !entry.is_dropped()
             && !is_optional
+            && !is_refused
             && *status != Some(AlternativeBidStatus::NotApplicable)
-            && !matches!(
-                change_order,
-                Some(
-                    ChangeOrderStatus::Rejected
-                        | ChangeOrderStatus::ObjectionToRejection
-                        | ChangeOrderStatus::Withdrawn
-                )
-            )
             && !alternative.as_ref().is_some_and(|it| self.is_replaced(it))
     }
 

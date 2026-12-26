@@ -162,8 +162,10 @@ Every result is rounded to the cent, with half a cent rounded away from zero. VA
 rounded once per rate and not per item.
 
 Alternatives and provisional items without total count only if they are awarded. The base
-item then no longer counts. Dropped items and those of a withdrawn or rejected change order
-do not count either, also if the contractor objects to the rejection. In an
+item then no longer counts. Dropped items do not count either. In an order (86) and its
+confirmation (87), items of a change order (Nachtrag) count only with the status `Approved`,
+because the client orders nothing else. Before that, only those with the status `Withdrawn`,
+`Rejected` or `ObjToRecj` (objection to the rejection) do not count. In an
 [invoice](#invoices), everything that is billed counts. An item without a quantity or a
 price has no amount and is missing from the totals. Only a lump sum needs no quantity.
 
@@ -238,9 +240,9 @@ document = gaeb.renumber(document, step=10)
 
 These functions work on `document.bill_of_quantities`, not on the bills in a cost
 determination. Without `before` or `into`, an entry goes to the end of the top level.
-Moving and inserting do not change any numbers. Two entries can then have the same full
-number, by which bid, order and invoice find them. `renumber` assigns new ones to all
-categories and items.
+Moving and inserting do not change any numbers. If two entries then have the same full
+number, `notices` reports both, because bid, order and invoice find an item by its number.
+`renumber` assigns new ones to all categories and items.
 
 `remove_entry` also removes the references to the entry, for example those of a lot group
 or a markup item. If another item takes its text from the removed one (`text_source`), that
@@ -282,11 +284,12 @@ or without notices. A `Notice` has these attributes:
 | `missing` | The version and phase require the field. |
 | `too long` | The text or number is longer than allowed. |
 | `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`, or a number is out of range. |
-| `not allowed` | The version and phase do not allow the value here. `convert` can leave it out. |
+| `not allowed` | The version and phase do not allow the value here, and `convert` can leave it out. Or it has to be unique, as an identifier or full ordinal number. |
 | `unanswered` | A bid (84) lacks an answer of the bidder: a price, the percentage of a markup item, a requested quantity or a text complement. The file is valid without it. |
 
 If there are no notices or only those of the kind `unanswered`, the file is valid by the
-official GAEB schema.
+official GAEB schema. The schema does not check that every ordinal number is unique, although
+GAEB requires it, so `notices` goes further here.
 
 In an editor, call `notices` after every change and group the result by `id`, to show each
 notice next to its item.
@@ -385,6 +388,7 @@ item without a price is missing from the total, so look for such items first wit
 
 If you award an alternative or a provisional item, mark it before you convert:
 `alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
+If you order a change order, its items need the `change_order.status` `"Approved"`.
 
 An alternative bid (Nebenangebot, 85) is not combined with the tender. It contains the
 texts only of the items that are new or modified.

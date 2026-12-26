@@ -95,8 +95,9 @@ at all, that is an `Error`.
 All rules are annotations of the model, and there is no code for single fields:
 
 - Both functions use the annotations that say where a field and its values are allowed.
-- Only `notices` uses `required`, `format` and `expected`. The last one marks what the bidder
-  has to answer although the schema does not require it.
+- Only `notices` uses `required`, `format`, `expected` and `unique`. The last two go beyond
+  the schema: what the bidder has to answer, and the ordinal numbers, of which GAEB allows
+  each only once in a bill.
 
 `notices` checks the model and not the XML: what the reader tolerates, such as a wrong order
 of the elements, is no notice, because the writer corrects it. It stores no result, so there

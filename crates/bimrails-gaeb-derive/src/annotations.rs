@@ -111,6 +111,9 @@ pub(crate) struct Field {
     /// Condition under which the bidder has to give the value, although the file is
     /// valid without it.
     expected: Option<String>,
+    /// No two values in a bill of quantities may be the same. GAEB requires it, but its
+    /// schemas cannot express it. Only for a calculated text.
+    unique: Flag,
     /// How many values are allowed at most, e.g. `3` or `3.1: 1`.
     most: Option<String>,
     /// The struct makes no sense without this field; optionally only under a
@@ -250,6 +253,7 @@ impl Field {
         let required = flag(self.required.as_ref())?;
         let expected = cond(self.expected.as_deref())?;
         let plain = cond(self.plain.as_deref())?;
+        let unique = self.unique.is_present();
         let essential = flag(self.essential.as_ref())?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
@@ -264,6 +268,7 @@ impl Field {
             required: #required,
             expected: #expected,
             plain: #plain,
+            unique: #unique,
             most: #most,
             essential: #essential,
             links: &[#(#links),*],
@@ -374,6 +379,7 @@ impl Variant {
             expected: &[],
             plain: &[],
             most: &[],
+            unique: false,
             essential: &[],
             links: &[],
         }))

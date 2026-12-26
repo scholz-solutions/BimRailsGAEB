@@ -47,7 +47,7 @@ impl Document {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
             return Err(Error::new("phase", reason));
         }
-        if self.is_agreed() {
+        if self.phase.is_order() || self.phase.is_invoice() {
             let reason = format!("a bid answers a tender, not phase {:?}", self.phase.code());
             return Err(Error::new("phase", reason));
         }
@@ -69,19 +69,6 @@ impl Document {
         document.calculate();
         *self = document;
         Ok(())
-    }
-
-    /// Whether the parties have already agreed on the prices.
-    fn is_agreed(&self) -> bool {
-        let phase = self.phase;
-        let is_order = matches!(
-            phase,
-            Phase::ContractAward
-                | Phase::OrderConfirmation
-                | Phase::TimeContractAward
-                | Phase::TimeContractOrder
-        );
-        is_order || phase.is_invoice()
     }
 }
 

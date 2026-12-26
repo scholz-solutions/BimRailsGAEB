@@ -16,26 +16,21 @@ from bimrails_gaeb import (
 )
 from gaeb_amounts import check_amounts, with_quantities
 from gaeb_documents import documents
-from gaeb_schemas import CASES, XML_SPACE, Edition, Schemas, each_version_and_phase
+from gaeb_schemas import CASES, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
-from gaeb_xml import as_other, canonical, expected, readable, without_amounts
+from gaeb_xml import (
+    as_other,
+    canonical,
+    expected,
+    full_numbers,
+    readable,
+    without_amounts,
+)
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
 
 NUMBERED = (Category, Item, MarkupItem)
-
-
-def _full_numbers(file: etree._Element) -> dict[str, str]:
-    """The ordinal numbers of the categories and items, by identifier."""
-    numbers = {}
-    for node in file.iterfind(".//{*}BoQBody//{*}*[@RNoPart]"):
-        above = [*node.iterancestors("{*}BoQCtgy")]
-        parts = [it.get("RNoPart", "") for it in [*reversed(above), node]]
-        parts += filter(None, [node.get("RNoIndex")])
-        id = node.get("ID", "").strip(XML_SPACE)
-        numbers[id] = ".".join(part.strip(XML_SPACE) for part in parts)
-    return numbers
 
 
 def _lines(texts: Iterable[str]) -> list[list[list[list[str]]]]:
@@ -76,7 +71,7 @@ def test_nothing_in_a_file_is_lost(
     check_amounts(etree.fromstring(written))
     entries = [it for kind in NUMBERED for it in find_all(document, kind)]
     numbers = {it.id: it.full_number for it in entries if it.full_number}
-    assert numbers == _full_numbers(source)
+    assert numbers == full_numbers(source)
     descriptions = find_all(document, Description)
     texts = [text for it in descriptions for text in (it.detail, it.outline) if text]
     shown = map(readable, source.iter("{*}DetailTxt", "{*}OutlTxt"))

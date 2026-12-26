@@ -431,6 +431,7 @@ pub struct Category {
     pub number: Option<String>,
     /// Full ordinal number, such as `01.02`. It joins the numbers of the categories above
     /// and the own one. `None` without an own number. Not in the XML.
+    #[gaeb(unique)]
     pub full_number: Computed<Option<String>>,
     /// Title.
     #[gaeb(path = "LblTx", forbidden = "84 86ZE", required)]

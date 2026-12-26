@@ -261,6 +261,12 @@ class Schema(NamedTuple):
                 return f"reference {target!r} to no ID"
             if node.text and re.fullmatch(r"\s*-?\d+[-:]\d\d.*\s*", node.text):
                 node.text = node.text.strip(XML_SPACE)
+        if document.findtext("{*}Award/{*}DP") == "84" and any(
+            len(it) == 0 for it in document.iter("{*}Description")
+        ):
+            # In 3.1, the only other option of a choice has `maxOccurs="0"`. Therefore
+            # libxml2 and xmlschema wrongly take the whole choice for optional.
+            return "description without its required text"
         if self.validator is None:
             error = next(self.root.iter_errors(document), None)
             return None if error is None else f"{error.path}: {error.reason}"

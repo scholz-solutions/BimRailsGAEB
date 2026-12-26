@@ -149,7 +149,8 @@ longer than allowed.
 `notices` reports both. The test compares it with the official schema: there are notices
 exactly if the schema rejects the file. It checks this again with one mistake in the file:
 an element is missing, is there several times, or has a wrong text, such as a date that does
-not exist. For a bid, the test also compares the prices, percentages and text complements
+not exist. The schemas do not say that an ordinal number may occur only once in a bill of
+quantities, so the test counts the numbers itself. For a bid, the test also compares the prices, percentages and text complements
 that `notices` calls unanswered with the gaps in the file.
 
 ### The order has the work of the tender and the prices of the bid

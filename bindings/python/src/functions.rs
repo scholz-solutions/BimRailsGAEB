@@ -91,7 +91,8 @@ impl PyNotice {
     /// - `too long`: the text or number is longer than the version and phase allow
     /// - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
     ///   or a number is out of range
-    /// - `not allowed`: the version and phase do not allow the value here
+    /// - `not allowed`: the version and phase do not allow the value here, or it has to be
+    ///   unique
     #[getter]
     fn kind(&self) -> &str {
         self.0.kind.name()

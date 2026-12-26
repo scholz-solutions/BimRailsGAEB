@@ -393,6 +393,17 @@ impl Phase {
         self.code().contains('Z')
     }
 
+    /// Whether the client says with it what is ordered, or the contractor confirms it.
+    pub(crate) fn is_order(self) -> bool {
+        matches!(
+            self,
+            Self::ContractAward
+                | Self::OrderConfirmation
+                | Self::TimeContractAward
+                | Self::TimeContractOrder
+        )
+    }
+
     pub(crate) fn is_invoice(self) -> bool {
         matches!(self, Self::Invoice | Self::InvoiceSupplement)
     }

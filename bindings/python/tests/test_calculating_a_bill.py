@@ -100,7 +100,9 @@ CHANGE_ORDER = mostly(
     st.builds(
         ChangeOrderMark,
         number=st.just("1"),
-        status=st.sampled_from(["Approved", "Rejected", "ObjToRecj", "Withdrawn"]),
+        status=st.sampled_from(
+            ["Approved", "FormAckn", "Offered", "Rejected", "ObjToRecj", "Withdrawn"]
+        ),
     ),
 )
 # The markup of a time contract. The item, its title or its lot can have it.
@@ -420,8 +422,8 @@ def test_all_amounts_are_right_to_the_cent(
     else:
         bills = CALCULATIONS if phase == "52" else BILLS
         content = {"bill_of_quantities": data.draw(bills)}
-    # The file of a bid does not say what counts, so it is checked as an order first.
-    shown = "86" if phase == "84" else phase
+    # The file of a bid does not say what counts, so it is checked as an estimate first.
+    shown = "82" if phase == "84" else phase
     document = Document(version=edition.name, phase=shown).__replace__(**content)
     document = _with_ids(document)
     written = to_xml(document)

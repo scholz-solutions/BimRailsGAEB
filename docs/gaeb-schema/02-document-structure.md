@@ -154,7 +154,9 @@ the other processes name their deviations.
 
 Every item has an **ordinal number** (Ordnungszahl), for example `1.02.10.0040`. It
 identifies the same work in the bid, the order, the measurement and the invoice, so it must
-not change from the tender to the bid and from the order to the invoice.
+not change from the tender to the bid and from the order to the invoice. It has to be unique
+in the BoQ, including all change orders. The schemas cannot express this; only the technical
+documentation says so (chapter 4.2.1).
 
 How many levels the ordinal number has, how long each level is and whether it contains
 only digits is set **once for the whole BoQ**. There can be at most five levels above the

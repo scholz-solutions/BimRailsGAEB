@@ -101,9 +101,11 @@ initiator, reasons, date of the award and name of the contract BoQ. The exchange
 the values `CallChangOrder`, `SupplBid` and `SupplAgree`. GAEB does not explain them; by
 their names they stand for request, change order bid and change order agreement.
 
-GAEB does not say which status counts towards a total. In practice, rejected and withdrawn
-change orders do not. The library also leaves them out after an objection of the contractor,
-because the client has still not ordered the work.
+GAEB says only for the invoice which status counts. For the other phases, we derive it from
+who writes the file for whom. The contractor offers all work of the change order in the bid,
+so all of it counts there. In the order, the client says what is ordered, and the contractor
+confirms this. Only approved work is ordered, so nothing else counts: not what is accepted
+in principle, and not what the contractor still demands with an objection.
 
 ## Variants and alternatives
 

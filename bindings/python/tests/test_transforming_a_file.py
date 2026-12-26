@@ -47,7 +47,15 @@ from gaeb_steps import (
     without_answers,
     without_empty_award,
 )
-from gaeb_xml import as_other, canonical, complete_file, expected, text, without_amounts
+from gaeb_xml import (
+    as_other,
+    canonical,
+    complete_file,
+    expected,
+    full_numbers,
+    text,
+    without_amounts,
+)
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
@@ -159,6 +167,13 @@ def _unanswered(bid: bytes) -> set[str]:
     return entries
 
 
+def _repeated_numbers(xml: bytes) -> int:
+    """How many entries have a number that is not unique in their bill."""
+    bills = etree.fromstring(xml).iter("{*}BoQ")
+    numbers = [[*full_numbers(bill).values()] for bill in bills]
+    return sum(own.count(it) > 1 for own in numbers for it in own)
+
+
 def _dropped(document: Document) -> set[str | None]:
     """The identifiers of the entries that the client has dropped (entfällt)."""
     items = [*find_all(document, Item), *find_all(document, MarkupItem)]
@@ -224,8 +239,11 @@ def test_only_what_has_no_place_is_left_out(
     for file in [written, _with_a_mistake(written, data)]:
         content = from_xml(file)
         wrong = [str(it) for it in notices(content) if it.kind != "unanswered"]
+        # The schemas do not say that an ordinal number has to be unique.
+        repeated = [it for it in wrong if re.search("full_number: .* unique$", it)]
+        assert len(repeated) == _repeated_numbers(to_xml(content))
         problem = schema.problem(to_xml(content))
-        assert bool(wrong) == (problem is not None), (wrong, problem)
+        assert (wrong != repeated) == (problem is not None), (wrong, problem)
         unanswered = {it.id for it in notices(content) if it.kind == "unanswered"}
         assert unanswered == (_unanswered(to_xml(content)) if phase == "84" else set())
 
@@ -234,9 +252,7 @@ def test_only_what_has_no_place_is_left_out(
     # The names of the programs, which a time contract requires, are not made up.
     lost = [it for it in left_out if not it.path.startswith("creation.")]
     complete = canonical(without(lost))
-    # A bid needs the long text; libxml2 misses that in the schemas of 3.1.
-    no_text = wanted.xpath("//*[local-name() = 'Description'][not(*)]")
-    if schema.problem(complete) is None and not no_text:
+    if schema.problem(complete) is None:
         assert without_amounts(written) == expected(wanted)
     else:
         # The file is incomplete, or the versions write the same text differently.

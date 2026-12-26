@@ -124,6 +124,7 @@ class Bill:
         # Everything that is billed in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase)
         self.is_bid = phase == "84"
+        self.is_order = phase.startswith(("86", "87"))
         # Only version 3.1 allows amounts in a tender. Quantity takeoffs and time
         # contracts have none.
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
@@ -186,12 +187,14 @@ class Bill:
         return not any(map(self._is_out, [node, *above]))
 
     def _is_out(self, node: Node) -> bool:
-        accepted = text(node, "Accepted")
+        accepted, status = text(node, "Accepted"), text(node, "COStatus")
         is_replaced = self._serial(node) or self._group(node) in self.awarded
         return (
             accepted == "BasReject"
             or (bool(is_replaced) and accepted != "AltAccept")
-            or text(node, "COStatus") in {"Rejected", "ObjToRecj", "Withdrawn"}
+            or status in {"Rejected", "ObjToRecj", "Withdrawn"}
+            # An order says what is ordered, and that is only what is approved.
+            or (self.is_order and status not in {None, "Approved"})
             or "Yes" in (text(node, "NotAppl"), text(node, "NotApplBoQ"))
             or text(node, "AlterBidStatus") == "N/A"
             # A bid has no marks, but only a unit price for what does not count.

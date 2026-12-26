@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::{fmt, iter};
 
 use crate::format::{Fault, Format, is_xml_char};
-use crate::model::{Document, Phase, Text};
+use crate::model::{BillOfQuantities, Document, Phase, Text};
 use crate::node::{Node, Slot, id};
 use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
@@ -54,7 +54,7 @@ pub enum NoticeKind {
     /// The value is not written as it has to be, e.g. a number with a comma, or a number is
     /// out of range.
     Malformed,
-    /// The version and phase do not allow the value here.
+    /// The version and phase do not allow the value here, or it has to be unique.
     NotAllowed,
 }
 
@@ -85,12 +85,14 @@ impl Document {
     /// the order of the document.
     ///
     /// If there are none, or only those of the kind [`NoticeKind::Unanswered`], the file
-    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. A document with notices
-    /// can still be edited, converted and written, for example as a draft.
+    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. There is also a notice for
+    /// each ordinal number that occurs twice, which GAEB forbids but its schemas allow. A
+    /// document with notices can still be edited, converted and written, for example as a
+    /// draft.
     ///
     /// They are found anew with each call, so they always fit the current state. Only
-    /// the amounts are taken as they are: after assigning to a field directly, call
-    /// [`calculate`](Self::calculate) first.
+    /// the amounts and full numbers are taken as they are: after assigning to a field
+    /// directly, call [`calculate`](Self::calculate) first.
     ///
     /// Content without a place in the file of a bid (84) is no notice, because `to_xml`
     /// leaves it out.
@@ -112,11 +114,12 @@ impl Document {
         let cx = Cx::new(self.version, self.phase.code());
         let mut search = Search::default();
         search.node(self, &Path::Document, &cx);
-        // Whether an identifier is unique and has a target is only known at the end.
-        let Search { ids, targets, .. } = &search;
-        let repeated = ids.iter().filter(|(_, count)| **count > 1);
-        let wrong = repeated.map(|(id, _)| *id);
-        let wrong = wrong.chain(targets.iter().copied().filter(|id| !ids.contains_key(id)));
+        // Whether a name is unique and a reference has a target is only known at the end.
+        let Search { names, targets, .. } = &search;
+        let repeated = names.iter().filter(|(_, count)| **count > 1);
+        let wrong = repeated.map(|(name, _)| *name);
+        let targets = targets.iter().map(|id| Name::Id(id));
+        let wrong = wrong.chain(targets.filter(|id| !names.contains_key(id)));
         let wrong: HashSet<_> = wrong.collect();
         if !wrong.is_empty() {
             search = Search {
@@ -129,16 +132,27 @@ impl Document {
     }
 }
 
+/// What only one part may have.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Name<'a> {
+    /// An identifier in the document.
+    Id(&'a str),
+    /// A value in the bill of quantities with this serial number.
+    InBill(usize, &'a str),
+}
+
 /// The notices found so far, and what is needed for them.
 #[derive(Default)]
 struct Search<'a> {
     notices: Vec<Notice>,
-    /// How often each identifier occurs.
-    ids: HashMap<&'a str, usize>,
+    /// How many bills of quantities were reached.
+    bills: usize,
+    /// How often each name occurs.
+    names: HashMap<Name<'a>, usize>,
     /// The identifiers that references name.
     targets: Vec<&'a str>,
-    /// Those that are not unique or that no part has.
-    wrong: HashSet<&'a str>,
+    /// The names that are not unique or that no part has.
+    wrong: HashSet<Name<'a>>,
     /// The rules that were already worked out, because the same ones apply to all items.
     rules: BTreeMap<RulesKey, Rc<[Rule]>>,
 }
@@ -206,6 +220,9 @@ impl<'a> Search<'a> {
 
     /// Searches the fields of `node`, which is at `path` and has a place there.
     fn node(&mut self, node: &'a dyn Node, path: &Path<'_>, cx: &Cx<'static>) {
+        if (node as &dyn Any).is::<BillOfQuantities>() {
+            self.bills += 1;
+        }
         let is_choice = node.variant().is_some();
         let before = self.notices.len();
         let parts = node.parts();
@@ -240,6 +257,10 @@ impl<'a> Search<'a> {
                 continue;
             }
             self.values(field, &path);
+            let result = field.slot.result().filter(|_| field.member.unique);
+            if let Some(Some(text)) = result.and_then(|it| it.downcast_ref::<Option<String>>()) {
+                self.name(Name::InBill(self.bills, text), text, &path);
+            }
             let mut values = field.values.iter().map(|(_, value)| *value);
             if holds(field.rule.expected, own) && values.all(is_blank) {
                 self.add(&path, NoticeKind::Unanswered, "not answered yet");
@@ -350,19 +371,10 @@ impl<'a> Search<'a> {
         self.format(text, format, path);
         let id = text.trim_ascii();
         match format {
-            Some(Format::Id) => {
-                *self.ids.entry(id).or_default() += 1;
-                if self.wrong.contains(id) {
-                    self.add(
-                        path,
-                        NoticeKind::NotAllowed,
-                        format!("{id:?} is not unique"),
-                    );
-                }
-            }
+            Some(Format::Id) => self.name(Name::Id(id), id, path),
             Some(Format::Reference) => {
                 self.targets.push(id);
-                if self.wrong.contains(id) {
+                if self.wrong.contains(&Name::Id(id)) {
                     self.add(
                         path,
                         NoticeKind::NotAllowed,
@@ -371,6 +383,14 @@ impl<'a> Search<'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn name(&mut self, name: Name<'a>, text: &str, path: &Path<'_>) {
+        *self.names.entry(name).or_default() += 1;
+        if self.wrong.contains(&name) {
+            let text = format!("{text:?} is not unique");
+            self.add(path, NoticeKind::NotAllowed, text);
         }
     }
 
@@ -418,7 +438,7 @@ impl<'a> Search<'a> {
 
 impl<'a> Field<'a, '_> {
     fn is_present(&self) -> bool {
-        !self.values.is_empty() || self.slot.is_calculated()
+        !self.values.is_empty() || self.slot.result().is_some()
     }
 
     /// Adds the names of the fields that have a value, also of one without a place: a bid
@@ -445,7 +465,7 @@ impl<'a> Field<'a, '_> {
 /// exists with content.
 pub(crate) fn is_nothing(member: &Member, value: &dyn Node, cx: &Cx<'_>) -> bool {
     let is_struct = value.text().is_none() && value.variant().is_none();
-    let is_empty = |(_, slot): (_, &dyn Slot)| slot.is_empty() && !slot.is_calculated();
+    let is_empty = |(_, slot): (_, &dyn Slot)| slot.is_empty() && slot.result().is_none();
     member.is_inline(cx) && is_struct && value.parts().into_iter().all(is_empty)
 }
 

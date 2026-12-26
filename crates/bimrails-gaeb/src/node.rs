@@ -67,9 +67,9 @@ pub(crate) trait Slot {
     /// The value with this index, unless the place is empty.
     fn value(&self, index: usize) -> Option<&dyn Node>;
 
-    /// Whether the field is calculated and has a result.
-    fn is_calculated(&self) -> bool {
-        false
+    /// The result, if the field is calculated and has one.
+    fn result(&self) -> Option<&dyn Any> {
+        None
     }
 
     /// Calls `keep` with the index of each value and the value, and removes
@@ -181,7 +181,7 @@ impl<T> Field for Computed<T> {
 }
 
 /// Calculated fields are invisible to searching and editing.
-impl<T: Default + PartialEq> Slot for Computed<T> {
+impl<T: Default + PartialEq + 'static> Slot for Computed<T> {
     fn size(&self) -> usize {
         0
     }
@@ -190,8 +190,8 @@ impl<T: Default + PartialEq> Slot for Computed<T> {
         None
     }
 
-    fn is_calculated(&self) -> bool {
-        **self != T::default()
+    fn result(&self) -> Option<&dyn Any> {
+        (**self != T::default()).then_some(&**self)
     }
 
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}

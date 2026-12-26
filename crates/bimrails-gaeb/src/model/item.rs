@@ -26,6 +26,7 @@ pub struct Item {
     /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
     /// joins the numbers of the categories above and the own one. `None` without an own
     /// number. Not in the XML.
+    #[gaeb(unique)]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
@@ -215,6 +216,7 @@ pub struct MarkupItem {
     /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
     /// joins the numbers of the categories above and the own one. `None` without an own
     /// number. Not in the XML.
+    #[gaeb(unique)]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
