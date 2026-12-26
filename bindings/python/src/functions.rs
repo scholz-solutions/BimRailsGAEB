@@ -106,7 +106,8 @@ impl PyNotice {
     /// - `unanswered`: the bidder has not answered yet: a price, a percentage or a text
     ///   complement. The file is valid without it.
     /// - `too long`: the text or number is longer than the version and phase allow
-    /// - `malformed`: the value is not written as it has to be, e.g. a number with a comma
+    /// - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
+    ///   or a number is out of range
     /// - `not allowed`: the version and phase do not allow the value here
     #[getter]
     fn kind(&self) -> &str {
@@ -138,9 +139,9 @@ impl PyNotice {
 /// Returns what is missing or wrong in a document for its version and phase, in the
 /// order of the document.
 ///
-/// Apart from the kind `unanswered`, there are no notices exactly if the file from
-/// `to_xml` is valid by the GAEB schema. Nothing depends on the notices: a document can be
-/// edited, converted and written with any of them, for example as a draft.
+/// If there are none, or only those of the kind `unanswered`, the file from `to_xml` is
+/// valid by the GAEB schema. A document with notices can still be edited, converted and
+/// written, for example as a draft.
 ///
 /// They are found anew with each call, so they always fit the given document. Content
 /// without a place in the file of a bid (84) is no notice, because `to_xml` leaves it out.

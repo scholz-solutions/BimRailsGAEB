@@ -51,7 +51,8 @@ pub enum NoticeKind {
     Unanswered,
     /// The text or number is longer than the version and phase allow.
     TooLong,
-    /// The value is not written as it has to be, e.g. a number with a comma.
+    /// The value is not written as it has to be, e.g. a number with a comma, or a number is
+    /// out of range.
     Malformed,
     /// The version and phase do not allow the value here.
     NotAllowed,
@@ -83,10 +84,9 @@ impl Document {
     /// Returns what is missing or wrong in the document for its version and phase, in
     /// the order of the document.
     ///
-    /// Apart from the kind [`NoticeKind::Unanswered`], there are no notices exactly if
-    /// the file from [`to_xml`](Self::to_xml) is valid by the GAEB schema. Nothing
-    /// depends on the notices: a document can be edited, converted and written with any
-    /// of them, for example as a draft.
+    /// If there are none, or only those of the kind [`NoticeKind::Unanswered`], the file
+    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. A document with notices
+    /// can still be edited, converted and written, for example as a draft.
     ///
     /// They are found anew with each call, so they always fit the current state. Only
     /// the amounts are taken as they are: after assigning to a field directly, call
@@ -139,56 +139,34 @@ struct Search<'a> {
     targets: Vec<&'a str>,
     /// Those that are not unique or that no part has.
     wrong: HashSet<&'a str>,
-    /// The rules for each type and place, because most of them occur many times.
-    rules: BTreeMap<Place, Rc<[Rule]>>,
+    /// The rules that were already worked out, because the same ones apply to all items.
+    rules: BTreeMap<RulesKey, Rc<[Rule]>>,
 }
 
-/// The first field or the variant that rules are for, and the context they depend on.
-type Place = (*const Member, &'static str, &'static str);
+/// The first field or the variant that rules are for, and what they depend on besides the
+/// version and phase: `within` and `role`.
+type RulesKey = (*const Member, &'static str, &'static str);
 
 /// What the annotations of a field or variant mean in one place of the model.
 struct Rule {
     /// The context of the values.
     inner: Cx<'static>,
-    required: Test,
-    expected: Test,
+    required: Cond,
+    expected: Cond,
     values: Option<&'static [&'static str]>,
     format: Option<Format>,
     is_plain: bool,
     most: usize,
 }
 
-/// A condition of which only the part about other fields is open.
-enum Test {
-    Never,
-    Open(Cond),
-}
-
-impl Test {
-    fn new(cond: Cond, cx: &Cx<'_>) -> Self {
-        let can_hold = cond.iter().any(|clause| clause.can_hold(cx));
-        if can_hold {
-            Self::Open(cond)
-        } else {
-            Self::Never
-        }
-    }
-
-    fn holds(&self, cx: &Cx<'_>) -> bool {
-        matches!(self, Self::Open(cond) if holds(cond, cx))
-    }
-}
-
 impl Rule {
     fn new(member: &'static Member, cx: &Cx<'_>) -> Self {
         let inner = member.cx(cx);
-        // Nothing is required where it is not allowed.
-        let test = |cond| {
-            if inner.has_place {
-                Test::new(cond, cx)
-            } else {
-                Test::Never
-            }
+        // Most conditions can be ruled out here, before it is known which fields have a
+        // value. Nothing is required where it is not allowed.
+        let test = |cond: Cond| {
+            let can_hold = inner.has_place && cond.iter().any(|clause| clause.can_hold(cx));
+            if can_hold { cond } else { &[] }
         };
         Self {
             inner,
@@ -203,7 +181,7 @@ impl Rule {
 }
 
 /// A field, or the value of a variant.
-struct Part<'a, 'r> {
+struct Field<'a, 'r> {
     member: &'static Member,
     rule: &'r Rule,
     slot: &'a dyn Slot,
@@ -221,25 +199,25 @@ impl<'a> Search<'a> {
         let Some(first) = members.peek() else {
             return Rc::default();
         };
-        let place = (std::ptr::from_ref(*first), cx.within, cx.role);
-        let rules = self.rules.entry(place);
+        let key = (std::ptr::from_ref(*first), cx.within, cx.role);
+        let rules = self.rules.entry(key);
         Rc::clone(rules.or_insert_with(|| members.map(|member| Rule::new(member, cx)).collect()))
     }
 
-    /// Searches the parts of `node`, which is at `path` and has a place there.
+    /// Searches the fields of `node`, which is at `path` and has a place there.
     fn node(&mut self, node: &'a dyn Node, path: &Path<'_>, cx: &Cx<'static>) {
         let is_choice = node.variant().is_some();
         let before = self.notices.len();
         let parts = node.parts();
         let rules = self.rules(parts.iter().map(|(member, _)| *member), cx);
-        let parts: Vec<_> = (parts.into_iter().zip(&*rules))
+        let fields: Vec<_> = (parts.into_iter().zip(&*rules))
             .map(|((member, slot), rule)| {
                 let values = if slot.is_empty() {
                     Vec::new()
                 } else {
                     self.with_place(member, rule, slot, &path.of_member(member, is_choice), cx)
                 };
-                Part {
+                Field {
                     member,
                     rule,
                     slot,
@@ -248,26 +226,26 @@ impl<'a> Search<'a> {
             })
             .collect();
         let mut present = Vec::new();
-        for part in &parts {
-            part.add_present(&mut present);
+        for field in &fields {
+            field.add_present(&mut present);
         }
         let own = &Cx {
             fields: &present,
             ..*cx
         };
-        for part in &parts {
-            let path = path.of_member(part.member, is_choice);
-            if !part.is_present() && part.rule.required.holds(own) {
-                self.missing(part, &path);
+        for field in &fields {
+            let path = path.of_member(field.member, is_choice);
+            if !field.is_present() && holds(field.rule.required, own) {
+                self.missing(field, &path);
                 continue;
             }
-            self.values(part, &path);
-            let mut values = part.values.iter().map(|(_, value)| *value);
-            if part.rule.expected.holds(own) && values.all(is_blank) {
+            self.values(field, &path);
+            let mut values = field.values.iter().map(|(_, value)| *value);
+            if holds(field.rule.expected, own) && values.all(is_blank) {
                 self.add(&path, NoticeKind::Unanswered, "not answered yet");
             }
         }
-        self.links(&parts, path, own);
+        self.links(&fields, path, own);
         assign_id(&mut self.notices[before..], node);
     }
 
@@ -309,9 +287,9 @@ impl<'a> Search<'a> {
     }
 
     /// Reports a required field without a value, or what is required in it.
-    fn missing(&mut self, part: &Part<'a, '_>, path: &Path<'_>) {
-        match (part.member.holds, part.slot.values().next()) {
-            (Holds::Always, Some(value)) => self.node(value, path, &part.rule.inner),
+    fn missing(&mut self, field: &Field<'a, '_>, path: &Path<'_>) {
+        match (field.member.holds, field.slot.values().next()) {
+            (Holds::Always, Some(value)) => self.node(value, path, &field.rule.inner),
             (Holds::Computed, _) => {
                 self.add(path, NoticeKind::Missing, "cannot be calculated");
             }
@@ -319,9 +297,9 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn values(&mut self, part: &Part<'a, '_>, path: &Path<'_>) {
-        let Part { member, rule, .. } = part;
-        for (count, (number, value)) in part.values.iter().enumerate() {
+    fn values(&mut self, field: &Field<'a, '_>, path: &Path<'_>) {
+        let Field { member, rule, .. } = field;
+        for (count, (number, value)) in field.values.iter().enumerate() {
             let path = path.of_value(member, *number);
             if count >= rule.most {
                 let text = format!("only {} allowed", rule.most);
@@ -341,7 +319,7 @@ impl<'a> Search<'a> {
                 self.node(*value, &path, &rule.inner);
                 continue;
             };
-            self.text(text, part, &path);
+            self.text(text, field, &path);
             if !holds(value.allowed(), &rule.inner) {
                 self.add(
                     &path,
@@ -352,8 +330,8 @@ impl<'a> Search<'a> {
         }
     }
 
-    fn text(&mut self, text: &'a str, part: &Part<'_, '_>, path: &Path<'_>) {
-        if let Some(allowed) = part.rule.values
+    fn text(&mut self, text: &'a str, field: &Field<'_, '_>, path: &Path<'_>) {
+        if let Some(allowed) = field.rule.values
             && !allowed.contains(&text)
         {
             let allowed = allowed.join("`, `");
@@ -367,8 +345,9 @@ impl<'a> Search<'a> {
             let text = format!("XML cannot contain the character {wrong:?}");
             self.add(path, NoticeKind::Malformed, text);
         }
-        let is_open = part.member.holds == Holds::Variant && part.member.required.is_empty();
-        let Some(format) = part.rule.format.filter(|_| !(is_open && text.is_empty())) else {
+        // A variant may have an annotation that its text can be missing.
+        let is_open = field.member.holds == Holds::Variant && field.member.required.is_empty();
+        let Some(format) = field.rule.format.filter(|_| !(is_open && text.is_empty())) else {
             return;
         };
         match format.check(text) {
@@ -405,16 +384,16 @@ impl<'a> Search<'a> {
     }
 
     /// Checks the dependencies between the fields of a struct.
-    fn links(&mut self, parts: &[Part<'_, '_>], path: &Path<'_>, cx: &Cx<'_>) {
-        for own in parts.iter().filter(|part| part.is_present()) {
+    fn links(&mut self, fields: &[Field<'_, '_>], path: &Path<'_>, cx: &Cx<'_>) {
+        for own in fields.iter().filter(|field| field.is_present()) {
             for link in own.member.links.iter().filter(|link| holds(link.when, cx)) {
-                let mut others = link.others.iter().map(|i| &parts[*i]);
-                let path = |part: &Part<'_, '_>| Path::Field(path, part.member.name);
+                let mut others = link.others.iter().map(|i| &fields[*i]);
+                let path = |field: &Field<'_, '_>| Path::Field(path, field.member.name);
                 let name = own.member.name;
                 match link.kind {
                     LinkKind::Requires => {
                         if let Some(first) = others.clone().next()
-                            && !others.any(Part::is_present)
+                            && !others.any(Field::is_present)
                         {
                             let text = format!("missing, because there is a `{name}`");
                             self.add(&path(first), NoticeKind::Missing, text);
@@ -436,7 +415,7 @@ impl<'a> Search<'a> {
     }
 }
 
-impl<'a> Part<'a, '_> {
+impl<'a> Field<'a, '_> {
     fn is_present(&self) -> bool {
         !self.values.is_empty() || self.slot.is_calculated()
     }
@@ -507,8 +486,7 @@ fn id(node: &dyn Node) -> Option<&str> {
     if node.variant().is_some() {
         return id(values.next()?.1);
     }
-    let is_id = |member: &Member| matches!(member.format, [(_, Format::Id), ..]);
-    let (_, value) = values.find(|(member, _)| is_id(member))?;
+    let (_, value) = values.find(|(member, _)| member.is_id())?;
     value.text()
 }
 

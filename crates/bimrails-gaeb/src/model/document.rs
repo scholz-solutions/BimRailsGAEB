@@ -220,7 +220,7 @@ pub fn edit<T: Part>(within: &mut dyn Part, mut change: impl FnMut(&mut T)) {
         return;
     }
     node::edit(within, &mut change);
-    node::walk(within, true, &mut |_| {});
+    node::forget(within);
 }
 
 /// Returns all values of type `T` in a document or a part of one, at any depth.

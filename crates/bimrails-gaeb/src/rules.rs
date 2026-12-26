@@ -24,8 +24,8 @@ pub(crate) struct Cx<'a> {
     pub(crate) fields: &'a [Present<'a>],
 }
 
-/// The name of a field that has a value, and its text if that is known: only for
-/// `Member::expected`.
+/// The name of a field that has a value, and its text. Only `notices` gives the text, so
+/// only `expected` can ask for it.
 pub(crate) type Present<'a> = (&'static str, Option<&'a str>);
 
 impl Cx<'_> {
@@ -193,6 +193,11 @@ impl Member {
             has_place: cx.has_place && self.has_place(cx),
             fields: &[],
         }
+    }
+
+    /// Whether the value is an identifier, which references can name.
+    pub(crate) fn is_id(&self) -> bool {
+        matches!(self.format, [(_, Format::Id)])
     }
 
     pub(crate) fn is_inline(&self, cx: &Cx<'_>) -> bool {

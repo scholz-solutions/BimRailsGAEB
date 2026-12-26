@@ -227,7 +227,7 @@ or without notices. A `Notice` has these attributes:
 | --- | --- |
 | `missing` | The version and phase require the field. |
 | `too long` | The text or number is longer than allowed. |
-| `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`. |
+| `malformed` | The value is not written as it has to be, e.g. `1,5` instead of `1.5`, or a number is out of range. |
 | `not allowed` | The version and phase do not allow the value here. `convert` can leave it out. |
 | `unanswered` | A bid (84) lacks an answer of the bidder: a price, the percentage of a markup item or a text complement. The file is valid without it. |
 
@@ -235,7 +235,7 @@ If there are no notices or only those of the kind `unanswered`, the file is vali
 official GAEB schema.
 
 In an editor, call `notices` after every change and group the result by `id`, to show each
-notice next to its item. The library stores no notices, so they always fit the document.
+notice next to its item.
 
 ## Convert to another version or phase
 
@@ -247,7 +247,9 @@ for change in changes:
 
 `convert` leaves out or replaces what the target does not allow and lists it in `changes`.
 These are notices too, of the kind `left out` or `replaced`. A replaced value has the new one
-in `replacement`, and `path` is the place in the old document. The changes include the names of the programs that wrote the old file. An item or category that
+in `replacement`, and `path` is the place in the old document.
+
+The names of the programs that wrote the old file are left out too. An item or category that
 is marked as dropped is left out as a whole if the target does not have this mark. Only a
 bid (84) keeps it, because it has the same items as the tender.
 
@@ -546,8 +548,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-After you have assigned to a field directly, call `calculate` to update the amounts, before
-`notices` too.
+After you have assigned to a field directly, call `calculate` to update the amounts, also
+before you call `notices`.
 
 The free functions `edit` and `find_all` do the same as the methods for a part of a document.
 A changed part has no amounts until you call `calculate`.

@@ -18,8 +18,9 @@ impl Document {
     ///
     /// A document can be saved while it is still incomplete, and
     /// [`from_xml`](Self::from_xml) reads all of it again. [`notices`](Self::notices) says
-    /// what is missing or wrong. Use [`convert`](Self::convert) to leave out what the version and phase do not
-    /// allow. For a bid (84) this happens here, because `convert` keeps such content.
+    /// what is missing or wrong. Use [`convert`](Self::convert) to leave out what the
+    /// version and phase do not allow. For a bid (84) this happens here, because `convert`
+    /// keeps such content.
     ///
     /// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
     /// elements as start and end tag, and sorted attributes in double quotes.

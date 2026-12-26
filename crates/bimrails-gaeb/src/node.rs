@@ -56,7 +56,7 @@ impl Node for String {
 
 /// The content of a field: one value or a container of values.
 pub(crate) trait Slot {
-    /// How many values there are, including the empty places of an array.
+    /// The number of values, including the empty places of an array.
     fn size(&self) -> usize;
 
     /// The value with this index, unless the place is empty.
@@ -210,6 +210,11 @@ pub(crate) fn walk(node: &mut dyn Node, forget: bool, change: &mut dyn FnMut(&mu
         });
     }
     change(node);
+}
+
+/// Removes the results of all calculated fields in `node`.
+pub(crate) fn forget(node: &mut dyn Node) {
+    walk(node, true, &mut |_| {});
 }
 
 /// Calls `change` for every value of type `T` in `node`, in the order of [`walk`].

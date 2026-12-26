@@ -7,10 +7,10 @@ use std::collections::{HashMap, HashSet};
 
 use crate::Error;
 use crate::model::{
-    BillOfQuantities, Breakdown, BreakdownKind, Content, CostElement, CostSection, Document, Entry,
-    LotGroup, MarkupItem, Reference, ReferenceGroup, TextSource, Usage, WageChangePart,
+    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MarkupItem, Reference,
+    ReferenceGroup, TextSource, Usage, WageChangePart,
 };
-use crate::node::{Node, edit, find};
+use crate::node::{Node, edit};
 
 /// A place in a bill of quantities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,21 +185,22 @@ fn bill(document: &mut Document) -> Result<&mut BillOfQuantities, Error> {
     bill.ok_or_else(|| refuse("missing"))
 }
 
-/// The identifiers of the bills, entries, lot groups and parts of the costs in `node`.
+/// All identifiers in `node` that references can name.
 pub(super) fn ids(node: &dyn Node) -> HashSet<String> {
-    let bills = find::<BillOfQuantities>(node).into_iter();
-    let groups = find::<LotGroup>(node).into_iter();
-    let entries = find::<Entry>(node).into_iter();
-    let sections = find::<CostSection>(node).into_iter();
-    let elements = find::<CostElement>(node).into_iter();
-    (bills.map(|it| it.id.as_deref()))
-        .chain(groups.map(|it| it.id.as_deref()))
-        .chain(entries.map(Entry::id))
-        .chain(sections.map(|it| it.id.as_deref()))
-        .chain(elements.map(|it| it.id.as_deref()))
-        .flatten()
-        .map(str::to_owned)
-        .collect()
+    fn collect(node: &dyn Node, ids: &mut HashSet<String>) {
+        for (member, slot) in node.parts() {
+            for value in slot.values() {
+                if member.is_id() {
+                    ids.extend(value.text().map(str::to_owned));
+                } else {
+                    collect(value, ids);
+                }
+            }
+        }
+    }
+    let mut ids = HashSet::new();
+    collect(node, &mut ids);
+    ids
 }
 
 /// Gives a new identifier to `entry` and the entries in it if they have none, or one

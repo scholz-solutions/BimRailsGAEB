@@ -41,15 +41,18 @@ pub(crate) enum Format {
     Takeoff,
 }
 
-/// Why a text does not have the form.
+/// Why a text does not have the form, for a person.
 pub(crate) enum Fault {
+    /// It is longer than this, e.g. `more than 8 digits`.
     TooLong(String),
-    Malformed(&'static str),
+    /// What it should have been, e.g. `a date such as 2026-12-31`.
+    Malformed(String),
 }
 
 impl Format {
     pub(crate) fn check(self, text: &str) -> Result<(), Fault> {
-        // The schemas ignore white space around every text but these.
+        // The schemas ignore white space around numbers, dates and identifiers, but not
+        // around texts.
         let trimmed = text.trim_ascii();
         let is_right = match self {
             Self::Text(most) => return length(text, most),
@@ -85,12 +88,9 @@ impl Format {
             }
             Self::Integer => integer(trimmed).is_some(),
             Self::Positive => integer(trimmed).is_some_and(|number| number > 0),
-            Self::Range(from, to) => match integer(trimmed) {
-                Some(number) if !(from..=to).contains(&number) => {
-                    return Err(Fault::TooLong(format!("not between {from} and {to}")));
-                }
-                number => number.is_some(),
-            },
+            Self::Range(from, to) => {
+                integer(trimmed).is_some_and(|number| (from..=to).contains(&number))
+            }
             Self::Date => date(without_zone(trimmed)).is_some(),
             Self::Month => month(without_zone(trimmed)).is_some(),
             Self::Time => time(without_zone(trimmed)).is_some(),
@@ -98,7 +98,7 @@ impl Format {
             Self::Ordinal(most) => {
                 length(text, most)?;
                 let is_number = |it: &str| !it.is_empty() && it.bytes().all(|c| c.is_ascii_digit());
-                trimmed.split('.').all(is_number)
+                text.split('.').all(is_number)
             }
             Self::Account => {
                 length(text, 34)?;
@@ -117,15 +117,18 @@ impl Format {
                 blank.is_some_and(|rest| rest.chars().count() == 69 && !rest.contains(['\r', '\n']))
             }
         };
-        is_right.then_some(()).ok_or(Fault::Malformed(self.name()))
+        is_right
+            .then_some(())
+            .ok_or_else(|| Fault::Malformed(self.name()))
     }
 
     /// What the text should have been.
-    fn name(self) -> &'static str {
-        match self {
+    fn name(self) -> String {
+        let name = match self {
+            Self::Range(from, to) => return format!("an integer from {from} to {to}"),
             Self::Text(_) => "a text",
             Self::Decimal(..) | Self::Number | Self::Float => "a number such as 12.5",
-            Self::Integer | Self::Range(..) => "an integer",
+            Self::Integer => "an integer",
             Self::Positive => "an integer above zero",
             Self::Date => "a date such as 2026-12-31",
             Self::Month => "a month such as 2026-12",
@@ -139,7 +142,8 @@ impl Format {
             Self::Account => "letters and digits without spaces",
             Self::Iban => "an IBAN without spaces",
             Self::Takeoff => "a row of 80 characters, the first eleven blank",
-        }
+        };
+        name.to_owned()
     }
 }
 
@@ -172,34 +176,29 @@ fn parts(text: &str) -> Option<(&str, &str)> {
 /// An integer. One that is too large for the type becomes the largest one.
 fn integer(text: &str) -> Option<i64> {
     let (whole, _) = parts(text).filter(|_| !text.contains('.'))?;
-    let sign = if text.starts_with('-') { -1 } else { 1 };
-    let is_zero = whole.is_empty();
-    Some(
-        sign * if is_zero {
-            0
-        } else {
-            whole.parse().unwrap_or(i64::MAX)
-        },
-    )
+    let number = match whole {
+        "" => 0,
+        _ => whole.parse().unwrap_or(i64::MAX),
+    };
+    Some(if text.starts_with('-') {
+        -number
+    } else {
+        number
+    })
 }
 
-/// Splits off the time zone, if it is one.
+/// The text without the time zone at its end, `Z` or for example `+01:00`.
 fn without_zone(text: &str) -> &str {
-    let zone = text
-        .len()
-        .checked_sub(6)
-        .and_then(|at| text.split_at_checked(at));
     let is_zone = |zone: &str| {
-        let hours_and_minutes = zone.strip_prefix(['+', '-'])?.split_once(':')?;
-        let (hours, minutes) = (
-            two_digits(hours_and_minutes.0)?,
-            two_digits(hours_and_minutes.1)?,
-        );
-        (hours * 60 + minutes <= 14 * 60 && minutes < 60).then_some(())
+        let (hours, minutes) = zone.split_once(':')?;
+        let (hours, minutes) = (two_digits(hours)?, two_digits(minutes)?);
+        Some(minutes < 60 && hours * 60 + minutes <= 14 * 60)
     };
-    match (text.strip_suffix('Z'), zone) {
-        (Some(rest), _) => rest,
-        (_, Some((rest, zone))) if is_zone(zone).is_some() => rest,
+    if let Some(rest) = text.strip_suffix('Z') {
+        return rest;
+    }
+    match text.rsplit_once(['+', '-']) {
+        Some((rest, zone)) if is_zone(zone) == Some(true) => rest,
         _ => text,
     }
 }
