@@ -73,9 +73,9 @@ over goes to the largest sum, or to the one with the higher rate if several are 
 
 A [bid](processes/bill-of-quantities.md#bid-84) (84) can lack quantities and has no marks for
 alternatives and provisional items. Both follow from its totals: the quantity is the total
-divided by the unit price, and an item that does not count has no total. Only what a markup
-item applies to is not in the file. The official sample file of version 3.1 shows a total for
-alternatives all the same, so read on its own, its sum is too high.
+divided by the unit price, and an item that does not count has no total. The official sample
+file of version 3.1 shows a total for alternatives all the same, so read on its own, its sum
+is too high.
 
 ## Change orders
 

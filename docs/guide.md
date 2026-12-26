@@ -256,10 +256,7 @@ as GAEB defines. `losses` lists everything that `to_xml` will leave out. So save
 
 When you read a bid from its file, an item with a unit price but no total does not count.
 The quantity of an item can be missing in the file. It is then calculated from the total and
-the unit price. So the totals are right, also after you change a price. Only the sum that a
-markup item applies to stays as the bidder states it, because the file does not name the
-items. In Python, a markup item that you replace loses this sum, and the totals become
-`None`. Combine the bid with the tender first, as shown below.
+the unit price.
 
 For the order, the client needs both the tender and the bid:
 

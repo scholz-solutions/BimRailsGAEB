@@ -73,12 +73,6 @@ impl Document {
     /// alternatives, but they have only a unit price in it and no total. So
     /// [`from_xml`](Self::from_xml) makes them provisional items without total.
     ///
-    /// The file does not say either which items a markup item applies to, or which lots
-    /// belong to a lot group. So [`MarkupItem::marked_total`] and the total of a lot group
-    /// stay as they are in the file, also after a change of a price, and the VAT rate is
-    /// that of the category or group. To calculate them, take the bid over into its tender
-    /// with [`take_over_bid`](Self::take_over_bid).
-    ///
     /// # Examples
     ///
     /// ```

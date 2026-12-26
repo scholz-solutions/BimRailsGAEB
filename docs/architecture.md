@@ -85,9 +85,8 @@ alternatives:
 - `Document::convert` reports the marks as losses but keeps them in the document, and
   `Document::to_xml` leaves them out.
 - `Document::from_xml` derives from the stated totals which items count and, in every phase,
-  a missing quantity. From then on, a bid is calculated like any other document. Only the
-  sum that a markup item applies to and the total of a lot group stay as stated, because
-  nothing in the file says which items or lots they consist of.
+  a missing quantity. From then on, a bid is calculated like any other document. What a
+  markup item applies to and the total of a lot group are taken from the file.
 
 ## Breaking changes
 

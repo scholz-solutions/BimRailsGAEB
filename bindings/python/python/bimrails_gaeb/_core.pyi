@@ -5802,8 +5802,6 @@ def from_xml(data: bytes | bytearray | str) -> Document:
 
     If an item has a total and a unit price but no quantity, as in most bids (84), its
     quantity is calculated from them. An item of a bid without a total does not count.
-    A bid does not say which items a markup item applies to, so their sum stays as it is
-    in the file. Use `take_over_bid` to combine the bid with its tender.
 
     Errors in the XML are accepted if the content is still clear, e.g. control
     characters, which are dropped, or a `&` that is not escaped. White space around
