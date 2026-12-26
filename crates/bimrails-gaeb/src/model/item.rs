@@ -109,7 +109,7 @@ pub struct Item {
         path = ".",
         forbidden = "3.2.. 83 !83Z | 83Z <Hourly> | 84Z <Item> | 86ZE",
         required = "Z | 89",
-        expected = "84 !+not_offered !+not_applicable"
+        expected = "84 !Z !+not_offered !+not_applicable"
     )]
     pub price: Option<Price>,
     /// Range of the unit price in a catalogue.
@@ -249,7 +249,7 @@ pub struct MarkupItem {
         forbidden = "3.2.. 83 !83Z | 83Z <ContractorMarkup> | 86ZE",
         format = "3.1: decimal 5 2 | decimal 9 6",
         required = "3.2.. 86 89 | Z",
-        expected = "84 !+not_applicable"
+        expected = "84 !Z !+not_applicable"
     )]
     pub markup: Option<String>,
     /// Discount in percent.

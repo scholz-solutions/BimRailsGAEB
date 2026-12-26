@@ -66,9 +66,8 @@ from lxml import etree
 Changes: TypeAlias = dict[tuple[str, ...], str | None]
 
 # What the bidder has to fill in. An item needs no price if it is not offered.
-PRICE = ["UP", *[f"UPComp{number}" for number in range(1, 7)], "DiscountPcnt"]
 ANSWERS = {
-    "Item": [*PRICE, "NotOffered"],
+    "Item": ["UP", *[f"UPComp{number}" for number in range(1, 7)], "DiscountPcnt"],
     "MarkupItem": ["Markup"],
     "TextComplement": ["ComplBody"],
 }
@@ -180,6 +179,11 @@ def _unanswered(bid: bytes) -> set[str]:
     for kind, places in ANSWERS.items():
         for node in etree.fromstring(bid).iterfind(f".//{{*}}{kind}"):
             given = [it for place in places for it in node.iterfind(f"{{*}}{place}")]
+            # Without the empty text of a complement the file is invalid, which has
+            # another notice.
+            is_invalid = kind == "TextComplement" and not given
+            if is_invalid or node.find("{*}NotOffered") is not None:
+                continue
             # Dots or a line only mark the place for the answer.
             is_open = all(PLACEHOLDER.fullmatch("".join(it.itertext())) for it in given)
             if is_open and node.get("Kind", "Bidder").strip(XML_SPACE) == "Bidder":

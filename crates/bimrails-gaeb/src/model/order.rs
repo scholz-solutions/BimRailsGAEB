@@ -18,7 +18,18 @@ use super::{
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Order {
     /// Why the customer inquires.
-    #[gaeb(path = "OrderInfo/Inquiry")]
+    // In version 3.1, `OrderInfo` can be missing, but not without this element.
+    #[gaeb(
+        path = "OrderInfo/Inquiry",
+        required = "3.1 +call_off | 3.1 +repeated_order_number | 3.1 +inquiry_number | \
+            3.1 +quotation_number | 3.1 +order_number | 3.1 +confirmation_number | \
+            3.1 +opening_date | 3.1 +delivery_kind | 3.1 +delivery | \
+            3.1 +fixed_price_date | 3.1 +shipment | 3.1 +currency | \
+            3.1 +additional_text | 3.1 +quotation_due | 3.1 +customer_breakdown | \
+            3.1 +supplier_breakdown | 3.1 +price_modifications | 3.1 +vat_percent | \
+            3.1 +cash_discounts | 3.1 +raw_material_prices | \
+            3.1 +special_payment_period | 3.1 +catalogues"
+    )]
     pub inquiry_kind: Option<InquiryKind>,
     /// Whether goods can be called off, or how this order does it.
     #[gaeb(path = "OrderInfo/CallOrder")]
