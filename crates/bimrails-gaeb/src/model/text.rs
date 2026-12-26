@@ -53,7 +53,7 @@ pub struct Text {
     /// CSS class, only of parts.
     #[gaeb(
         path = "@class",
-        only = "3.2.. <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell> | 3.2.. @cost"
+        only = "3.2.. <Paragraph> <Division> <List> <OrderedList> <ListItem> <rows> <HeaderCell> <Cell> | @cost"
     )]
     pub class: Option<String>,
     /// CSS style.
@@ -85,28 +85,65 @@ pub struct Text {
     pub row_span: Option<String>,
 }
 
-/// Formats the text for reading, as described at [`Text`].
 impl Text {
     /// The same text in one line and without formatting.
     pub(crate) fn unformatted(&self) -> Self {
         let text = match &self.content[..] {
+            // A line break inside a span is only white space.
             [TextNode::Span(span)] => span.text.clone(),
             _ => self.to_string().replace('\n', " "),
         };
-        let text = text.trim_ascii().to_owned();
-        let span = (!text.is_empty()).then(|| {
-            TextNode::Span(Span {
-                text,
-                ..Span::default()
-            })
-        });
         Self {
-            content: span.into_iter().collect(),
+            content: TextNode::plain(text.trim_ascii()).into_iter().collect(),
             ..Self::default()
         }
     }
 }
 
+impl TextNode {
+    /// A piece of text without formatting, unless it is empty.
+    fn plain(text: &str) -> Option<Self> {
+        (!text.is_empty()).then(|| {
+            Self::Span(Span {
+                text: text.to_owned(),
+                ..Span::default()
+            })
+        })
+    }
+}
+
+/// Makes a text without formatting, with a line break between two lines.
+///
+/// In [`Description::outline`] and [`Description::detail`], it goes into a
+/// [`TextNode::Text`].
+///
+/// # Examples
+///
+/// ```
+/// use bimrails_gaeb::model::{Text, TextNode};
+///
+/// let title = Text::from("Masonry");
+/// let outline = Text {
+///     content: vec![TextNode::Text(Text::from("Brickwork\n24 cm"))],
+///     ..Text::default()
+/// };
+/// assert_eq!(outline.to_string(), "Brickwork\n24 cm");
+/// ```
+impl From<&str> for Text {
+    fn from(text: &str) -> Self {
+        let mut content = Vec::new();
+        for (number, line) in text.lines().enumerate() {
+            content.extend((number > 0).then_some(TextNode::LineBreak));
+            content.extend(TextNode::plain(line));
+        }
+        Self {
+            content,
+            ..Self::default()
+        }
+    }
+}
+
+/// Formats the text for reading, as described at [`Text`].
 impl fmt::Display for Text {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.pad(&readable(&self.content))
@@ -192,6 +229,9 @@ fn push_line(text: &mut String, line: &str) {
 
 /// A part of a text. Which parts are allowed depends on the text around them.
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
+#[gaeb(
+    fields = "@parts: Text Complement Attachment | <Paragraph>: Span Image LineBreak Complement | <Division>: Span LineBreak Complement | <List> <OrderedList>: ListItem List OrderedList | <ListItem>: Paragraph Division Span List OrderedList LineBreak Complement | <rows>: HeaderCell Cell | <HeaderCell> <Cell>: Paragraph Division Span List OrderedList Table LineBreak Complement"
+)]
 pub enum TextNode {
     /// Text of a description. In a short text, only paragraphs, divisions and
     /// line breaks are allowed in it.
@@ -203,37 +243,26 @@ pub enum TextNode {
     )]
     Text(Text),
     /// Paragraph.
-    #[gaeb(
-        path = "p",
-        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
-    )]
+    #[gaeb(path = "p")]
     Paragraph(Text),
     /// Division.
-    #[gaeb(
-        path = "div",
-        only = "!@parts !<Paragraph> !<Division> !<List> !<OrderedList> !<rows>"
-    )]
+    #[gaeb(path = "div")]
     Division(Text),
     /// Text with one style.
-    #[gaeb(
-        path = "span",
-        bare,
-        only = "!@parts !<List> !<OrderedList> !<rows>",
-        forbidden = "84 @detail"
-    )]
+    #[gaeb(path = "span", bare, forbidden = "84 @detail")]
     Span(Span),
     /// Unordered list. A nested list is a child of the outer list in 3.1, and
     /// of a list item since 3.2.
     #[gaeb(
         path = "ul",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>",
+        only = "3.1 @formatted @detail !<ListItem> !<Cell> !<HeaderCell> | 3.2.. @formatted @detail !<List> !<OrderedList>",
         forbidden = "83Z 86ZR @detail"
     )]
     List(Text),
     /// Ordered list.
     #[gaeb(
         path = "ol",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList> | 3.2.. <ListItem> <Cell> <HeaderCell> | 3.1 <List> <OrderedList>",
+        only = "3.1 @formatted @detail !<ListItem> !<Cell> !<HeaderCell> | 3.2.. @formatted @detail !<List> !<OrderedList>",
         forbidden = "83Z 86ZR @detail"
     )]
     OrderedList(Text),
@@ -243,7 +272,7 @@ pub enum TextNode {
     /// Table.
     #[gaeb(
         path = "table",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<List> !<OrderedList> !<rows>",
+        only = "@formatted @detail",
         forbidden = "83Z 86ZR @detail"
     )]
     Table(Table),
@@ -259,30 +288,26 @@ pub enum TextNode {
     #[gaeb(path = "td", only = "<rows>")]
     Cell(Text),
     /// Line break.
-    #[gaeb(
-        path = "br",
-        only = "!@parts !<List> !<OrderedList> !<rows>",
-        forbidden = "84 @detail"
-    )]
+    #[gaeb(path = "br", forbidden = "84 @detail")]
     LineBreak,
     /// Page break.
     #[gaeb(
         path = "page",
-        only = "@formatted @detail !<Paragraph> !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
+        only = "@formatted @detail",
         forbidden = "84 83Z 86ZR @detail"
     )]
     PageBreak,
     /// Image.
     #[gaeb(
         path = "<Paragraph>: image | Image",
-        only = "@formatted @detail !<Division> !<ListItem> !<rows> !<Cell> !<HeaderCell> !<List> !<OrderedList>",
+        only = "@formatted @detail",
         forbidden = "84 83Z 86ZR @detail"
     )]
     Image(Image),
     /// Text complement.
     #[gaeb(
         path = "TextComplement",
-        only = "@parts | 3.2.. @detail !<List> !<OrderedList> !<rows>",
+        only = "@parts | 3.2.. @detail",
         forbidden = "83Z 86ZR @parts | 83Z 86ZR <Paragraph> <Division>"
     )]
     Complement(Box<TextComplement>),
@@ -309,11 +334,7 @@ pub struct Span {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Table {
     /// Rows.
-    #[gaeb(
-        path = "tr",
-        role = "@formatted: formatted | @detail: detail",
-        required
-    )]
+    #[gaeb(path = "tr", role = "@formatted: formatted | detail", required)]
     pub rows: Vec<Text>,
     /// CSS class.
     #[gaeb(path = "@class", since = "3.2")]
@@ -525,7 +546,8 @@ pub struct Description {
         required = "Z"
     )]
     pub outline: Option<Text>,
-    /// Comment for the submission.
+    /// Comment on a bid in a price comparison (84P). The schemas also allow it in the
+    /// phases 80 to 82, but GAEB does not intend it there.
     #[gaeb(
         path = "SubmissionComment",
         since = "3.2",
@@ -543,10 +565,10 @@ pub struct TextComplement {
     /// Text before the complement.
     #[gaeb(path = "ComplCaption", forbidden = "84", required = "3.1")]
     pub caption: Option<Text>,
-    /// The complement as a number.
+    /// The complement as a number, which `body` repeats as a text.
     #[gaeb(path = "*")]
     pub value: Option<ComplementValue>,
-    /// The complement.
+    /// The complement. It is an empty text as long as nobody has completed it.
     #[gaeb(path = "ComplBody", required, expected = "84 +completed_by=Bidder")]
     pub body: Option<Text>,
     /// Text after the complement.
@@ -569,7 +591,8 @@ pub struct TextComplement {
         required
     )]
     pub completed_by: Option<PartyRole>,
-    /// Marks a complement that has not been filled in.
+    /// Marks a complement that has not been filled in. Clear it together with setting
+    /// `body`.
     #[gaeb(path = "@Empty", values = "Yes")]
     pub empty: Option<YesNo>,
     /// Identifier of the STLB-Bau characteristic.

@@ -3,12 +3,12 @@
 //! Entries are addressed by their identifier, which the schema requires for every
 //! entry. References use it too, so they stay valid when the numbers change.
 
+use std::any::Any;
 use std::collections::{HashMap, HashSet};
 
 use crate::Error;
 use crate::model::{
-    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, MarkupItem, Reference,
-    ReferenceGroup, TextSource, Usage, WageChangePart,
+    BillOfQuantities, Breakdown, BreakdownKind, Content, Document, Entry, TextSource,
 };
 use crate::node::{Node, edit};
 
@@ -170,8 +170,10 @@ fn number(number: u64, level: Option<&Breakdown>, of: &str) -> Result<String, Er
     let width = usize::from(length.trim_ascii().parse::<u8>().unwrap_or_default());
     let text = format!("{number:0width$}");
     if text.len() > width {
-        let reason = format!("number {number} needs more than the {length:?} characters of {of}");
-        return Err(refuse(reason));
+        return Err(refuse(format!(
+            "the breakdown gives {of} a length of {length:?}, but number {number} needs {}",
+            text.len()
+        )));
     }
     Ok(text)
 }
@@ -249,67 +251,41 @@ pub(super) fn drop_references(document: &mut Document, before: &HashSet<String>)
     }
 }
 
-/// Calls `keep`, which may change it, with the target of every reference to something that
-/// [`ids`] finds. Removes the references for which it returns false, and the lot
-/// groups and wage changes that apply to nothing without them. The source of a text
-/// always stays.
-fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) {
-    edit(node, &mut |it: &mut TextSource| {
-        for id in [&mut it.item, &mut it.performance_description] {
-            id.as_mut().map(&mut *keep);
-        }
-    });
-    edit(node, &mut |it: &mut Usage| {
-        it.base_items.retain_mut(&mut *keep);
-    });
-    edit(node, &mut |it: &mut MarkupItem| {
-        it.items.retain_mut(&mut *keep);
-        (it.marked_quantities).retain_mut(|it| it.item.as_mut().is_none_or(&mut *keep));
-    });
-    edit(node, &mut |it: &mut ReferenceGroup| {
-        it.references.retain_mut(|it| match it {
-            Reference::Item(it)
-            | Reference::ItemCategory(it)
-            | Reference::Element(it)
-            | Reference::Category(it)
-            | Reference::Dimension(it) => it.id.as_mut().is_none_or(&mut *keep),
-            Reference::ConsortiumMember(_) | Reference::ProjectItem(_) => true,
+/// Calls `keep`, which may change it, with the target of every reference. Removes the
+/// references for which it returns false, and the parts that make no sense without them,
+/// such as a lot group without lots. The source of a text always stays. Returns false if
+/// `node` itself makes no sense any more.
+fn references(node: &mut dyn Node, keep: &mut dyn FnMut(&mut String) -> bool) -> bool {
+    let is_source = (&*node as &dyn Any).is::<TextSource>();
+    let is_choice = node.variant().is_some();
+    let mut is_whole = true;
+    for (member, slot) in node.parts_mut() {
+        let (mut is_left, mut is_lost) = (false, false);
+        slot.retain(&mut |_, value| {
+            let stays = if member.is_reference() {
+                let id = (value as &mut dyn Any).downcast_mut();
+                id.is_none_or(&mut *keep) || is_source
+            } else {
+                references(value, keep)
+            };
+            is_left |= stays;
+            is_lost |= !stays;
+            stays
         });
-    });
-    edit(node, &mut |it: &mut BillOfQuantities| {
-        (it.lot_groups).retain_mut(|group| retain(&mut group.lots, &mut *keep));
-    });
-    edit(node, &mut |it: &mut Document| {
-        let mut keep_part = |part: &mut WageChangePart| match part {
-            WageChangePart::BillOfQuantities(id)
-            | WageChangePart::Lot(id)
-            | WageChangePart::LotGroup(id)
-            | WageChangePart::Item(id) => keep(id),
-        };
-        it.wage_change.take_if(|change| {
-            !retain(&mut change.groups, |group| {
-                retain(&mut group.parts, &mut keep_part)
-            })
-        });
-    });
-}
-
-/// Like [`Vec::retain_mut`]. Returns false if this removed all values.
-fn retain<T>(values: &mut Vec<T>, keep: impl FnMut(&mut T) -> bool) -> bool {
-    let was_empty = values.is_empty();
-    values.retain_mut(keep);
-    was_empty || !values.is_empty()
+        let is_essential = is_choice || !member.essential.is_empty();
+        is_whole &= is_left || !is_lost || !is_essential;
+    }
+    is_whole
 }
 
 impl Entry {
     fn id_mut(&mut self) -> &mut Option<String> {
         match self {
             Self::Category(it) => &mut it.id,
-            Self::Item(it) | Self::Hourly(it) => &mut it.id,
+            Self::Item(it) | Self::Hourly(it) | Self::Material(it) => &mut it.id,
             Self::MarkupItem(it) | Self::ClientMarkup(it) | Self::ContractorMarkup(it) => {
                 &mut it.id
             }
-            Self::Material(it) => &mut it.id,
             Self::Remark(it) => &mut it.id,
             Self::PerformanceDescription(it) => &mut it.id,
         }

@@ -11,7 +11,7 @@ use crate::calc::{Amount, Computed};
 /// An item (Position).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "31: id number index catalogue_assignments quantity_determination | <Hourly>: id number index flags quantity predicted_quantity unit price total description catalogue_assignments | Z: id number index quantity predicted_quantity unit catalogue_assignments price description markup_requested markup"
+    fields = "31: id number index catalogue_assignments quantity_determination | <Hourly>: id number index flags quantity predicted_quantity unit price total description catalogue_assignments | <Material>: id number index predicted_total description markup catalogue_assignments | Z: id number index quantity predicted_quantity predicted_total unit catalogue_assignments price description markup_requested markup"
 )]
 pub struct Item {
     /// Identifier within the file.
@@ -26,7 +26,7 @@ pub struct Item {
     /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
     /// joins the numbers of the categories above and the own one. `None` without an own
     /// number. Not in the XML.
-    #[gaeb()]
+    #[gaeb(unique)]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
@@ -56,7 +56,8 @@ pub struct Item {
         path = "Qty",
         forbidden = "89 83Z 84Z 86ZR",
         format = "decimal 11 3",
-        required = "86ZE"
+        required = "86ZE",
+        expected = "84 +quantity_to_be_determined=Yes !+not_offered !+not_applicable"
     )]
     pub quantity: Option<String>,
     /// Parts of the quantity, e.g. per cost group.
@@ -71,6 +72,15 @@ pub struct Item {
         required = "Z"
     )]
     pub predicted_quantity: Option<String>,
+    /// The total that the client expects for material, which is paid by its cost.
+    #[gaeb(
+        path = "PredIT",
+        only = "<Material>",
+        forbidden = "84Z",
+        format = "decimal 13 2",
+        required = "Z"
+    )]
+    pub predicted_total: Option<String>,
     /// Quantity in an invoice (Rechnungsmenge).
     #[gaeb(
         path = "BillQty",
@@ -89,14 +99,17 @@ pub struct Item {
     )]
     pub unit: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", forbidden = "84 86ZE | 3.2 31 | <Hourly> ..3.2")]
+    #[gaeb(
+        path = "CtlgAssign",
+        forbidden = "84 86ZE | 3.2 31 | <Hourly> <Material> ..3.2"
+    )]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
     /// Unit price.
     #[gaeb(
         path = ".",
         forbidden = "3.2.. 83 !83Z | 83Z <Hourly> | 84Z <Item> | 86ZE",
-        required = "Z",
-        expected = "84 !+not_offered !+not_applicable"
+        required = "Z | 89",
+        expected = "84 !Z !+not_offered !+not_applicable"
     )]
     pub price: Option<Price>,
     /// Range of the unit price in a catalogue.
@@ -106,7 +119,8 @@ pub struct Item {
     #[gaeb(path = ".", role = "wage", forbidden = "84 | 3.2.. 83 85 86 87 89")]
     pub wage_range: Option<PriceRange>,
     /// Total after the discount and the markup of a time contract; `None` if the item
-    /// does not count, or if its price or quantity is missing or not a number.
+    /// does not count, if its price is missing, if its quantity is missing except for
+    /// a lump sum, or if one of them is not a number.
     #[gaeb(
         path = "IT",
         before = "<Hourly>: CtlgAssign",
@@ -131,7 +145,7 @@ pub struct Item {
     #[gaeb(
         path = "Description",
         forbidden = "84Z",
-        before = "<Hourly>: CtlgAssign",
+        before = "<Hourly> <Material>: CtlgAssign",
         required = "Z | 89"
     )]
     pub description: Option<Description>,
@@ -155,7 +169,7 @@ pub struct Item {
     #[gaeb(path = "AlterBidStatus", forbidden = "84 | 3.2.. 83 89")]
     pub alternative_bid_status: Option<AlternativeBidStatus>,
     /// Cost approaches, only in the phases 50 to 52 and 80.
-    #[gaeb(path = "CostApproach", since = "3.2", forbidden = "!50 !51 !52 !80")]
+    #[gaeb(path = "CostApproach", only = "50 51 52 80")]
     pub cost_approaches: Vec<CostApproach>,
     /// Quantity determination (Mengenermittlung).
     #[gaeb(
@@ -171,13 +185,15 @@ pub struct Item {
     /// Bidders are asked for a markup or markdown on the given unit price.
     #[gaeb(path = "BidUpDownReq", only = "83Z", required)]
     pub markup_requested: Option<YesNo>,
-    /// Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
-    /// percent. If it is missing or zero, that of the category applies.
+    /// Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price or on the
+    /// cost of material, in percent. If it is missing or zero, that of the category
+    /// applies to the unit price.
     #[gaeb(
         path = "BidUpDownPct",
-        only = "84Z 86ZR",
+        only = "84Z 86ZR | <Material> !83Z !86ZE",
         format = "decimal 9 6",
-        required = "84Z"
+        required = "84Z | 86ZR <Material>",
+        before = "<Material>: CtlgAssign"
     )]
     pub markup: Option<String>,
 }
@@ -185,7 +201,7 @@ pub struct Item {
 /// A markup item (Zuschlagsposition): a markup in percent on other items.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(
-    fields = "<ClientMarkup> <ContractorMarkup>: id number index items markup description catalogue_assignments"
+    fields = "<ClientMarkup> <ContractorMarkup>: id number index marked_quantities markup description catalogue_assignments"
 )]
 pub struct MarkupItem {
     /// Identifier within the file.
@@ -200,7 +216,7 @@ pub struct MarkupItem {
     /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
     /// joins the numbers of the categories above and the own one. `None` without an own
     /// number. Not in the XML.
-    #[gaeb()]
+    #[gaeb(unique)]
     pub full_number: Computed<Option<String>>,
     /// Position among a base and its alternatives.
     #[gaeb(path = ".", forbidden = "84")]
@@ -214,21 +230,15 @@ pub struct MarkupItem {
     /// The item or performance description the text refers to.
     #[gaeb(path = ".", forbidden = "84")]
     pub text_source: Option<TextSource>,
-    /// Identifiers of the items the markup applies to, only for master
-    /// agreements.
-    #[gaeb(
-        path = "RefItem/@IDRef",
-        only = "<ClientMarkup> <ContractorMarkup>",
-        forbidden = "83Z 84Z 86ZR",
-        format = "reference",
-        required = "86ZE"
-    )]
-    pub items: Vec<String>,
     /// Which items the markup applies to.
     #[gaeb(path = "MarkupType", forbidden = "84", required = "!50 !51 !52")]
     pub kind: Option<MarkupKind>,
-    /// The quantities of the items the markup applies to.
-    #[gaeb(path = "MarkupSubQty", forbidden = "84")]
+    /// The items the markup applies to.
+    #[gaeb(
+        path = "<ClientMarkup> <ContractorMarkup>: . | MarkupSubQty",
+        forbidden = "84 83Z 86ZR",
+        required = "86ZE"
+    )]
     pub marked_quantities: Vec<MarkedQuantity>,
     /// Sum of the totals of the items the markup applies to.
     #[gaeb(path = "ITMarkup", forbidden = "3.2.. 83", required = "3.2.. 86 89")]
@@ -239,7 +249,7 @@ pub struct MarkupItem {
         forbidden = "3.2.. 83 !83Z | 83Z <ContractorMarkup> | 86ZE",
         format = "3.1: decimal 5 2 | decimal 9 6",
         required = "3.2.. 86 89 | Z",
-        expected = "84 !+not_applicable"
+        expected = "84 !Z !+not_applicable"
     )]
     pub markup: Option<String>,
     /// Discount in percent.
@@ -270,47 +280,6 @@ pub struct MarkupItem {
     pub alternative_bid_status: Option<AlternativeBidStatus>,
 }
 
-/// Material that is paid by its cost (Materialposition).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct MaterialItem {
-    /// Identifier within the file.
-    #[gaeb(path = "@ID", format = "id", required)]
-    pub id: Option<String>,
-    /// The part of the ordinal number for this item.
-    #[gaeb(path = "@RNoPart", format = "part 14", required)]
-    pub number: Option<String>,
-    /// Index of the ordinal number: one letter, digit or underscore.
-    #[gaeb(path = "@RNoIndex", format = "part 1")]
-    pub index: Option<String>,
-    /// Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
-    /// joins the numbers of the categories above and the own one. `None` without an own
-    /// number. Not in the XML.
-    #[gaeb()]
-    pub full_number: Computed<Option<String>>,
-    /// The total that the client expects.
-    #[gaeb(
-        path = "PredIT",
-        forbidden = "84Z",
-        format = "decimal 13 2",
-        required = "Z"
-    )]
-    pub predicted_total: Option<String>,
-    /// Texts.
-    #[gaeb(path = "Description", forbidden = "84Z", required = "Z")]
-    pub description: Option<Description>,
-    /// Markup or markdown (Aufgebot, Abgebot) of the bidder in percent.
-    #[gaeb(
-        path = "BidUpDownPct",
-        forbidden = "83Z 86ZE",
-        format = "decimal 9 6",
-        required = "Z"
-    )]
-    pub markup: Option<String>,
-    /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84Z 86ZE")]
-    pub catalogue_assignments: Vec<CatalogueAssignment>,
-}
-
 /// Flags that say what kind of item it is. Several can apply.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 #[gaeb(fields = "<Hourly>: marked")]
@@ -321,7 +290,8 @@ pub struct ItemFlags {
     /// The provisional item is awarded.
     #[gaeb(path = "ProvisAccpt", forbidden = "84 | 3.2.. 83 85")]
     pub provisional_awarded: Option<YesNo>,
-    /// Lump sum item (Pauschalposition).
+    /// Lump sum item (Pauschalposition). Without a quantity, its total is the unit price,
+    /// except in an invoice.
     #[gaeb(path = "LumpSumItem", only = "<Item> <item>", forbidden = "84")]
     pub lump_sum: Option<YesNo>,
     /// The item is dropped.
@@ -330,7 +300,7 @@ pub struct ItemFlags {
     /// The bidder offers no price for the item.
     #[gaeb(
         path = "NotOffered",
-        only = "3.2.. <Item> <item>",
+        only = "3.2.. <Item>",
         forbidden = "!84",
         values = "Yes"
     )]
@@ -515,10 +485,14 @@ pub struct QuantitySplit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct MarkedQuantity {
     /// The item.
-    #[gaeb(path = "RefItem/@IDRef", format = "reference", required)]
+    #[gaeb(path = "RefItem/@IDRef", format = "reference", required, essential)]
     pub item: Option<String>,
-    /// Its quantity or part of it.
-    #[gaeb(path = "SubQty", format = "decimal 11 3")]
+    /// The part of its quantity. Without it, the markup applies to the whole quantity.
+    #[gaeb(
+        path = "SubQty",
+        format = "decimal 11 3",
+        only = "!<ClientMarkup> !<ContractorMarkup>"
+    )]
     pub quantity: Option<String>,
 }
 
@@ -552,7 +526,8 @@ pub struct SubDescription {
     #[gaeb(
         path = "Qty",
         requires = "3.1 !84: quantity_requested|quantity_to_be_determined",
-        format = "decimal 11 3"
+        format = "decimal 11 3",
+        expected = "84 +quantity_requested=Yes | 84 +quantity_to_be_determined=Yes"
     )]
     pub quantity: Option<String>,
     /// Unit, e.g. `m2`.
@@ -570,7 +545,11 @@ pub struct SubDescription {
     #[gaeb(path = "UPBkdn", forbidden = "84")]
     pub price_breakdown_requested: Option<YesNo>,
     /// Unit price.
-    #[gaeb(path = ".", forbidden = "3.2.. 83")]
+    #[gaeb(
+        path = ".",
+        forbidden = "3.2.. 83",
+        expected = "84 +unit_price_requested=Yes"
+    )]
     pub price: Option<Price>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
@@ -634,7 +613,6 @@ pub struct CostApproach {
     pub value: Option<String>,
     /// Costs per unit of the cost type (Kosten pro Einheit): the value times the
     /// output, divided by the quantity. Not in the XML.
-    #[gaeb()]
     pub cost_per_unit: Computed<Option<String>>,
 }
 
@@ -676,7 +654,7 @@ pub struct SustainabilityIndicator {
     #[gaeb(path = "@UoM", required = "84")]
     pub unit: Option<String>,
     /// Conversion factor.
-    #[gaeb(path = "@ConversionFactor", format = "float")]
+    #[gaeb(path = "@ConversionFactor", format = "factor")]
     pub conversion_factor: Option<String>,
     /// Source, e.g. a URL.
     #[gaeb(path = "Source")]

@@ -9,8 +9,8 @@ use std::rc::Rc;
 use std::{fmt, iter};
 
 use crate::format::{Fault, Format, is_xml_char};
-use crate::model::{Document, Phase, Text};
-use crate::node::{Node, Slot};
+use crate::model::{BillOfQuantities, Document, Phase, Text};
+use crate::node::{Node, Slot, id};
 use crate::rules::{self, Cond, Cx, Holds, LinkKind, Member, Present, holds};
 
 /// Something in a document that a person should look at.
@@ -46,15 +46,15 @@ pub enum NoticeKind {
     Replaced,
     /// The version and phase require the field.
     Missing,
-    /// The bidder has not answered yet: a price, a percentage or a text complement. The
-    /// file is valid without it.
+    /// The bidder has not answered yet: a price, a percentage, a requested quantity
+    /// or a text complement. The file is valid without it.
     Unanswered,
     /// The text or number is longer than the version and phase allow.
     TooLong,
     /// The value is not written as it has to be, e.g. a number with a comma, or a number is
     /// out of range.
     Malformed,
-    /// The version and phase do not allow the value here.
+    /// The version and phase do not allow the value here, or it has to be unique.
     NotAllowed,
 }
 
@@ -85,12 +85,14 @@ impl Document {
     /// the order of the document.
     ///
     /// If there are none, or only those of the kind [`NoticeKind::Unanswered`], the file
-    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. A document with notices
-    /// can still be edited, converted and written, for example as a draft.
+    /// from [`to_xml`](Self::to_xml) is valid by the GAEB schema. There is also a notice for
+    /// each ordinal number that occurs twice, which GAEB forbids but its schemas allow. A
+    /// document with notices can still be edited, converted and written, for example as a
+    /// draft.
     ///
     /// They are found anew with each call, so they always fit the current state. Only
-    /// the amounts are taken as they are: after assigning to a field directly, call
-    /// [`calculate`](Self::calculate) first.
+    /// the amounts and full numbers are taken as they are: after assigning to a field
+    /// directly, call [`calculate`](Self::calculate) first.
     ///
     /// Content without a place in the file of a bid (84) is no notice, because `to_xml`
     /// leaves it out.
@@ -112,11 +114,12 @@ impl Document {
         let cx = Cx::new(self.version, self.phase.code());
         let mut search = Search::default();
         search.node(self, &Path::Document, &cx);
-        // Whether an identifier is unique and has a target is only known at the end.
-        let Search { ids, targets, .. } = &search;
-        let repeated = ids.iter().filter(|(_, count)| **count > 1);
-        let wrong = repeated.map(|(id, _)| *id);
-        let wrong = wrong.chain(targets.iter().copied().filter(|id| !ids.contains_key(id)));
+        // Whether a name is unique and a reference has a target is only known at the end.
+        let Search { names, targets, .. } = &search;
+        let repeated = names.iter().filter(|(_, count)| **count > 1);
+        let wrong = repeated.map(|(name, _)| *name);
+        let targets = targets.iter().map(|id| Name::Id(id));
+        let wrong = wrong.chain(targets.filter(|id| !names.contains_key(id)));
         let wrong: HashSet<_> = wrong.collect();
         if !wrong.is_empty() {
             search = Search {
@@ -129,16 +132,27 @@ impl Document {
     }
 }
 
+/// What only one part may have.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Name<'a> {
+    /// An identifier in the document.
+    Id(&'a str),
+    /// A value in the bill of quantities with this serial number.
+    InBill(usize, &'a str),
+}
+
 /// The notices found so far, and what is needed for them.
 #[derive(Default)]
 struct Search<'a> {
     notices: Vec<Notice>,
-    /// How often each identifier occurs.
-    ids: HashMap<&'a str, usize>,
+    /// How many bills of quantities were reached.
+    bills: usize,
+    /// How often each name occurs.
+    names: HashMap<Name<'a>, usize>,
     /// The identifiers that references name.
     targets: Vec<&'a str>,
-    /// Those that are not unique or that no part has.
-    wrong: HashSet<&'a str>,
+    /// The names that are not unique or that no part has.
+    wrong: HashSet<Name<'a>>,
     /// The rules that were already worked out, because the same ones apply to all items.
     rules: BTreeMap<RulesKey, Rc<[Rule]>>,
 }
@@ -206,6 +220,9 @@ impl<'a> Search<'a> {
 
     /// Searches the fields of `node`, which is at `path` and has a place there.
     fn node(&mut self, node: &'a dyn Node, path: &Path<'_>, cx: &Cx<'static>) {
+        if (node as &dyn Any).is::<BillOfQuantities>() {
+            self.bills += 1;
+        }
         let is_choice = node.variant().is_some();
         let before = self.notices.len();
         let parts = node.parts();
@@ -240,6 +257,10 @@ impl<'a> Search<'a> {
                 continue;
             }
             self.values(field, &path);
+            let result = field.slot.result().filter(|_| field.member.unique);
+            if let Some(Some(text)) = result.and_then(|it| it.downcast_ref::<Option<String>>()) {
+                self.name(Name::InBill(self.bills, text), text, &path);
+            }
             let mut values = field.values.iter().map(|(_, value)| *value);
             if holds(field.rule.expected, own) && values.all(is_blank) {
                 self.add(&path, NoticeKind::Unanswered, "not answered yet");
@@ -275,7 +296,7 @@ impl<'a> Search<'a> {
             if cx.phase != Phase::Bid.code() && !is_empty(*value) {
                 let path = path.of_value(member, *number);
                 let text = format!(
-                    "not allowed in phase {} of version {}",
+                    "not allowed here in phase {} of version {}",
                     cx.phase, cx.version
                 );
                 self.add(&path, NoticeKind::NotAllowed, text);
@@ -288,12 +309,16 @@ impl<'a> Search<'a> {
 
     /// Reports a required field without a value, or what is required in it.
     fn missing(&mut self, field: &Field<'a, '_>, path: &Path<'_>) {
-        match (field.member.holds, field.slot.values().next()) {
-            (Holds::Always, Some(value)) => self.node(value, path, &field.rule.inner),
-            (Holds::Computed, _) => {
-                self.add(path, NoticeKind::Missing, "cannot be calculated");
-            }
-            _ => self.add(path, NoticeKind::Missing, "missing"),
+        if field.member.holds == Holds::Computed {
+            return self.add(path, NoticeKind::Missing, "cannot be calculated");
+        }
+        let before = self.notices.len();
+        // A struct without content is not in the file, but says what it needs.
+        if let Some(value) = field.slot.values().next() {
+            self.node(value, path, &field.rule.inner);
+        }
+        if self.notices.len() == before {
+            self.add(path, NoticeKind::Missing, "missing");
         }
     }
 
@@ -307,71 +332,49 @@ impl<'a> Search<'a> {
             }
             if rule.is_plain
                 && let Some(text) = (*value as &dyn Any).downcast_ref::<Text>()
-                && *text != text.unformatted()
             {
-                self.add(
-                    &path,
-                    NoticeKind::Malformed,
-                    "must be one line without formatting",
-                );
+                if *text != text.unformatted() {
+                    let text = "must be one line without formatting";
+                    self.add(&path, NoticeKind::Malformed, text);
+                }
+                self.format(&text.to_string(), rule.format, &path);
             }
             let Some(text) = value.text() else {
                 self.node(*value, &path, &rule.inner);
                 continue;
             };
-            self.text(text, field, &path);
-            if !holds(value.allowed(), &rule.inner) {
-                self.add(
-                    &path,
-                    NoticeKind::NotAllowed,
-                    format!("{text:?} is not allowed here"),
-                );
+            let allowed = match rule.values.filter(|values| !values.contains(&text)) {
+                Some(values) => Some(values.to_vec()),
+                None if holds(value.allowed(), &rule.inner) => None,
+                None => {
+                    let options = value.options().iter();
+                    let options = options.filter(|(when, _)| holds(when, &rule.inner));
+                    Some(options.map(|(_, text)| *text).collect())
+                }
+            };
+            if let Some(allowed) = allowed {
+                let text = format!("must be one of `{}`", allowed.join("`, `"));
+                self.add(&path, NoticeKind::NotAllowed, text);
             }
+            self.text(text, field, &path);
         }
     }
 
     fn text(&mut self, text: &'a str, field: &Field<'_, '_>, path: &Path<'_>) {
-        if let Some(allowed) = field.rule.values
-            && !allowed.contains(&text)
-        {
-            let allowed = allowed.join("`, `");
-            self.add(
-                path,
-                NoticeKind::NotAllowed,
-                format!("must be one of `{allowed}`"),
-            );
-        }
         if let Some(wrong) = text.chars().find(|c| !is_xml_char(*c)) {
             let text = format!("XML cannot contain the character {wrong:?}");
             self.add(path, NoticeKind::Malformed, text);
         }
         // A variant may have an annotation that its text can be missing.
         let is_open = field.member.holds == Holds::Variant && field.member.required.is_empty();
-        let Some(format) = field.rule.format.filter(|_| !(is_open && text.is_empty())) else {
-            return;
-        };
-        match format.check(text) {
-            Ok(()) => {}
-            Err(Fault::TooLong(text)) => self.add(path, NoticeKind::TooLong, text),
-            Err(Fault::Malformed(name)) => {
-                self.add(path, NoticeKind::Malformed, format!("must be {name}"));
-            }
-        }
+        let format = field.rule.format.filter(|_| !(is_open && text.is_empty()));
+        self.format(text, format, path);
         let id = text.trim_ascii();
         match format {
-            Format::Id => {
-                *self.ids.entry(id).or_default() += 1;
-                if self.wrong.contains(id) {
-                    self.add(
-                        path,
-                        NoticeKind::NotAllowed,
-                        format!("{id:?} is not unique"),
-                    );
-                }
-            }
-            Format::Reference => {
+            Some(Format::Id) => self.name(Name::Id(id), id, path),
+            Some(Format::Reference) => {
                 self.targets.push(id);
-                if self.wrong.contains(id) {
+                if self.wrong.contains(&Name::Id(id)) {
                     self.add(
                         path,
                         NoticeKind::NotAllowed,
@@ -380,6 +383,24 @@ impl<'a> Search<'a> {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn name(&mut self, name: Name<'a>, text: &str, path: &Path<'_>) {
+        *self.names.entry(name).or_default() += 1;
+        if self.wrong.contains(&name) {
+            let text = format!("{text:?} is not unique");
+            self.add(path, NoticeKind::NotAllowed, text);
+        }
+    }
+
+    fn format(&mut self, text: &str, format: Option<Format>, path: &Path<'_>) {
+        match format.map(|format| format.check(text)) {
+            None | Some(Ok(())) => {}
+            Some(Err(Fault::TooLong(text))) => self.add(path, NoticeKind::TooLong, text),
+            Some(Err(Fault::Malformed(name))) => {
+                self.add(path, NoticeKind::Malformed, format!("must be {name}"));
+            }
         }
     }
 
@@ -417,16 +438,16 @@ impl<'a> Search<'a> {
 
 impl<'a> Field<'a, '_> {
     fn is_present(&self) -> bool {
-        !self.values.is_empty() || self.slot.is_calculated()
+        !self.values.is_empty() || self.slot.result().is_some()
     }
 
-    /// Adds the names of the fields that have a value. Those of a struct that has no
-    /// element of its own and always exists belong to the same element, e.g. the flags of
-    /// an item.
+    /// Adds the names of the fields that have a value, also of one without a place: a bid
+    /// (84) keeps what the tender asks for. Those of a struct that has no element of its
+    /// own and always exists belong to the same element, e.g. the flags of an item.
     fn add_present(&self, present: &mut Vec<Present<'a>>) {
-        if self.is_present() {
-            let text = self.values.first().and_then(|(_, value)| value.text());
-            present.push((self.member.name, text));
+        let first = self.slot.values().next();
+        if self.is_present() || first.is_some_and(|value| !is_empty(value)) {
+            present.push((self.member.name, first.and_then(Node::text)));
         }
         if self.member.holds == Holds::Always {
             for (_, value) in &self.values {
@@ -444,7 +465,7 @@ impl<'a> Field<'a, '_> {
 /// exists with content.
 pub(crate) fn is_nothing(member: &Member, value: &dyn Node, cx: &Cx<'_>) -> bool {
     let is_struct = value.text().is_none() && value.variant().is_none();
-    let is_empty = |(_, slot): (_, &dyn Slot)| slot.is_empty() && !slot.is_calculated();
+    let is_empty = |(_, slot): (_, &dyn Slot)| slot.is_empty() && slot.result().is_none();
     member.is_inline(cx) && is_struct && value.parts().into_iter().all(is_empty)
 }
 
@@ -455,13 +476,20 @@ fn is_empty(value: &dyn Node) -> bool {
     value.text().is_none() && value.variant().is_none() && slots.all(<dyn Slot>::is_empty)
 }
 
-/// Whether the value contains no text.
+/// Whether the bidder has not filled in the value. Dots or a line only mark its place.
 fn is_blank(value: &dyn Node) -> bool {
+    let is_open = |text: &str| {
+        let mut chars = text.chars();
+        chars.all(|c| c.is_whitespace() || matches!(c, '.' | '…' | '_'))
+    };
+    if let Some(text) = (value as &dyn Any).downcast_ref::<Text>() {
+        return is_open(&text.to_string());
+    }
     let mut inner = value
         .parts()
         .into_iter()
         .flat_map(|(_, slot)| slot.values());
-    value.text().is_none_or(|text| text.trim_ascii().is_empty()) && inner.all(is_blank)
+    value.text().is_none_or(is_open) && inner.all(is_blank)
 }
 
 /// Gives the notices about the parts of `node` its identifier, unless they already have
@@ -477,17 +505,6 @@ pub(crate) fn assign_id<'n>(notices: impl IntoIterator<Item = &'n mut Notice>, n
     {
         open.for_each(|notice| notice.id = Some(id.to_owned()));
     }
-}
-
-/// The identifier of a part of the document, or of the value of a choice.
-fn id(node: &dyn Node) -> Option<&str> {
-    let mut values = (node.parts().into_iter())
-        .flat_map(|(member, slot)| slot.values().map(move |value| (member, value)));
-    if node.variant().is_some() {
-        return id(values.next()?.1);
-    }
-    let (_, value) = values.find(|(member, _)| member.is_id())?;
-    value.text()
 }
 
 /// The path from the document to a value.

@@ -9,15 +9,14 @@ from bimrails_gaeb import (
     BillOfQuantities,
     Breakdown,
     Category,
+    Content,
     Description,
     Document,
     Entry,
     Error,
     Item,
     MarkupItem,
-    MaterialItem,
     Price,
-    Span,
     Text,
     TextNode,
     TextSource,
@@ -61,11 +60,10 @@ class Row(NamedTuple):
         return self._replace(above=above, id=names.get(self.id, self.id))
 
 
-def _rows(content: Any, above: tuple[str, ...] = ()) -> list[Row]:
+def _rows(content: Content | None, above: tuple[str, ...] = ()) -> list[Row]:
     """The entries of the bill from top to bottom."""
-    entries: Any = content.value if content else ()
     rows: list[Row] = []
-    for entry in entries:
+    for entry in content.value if content else ():
         value = entry.value
         kind = type(value).__name__
         kind = "Item" if kind.endswith("Item") else kind
@@ -87,18 +85,17 @@ def _parts(document: Document) -> dict[str | None, Any]:
     document = edit(
         document,
         MarkupItem,
-        lambda it: it.__replace__(items=(), marked_quantities=()),
+        lambda it: it.__replace__(marked_quantities=()),
     )
     parts: dict[str | None, Any] = {}
-    entries: tuple[Any, ...] = find_all(document, Entry)
-    for entry in entries:
+    for entry in find_all(document, Entry):
         id = entry.value.id
         value = entry.value.__replace__(id=None)
         if isinstance(value, Category):
             value = value.__replace__(content=None, number=None)
-        elif isinstance(value, Item | MarkupItem | MaterialItem):
+        elif isinstance(value, Item | MarkupItem):
             value = value.__replace__(number=None, index=None)
-        parts[id] = type(entry)(value)
+        parts[id] = (type(entry), value)
     return parts
 
 
@@ -147,8 +144,7 @@ def _changed_links(links: list[Link], old: set[str], new: set[str]) -> list[Link
 
 
 def _new_entry(id: str | None, kind: str) -> Entry:
-    span = TextNode.Span(Span(text="Mauerwerk"))
-    title = Text(content=[TextNode.Paragraph(Text(content=[span]))])
+    title = Text.from_str("Mauerwerk")
     if kind == "Category":
         return Entry.Category(Category(id=id, number="1", title=title))
     text = Text(content=[TextNode.Text(title)])
@@ -234,8 +230,7 @@ def _any_change(document: Document, new_id: str, data: st.DataObject) -> Change:
     if kind == "copy" and entry:
         names = {row.id: COPY + row.id for row in entry}
         copy = [row.renamed(names) for row in entry]
-        entries: tuple[Any, ...] = find_all(document, Entry)
-        new = next(it for it in entries if it.value.id == id)
+        new = next(it for it in find_all(document, Entry) if it.value.id == id)
         apply = partial(insert_entry, document, new, **place)
         return Change(apply, _moved(rows, copy, place))
     rest = [row for row in rows if row not in entry]

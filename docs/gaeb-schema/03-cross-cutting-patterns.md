@@ -35,12 +35,12 @@ can be assigned to one or more **catalogues**:
 - cost groups according to DIN 276 (editions 1981 to 2018)
 - places (e.g. construction phase, room)
 - trades
-- cost centres
+- cost units
 - BIM objects
 - other catalogues of the user
 
 This allows **evaluations across the breakdown of the work**: the BoQ is structured by
-trades, yet the costs can be summed by cost groups, cost centres or construction phases. A
+trades, yet the costs can be summed by cost groups, cost units or construction phases. A
 BIM object is identified by its GUID.
 
 The catalogues used are named **once per transaction** (in the BoQ, in the cost
@@ -71,16 +71,11 @@ Sum of the items
 A discount is distributed to the tax rates in proportion to their sums. What rounding leaves
 over goes to the largest sum, or to the one with the higher rate if several are the largest.
 
-A [bid](processes/bill-of-quantities.md#bid-84) (84) can lack quantities and has no marks for
-alternatives and provisional items. Both follow from its totals: the quantity is the total
-divided by the unit price, and an item that does not count has no total. The official sample
-file of version 3.1 shows a total for alternatives all the same, so read on its own, its sum
-is too high.
-
 ## Change orders
 
 The whole BoQ, categories, items, markup items, remarks and performance descriptions can
-be assigned to a **change order** (Nachtrag) by its number. BoQ, category, item and markup
+be assigned to a **change order** (Nachtrag) by its number. 0 stands for the main contract and
+999 for all work ordered so far. BoQ, category, item and markup
 item also have a status. The status of an item takes precedence over that of the change
 order.
 
@@ -106,8 +101,11 @@ initiator, reasons, date of the award and name of the contract BoQ. The exchange
 the values `CallChangOrder`, `SupplBid` and `SupplAgree`. GAEB does not explain them; by
 their names they stand for request, change order bid and change order agreement.
 
-GAEB does not say which status counts towards a total. In practice, rejected and withdrawn
-change orders do not.
+GAEB says only for the invoice which status counts. For the other phases, we derive it from
+who writes the file for whom. The contractor offers all work of the change order in the bid,
+so all of it counts there. In the order, the client says what is ordered, and the contractor
+confirms this. Only approved work is ordered, so nothing else counts: not what is accepted
+in principle, and not what the contractor still demands with an objection.
 
 ## Variants and alternatives
 

@@ -8,7 +8,7 @@
 //! |---|---|
 //! | 1 to 11 | unused in GAEB files |
 //! | 12 | index of a subtotal |
-//! | 13 | mark, see [`Calculation::mark`] |
+//! | 13 | `*` for a row with a text, otherwise see [`Calculation::mark`] |
 //! | 14 to 22 | explanation |
 //! | 23 to 29 | minus sign and factor |
 //! | 30 and 31 | number of the formula |

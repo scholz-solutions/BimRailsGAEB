@@ -4,8 +4,8 @@
 
 use darling::util::{Flag, Override};
 use darling::{FromDeriveInput, FromField, FromMeta, FromVariant, ast};
-use proc_macro2::{Literal, TokenStream};
-use quote::{format_ident, quote};
+use proc_macro2::{Literal, Span, TokenStream};
+use quote::{format_ident, quote, quote_spanned};
 use syn::Error;
 use syn::spanned::Spanned;
 
@@ -41,8 +41,8 @@ pub(crate) struct Container {
     /// The elements that hold the texts of a value list with `texts`, separated
     /// by spaces.
     pub(crate) elements: Option<String>,
-    /// A condition and the names of the only fields that are allowed where it
-    /// holds, e.g. `31: id number`. It is short for `forbidden` on all others.
+    /// A condition and the names of the only fields or variants that are allowed where
+    /// it holds, e.g. `31: id number`. It is short for `forbidden` on all others.
     /// Several are separated by `|`.
     fields: Option<String>,
 }
@@ -52,8 +52,8 @@ impl Container {
         valued(self.namespace.as_deref(), |t| Ok(quote!(#t)))
     }
 
-    /// The condition from `fields` under which the field `name` is not allowed.
-    /// `names` are the names of all fields.
+    /// The condition from `fields` under which the field or variant `name` is not
+    /// allowed. `names` are the names of all of them.
     fn forbidden(&self, name: &str, names: &[String]) -> Result<Cond, String> {
         let Some(fields) = &self.fields else {
             return Ok(Cond::default());
@@ -62,7 +62,7 @@ impl Container {
             let (when, fields) = list.split_once(": ").ok_or("expected a condition")?;
             let fields: Vec<_> = fields.split_whitespace().collect();
             if let Some(unknown) = fields.iter().find(|f| !names.iter().any(|n| n == *f)) {
-                return Err(format!("unknown field `{unknown}`"));
+                return Err(format!("`fields` has the unknown name `{unknown}`"));
             }
             Ok(if fields.contains(&name) {
                 cond
@@ -111,13 +111,16 @@ pub(crate) struct Field {
     /// Condition under which the bidder has to give the value, although the file is
     /// valid without it.
     expected: Option<String>,
-    /// How many values are allowed, if some version allows more than another, e.g.
-    /// `3.1: 1`.
+    /// No two values in a bill of quantities may be the same. GAEB requires it, but its
+    /// schemas cannot express it. Only for a calculated text.
+    unique: Flag,
+    /// How many values are allowed at most, e.g. `3` or `3.1: 1`.
     most: Option<String>,
-    /// Condition under which the struct makes no sense without this field. If a
-    /// conversion has to leave out the field, it leaves out the whole struct,
-    /// which must be in an `Option` or `Vec`.
-    essential: Option<String>,
+    /// The struct makes no sense without this field; optionally only under a
+    /// condition. If a conversion has to leave out the field, or loses all
+    /// references in it, it leaves out the whole struct, which must be in an
+    /// `Option` or `Vec`.
+    essential: Option<Override<String>>,
     /// Fields of which one must have a value if this one has; for the syntax see
     /// [`links`](Self::links).
     requires: Option<String>,
@@ -178,19 +181,38 @@ pub(crate) fn words(text: &str) -> TokenStream {
 }
 
 /// The `crate::format::Format` for its name and numbers, e.g. `Text(40)` for `text 40`.
-fn format(text: &str) -> Tokens {
+/// The compiler checks them and reports a mistake at `span`.
+fn format(text: &str, span: Span) -> Tokens {
     let mut words = text.split_whitespace();
-    let name = words.next().unwrap_or_default();
+    let name = words.next().ok_or("expected a format")?;
     let numbers = words.map(|word| word.parse().map(Literal::i64_unsuffixed));
     let numbers: Result<Vec<_>, _> = numbers.collect();
     let numbers = numbers.map_err(|_| format!("`{text}` has something else than numbers"))?;
-    let name = format_ident!("{}{}", name[..1].to_uppercase(), &name[1..]);
-    let numbers = (!numbers.is_empty()).then(|| quote!((#(#numbers),*)));
-    Ok(quote!(crate::format::Format::#name #numbers))
+    let (first, rest) = name.split_at(1);
+    let name = format_ident!("{}{rest}", first.to_uppercase(), span = span);
+    let numbers = (!numbers.is_empty()).then(|| quote_spanned!(span=> (#(#numbers),*)));
+    Ok(quote_spanned!(span=> crate::format::Format::#name #numbers))
 }
 
 fn cond(text: Option<&str>) -> Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
+}
+
+/// The condition of an annotation that always holds if it has none.
+fn flag(annotation: Option<&Override<String>>) -> Result<Cond, String> {
+    match annotation {
+        Some(Override::Inherit) => Ok(Cond::always()),
+        Some(Override::Explicit(text)) => Cond::parse(text),
+        None => Ok(Cond::default()),
+    }
+}
+
+/// Whether the type has this name, without its module and arguments.
+fn is_named(ty: Option<&syn::Type>, name: &str) -> bool {
+    let Some(syn::Type::Path(ty)) = ty else {
+        return false;
+    };
+    ty.path.segments.last().is_some_and(|it| it.ident == name)
 }
 
 /// The table entries of a field or variant.
@@ -203,13 +225,16 @@ impl Field {
     /// Makes the table entries. `names` are the names of all fields.
     pub(crate) fn entry(&self, container: &Container, names: &[String]) -> syn::Result<Entry> {
         let span = self.ident.as_ref().map_or(self.ty.span(), Spanned::span);
-        let member = self.member(container, names);
+        if self.path.is_none() && !is_named(Some(&self.ty), "Computed") {
+            return Err(Error::new(span, "expected `path`"));
+        }
+        let member = self.member(container, names, span);
         let member = member.map_err(|e| Error::new(span, e))?;
         let binding = self.binding().map_err(|e| Error::new(span, e))?;
         Ok(Entry { member, binding })
     }
 
-    fn member(&self, container: &Container, names: &[String]) -> Tokens {
+    fn member(&self, container: &Container, names: &[String], span: Span) -> Tokens {
         let name = self.ident.as_ref().map(ToString::to_string);
         let (ty, name) = (&self.ty, name.unwrap_or_default());
         let inline = valued(self.path.as_deref(), |t| {
@@ -224,15 +249,12 @@ impl Field {
             let most: usize = t.parse().map_err(|_| format!("`{t}` is not a number"))?;
             Ok(quote!(#most))
         })?;
-        let format = valued(self.format.as_deref(), format)?;
-        let required = match &self.required {
-            Some(Override::Inherit) => Cond::always(),
-            Some(Override::Explicit(text)) => Cond::parse(text)?,
-            None => Cond::default(),
-        };
+        let format = valued(self.format.as_deref(), |t| format(t, span))?;
+        let required = flag(self.required.as_ref())?;
         let expected = cond(self.expected.as_deref())?;
         let plain = cond(self.plain.as_deref())?;
-        let essential = cond(self.essential.as_deref())?;
+        let unique = self.unique.is_present();
+        let essential = flag(self.essential.as_ref())?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
             name: #name,
@@ -246,6 +268,7 @@ impl Field {
             required: #required,
             expected: #expected,
             plain: #plain,
+            unique: #unique,
             most: #most,
             essential: #essential,
             links: &[#(#links),*],
@@ -264,7 +287,6 @@ impl Field {
             wrapper: #wrapper,
             before: #before,
             bare: false,
-            present: <#value as crate::xml::read::Read>::present,
             variants: || <#value as crate::xml::binding::Bindings>::BINDINGS,
         })
     }
@@ -309,10 +331,7 @@ impl Variant {
 
     /// Whether the value is in a `Box`.
     pub(crate) fn is_boxed(&self) -> bool {
-        let Some(syn::Type::Path(ty)) = self.ty() else {
-            return false;
-        };
-        ty.path.segments.last().is_some_and(|it| it.ident == "Box")
+        is_named(self.ty(), "Box")
     }
 
     /// The type of a variant whose value is the whole content of an element.
@@ -322,18 +341,19 @@ impl Variant {
         self.ty().filter(|_| path.ends_with('*'))
     }
 
-    /// The table entries of a variant of a choice.
-    pub(crate) fn entry(&self) -> syn::Result<Entry> {
+    /// Makes the table entries of a variant of a choice. `names` are the names of all
+    /// variants.
+    pub(crate) fn entry(&self, container: &Container, names: &[String]) -> syn::Result<Entry> {
         let error = |e| Error::new(self.ident.span(), e);
         if self.path.is_none() {
             return Err(error("expected `path`".to_owned()));
         }
-        let member = self.member().map_err(error)?;
+        let member = self.member(container, names).map_err(error)?;
         let binding = self.binding().map_err(error)?;
         Ok(Entry { member, binding })
     }
 
-    fn member(&self) -> Tokens {
+    fn member(&self, container: &Container, names: &[String]) -> Tokens {
         let name = self.ident.to_string();
         let role = valued(self.role.as_deref(), |t| Ok(quote!(#t)))?;
         let holds = self.content().map_or_else(
@@ -341,8 +361,8 @@ impl Variant {
             |ty| quote!(<#ty as crate::node::Field>::HOLDS),
         );
         let only = self.place.cond()?;
-        let forbidden = cond(self.forbidden.as_deref())?;
-        let format = valued(self.format.as_deref(), format)?;
+        let forbidden = cond(self.forbidden.as_deref())?.or(container.forbidden(&name, names)?);
+        let format = valued(self.format.as_deref(), |t| format(t, self.ident.span()))?;
         // A `wrapper` without a text says that there is no value yet.
         let is_required = self.content().is_none() && !self.wrapper.is_present();
         let required = is_required.then(Cond::always).unwrap_or_default();
@@ -359,6 +379,7 @@ impl Variant {
             expected: &[],
             plain: &[],
             most: &[],
+            unique: false,
             essential: &[],
             links: &[],
         }))
@@ -380,7 +401,6 @@ impl Variant {
             wrapper: #wrapper,
             before: &[],
             bare: #bare,
-            present: |_, _| true,
             variants: #variants,
         })
     }

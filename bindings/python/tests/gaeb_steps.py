@@ -18,18 +18,16 @@ from bimrails_gaeb import (
     CostDetermination,
     CostEntry,
     CostSection,
+    Creation,
     Description,
     Document,
     Entry,
     Item,
     LotGroup,
-    MarkedQuantity,
     MarkupItem,
-    MaterialItem,
     Price,
     Product,
     Project,
-    Span,
     Text,
     TextComplement,
     TextNode,
@@ -47,7 +45,7 @@ from lxml import etree
 Step: TypeAlias = Callable[[Document], Document]
 
 # The entries for which the bidder of a time contract gives a markup.
-MARKED_UP = Entry.Category | Entry.Material | Entry.ContractorMarkup
+MARKED_UP = Entry.Category | Entry.ContractorMarkup
 WITH_TOTALS = (BillOfQuantities, Category, LotGroup)
 
 
@@ -179,9 +177,7 @@ def _with_common_items(document: Document, phase: str) -> Document:
             flags = entry.value.flags.__replace__(hourly="Yes")
             return Entry.Item(entry.value.__replace__(flags=flags))
         if isinstance(entry, Entry.ClientMarkup | Entry.ContractorMarkup):
-            marked = [MarkedQuantity(item=id) for id in entry.value.items]
-            new = {"items": (), "kind": "ListInSubQty", "marked_quantities": marked}
-            return Entry.MarkupItem(entry.value.__replace__(**new))
+            return Entry.MarkupItem(entry.value.__replace__(kind="ListInSubQty"))
         return entry
 
     return edit(document, Entry, change)
@@ -200,7 +196,7 @@ def _with_references(document: Document, phase: str) -> Document:
     """Gives the items of an individual order their numbers in the time contract."""
     if phase != "86ZE" or document.phase == phase:
         return document
-    for kind in (Item, MarkupItem, MaterialItem):
+    for kind in (Item, MarkupItem):
         document = edit(document, kind, _with_reference)
     return document
 
@@ -272,10 +268,8 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     def fill(complement: TextComplement) -> TextComplement:
         if complement.completed_by != "Bidder":
             return complement
-        span = TextNode.Span(Span(text=data.draw(words)))
-        return complement.__replace__(
-            body=Text(content=[TextNode.Paragraph(Text(content=[span]))])
-        )
+        answer = Text.from_str(data.draw(words))
+        return complement.__replace__(body=Text(content=[TextNode.Paragraph(answer)]))
 
     bidder = ContractParty(address=ADDRESS)
     steps: list[Step] = [
@@ -288,9 +282,9 @@ def steps_to_a_bid(document: Document, data: st.DataObject) -> list[Step]:
     ]
     if is_time:
         markup = data.draw(percent)
-        kinds = (Category, MaterialItem, MarkupItem)
-        steps += [_every(kind, markup=markup) for kind in kinds]
+        steps += [_every(kind, markup=markup) for kind in (Category, MarkupItem)]
         steps.append(_every(AwardInfo, bid_date="2026-12-24"))
+        steps.append(_every(Creation, time="12:00:00", software="a", converter="b"))
     else:
         # Not every bidder repeats the VAT rate of the client.
         totals = Totals(vat_percent=data.draw(st.none() | st.just("7")))
@@ -319,14 +313,14 @@ def vat_rates(document: Document) -> list[str | None]:
     return [part.totals.vat_percent for part in parts]
 
 
-def answers(document: Document) -> list[str | None]:
+def answers(document: Document) -> list[Any]:
     """The prices, markups, products and text complements of the bidder."""
     texts = find_all(document, TextComplement)
     items = find_all(document, Item)
     entries = find_all(document, Entry)
     return [
         *[it.value.markup for it in entries if isinstance(it, MARKED_UP)],
-        *[repr(text.body) for text in texts if text.completed_by == "Bidder"],
+        *[text.body for text in texts if text.completed_by == "Bidder"],
         *[it.markup or (it.price.unit if it.price else None) for it in items],
         *[item.product.articles[0].brand if item.product else None for item in items],
     ]

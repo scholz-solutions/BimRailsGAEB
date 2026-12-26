@@ -42,7 +42,7 @@ def edit(within: P, kind: type[T], change: Callable[[T], T]) -> P:
         def answer(complement: TextComplement) -> TextComplement:
             if complement.mark != "1":
                 return complement
-            return complement.__replace__(body=text)
+            return complement.__replace__(body=text, empty=None)
 
         def fill_in(item: Item) -> Item:
             return edit(item, TextComplement, answer) if item.id == item_id else item

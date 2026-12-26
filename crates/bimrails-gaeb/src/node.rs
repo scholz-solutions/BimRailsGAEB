@@ -41,6 +41,11 @@ pub(crate) trait Node: Any {
         &[Clause::ALWAYS]
     }
 
+    /// The texts of a value list, with the condition where each may be written.
+    fn options(&self) -> &'static [(Cond, &'static str)] {
+        &[]
+    }
+
     /// Replaces a value of a value list by the one named in its annotation
     /// `instead`. Returns false if it has none.
     fn substitute(&mut self) -> bool {
@@ -62,9 +67,9 @@ pub(crate) trait Slot {
     /// The value with this index, unless the place is empty.
     fn value(&self, index: usize) -> Option<&dyn Node>;
 
-    /// Whether the field is calculated and has a result.
-    fn is_calculated(&self) -> bool {
-        false
+    /// The result, if the field is calculated and has one.
+    fn result(&self) -> Option<&dyn Any> {
+        None
     }
 
     /// Calls `keep` with the index of each value and the value, and removes
@@ -176,7 +181,7 @@ impl<T> Field for Computed<T> {
 }
 
 /// Calculated fields are invisible to searching and editing.
-impl<T: Default + PartialEq> Slot for Computed<T> {
+impl<T: Default + PartialEq + 'static> Slot for Computed<T> {
     fn size(&self) -> usize {
         0
     }
@@ -185,8 +190,8 @@ impl<T: Default + PartialEq> Slot for Computed<T> {
         None
     }
 
-    fn is_calculated(&self) -> bool {
-        **self != T::default()
+    fn result(&self) -> Option<&dyn Any> {
+        (**self != T::default()).then_some(&**self)
     }
 
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
@@ -210,6 +215,17 @@ pub(crate) fn walk(node: &mut dyn Node, forget: bool, change: &mut dyn FnMut(&mu
         });
     }
     change(node);
+}
+
+/// The identifier of a part of the document, or of the value of a choice.
+pub(crate) fn id(node: &dyn Node) -> Option<&str> {
+    let mut values = (node.parts().into_iter())
+        .flat_map(|(member, slot)| slot.values().map(move |value| (member, value)));
+    if node.variant().is_some() {
+        return id(values.next()?.1);
+    }
+    let (_, value) = values.find(|(member, _)| member.is_id())?;
+    value.text()
 }
 
 /// Removes the results of all calculated fields in `node`.

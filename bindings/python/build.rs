@@ -109,17 +109,32 @@ fn structure(item: &ItemStruct, enums: &Enums) -> TokenStream {
             }
 
             /// Returns a copy with changed fields, as `copy.replace` does.
-            #[pyo3(signature = (**changes))]
-            fn __replace__<'py>(
-                slf: &Bound<'py, Self>,
-                changes: Option<&Bound<'py, PyDict>>,
-            ) -> PyResult<Bound<'py, Self>> {
-                replace(slf, &[#(stringify!(#names)),*], changes)
+            #[pyo3(signature = (*, #(#names = Replacement::None),*))]
+            #[allow(clippy::too_many_arguments, reason = "keywords in Python")]
+            fn __replace__(
+                &self,
+                #(#names: Replacement<<#types as Bridge>::Object>),*
+            ) -> PyResult<Self> {
+                let mut object = self.0.clone();
+                #(#names.put(&mut object.#fields)?;)*
+                edit(&mut object, |_: &mut #name| {});
+                Ok(Self(object))
             }
         }
     });
     let text = (name == "Text").then(|| {
         quote! {
+            /// Makes a text without formatting, with a line break between two lines.
+            ///
+            /// In `Description.outline` and `Description.detail`, it goes into a
+            /// `TextNode.Text`::
+            ///
+            ///     Text(content=[TextNode.Text(Text.from_str("Brickwork"))])
+            #[staticmethod]
+            fn from_str(text: &str) -> Self {
+                Self(Text::from(text))
+            }
+
             fn __str__(&self) -> String {
                 self.0.to_string()
             }
@@ -300,6 +315,14 @@ fn choice(item: &ItemEnum) -> TokenStream {
 
         #[pymethods]
         impl #class {
+            /// What the variant contains. Variants without content do not have it.
+            // Each variant with content has a getter of its own. This one tells type
+            // checkers that a value of any variant can have it.
+            #[getter]
+            fn value(&self) -> PyResult<Py<PyAny>> {
+                Err(PyAttributeError::new_err("the variant has no content"))
+            }
+
             #methods
         }
 

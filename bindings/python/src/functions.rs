@@ -7,27 +7,11 @@ use bimrails_gaeb::model::Entry;
 use bimrails_gaeb::{Document, Notice, Phase, Place, Version};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
-use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
+use pyo3::pybacked::PyBackedBytes;
 use pyo3::types::{PyBytes, PyTuple, PyType};
 
 use crate::bridge::{Bridge, Functions, Tuple, changed, error, repr};
 use crate::model::{PyDocument, PyEntry, functions};
-
-/// The content of a file.
-#[derive(FromPyObject)]
-pub enum File {
-    Bytes(PyBackedBytes),
-    Text(PyBackedStr),
-}
-
-impl AsRef<[u8]> for File {
-    fn as_ref(&self) -> &[u8] {
-        match self {
-            Self::Bytes(bytes) => bytes,
-            Self::Text(text) => text.as_bytes(),
-        }
-    }
-}
 
 /// Reads a GAEB XML document of any version.
 ///
@@ -47,14 +31,13 @@ impl AsRef<[u8]> for File {
 /// vendor, are ignored. They are missing when the document is written again.
 ///
 /// Args:
-///     data: The bytes of the file, which say themselves which encoding they have. A
-///         `str` works too.
+///     data: The bytes of the file, which say themselves which encoding they have.
 ///
 /// Raises:
 ///     Error: The file is truncated, is not XML or is nested too deeply, its
 ///         encoding is unknown or wrong, or its version or phase is missing or unknown.
 #[pyfunction]
-pub fn from_xml(py: Python<'_>, data: File) -> PyResult<PyDocument> {
+pub fn from_xml(py: Python<'_>, data: PyBackedBytes) -> PyResult<PyDocument> {
     let document = py.detach(|| Document::from_xml(data));
     document.map(PyDocument).map_err(error)
 }
@@ -103,12 +86,13 @@ impl PyNotice {
     /// - `left out`: the target of the conversion does not allow the value
     /// - `replaced`: the conversion put another value in its place
     /// - `missing`: the version and phase require the field
-    /// - `unanswered`: the bidder has not answered yet: a price, a percentage or a text
-    ///   complement. The file is valid without it.
+    /// - `unanswered`: the bidder has not answered yet: a price, a percentage, a
+    ///   requested quantity or a text complement. The file is valid without it.
     /// - `too long`: the text or number is longer than the version and phase allow
     /// - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
     ///   or a number is out of range
-    /// - `not allowed`: the version and phase do not allow the value here
+    /// - `not allowed`: the version and phase do not allow the value here, or it has to be
+    ///   unique
     #[getter]
     fn kind(&self) -> &str {
         self.0.kind.name()
@@ -154,22 +138,22 @@ pub fn notices(py: Python<'_>, document: &PyDocument) -> Tuple<PyNotice> {
 /// Converts a document to another version, phase or both.
 ///
 /// Content that the target does not allow is left out, e.g. the prices of a
-/// cost estimate (82) in a tender (83). Converting to the current phase removes
-/// everything that the phase does not allow. Without `phase`, only the version
-/// decides.
+/// cost estimate (82) in a tender (83). Without `phase`, the document keeps its phase.
+/// Version 3.1 allows nearly the same content in every phase. So give the phase to
+/// remove what does not belong to it, e.g. prices in a tender (83).
 ///
 /// Nothing is made up. If the target requires more, such as the bidder of a bid,
 /// the caller has to add it. What the document already contains is used: the items
 /// of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 ///
 /// If the version or phase changes, `creation` loses the names and the certificate of
-/// the programs that wrote the old file, unless the schema requires them. The caller
-/// sets the new ones.
+/// the programs that wrote the old file. The caller sets the new ones.
 ///
 /// An entry that is marked as dropped is left out as a whole if the target does not
 /// allow the mark. Only a bid (84) keeps it. In a new invoice (89, 89B), discounts that
 /// are amounts become percentages, so that a partial invoice contains only a part of
-/// them.
+/// them. The quantities to which a markup item applies are reduced to the billed part. An
+/// agreed lump sum stays.
 ///
 /// A bid (84) keeps what its file cannot contain, for example which items are
 /// alternatives, because its amounts depend on it. It is reported here, and `to_xml`
@@ -182,7 +166,9 @@ pub fn notices(py: Python<'_>, document: &PyDocument) -> Tuple<PyNotice> {
 ///     phase: The number of the phase, e.g. `83`.
 ///
 /// Returns:
-///     The new document, and what was left out or replaced.
+///     The new document, and what was left out or replaced. Content that the target only
+///     writes in another way is not listed, for example a list in the long text of a
+///     time contract, which becomes paragraphs without numbers.
 ///
 /// Raises:
 ///     Error: The version or phase is unknown, or the version does not have the phase.
@@ -201,15 +187,19 @@ pub fn convert(
     Ok((document, Tuple(changes)))
 }
 
-/// Copies the answers of a bid (84) into the tender it answers: the bidder, the
-/// prices, the text complements and so on. Everything else stays as in the
-/// tender.
+/// Copies the answers of a bid (84, or 84Z of a time contract) into the tender it
+/// answers: the bidder, the prices or markups, the text complements and so on.
+/// Everything else stays as in the tender.
+///
+/// Entries are matched by their ordinal numbers. Those that the bid does not contain
+/// stay as they are.
 ///
 /// The result keeps the phase of the tender. Use `convert` to turn it into an
-/// order (86).
+/// order (86 or 86ZR).
 ///
 /// Raises:
-///     Error: The document is not a bid, or it answers another tender.
+///     Error: `bid` is not a bid or answers another tender, or `tender` is already an
+///         order or an invoice.
 #[pyfunction]
 pub fn take_over_bid(
     py: Python<'_>,
@@ -240,6 +230,10 @@ pub fn find_all<'py>(
     kind: &Bound<'py, PyType>,
 ) -> PyResult<Bound<'py, PyTuple>> {
     let find_all = functions(kind, |class| kind.is(class))?.find_all;
+    if let Ok(document) = within.cast::<PyDocument>() {
+        // Any other part has to be copied first, which takes long for a whole bill.
+        return find_all(kind.py(), &document.get().0);
+    }
     let part = (functions_of(within)?.part)(within)?;
     find_all(kind.py(), &*part)
 }

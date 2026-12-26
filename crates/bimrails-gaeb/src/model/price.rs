@@ -12,8 +12,7 @@ pub struct Currency {
     #[gaeb(
         path = "@iso +code: Cur/@ISO | Cur",
         values = "Z: EUR",
-        format = "!@iso: text 4",
-        required = "Z | @iso <invoice>"
+        format = "!@iso: text 4"
     )]
     pub code: Option<String>,
     /// Name.
@@ -136,8 +135,16 @@ pub struct VatPart {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CashDiscount {
     /// Period of payment in days.
-    #[gaeb(path = "CashDiscDays", excludes = "date", required = "!+date")]
-    pub days: Option<PaymentDays>,
+    #[gaeb(
+        path = "CashDiscDays/@Days",
+        excludes = "date",
+        format = "positive",
+        required = "!+date !+day_kind"
+    )]
+    pub days: Option<String>,
+    /// Which days count.
+    #[gaeb(path = "CashDiscDays/@TypeOfDays", excludes = "date")]
+    pub day_kind: Option<DayKind>,
     /// Date of payment.
     #[gaeb(path = "CashDiscDate", format = "date")]
     pub date: Option<String>,
@@ -148,17 +155,6 @@ pub struct CashDiscount {
         required
     )]
     pub percent: Option<String>,
-}
-
-/// A period of payment in days.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-pub struct PaymentDays {
-    /// Number of days.
-    #[gaeb(path = "@Days", format = "positive")]
-    pub days: Option<String>,
-    /// Which days count.
-    #[gaeb(path = "@TypeOfDays")]
-    pub kind: Option<DayKind>,
 }
 
 /// Which days count.

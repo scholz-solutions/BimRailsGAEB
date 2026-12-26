@@ -2,7 +2,6 @@
 
 use bimrails_gaeb::{Amount, Document, Part, edit, find_all};
 use pyo3::IntoPyObjectExt;
-use pyo3::PyClass;
 use pyo3::conversion::FromPyObjectOwned;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -142,10 +141,40 @@ impl<'py, T: IntoPyObject<'py>> IntoPyObject<'py> for Tuple<T> {
 impl<'py, T: FromPyObjectOwned<'py>> FromPyObject<'_, 'py> for Tuple<T> {
     type Error = PyErr;
     #[cfg(feature = "stubs")]
-    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = <Vec<T> as FromPyObject<'_, '_>>::INPUT_TYPE;
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = pyo3::type_hint_subscript!(
+        pyo3::type_hint_identifier!("collections.abc", "Sequence"),
+        <T as FromPyObject<'_, '_>>::INPUT_TYPE
+    );
 
     fn extract(object: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
         object.extract().map(Self)
+    }
+}
+
+/// A parameter of `__replace__`.
+pub enum Replacement<T> {
+    /// It was not given.
+    None,
+    Value(T),
+}
+
+impl<T> Replacement<T> {
+    /// Puts the value into the field, if there is one.
+    pub fn put(self, field: &mut impl Bridge<Object = T>) -> PyResult<()> {
+        if let Self::Value(value) = self {
+            *field = Bridge::from_python(value)?;
+        }
+        Ok(())
+    }
+}
+
+impl<'py, T: FromPyObjectOwned<'py>> FromPyObject<'_, 'py> for Replacement<T> {
+    type Error = PyErr;
+    #[cfg(feature = "stubs")]
+    const INPUT_TYPE: pyo3::inspect::PyStaticExpr = <T as FromPyObject<'_, '_>>::INPUT_TYPE;
+
+    fn extract(object: Borrowed<'_, 'py, PyAny>) -> PyResult<Self> {
+        object.extract().map(Self::Value).map_err(Into::into)
     }
 }
 
@@ -160,31 +189,18 @@ pub fn fields<'py>(object: &Bound<'py, PyAny>, names: &[&str]) -> PyResult<Bound
     Ok(fields)
 }
 
-/// Calls the constructor with the fields of the object and the changes.
-pub fn replace<'py, T: PyClass>(
-    object: &Bound<'py, T>,
-    names: &[&str],
-    changes: Option<&Bound<'py, PyDict>>,
-) -> PyResult<Bound<'py, T>> {
-    let fields = fields(object.as_any(), names)?;
-    if let Some(changes) = changes {
-        fields.update(changes.as_mapping())?;
-    }
-    let new = object.as_any().get_type().call((), Some(&fields))?;
-    Ok(new.cast_into()?)
-}
-
-/// The call that creates the object, without the fields that have no value.
+/// The call that creates the object, without the fields that have no value. Of a long
+/// list it says only the length, so that a bill can be printed.
 pub fn repr(object: &Bound<'_, PyAny>, names: &[&str]) -> PyResult<String> {
     let mut arguments = Vec::new();
     for (name, value) in fields(object, names)? {
-        let is_empty = match value.cast::<PyTuple>() {
-            Ok(values) => values.iter().all(|value| value.is_none()),
-            Err(_) => value.is_none(),
+        let value = match value.cast::<PyTuple>() {
+            Ok(values) if values.iter().all(|value| value.is_none()) => continue,
+            Ok(values) if values.len() > 6 => format!("<{} values>", values.len()),
+            _ if value.is_none() => continue,
+            _ => value.repr()?.to_string(),
         };
-        if !is_empty {
-            arguments.push(format!("{name}={}", value.repr()?));
-        }
+        arguments.push(format!("{name}={value}"));
     }
     let class = object.get_type().qualname()?;
     Ok(format!("{class}({})", arguments.join(", ")))

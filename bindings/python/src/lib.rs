@@ -12,17 +12,18 @@ mod functions;
     clippy::field_reassign_with_default,
     clippy::large_enum_variant,
     clippy::wildcard_imports,
+    clippy::unused_self,
     unused_mut,
     reason = "generated the same way for every type of the model"
 )]
 mod model {
     use bimrails_gaeb::model::*;
     use bimrails_gaeb::{Amount, Computed, edit};
-    use pyo3::exceptions::PyTypeError;
+    use pyo3::exceptions::{PyAttributeError, PyTypeError};
     use pyo3::prelude::*;
     use pyo3::types::{PyDict, PyType};
 
-    use crate::bridge::{Bridge, Functions, error, fields, replace, repr};
+    use crate::bridge::{Bridge, Functions, Replacement, error, fields, repr};
 
     include!(concat!(env!("OUT_DIR"), "/model.rs"));
 }

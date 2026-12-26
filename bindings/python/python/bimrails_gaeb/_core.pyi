@@ -2,12 +2,12 @@
 Native extension module `bimrails_gaeb._core`.
 """
 
-from _typeshed import SupportsGetItem
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Notice", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "notices", "remove_entry", "renumber", "take_over_bid", "to_xml"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "NamedAddress", "Notice", "Order", "OrderItem", "OrderItemReference", "Payment", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "notices", "remove_entry", "renumber", "take_over_bid", "to_xml"]
 
 @final
 class AdditionalText:
@@ -20,7 +20,7 @@ class AdditionalText:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, outline: Text | None = None, detail: Text | None = None) -> AdditionalText: ...
-    def __replace__(self, /, **changes) -> AdditionalText:
+    def __replace__(self, /, *, outline: Text | None = ..., detail: Text | None = ...) -> AdditionalText:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -46,8 +46,8 @@ class Address:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, name: str | None = None, name2: str | None = None, name3: str | None = None, name4: str | None = None, street: str | None = None, postal_code: str | None = None, city: str | None = None, country: str | None = None, location_number: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., contact: str | None = None, phone: str | None = None, fax: str | None = None, email: str | None = None, vat_id: str | None = None, banks: SupportsGetItem[int, Bank] = ...) -> Address: ...
-    def __replace__(self, /, **changes) -> Address:
+    def __new__(cls, /, *, name: str | None = None, name2: str | None = None, name3: str | None = None, name4: str | None = None, street: str | None = None, postal_code: str | None = None, city: str | None = None, country: str | None = None, location_number: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., contact: str | None = None, phone: str | None = None, fax: str | None = None, email: str | None = None, vat_id: str | None = None, banks: Sequence[Bank] = ...) -> Address: ...
+    def __replace__(self, /, *, name: str | None = ..., name2: str | None = ..., name3: str | None = ..., name4: str | None = ..., street: str | None = ..., postal_code: str | None = ..., city: str | None = ..., country: str | None = ..., location_number: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., contact: str | None = ..., phone: str | None = ..., fax: str | None = ..., email: str | None = ..., vat_id: str | None = ..., banks: Sequence[Bank] = ...) -> Address:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -144,7 +144,7 @@ class Alternative:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, group: str | None = None, number: str | None = None, awarded: str | None = None) -> Alternative: ...
-    def __replace__(self, /, **changes) -> Alternative:
+    def __replace__(self, /, *, group: str | None = ..., number: str | None = ..., awarded: str | None = ...) -> Alternative:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -177,8 +177,8 @@ class Article:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, brand: str | None = None, number: str | None = None, quantity: str | None = None, unit: str | None = None, outline: Text | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ...) -> Article: ...
-    def __replace__(self, /, **changes) -> Article:
+    def __new__(cls, /, *, brand: str | None = None, number: str | None = None, quantity: str | None = None, unit: str | None = None, outline: Text | None = None, additional_texts: Sequence[AdditionalText] = ...) -> Article: ...
+    def __replace__(self, /, *, brand: str | None = ..., number: str | None = ..., quantity: str | None = ..., unit: str | None = ..., outline: Text | None = ..., additional_texts: Sequence[AdditionalText] = ...) -> Article:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -225,7 +225,7 @@ class Attachment:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, text: str | None = None, description: str | None = None, format: str | None = None, data: str | None = None) -> Attachment: ...
-    def __replace__(self, /, **changes) -> Attachment:
+    def __replace__(self, /, *, name: str | None = ..., text: str | None = ..., description: str | None = ..., format: str | None = ..., data: str | None = ...) -> Attachment:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -269,7 +269,7 @@ class AuditNote:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, status: str | None = None, date: str | None = None, text: str | None = None) -> AuditNote: ...
-    def __replace__(self, /, **changes) -> AuditNote:
+    def __replace__(self, /, *, status: str | None = ..., date: str | None = ..., text: str | None = ...) -> AuditNote:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -302,8 +302,8 @@ class AwardInfo:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, bill_id: str | None = None, procedure: str | None = None, special: str | None = None, currency: Currency | None = None, bid_date: str | None = None, opening_date: str | None = None, opening_time: str | None = None, award_period_end: str | None = None, submission_place: str | None = None, construction_start: str | None = None, construction_end: str | None = None, contract_number: str | None = None, contract_date: str | None = None, acceptance_kind: str | None = None, acceptance_date: str | None = None, warranty_duration: str | None = None, warranty_unit: str | None = None, warranty_end: str | None = None, performance_bond: str | None = None, warranty_bond: str | None = None, change_orders: SupportsGetItem[int, ChangeOrder] = ..., maintenance: Maintenance | None = None, master_agreement: MasterAgreement | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> AwardInfo: ...
-    def __replace__(self, /, **changes) -> AwardInfo:
+    def __new__(cls, /, *, bill_id: str | None = None, procedure: str | None = None, special: str | None = None, currency: Currency | None = None, bid_date: str | None = None, opening_date: str | None = None, opening_time: str | None = None, award_period_end: str | None = None, submission_place: str | None = None, construction_start: str | None = None, construction_end: str | None = None, contract_number: str | None = None, contract_date: str | None = None, acceptance_kind: str | None = None, acceptance_date: str | None = None, warranty_duration: str | None = None, warranty_unit: str | None = None, warranty_end: str | None = None, performance_bond: str | None = None, warranty_bond: str | None = None, change_orders: Sequence[ChangeOrder] = ..., maintenance: Maintenance | None = None, master_agreement: MasterAgreement | None = None, cash_discounts: Sequence[CashDiscount] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> AwardInfo: ...
+    def __replace__(self, /, *, bill_id: str | None = ..., procedure: str | None = ..., special: str | None = ..., currency: Currency | None = ..., bid_date: str | None = ..., opening_date: str | None = ..., opening_time: str | None = ..., award_period_end: str | None = ..., submission_place: str | None = ..., construction_start: str | None = ..., construction_end: str | None = ..., contract_number: str | None = ..., contract_date: str | None = ..., acceptance_kind: str | None = ..., acceptance_date: str | None = ..., warranty_duration: str | None = ..., warranty_unit: str | None = ..., warranty_end: str | None = ..., performance_bond: str | None = ..., warranty_bond: str | None = ..., change_orders: Sequence[ChangeOrder] = ..., maintenance: Maintenance | None = ..., master_agreement: MasterAgreement | None = ..., cash_discounts: Sequence[CashDiscount] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> AwardInfo:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -451,7 +451,7 @@ class Bank:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, bank_code: str | None = None, account_number: str | None = None, bic: str | None = None, iban: str | None = None) -> Bank: ...
-    def __replace__(self, /, **changes) -> Bank:
+    def __replace__(self, /, *, name: str | None = ..., bank_code: str | None = ..., account_number: str | None = ..., bic: str | None = ..., iban: str | None = ...) -> Bank:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -492,8 +492,8 @@ class BillOfQuantities:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content = ..., lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
-    def __replace__(self, /, **changes) -> BillOfQuantities:
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: Sequence[CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: Sequence[Breakdown] = ..., component_count: str | None = None, component_labels: Sequence[ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., catalogues: Sequence[Catalogue] = ..., sustainability_indicators: Sequence[SustainabilityIndicatorInfo] = ..., cost_types: Sequence[CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content = ..., lot_groups: Sequence[LotGroup] = ..., attachments: Sequence[Attachment] = ...) -> BillOfQuantities: ...
+    def __replace__(self, /, *, id: str | None = ..., name: str | None = ..., title: str | None = ..., cpv_codes: Sequence[CpvCode] = ..., change_order: ChangeOrderMark | None = ..., date: str | None = ..., text_completeness: str | None = ..., breakdown: Sequence[Breakdown] = ..., component_count: str | None = ..., component_labels: Sequence[ComponentLabel | None] = ..., time_unit: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., catalogues: Sequence[Catalogue] = ..., sustainability_indicators: Sequence[SustainabilityIndicatorInfo] = ..., cost_types: Sequence[CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = ..., content: Content = ..., lot_groups: Sequence[LotGroup] = ..., attachments: Sequence[Attachment] = ...) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -616,7 +616,7 @@ class Breakdown:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, name: str | None = None, length: str | None = None, numeric: str | None = None, alignment: str | None = None) -> Breakdown: ...
-    def __replace__(self, /, **changes) -> Breakdown:
+    def __replace__(self, /, *, kind: str | None = ..., name: str | None = ..., length: str | None = ..., numeric: str | None = ..., alignment: str | None = ...) -> Breakdown:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -663,8 +663,8 @@ class CashDiscount:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, days: PaymentDays | None = None, date: str | None = None, percent: str | None = None) -> CashDiscount: ...
-    def __replace__(self, /, **changes) -> CashDiscount:
+    def __new__(cls, /, *, days: str | None = None, day_kind: str | None = None, date: str | None = None, percent: str | None = None) -> CashDiscount: ...
+    def __replace__(self, /, *, days: str | None = ..., day_kind: str | None = ..., date: str | None = ..., percent: str | None = ...) -> CashDiscount:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -675,7 +675,14 @@ class CashDiscount:
         Date of payment.
         """
     @property
-    def days(self, /) -> PaymentDays | None:
+    def day_kind(self, /) -> str | None:
+        """
+        Which days count.
+
+        Texts in GAEB: `work days`, `week days`, `calendar days`.
+        """
+    @property
+    def days(self, /) -> str | None:
         """
         Period of payment in days.
         """
@@ -696,7 +703,7 @@ class Catalogue:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, kind: str | None = None, name: str | None = None, assignment: str | None = None) -> Catalogue: ...
-    def __replace__(self, /, **changes) -> Catalogue:
+    def __replace__(self, /, *, id: str | None = ..., kind: str | None = ..., name: str | None = ..., assignment: str | None = ...) -> Catalogue:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -737,7 +744,7 @@ class CatalogueAssignment:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, catalogue_id: str | None = None, code: str | None = None, quantity: str | None = None, quantity_kind: str | None = None) -> CatalogueAssignment: ...
-    def __replace__(self, /, **changes) -> CatalogueAssignment:
+    def __replace__(self, /, *, catalogue_id: str | None = ..., code: str | None = ..., quantity: str | None = ..., quantity_kind: str | None = ...) -> CatalogueAssignment:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -775,8 +782,8 @@ class Category:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: Text | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None, markup_requested: str | None = None, markup: str | None = None) -> Category: ...
-    def __replace__(self, /, **changes) -> Category:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: Text | None = None, cpv_codes: Sequence[CpvCode] = ..., change_order: ChangeOrderMark | None = None, alternative: Alternative | None = None, not_applicable: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., content: Content | None = None, totals: Totals = ..., alternative_bid_status: str | None = None, markup_requested: str | None = None, markup: str | None = None) -> Category: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., title: Text | None = ..., cpv_codes: Sequence[CpvCode] = ..., change_order: ChangeOrderMark | None = ..., alternative: Alternative | None = ..., not_applicable: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., content: Content | None = ..., totals: Totals = ..., alternative_bid_status: str | None = ..., markup_requested: str | None = ..., markup: str | None = ...) -> Category:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -872,7 +879,7 @@ class ChangeOrder:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, number: str | None = None, phase: str | None = None, status: str | None = None, initiator: str | None = None, reasons: Text | None = None, contract_bill: str | None = None, date: str | None = None) -> ChangeOrder: ...
-    def __replace__(self, /, **changes) -> ChangeOrder:
+    def __replace__(self, /, *, number: str | None = ..., phase: str | None = ..., status: str | None = ..., initiator: str | None = ..., reasons: Text | None = ..., contract_bill: str | None = ..., date: str | None = ...) -> ChangeOrder:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -897,7 +904,8 @@ class ChangeOrder:
     @property
     def number(self, /) -> str | None:
         """
-        Number.
+        Number: 1 for the first change order (Nachtrag). 0 stands for the main contract
+        (Hauptauftrag) and 999 for all work ordered so far.
         """
     @property
     def phase(self, /) -> str | None:
@@ -930,7 +938,7 @@ class ChangeOrderMark:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, number: str | None = None, status: str | None = None) -> ChangeOrderMark: ...
-    def __replace__(self, /, **changes) -> ChangeOrderMark:
+    def __replace__(self, /, *, number: str | None = ..., status: str | None = ...) -> ChangeOrderMark:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -938,12 +946,13 @@ class ChangeOrderMark:
     @property
     def number(self, /) -> str | None:
         """
-        Number of the change order.
+        Number of the change order. For 0 and 999, see [`ChangeOrder`].
         """
     @property
     def status(self, /) -> str | None:
         """
-        Status of the change order.
+        Status of the change order. A remark and a performance description have only the
+        number.
 
         Texts in GAEB: `Filed`, `Offered`, `FormAckn`, `Recog`, `ObjToRecj`, `Approved`, `Rejected`, `Withdrawn`.
         """
@@ -959,7 +968,7 @@ class Communication:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, question: str | None = None, response: str | None = None) -> Communication: ...
-    def __replace__(self, /, **changes) -> Communication:
+    def __replace__(self, /, *, question: str | None = ..., response: str | None = ...) -> Communication:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -986,6 +995,11 @@ class ComplementValue:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Decimal(ComplementValue):
         """
@@ -1016,7 +1030,7 @@ class ComponentLabel:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str, kind: str | None = None) -> ComponentLabel: ...
-    def __replace__(self, /, **changes) -> ComponentLabel:
+    def __replace__(self, /, *, name: str = ..., kind: str | None = ...) -> ComponentLabel:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1045,7 +1059,7 @@ class ConsortiumMember:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, description: str | None = None, address: Address | None = None) -> ConsortiumMember: ...
-    def __replace__(self, /, **changes) -> ConsortiumMember:
+    def __replace__(self, /, *, id: str | None = ..., description: str | None = ..., address: Address | None = ...) -> ConsortiumMember:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1078,13 +1092,18 @@ class Content:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Categories(Content):
         """
         Categories.
         """
         __match_args__: Final = ("value",)
-        def __new__(cls, /, value: SupportsGetItem[int, Entry]) -> Content.Categories: ...
+        def __new__(cls, /, value: Sequence[Entry]) -> Content.Categories: ...
         @property
         def value(self, /) -> tuple[Entry, ...]: ...
     @final
@@ -1094,7 +1113,7 @@ class Content:
         schema does not allow, they are read as if they came first in it.
         """
         __match_args__: Final = ("value",)
-        def __new__(cls, /, value: SupportsGetItem[int, Entry]) -> Content.Items: ...
+        def __new__(cls, /, value: Sequence[Entry]) -> Content.Items: ...
         @property
         def value(self, /) -> tuple[Entry, ...]: ...
 
@@ -1109,8 +1128,8 @@ class ContractParty:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, address: Address | None = None, data_processing_number: str | None = None, award_number: str | None = None, account_number: str | None = None, bidder_number: str | None = None, country_kind: str | None = None, country: str | None = None, sector: str | None = None, preference: str | None = None, subcontracting: str | None = None, insurance: Insurance | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ...) -> ContractParty: ...
-    def __replace__(self, /, **changes) -> ContractParty:
+    def __new__(cls, /, *, address: Address | None = None, data_processing_number: str | None = None, award_number: str | None = None, account_number: str | None = None, bidder_number: str | None = None, country_kind: str | None = None, country: str | None = None, sector: str | None = None, preference: str | None = None, subcontracting: str | None = None, insurance: Insurance | None = None, additional_texts: Sequence[AdditionalText] = ...) -> ContractParty: ...
+    def __replace__(self, /, *, address: Address | None = ..., data_processing_number: str | None = ..., award_number: str | None = ..., account_number: str | None = ..., bidder_number: str | None = ..., country_kind: str | None = ..., country: str | None = ..., sector: str | None = ..., preference: str | None = ..., subcontracting: str | None = ..., insurance: Insurance | None = ..., additional_texts: Sequence[AdditionalText] = ...) -> ContractParty:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1198,7 +1217,7 @@ class CostApproach:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, cost_type: str | None = None, quantity: str | None = None, unit: str | None = None, output: str | None = None, value: str | None = None) -> CostApproach: ...
-    def __replace__(self, /, **changes) -> CostApproach:
+    def __replace__(self, /, *, cost_type: str | None = ..., quantity: str | None = ..., unit: str | None = ..., output: str | None = ..., value: str | None = ...) -> CostApproach:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1236,33 +1255,6 @@ class CostApproach:
         """
 
 @final
-class CostBasis:
-    """
-    The information that a cost determination is based on.
-    """
-    def __copy__(self, /) -> CostBasis: ...
-    def __deepcopy__(self, /, _memo: Any) -> CostBasis: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, date: str | None = None, documents: SupportsGetItem[int, AdditionalText] = ...) -> CostBasis: ...
-    def __replace__(self, /, **changes) -> CostBasis:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def date(self, /) -> str | None:
-        """
-        Date of the latest information.
-        """
-    @property
-    def documents(self, /) -> tuple[AdditionalText, ...]:
-        """
-        List of the documents, e.g. plans and minutes.
-        """
-
-@final
 class CostDetermination:
     """
     The costs of a construction project (Kostenermittlung), e.g. by DIN 276, or a
@@ -1273,8 +1265,8 @@ class CostDetermination:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, bills_of_quantities: SupportsGetItem[int, BillOfQuantities] = ..., name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis: CostBasis | None = None, price_date: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., consortium_members: SupportsGetItem[int, ConsortiumMember] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: SupportsGetItem[int, AdditionalText] = ..., content: SupportsGetItem[int, CostEntry] = ...) -> CostDetermination: ...
-    def __replace__(self, /, **changes) -> CostDetermination:
+    def __new__(cls, /, *, id: str | None = None, bills_of_quantities: Sequence[BillOfQuantities] = ..., name: str | None = None, title: str | None = None, kind: str | None = None, method: str | None = None, date: str | None = None, currency: Currency | None = None, basis_date: str | None = None, basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = None, breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination: ...
+    def __replace__(self, /, *, id: str | None = ..., bills_of_quantities: Sequence[BillOfQuantities] = ..., name: str | None = ..., title: str | None = ..., kind: str | None = ..., method: str | None = ..., date: str | None = ..., currency: Currency | None = ..., basis_date: str | None = ..., basis_documents: Sequence[AdditionalText] = ..., price_date: str | None = ..., breakdown: Sequence[Breakdown] = ..., catalogues: Sequence[Catalogue] = ..., consortium_members: Sequence[ConsortiumMember] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., totals: Totals = ..., additional_texts: Sequence[AdditionalText] = ..., content: Sequence[CostEntry] = ...) -> CostDetermination:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1285,9 +1277,14 @@ class CostDetermination:
         Additional texts.
         """
     @property
-    def basis(self, /) -> CostBasis | None:
+    def basis_date(self, /) -> str | None:
         """
-        The information that the costs are based on.
+        Date of the latest information that the costs are based on.
+        """
+    @property
+    def basis_documents(self, /) -> tuple[AdditionalText, ...]:
+        """
+        List of the documents that the costs are based on, e.g. plans and minutes.
         """
     @property
     def bills_of_quantities(self, /) -> tuple[BillOfQuantities, ...]:
@@ -1379,8 +1376,8 @@ class CostElement:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, catalogue_id: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., description: Description | None = None, remark: Text | None = None, properties: SupportsGetItem[int, Property] = ..., bill_element: str | None = None, quantity: str | None = None, unit: str | None = None, price: Price | None = None, markup: str | None = None, total: str | None = None, price_range: PriceRange | None = None, reference_groups: SupportsGetItem[int, ReferenceGroup] = ..., elements: SupportsGetItem[int, CostElement] = ...) -> CostElement: ...
-    def __replace__(self, /, **changes) -> CostElement:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, catalogue_id: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., description: Description | None = None, remark: Text | None = None, properties: Sequence[Property] = ..., bill_element: str | None = None, quantity: str | None = None, unit: str | None = None, price: Price | None = None, markup: str | None = None, total: str | None = None, price_range: PriceRange | None = None, reference_groups: Sequence[ReferenceGroup] = ..., elements: Sequence[CostElement] = ...) -> CostElement: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., full_number: str | None = ..., title: Text | None = ..., catalogue_id: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., description: Description | None = ..., remark: Text | None = ..., properties: Sequence[Property] = ..., bill_element: str | None = ..., quantity: str | None = ..., unit: str | None = ..., price: Price | None = ..., markup: str | None = ..., total: str | None = ..., price_range: PriceRange | None = ..., reference_groups: Sequence[ReferenceGroup] = ..., elements: Sequence[CostElement] = ...) -> CostElement:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1491,6 +1488,11 @@ class CostEntry:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Category(CostEntry):
         """
@@ -1539,7 +1541,7 @@ class CostReference:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, kind: str | None = None, portion: str | None = None, item: Item | None = None) -> CostReference: ...
-    def __replace__(self, /, **changes) -> CostReference:
+    def __replace__(self, /, *, id: str | None = ..., kind: str | None = ..., portion: str | None = ..., item: Item | None = ...) -> CostReference:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1577,8 +1579,8 @@ class CostSection:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, content: SupportsGetItem[int, CostEntry] = ..., properties: SupportsGetItem[int, Property] = ..., portion: str | None = None, totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> CostSection: ...
-    def __replace__(self, /, **changes) -> CostSection:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, full_number: str | None = None, title: Text | None = None, content: Sequence[CostEntry] = ..., properties: Sequence[Property] = ..., portion: str | None = None, totals: Totals = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> CostSection: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., full_number: str | None = ..., title: Text | None = ..., content: Sequence[CostEntry] = ..., properties: Sequence[Property] = ..., portion: str | None = ..., totals: Totals = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> CostSection:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1641,7 +1643,7 @@ class CostType:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, description: Text | None = None, unit: str | None = None, markup: str | None = None) -> CostType: ...
-    def __replace__(self, /, **changes) -> CostType:
+    def __replace__(self, /, *, key: str | None = ..., description: Text | None = ..., unit: str | None = ..., markup: str | None = ...) -> CostType:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1684,7 +1686,7 @@ class CpvCode:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, code: str | None = None, text: str | None = None) -> CpvCode: ...
-    def __replace__(self, /, **changes) -> CpvCode:
+    def __replace__(self, /, *, code: str | None = ..., text: str | None = ...) -> CpvCode:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1711,7 +1713,7 @@ class Creation:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, date: str | None = None, time: str | None = None, software: str | None = None, converter: str | None = None, certificate: str | None = None) -> Creation: ...
-    def __replace__(self, /, **changes) -> Creation:
+    def __replace__(self, /, *, date: str | None = ..., time: str | None = ..., software: str | None = ..., converter: str | None = ..., certificate: str | None = ...) -> Creation:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1755,7 +1757,7 @@ class Currency:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, code: str | None = None, name: str | None = None) -> Currency: ...
-    def __replace__(self, /, **changes) -> Currency:
+    def __replace__(self, /, *, code: str | None = ..., name: str | None = ...) -> Currency:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1782,8 +1784,8 @@ class Description:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, stlb_bau: StlbBau | None = None, standard_number: str | None = None, standard_library: str | None = None, catalogue_number: str | None = None, client_complements: str | None = None, bidder_complements: str | None = None, detail: Text | None = None, outline_client_complements: str | None = None, outline: Text | None = None, submission_comment: Text | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Description: ...
-    def __replace__(self, /, **changes) -> Description:
+    def __new__(cls, /, *, id: str | None = None, stlb_bau: StlbBau | None = None, standard_number: str | None = None, standard_library: str | None = None, catalogue_number: str | None = None, client_complements: str | None = None, bidder_complements: str | None = None, detail: Text | None = None, outline_client_complements: str | None = None, outline: Text | None = None, submission_comment: Text | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Description: ...
+    def __replace__(self, /, *, id: str | None = ..., stlb_bau: StlbBau | None = ..., standard_number: str | None = ..., standard_library: str | None = ..., catalogue_number: str | None = ..., client_complements: str | None = ..., bidder_complements: str | None = ..., detail: Text | None = ..., outline_client_complements: str | None = ..., outline: Text | None = ..., submission_comment: Text | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Description:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1855,7 +1857,8 @@ class Description:
     @property
     def submission_comment(self, /) -> Text | None:
         """
-        Comment for the submission.
+        Comment on a bid in a price comparison (84P). The schemas also allow it in the
+        phases 80 to 82, but GAEB does not intend it there.
         """
 
 @final
@@ -1869,7 +1872,7 @@ class Dimensions:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, unit: str | None = None, height: str | None = None, width: str | None = None, length: str | None = None) -> Dimensions: ...
-    def __replace__(self, /, **changes) -> Dimensions:
+    def __replace__(self, /, *, unit: str | None = ..., height: str | None = ..., width: str | None = ..., length: str | None = ...) -> Dimensions:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -1912,8 +1915,8 @@ class Document:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, version: str, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, client: ContractParty | None = None, requesters: SupportsGetItem[int, NamedAddress] = ..., contractor: ContractParty | None = None, sites: SupportsGetItem[int, Site] = ..., award_texts: SupportsGetItem[int, AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., white_space: str | None = None) -> Document: ...
-    def __replace__(self, /, **changes) -> Document:
+    def __new__(cls, /, *, version: str, creation: Creation = ..., project: Project | None = None, phase: str, award: AwardInfo | None = None, individual_order: IndividualOrder | None = None, client: ContractParty | None = None, requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = None, sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = None, invoice: Invoice | None = None, cost_determination: CostDetermination | None = None, order: Order | None = None, wage_change: WageChange | None = None, additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = None) -> Document: ...
+    def __replace__(self, /, *, version: str = ..., creation: Creation = ..., project: Project | None = ..., phase: str = ..., award: AwardInfo | None = ..., individual_order: IndividualOrder | None = ..., client: ContractParty | None = ..., requesters: Sequence[NamedAddress] = ..., contractor: ContractParty | None = ..., sites: Sequence[Site] = ..., award_texts: Sequence[AdditionalText] = ..., bill_of_quantities: BillOfQuantities | None = ..., invoice: Invoice | None = ..., cost_determination: CostDetermination | None = ..., order: Order | None = ..., wage_change: WageChange | None = ..., additional_texts: Sequence[AdditionalText] = ..., white_space: str | None = ...) -> Document:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2027,7 +2030,7 @@ class DueDate:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, date: str | None = None, time: str | None = None, week: str | None = None) -> DueDate: ...
-    def __replace__(self, /, **changes) -> DueDate:
+    def __replace__(self, /, *, date: str | None = ..., time: str | None = ..., week: str | None = ...) -> DueDate:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2059,6 +2062,11 @@ class Entry:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Category(Entry):
         """
@@ -2120,9 +2128,9 @@ class Entry:
         Material in a master agreement.
         """
         __match_args__: Final = ("value",)
-        def __new__(cls, /, value: MaterialItem) -> Entry.Material: ...
+        def __new__(cls, /, value: Item) -> Entry.Material: ...
         @property
-        def value(self, /) -> MaterialItem: ...
+        def value(self, /) -> Item: ...
     @final
     class PerformanceDescription(Entry):
         """
@@ -2153,7 +2161,7 @@ class Image:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, data: str, align: str | None = None, border: str | None = None, horizontal_space: str | None = None, vertical_space: str | None = None, width: str | None = None, format: str | None = None, name: str | None = None, encoding: str | None = None) -> Image: ...
-    def __replace__(self, /, **changes) -> Image:
+    def __replace__(self, /, *, data: str = ..., align: str | None = ..., border: str | None = ..., horizontal_space: str | None = ..., vertical_space: str | None = ..., width: str | None = ..., format: str | None = ..., name: str | None = ..., encoding: str | None = ...) -> Image:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2222,7 +2230,7 @@ class IndividualOrder:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, contact: str | None = None, attestor: str | None = None, location: Text | None = None) -> IndividualOrder: ...
-    def __replace__(self, /, **changes) -> IndividualOrder:
+    def __replace__(self, /, *, contact: str | None = ..., attestor: str | None = ..., location: Text | None = ...) -> IndividualOrder:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2254,7 +2262,7 @@ class Insurance:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, since: str | None = None, number: str | None = None) -> Insurance: ...
-    def __replace__(self, /, **changes) -> Insurance:
+    def __replace__(self, /, *, name: str | None = ..., since: str | None = ..., number: str | None = ...) -> Insurance:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2289,8 +2297,8 @@ class Invoice:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, number: str | None = None, reference_number: str | None = None, date: str | None = None, kind: str | None = None, credit_note: str | None = None, settlement: str | None = None, sequence_number: str | None = None, service_start: str | None = None, service_end: str | None = None, issuer: NamedAddress | None = None, recipient: NamedAddress | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., budget_item: str | None = None, booking_number: str | None = None, quantity_determination_note: str | None = None, shares: SupportsGetItem[int, InvoiceShare] = ..., currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., totals: SupportsGetItem[int, InvoiceTotal] = ..., cash_discounts: SupportsGetItem[int, CashDiscount] = ..., payments: SupportsGetItem[int, Payment] = ..., previous_invoices: SupportsGetItem[int, Invoice] = ..., vat_amount: str | None = None, total_net: str | None = None, total_gross: str | None = None) -> Invoice: ...
-    def __replace__(self, /, **changes) -> Invoice:
+    def __new__(cls, /, *, number: str | None = None, date: str | None = None, kind: str | None = None, credit_note: str | None = None, settlement: str | None = None, sequence_number: str | None = None, service_start: str | None = None, service_end: str | None = None, issuer: NamedAddress | None = None, recipient: NamedAddress | None = None, audit_notes: Sequence[AuditNote] = ..., budget_item: str | None = None, booking_number: str | None = None, quantity_determination_note: str | None = None, shares: Sequence[InvoiceShare] = ..., currency: Currency | None = None, legal_text: str | None = None, value_date: str | None = None, additional_texts: Sequence[AdditionalText] = ..., totals: Sequence[InvoiceTotal] = ..., cash_discounts: Sequence[CashDiscount] = ..., payments: Sequence[Payment] = ..., previous_invoices: Sequence[Invoice] = ..., vat_amount: str | None = None, total_net: str | None = None, total_gross: str | None = None) -> Invoice: ...
+    def __replace__(self, /, *, number: str | None = ..., date: str | None = ..., kind: str | None = ..., credit_note: str | None = ..., settlement: str | None = ..., sequence_number: str | None = ..., service_start: str | None = ..., service_end: str | None = ..., issuer: NamedAddress | None = ..., recipient: NamedAddress | None = ..., audit_notes: Sequence[AuditNote] = ..., budget_item: str | None = ..., booking_number: str | None = ..., quantity_determination_note: str | None = ..., shares: Sequence[InvoiceShare] = ..., currency: Currency | None = ..., legal_text: str | None = ..., value_date: str | None = ..., additional_texts: Sequence[AdditionalText] = ..., totals: Sequence[InvoiceTotal] = ..., cash_discounts: Sequence[CashDiscount] = ..., payments: Sequence[Payment] = ..., previous_invoices: Sequence[Invoice] = ..., vat_amount: str | None = ..., total_net: str | None = ..., total_gross: str | None = ...) -> Invoice:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2358,7 +2366,7 @@ class Invoice:
     @property
     def number(self, /) -> str | None:
         """
-        Number.
+        Number. In phase 89B, it is that of the electronic invoice that the file belongs to.
         """
     @property
     def payments(self, /) -> tuple[Payment, ...]:
@@ -2379,11 +2387,6 @@ class Invoice:
     def recipient(self, /) -> NamedAddress | None:
         """
         Who receives the invoice.
-        """
-    @property
-    def reference_number(self, /) -> str | None:
-        """
-        Number of the electronic invoice that a file of phase 89B belongs to.
         """
     @property
     def sequence_number(self, /) -> str | None:
@@ -2450,7 +2453,7 @@ class InvoiceShare:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, name: str | None = None, amount: str | None = None, percent: str | None = None, counterclaim: str | None = None) -> InvoiceShare: ...
-    def __replace__(self, /, **changes) -> InvoiceShare:
+    def __replace__(self, /, *, kind: str | None = ..., name: str | None = ..., amount: str | None = ..., percent: str | None = ..., counterclaim: str | None = ...) -> InvoiceShare:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2496,7 +2499,7 @@ class InvoiceTotal:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, vat_percent: str | None = None, total: str | None = None) -> InvoiceTotal: ...
-    def __replace__(self, /, **changes) -> InvoiceTotal:
+    def __replace__(self, /, *, vat_percent: str | None = ..., total: str | None = ...) -> InvoiceTotal:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2522,8 +2525,8 @@ class Item:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: SupportsGetItem[int, QuantitySplit] = ..., predicted_quantity: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat_percent: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., leading_description: str | None = None, sub_descriptions: SupportsGetItem[int, SubDescription] = ..., product: Product | None = None, audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: SupportsGetItem[int, CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: SupportsGetItem[int, SustainabilityIndicator] = ..., markup_requested: str | None = None, markup: str | None = None) -> Item: ...
-    def __replace__(self, /, **changes) -> Item:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, usage: Usage | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, quantity_splits: Sequence[QuantitySplit] = ..., predicted_quantity: str | None = None, predicted_total: str | None = None, billed_quantity: str | None = None, unit: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., price: Price | None = None, price_range: PriceRange | None = None, wage_range: PriceRange | None = None, vat_percent: str | None = None, price_info: str | None = None, time_quantity: str | None = None, description: Description | None = None, bidder_comments: Sequence[Text] = ..., leading_description: str | None = None, sub_descriptions: Sequence[SubDescription] = ..., product: Product | None = None, audit_notes: Sequence[AuditNote] = ..., alternative_bid_status: str | None = None, cost_approaches: Sequence[CostApproach] = ..., quantity_determination: QuantityDetermination | None = None, sustainability: Sequence[SustainabilityIndicator] = ..., markup_requested: str | None = None, markup: str | None = None) -> Item: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., index: str | None = ..., alternative: Alternative | None = ..., flags: ItemFlags = ..., change_order: ChangeOrderMark | None = ..., text_source: TextSource | None = ..., usage: Usage | None = ..., quantity_to_be_determined: str | None = ..., quantity: str | None = ..., quantity_splits: Sequence[QuantitySplit] = ..., predicted_quantity: str | None = ..., predicted_total: str | None = ..., billed_quantity: str | None = ..., unit: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., price: Price | None = ..., price_range: PriceRange | None = ..., wage_range: PriceRange | None = ..., vat_percent: str | None = ..., price_info: str | None = ..., time_quantity: str | None = ..., description: Description | None = ..., bidder_comments: Sequence[Text] = ..., leading_description: str | None = ..., sub_descriptions: Sequence[SubDescription] = ..., product: Product | None = ..., audit_notes: Sequence[AuditNote] = ..., alternative_bid_status: str | None = ..., cost_approaches: Sequence[CostApproach] = ..., quantity_determination: QuantityDetermination | None = ..., sustainability: Sequence[SustainabilityIndicator] = ..., markup_requested: str | None = ..., markup: str | None = ...) -> Item:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2608,8 +2611,9 @@ class Item:
     @property
     def markup(self, /) -> str | None:
         """
-        Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price, in
-        percent. If it is missing or zero, that of the category applies.
+        Markup or markdown (Aufgebot, Abgebot) of the bidder on the unit price or on the
+        cost of material, in percent. If it is missing or zero, that of the category
+        applies to the unit price.
         """
     @property
     def markup_requested(self, /) -> str | None:
@@ -2627,6 +2631,11 @@ class Item:
     def predicted_quantity(self, /) -> str | None:
         """
         Predicted quantity.
+        """
+    @property
+    def predicted_total(self, /) -> str | None:
+        """
+        The total that the client expects for material, which is paid by its cost.
         """
     @property
     def price(self, /) -> Price | None:
@@ -2696,7 +2705,8 @@ class Item:
     def total(self, /) -> Decimal | None:
         """
         Total after the discount and the markup of a time contract; `None` if the item
-        does not count, or if its price or quantity is missing or not a number.
+        does not count, if its price is missing, if its quantity is missing except for
+        a lump sum, or if one of them is not a number.
         """
     @property
     def unit(self, /) -> str | None:
@@ -2730,7 +2740,7 @@ class ItemFlags:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, provisional: str | None = None, provisional_awarded: str | None = None, lump_sum: str | None = None, not_applicable: str | None = None, not_offered: str | None = None, hourly: str | None = None, key_item: str | None = None, price_breakdown_requested: str | None = None, marked: str | None = None) -> ItemFlags: ...
-    def __replace__(self, /, **changes) -> ItemFlags:
+    def __replace__(self, /, *, provisional: str | None = ..., provisional_awarded: str | None = ..., lump_sum: str | None = ..., not_applicable: str | None = ..., not_offered: str | None = ..., hourly: str | None = ..., key_item: str | None = ..., price_breakdown_requested: str | None = ..., marked: str | None = ...) -> ItemFlags:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2752,7 +2762,8 @@ class ItemFlags:
     @property
     def lump_sum(self, /) -> str | None:
         """
-        Lump sum item (Pauschalposition).
+        Lump sum item (Pauschalposition). Without a quantity, its total is the unit price,
+        except in an invoice.
 
         Texts in GAEB: `Yes`, `No`.
         """
@@ -2810,7 +2821,7 @@ class LifeCycleStage:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, value: str | None = None) -> LifeCycleStage: ...
-    def __replace__(self, /, **changes) -> LifeCycleStage:
+    def __replace__(self, /, *, key: str | None = ..., value: str | None = ...) -> LifeCycleStage:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2836,8 +2847,8 @@ class LotGroup:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, lots: SupportsGetItem[int, str] = ..., totals: Totals = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> LotGroup: ...
-    def __replace__(self, /, **changes) -> LotGroup:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, lots: Sequence[str] = ..., totals: Totals = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> LotGroup: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., lots: Sequence[str] = ..., totals: Totals = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> LotGroup:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2879,7 +2890,7 @@ class Maintenance:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, process: str | None = None, handover_date: str | None = None, handover_time: str | None = None, law: str | None = None, urgency: str | None = None) -> Maintenance: ...
-    def __replace__(self, /, **changes) -> Maintenance:
+    def __replace__(self, /, *, kind: str | None = ..., process: str | None = ..., handover_date: str | None = ..., handover_time: str | None = ..., law: str | None = ..., urgency: str | None = ...) -> Maintenance:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2934,7 +2945,7 @@ class MarkedQuantity:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, item: str | None = None, quantity: str | None = None) -> MarkedQuantity: ...
-    def __replace__(self, /, **changes) -> MarkedQuantity:
+    def __replace__(self, /, *, item: str | None = ..., quantity: str | None = ...) -> MarkedQuantity:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -2947,7 +2958,7 @@ class MarkedQuantity:
     @property
     def quantity(self, /) -> str | None:
         """
-        Its quantity or part of it.
+        The part of its quantity. Without it, the markup applies to the whole quantity.
         """
 
 @final
@@ -2960,8 +2971,8 @@ class MarkupItem:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, items: SupportsGetItem[int, str] = ..., kind: str | None = None, marked_quantities: SupportsGetItem[int, MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., audit_notes: SupportsGetItem[int, AuditNote] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
-    def __replace__(self, /, **changes) -> MarkupItem:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, alternative: Alternative | None = None, flags: ItemFlags = ..., change_order: ChangeOrderMark | None = None, text_source: TextSource | None = None, kind: str | None = None, marked_quantities: Sequence[MarkedQuantity] = ..., markup: str | None = None, discount_percent: str | None = None, description: Description | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., audit_notes: Sequence[AuditNote] = ..., alternative_bid_status: str | None = None) -> MarkupItem: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., index: str | None = ..., alternative: Alternative | None = ..., flags: ItemFlags = ..., change_order: ChangeOrderMark | None = ..., text_source: TextSource | None = ..., kind: str | None = ..., marked_quantities: Sequence[MarkedQuantity] = ..., markup: str | None = ..., discount_percent: str | None = ..., description: Description | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., audit_notes: Sequence[AuditNote] = ..., alternative_bid_status: str | None = ...) -> MarkupItem:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3026,12 +3037,6 @@ class MarkupItem:
         Index of the ordinal number: one letter, digit or underscore.
         """
     @property
-    def items(self, /) -> tuple[str, ...]:
-        """
-        Identifiers of the items the markup applies to, only for master
-        agreements.
-        """
-    @property
     def kind(self, /) -> str | None:
         """
         Which items the markup applies to.
@@ -3041,7 +3046,7 @@ class MarkupItem:
     @property
     def marked_quantities(self, /) -> tuple[MarkedQuantity, ...]:
         """
-        The quantities of the items the markup applies to.
+        The items the markup applies to.
         """
     @property
     def marked_total(self, /) -> Decimal | None:
@@ -3080,7 +3085,7 @@ class MasterAgreement:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, bidding_up_down: str | None = None, name: Text | None = None, number: str | None = None, description: Text | None = None, start: str | None = None, duration: str | None = None, end: str | None = None, date: str | None = None, version: str | None = None, total_value: str | None = None, minimum_value: str | None = None, minimum_markup: str | None = None, maximum_value: str | None = None, order_share: str | None = None, agreement_count: str | None = None, awarding_agency: Address | None = None, requester: Text | None = None) -> MasterAgreement: ...
-    def __replace__(self, /, **changes) -> MasterAgreement:
+    def __replace__(self, /, *, bidding_up_down: str | None = ..., name: Text | None = ..., number: str | None = ..., description: Text | None = ..., start: str | None = ..., duration: str | None = ..., end: str | None = ..., date: str | None = ..., version: str | None = ..., total_value: str | None = ..., minimum_value: str | None = ..., minimum_markup: str | None = ..., maximum_value: str | None = ..., order_share: str | None = ..., agreement_count: str | None = ..., awarding_agency: Address | None = ..., requester: Text | None = ...) -> MasterAgreement:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3175,65 +3180,6 @@ class MasterAgreement:
         """
 
 @final
-class MaterialItem:
-    """
-    Material that is paid by its cost (Materialposition).
-    """
-    def __copy__(self, /) -> MaterialItem: ...
-    def __deepcopy__(self, /, _memo: Any) -> MaterialItem: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, index: str | None = None, predicted_total: str | None = None, description: Description | None = None, markup: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> MaterialItem: ...
-    def __replace__(self, /, **changes) -> MaterialItem:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def catalogue_assignments(self, /) -> tuple[CatalogueAssignment, ...]:
-        """
-        Assignments to catalogues.
-        """
-    @property
-    def description(self, /) -> Description | None:
-        """
-        Texts.
-        """
-    @property
-    def full_number(self, /) -> str | None:
-        """
-        Full ordinal number, such as `01.02.0010` or, with an index, `01.02.0010.A`. It
-        joins the numbers of the categories above and the own one. `None` without an own
-        number. Not in the XML.
-        """
-    @property
-    def id(self, /) -> str | None:
-        """
-        Identifier within the file.
-        """
-    @property
-    def index(self, /) -> str | None:
-        """
-        Index of the ordinal number: one letter, digit or underscore.
-        """
-    @property
-    def markup(self, /) -> str | None:
-        """
-        Markup or markdown (Aufgebot, Abgebot) of the bidder in percent.
-        """
-    @property
-    def number(self, /) -> str | None:
-        """
-        The part of the ordinal number for this item.
-        """
-    @property
-    def predicted_total(self, /) -> str | None:
-        """
-        The total that the client expects.
-        """
-
-@final
 class NamedAddress:
     """
     A place or party with its address, e.g. a construction site (Ausführungsort),
@@ -3244,8 +3190,8 @@ class NamedAddress:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, address: Address | None = None, number: str | None = None, name: str | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., tax_number: str | None = None, registration_number: str | None = None) -> NamedAddress: ...
-    def __replace__(self, /, **changes) -> NamedAddress:
+    def __new__(cls, /, *, address: Address | None = None, number: str | None = None, name: str | None = None, additional_texts: Sequence[AdditionalText] = ..., tax_number: str | None = None, registration_number: str | None = None) -> NamedAddress: ...
+    def __replace__(self, /, *, address: Address | None = ..., number: str | None = ..., name: str | None = ..., additional_texts: Sequence[AdditionalText] = ..., tax_number: str | None = ..., registration_number: str | None = ...) -> NamedAddress:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3306,12 +3252,13 @@ class Notice:
         - `left out`: the target of the conversion does not allow the value
         - `replaced`: the conversion put another value in its place
         - `missing`: the version and phase require the field
-        - `unanswered`: the bidder has not answered yet: a price, a percentage or a text
-          complement. The file is valid without it.
+        - `unanswered`: the bidder has not answered yet: a price, a percentage, a
+          requested quantity or a text complement. The file is valid without it.
         - `too long`: the text or number is longer than the version and phase allow
         - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
           or a number is out of range
-        - `not allowed`: the version and phase do not allow the value here
+        - `not allowed`: the version and phase do not allow the value here, or it has to be
+          unique
         """
     @property
     def path(self, /) -> str:
@@ -3342,8 +3289,8 @@ class Order:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, inquiry_kind: str | None = None, call_off: str | None = None, repeated_order_number: str | None = None, inquiry_number: str | None = None, quotation_number: str | None = None, order_number: str | None = None, confirmation_number: str | None = None, opening_date: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, fixed_price_date: str | None = None, shipment: str | None = None, currency: Currency | None = None, additional_text: AdditionalText | None = None, quotation_due: DueDate | None = None, customer_breakdown: SupportsGetItem[int, Breakdown] = ..., supplier_breakdown: SupportsGetItem[int, Breakdown] = ..., price_modifications: SupportsGetItem[int, PriceModification] = ..., vat_percent: str | None = None, cash_discounts: SupportsGetItem[int, CashDiscount] = ..., raw_material_prices: SupportsGetItem[int, RawMaterialPrice] = ..., special_payment_period: str | None = None, catalogues: SupportsGetItem[int, Catalogue] = ..., customer_reference: str | None = None, supplier_reference: str | None = None, delivery_note_number: str | None = None, delivery_note_date: str | None = None, total_weight: Weight | None = None, actual_delivery_date: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier: NamedAddress | None = None, customer: NamedAddress | None = None, delivery_place: NamedAddress | None = None, planner: NamedAddress | None = None, invoice_recipient: NamedAddress | None = None, invoice: Invoice | None = None, items: SupportsGetItem[int, OrderItem] = ...) -> Order: ...
-    def __replace__(self, /, **changes) -> Order:
+    def __new__(cls, /, *, inquiry_kind: str | None = None, call_off: str | None = None, repeated_order_number: str | None = None, inquiry_number: str | None = None, quotation_number: str | None = None, order_number: str | None = None, confirmation_number: str | None = None, opening_date: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, fixed_price_date: str | None = None, shipment: str | None = None, currency: Currency | None = None, additional_text: AdditionalText | None = None, quotation_due: DueDate | None = None, customer_breakdown: Sequence[Breakdown] = ..., supplier_breakdown: Sequence[Breakdown] = ..., price_modifications: Sequence[PriceModification] = ..., vat_percent: str | None = None, cash_discounts: Sequence[CashDiscount] = ..., raw_material_prices: Sequence[RawMaterialPrice] = ..., special_payment_period: str | None = None, catalogues: Sequence[Catalogue] = ..., customer_reference: str | None = None, supplier_reference: str | None = None, delivery_note_number: str | None = None, delivery_note_date: str | None = None, total_weight: Weight | None = None, actual_delivery_date: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., supplier: NamedAddress | None = None, customer: NamedAddress | None = None, delivery_place: NamedAddress | None = None, planner: NamedAddress | None = None, invoice_recipient: NamedAddress | None = None, invoice: Invoice | None = None, items: Sequence[OrderItem] = ...) -> Order: ...
+    def __replace__(self, /, *, inquiry_kind: str | None = ..., call_off: str | None = ..., repeated_order_number: str | None = ..., inquiry_number: str | None = ..., quotation_number: str | None = ..., order_number: str | None = ..., confirmation_number: str | None = ..., opening_date: str | None = ..., delivery_kind: str | None = ..., delivery: DueDate | None = ..., fixed_price_date: str | None = ..., shipment: str | None = ..., currency: Currency | None = ..., additional_text: AdditionalText | None = ..., quotation_due: DueDate | None = ..., customer_breakdown: Sequence[Breakdown] = ..., supplier_breakdown: Sequence[Breakdown] = ..., price_modifications: Sequence[PriceModification] = ..., vat_percent: str | None = ..., cash_discounts: Sequence[CashDiscount] = ..., raw_material_prices: Sequence[RawMaterialPrice] = ..., special_payment_period: str | None = ..., catalogues: Sequence[Catalogue] = ..., customer_reference: str | None = ..., supplier_reference: str | None = ..., delivery_note_number: str | None = ..., delivery_note_date: str | None = ..., total_weight: Weight | None = ..., actual_delivery_date: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., supplier: NamedAddress | None = ..., customer: NamedAddress | None = ..., delivery_place: NamedAddress | None = ..., planner: NamedAddress | None = ..., invoice_recipient: NamedAddress | None = ..., invoice: Invoice | None = ..., items: Sequence[OrderItem] = ...) -> Order:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3551,8 +3498,8 @@ class OrderItem:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, role: str | None = None, repeated_item: str | None = None, references: SupportsGetItem[int, OrderItemReference] = ..., delivery_status: str | None = None, service: str | None = None, gtin: str | None = None, article_number_issuer: str | None = None, article_number: str | None = None, other_article_number_issuer: str | None = None, other_article_number: str | None = None, customer_article_number: str | None = None, catalogue_article_number: str | None = None, catalogue_number: str | None = None, quantity: str | None = None, unit: str | None = None, unit_code: str | None = None, in_stock: str | None = None, description: Description | None = None, bidder_comments: SupportsGetItem[int, Text] = ..., list_price: str | None = None, net_price: str | None = None, price_basis: str | None = None, price_unit: str | None = None, delivery_addresses: SupportsGetItem[int, Address] = ..., shipment: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, price_modifications: SupportsGetItem[int, PriceModification] = ..., price_source: str | None = None, vat_percent: str | None = None, actual_delivery_date: str | None = None, user_values: SupportsGetItem[int, UserValue] = ..., dimensions: Dimensions | None = None, weight: Weight | None = None, needs_clarification: str | None = None, order_item_number: str | None = None, country_of_origin: str | None = None, cash_discount_allowed: str | None = None, raw_materials: SupportsGetItem[int, RawMaterialShare] = ..., catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItem: ...
-    def __replace__(self, /, **changes) -> OrderItem:
+    def __new__(cls, /, *, id: str | None = None, kind: str | None = None, role: str | None = None, repeated_item: str | None = None, references: Sequence[OrderItemReference] = ..., delivery_status: str | None = None, service: str | None = None, gtin: str | None = None, article_number_issuer: str | None = None, article_number: str | None = None, other_article_number_issuer: str | None = None, other_article_number: str | None = None, customer_article_number: str | None = None, catalogue_article_number: str | None = None, catalogue_number: str | None = None, quantity: str | None = None, unit: str | None = None, unit_code: str | None = None, in_stock: str | None = None, description: Description | None = None, bidder_comments: Sequence[Text] = ..., list_price: str | None = None, net_price: str | None = None, price_basis: str | None = None, price_unit: str | None = None, delivery_addresses: Sequence[Address] = ..., shipment: str | None = None, delivery_kind: str | None = None, delivery: DueDate | None = None, price_modifications: Sequence[PriceModification] = ..., price_source: str | None = None, vat_percent: str | None = None, actual_delivery_date: str | None = None, user_values: Sequence[UserValue] = ..., dimensions: Dimensions | None = None, weight: Weight | None = None, needs_clarification: str | None = None, order_item_number: str | None = None, country_of_origin: str | None = None, cash_discount_allowed: str | None = None, raw_materials: Sequence[RawMaterialShare] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> OrderItem: ...
+    def __replace__(self, /, *, id: str | None = ..., kind: str | None = ..., role: str | None = ..., repeated_item: str | None = ..., references: Sequence[OrderItemReference] = ..., delivery_status: str | None = ..., service: str | None = ..., gtin: str | None = ..., article_number_issuer: str | None = ..., article_number: str | None = ..., other_article_number_issuer: str | None = ..., other_article_number: str | None = ..., customer_article_number: str | None = ..., catalogue_article_number: str | None = ..., catalogue_number: str | None = ..., quantity: str | None = ..., unit: str | None = ..., unit_code: str | None = ..., in_stock: str | None = ..., description: Description | None = ..., bidder_comments: Sequence[Text] = ..., list_price: str | None = ..., net_price: str | None = ..., price_basis: str | None = ..., price_unit: str | None = ..., delivery_addresses: Sequence[Address] = ..., shipment: str | None = ..., delivery_kind: str | None = ..., delivery: DueDate | None = ..., price_modifications: Sequence[PriceModification] = ..., price_source: str | None = ..., vat_percent: str | None = ..., actual_delivery_date: str | None = ..., user_values: Sequence[UserValue] = ..., dimensions: Dimensions | None = ..., weight: Weight | None = ..., needs_clarification: str | None = ..., order_item_number: str | None = ..., country_of_origin: str | None = ..., cash_discount_allowed: str | None = ..., raw_materials: Sequence[RawMaterialShare] = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> OrderItem:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3798,8 +3745,8 @@ class OrderItemReference:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, customer_number: str | None = None, customer_sub_number: str | None = None, customer_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., supplier_number: str | None = None, supplier_sub_number: str | None = None, supplier_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> OrderItemReference: ...
-    def __replace__(self, /, **changes) -> OrderItemReference:
+    def __new__(cls, /, *, customer_number: str | None = None, customer_sub_number: str | None = None, customer_assignments: Sequence[CatalogueAssignment] = ..., supplier_number: str | None = None, supplier_sub_number: str | None = None, supplier_assignments: Sequence[CatalogueAssignment] = ...) -> OrderItemReference: ...
+    def __replace__(self, /, *, customer_number: str | None = ..., customer_sub_number: str | None = ..., customer_assignments: Sequence[CatalogueAssignment] = ..., supplier_number: str | None = ..., supplier_sub_number: str | None = ..., supplier_assignments: Sequence[CatalogueAssignment] = ...) -> OrderItemReference:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3846,7 +3793,7 @@ class Payment:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, vat_amount: str | None = None, cash_discount: str | None = None, cash_discount_vat: str | None = None, total_net: str | None = None, date: str | None = None, invoice_kind: str | None = None, invoice_number: str | None = None, number: str | None = None, note: str | None = None) -> Payment: ...
-    def __replace__(self, /, **changes) -> Payment:
+    def __replace__(self, /, *, vat_amount: str | None = ..., cash_discount: str | None = ..., cash_discount_vat: str | None = ..., total_net: str | None = ..., date: str | None = ..., invoice_kind: str | None = ..., invoice_number: str | None = ..., number: str | None = ..., note: str | None = ...) -> Payment:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3900,35 +3847,6 @@ class Payment:
         """
 
 @final
-class PaymentDays:
-    """
-    A period of payment in days.
-    """
-    def __copy__(self, /) -> PaymentDays: ...
-    def __deepcopy__(self, /, _memo: Any) -> PaymentDays: ...
-    def __eq__(self, value: object, /) -> bool: ...
-    def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, days: str | None = None, kind: str | None = None) -> PaymentDays: ...
-    def __replace__(self, /, **changes) -> PaymentDays:
-        """
-        Returns a copy with changed fields, as `copy.replace` does.
-        """
-    def __repr__(self, /) -> str: ...
-    @property
-    def days(self, /) -> str | None:
-        """
-        Number of days.
-        """
-    @property
-    def kind(self, /) -> str | None:
-        """
-        Which days count.
-
-        Texts in GAEB: `work days`, `week days`, `calendar days`.
-        """
-
-@final
 class PerformanceDescription:
     """
     A performance description (Ausführungsbeschreibung) that items refer
@@ -3939,8 +3857,8 @@ class PerformanceDescription:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: str | None = None, descriptions: SupportsGetItem[int, Description] = ..., change_order_number: str | None = None, alternative_bid_status: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> PerformanceDescription: ...
-    def __replace__(self, /, **changes) -> PerformanceDescription:
+    def __new__(cls, /, *, id: str | None = None, number: str | None = None, title: str | None = None, descriptions: Sequence[Description] = ..., change_order: ChangeOrderMark | None = None, alternative_bid_status: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> PerformanceDescription: ...
+    def __replace__(self, /, *, id: str | None = ..., number: str | None = ..., title: str | None = ..., descriptions: Sequence[Description] = ..., change_order: ChangeOrderMark | None = ..., alternative_bid_status: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> PerformanceDescription:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -3958,9 +3876,9 @@ class PerformanceDescription:
         Assignments to catalogues.
         """
     @property
-    def change_order_number(self, /) -> str | None:
+    def change_order(self, /) -> ChangeOrderMark | None:
         """
-        Number of the change order (Nachtrag).
+        Change order (Nachtrag).
         """
     @property
     def descriptions(self, /) -> tuple[Description, ...]:
@@ -3993,8 +3911,8 @@ class Price:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, unit: str | None = None, above_110: str | None = None, components: SupportsGetItem[int, str | None] = ..., discount_percent: str | None = None) -> Price: ...
-    def __replace__(self, /, **changes) -> Price:
+    def __new__(cls, /, *, unit: str | None = None, above_110: str | None = None, components: Sequence[str | None] = ..., discount_percent: str | None = None) -> Price: ...
+    def __replace__(self, /, *, unit: str | None = ..., above_110: str | None = ..., components: Sequence[str | None] = ..., discount_percent: str | None = ...) -> Price:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4031,6 +3949,11 @@ class PriceChange:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class DiscountAmount(PriceChange):
         """
@@ -4088,7 +4011,7 @@ class PriceModification:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, quantity: str | None = None, threshold: str | None = None, name: str | None = None, raw_material_price: str | None = None, change: PriceChange | None = None) -> PriceModification: ...
-    def __replace__(self, /, **changes) -> PriceModification:
+    def __replace__(self, /, *, kind: str | None = ..., quantity: str | None = ..., threshold: str | None = ..., name: str | None = ..., raw_material_price: str | None = ..., change: PriceChange | None = ...) -> PriceModification:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4118,8 +4041,7 @@ class PriceModification:
     @property
     def raw_material_price(self, /) -> str | None:
         """
-        Identifier of the raw material price it depends on. Not in 3.1: its schema has a
-        place for it, but nothing there can refer to the price.
+        Identifier of the raw material price it depends on; not in 3.1.
         """
     @property
     def threshold(self, /) -> str | None:
@@ -4138,7 +4060,7 @@ class PriceRange:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, lowest: str | None = None, average: str | None = None, highest: str | None = None) -> PriceRange: ...
-    def __replace__(self, /, **changes) -> PriceRange:
+    def __replace__(self, /, *, lowest: str | None = ..., average: str | None = ..., highest: str | None = ...) -> PriceRange:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4169,8 +4091,8 @@ class Product:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, manufacturer: Address | None = None, additional_texts: SupportsGetItem[int, AdditionalText] = ..., articles: SupportsGetItem[int, Article] = ...) -> Product: ...
-    def __replace__(self, /, **changes) -> Product:
+    def __new__(cls, /, *, manufacturer: Address | None = None, additional_texts: Sequence[AdditionalText] = ..., articles: Sequence[Article] = ...) -> Product: ...
+    def __replace__(self, /, *, manufacturer: Address | None = ..., additional_texts: Sequence[AdditionalText] = ..., articles: Sequence[Article] = ...) -> Product:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4201,8 +4123,8 @@ class Project:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, name: str | None = None, id: str | None = None, title: str | None = None, description: Text | None = None, currency: Currency | None = None, bid_comments_allowed: str | None = None, alternative_bids_allowed: str | None = None, communication: SupportsGetItem[int, Communication] = ..., additional_texts: SupportsGetItem[int, AdditionalText] = ..., unit_price_decimals: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Project: ...
-    def __replace__(self, /, **changes) -> Project:
+    def __new__(cls, /, *, name: str | None = None, id: str | None = None, title: str | None = None, description: Text | None = None, currency: Currency | None = None, bid_comments_allowed: str | None = None, alternative_bids_allowed: str | None = None, communication: Sequence[Communication] = ..., additional_texts: Sequence[AdditionalText] = ..., unit_price_decimals: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Project: ...
+    def __replace__(self, /, *, name: str | None = ..., id: str | None = ..., title: str | None = ..., description: Text | None = ..., currency: Currency | None = ..., bid_comments_allowed: str | None = ..., alternative_bids_allowed: str | None = ..., communication: Sequence[Communication] = ..., additional_texts: Sequence[AdditionalText] = ..., unit_price_decimals: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Project:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4277,8 +4199,8 @@ class ProjectItemReference:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, bill: str | None = None, number: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> ProjectItemReference: ...
-    def __replace__(self, /, **changes) -> ProjectItemReference:
+    def __new__(cls, /, *, bill: str | None = None, number: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> ProjectItemReference: ...
+    def __replace__(self, /, *, bill: str | None = ..., number: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> ProjectItemReference:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4310,7 +4232,7 @@ class Property:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: Text | None = None, formula: str | None = None, value: str | None = None, unit: str | None = None, source: str | None = None, cad_id: str | None = None) -> Property: ...
-    def __replace__(self, /, **changes) -> Property:
+    def __replace__(self, /, *, id: str | None = ..., name: str | None = ..., title: Text | None = ..., formula: str | None = ..., value: str | None = ..., unit: str | None = ..., source: str | None = ..., cad_id: str | None = ...) -> Property:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4369,8 +4291,8 @@ class QuantityDetermination:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, quantity: str | None = None, lines: SupportsGetItem[int, QuantityDeterminationLine] = ...) -> QuantityDetermination: ...
-    def __replace__(self, /, **changes) -> QuantityDetermination:
+    def __new__(cls, /, *, quantity: str | None = None, lines: Sequence[QuantityDeterminationLine] = ...) -> QuantityDetermination: ...
+    def __replace__(self, /, *, quantity: str | None = ..., lines: Sequence[QuantityDeterminationLine] = ...) -> QuantityDetermination:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4398,8 +4320,8 @@ class QuantityDeterminationInfo:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, method: str | None = None, order: str | None = None, project: str | None = None, service_start: str | None = None, service_end: str | None = None, creator: Address | None = None, checker: Address | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationInfo: ...
-    def __replace__(self, /, **changes) -> QuantityDeterminationInfo:
+    def __new__(cls, /, *, id: str | None = None, method: str | None = None, order: str | None = None, project: str | None = None, service_start: str | None = None, service_end: str | None = None, creator: Address | None = None, checker: Address | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantityDeterminationInfo: ...
+    def __replace__(self, /, *, id: str | None = ..., method: str | None = ..., order: str | None = ..., project: str | None = ..., service_start: str | None = ..., service_end: str | None = ..., creator: Address | None = ..., checker: Address | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantityDeterminationInfo:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4462,8 +4384,8 @@ class QuantityDeterminationLine:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, takeoff: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantityDeterminationLine: ...
-    def __replace__(self, /, **changes) -> QuantityDeterminationLine:
+    def __new__(cls, /, *, takeoff: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantityDeterminationLine: ...
+    def __replace__(self, /, *, takeoff: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantityDeterminationLine:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4490,8 +4412,8 @@ class QuantitySplit:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, percent: str | None = None, quantity: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> QuantitySplit: ...
-    def __replace__(self, /, **changes) -> QuantitySplit:
+    def __new__(cls, /, *, percent: str | None = None, quantity: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantitySplit: ...
+    def __replace__(self, /, *, percent: str | None = ..., quantity: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> QuantitySplit:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4522,8 +4444,8 @@ class RawMaterialPrice:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, lowest: str | None = None, highest: str | None = None, currency: Currency | None = None, conversion_factor: str | None = None, weight: Weight | None = None, shares: SupportsGetItem[int, RawMaterialShare] = ...) -> RawMaterialPrice: ...
-    def __replace__(self, /, **changes) -> RawMaterialPrice:
+    def __new__(cls, /, *, id: str | None = None, lowest: str | None = None, highest: str | None = None, currency: Currency | None = None, conversion_factor: str | None = None, weight: Weight | None = None, shares: Sequence[RawMaterialShare] = ...) -> RawMaterialPrice: ...
+    def __replace__(self, /, *, id: str | None = ..., lowest: str | None = ..., highest: str | None = ..., currency: Currency | None = ..., conversion_factor: str | None = ..., weight: Weight | None = ..., shares: Sequence[RawMaterialShare] = ...) -> RawMaterialPrice:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4576,7 +4498,7 @@ class RawMaterialShare:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, material: str | None = None, weight: Weight | None = None, quantity: str | None = None, unit: str | None = None, base_price: str | None = None, current_price: str | None = None) -> RawMaterialShare: ...
-    def __replace__(self, /, **changes) -> RawMaterialShare:
+    def __replace__(self, /, *, material: str | None = ..., weight: Weight | None = ..., quantity: str | None = ..., unit: str | None = ..., base_price: str | None = ..., current_price: str | None = ...) -> RawMaterialShare:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4625,6 +4547,11 @@ class Reference:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Category(Reference):
         """
@@ -4699,8 +4626,8 @@ class ReferenceGroup:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, title: str | None = None, references: SupportsGetItem[int, Reference] = ...) -> ReferenceGroup: ...
-    def __replace__(self, /, **changes) -> ReferenceGroup:
+    def __new__(cls, /, *, title: str | None = None, references: Sequence[Reference] = ...) -> ReferenceGroup: ...
+    def __replace__(self, /, *, title: str | None = ..., references: Sequence[Reference] = ...) -> ReferenceGroup:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4726,8 +4653,8 @@ class Remark:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, description: Description | None = None, change_order_number: str | None = None, alternative_bid_status: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> Remark: ...
-    def __replace__(self, /, **changes) -> Remark:
+    def __new__(cls, /, *, id: str | None = None, description: Description | None = None, change_order: ChangeOrderMark | None = None, alternative_bid_status: str | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Remark: ...
+    def __replace__(self, /, *, id: str | None = ..., description: Description | None = ..., change_order: ChangeOrderMark | None = ..., alternative_bid_status: str | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> Remark:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4745,9 +4672,9 @@ class Remark:
         Assignments to catalogues.
         """
     @property
-    def change_order_number(self, /) -> str | None:
+    def change_order(self, /) -> ChangeOrderMark | None:
         """
-        Number of the change order (Nachtrag).
+        Change order (Nachtrag).
         """
     @property
     def description(self, /) -> Description | None:
@@ -4771,7 +4698,7 @@ class Site:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, construction: NamedAddress = ..., notification: NamedAddress | None = None) -> Site: ...
-    def __replace__(self, /, **changes) -> Site:
+    def __replace__(self, /, *, construction: NamedAddress = ..., notification: NamedAddress | None = ...) -> Site:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4798,7 +4725,7 @@ class Span:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, text: str, class_: str | None = None, style: str | None = None) -> Span: ...
-    def __replace__(self, /, **changes) -> Span:
+    def __replace__(self, /, *, text: str = ..., class_: str | None = ..., style: str | None = ...) -> Span:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4829,8 +4756,8 @@ class StlbBau:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, catalogue: str | None = None, version: str | None = None, work_category: str | None = None, group: str | None = None, cost_group: str | None = None, characteristics: SupportsGetItem[int, StlbCharacteristic] = ...) -> StlbBau: ...
-    def __replace__(self, /, **changes) -> StlbBau:
+    def __new__(cls, /, *, catalogue: str | None = None, version: str | None = None, work_category: str | None = None, group: str | None = None, cost_group: str | None = None, characteristics: Sequence[StlbCharacteristic] = ...) -> StlbBau: ...
+    def __replace__(self, /, *, catalogue: str | None = ..., version: str | None = ..., work_category: str | None = ..., group: str | None = ..., cost_group: str | None = ..., characteristics: Sequence[StlbCharacteristic] = ...) -> StlbBau:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4877,7 +4804,7 @@ class StlbCharacteristic:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, characteristic: str | None = None, index: str | None = None, value: str | None = None, in_outline: str | None = None) -> StlbCharacteristic: ...
-    def __replace__(self, /, **changes) -> StlbCharacteristic:
+    def __replace__(self, /, *, characteristic: str | None = ..., index: str | None = ..., value: str | None = ..., in_outline: str | None = ...) -> StlbCharacteristic:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4915,8 +4842,8 @@ class SubDescription:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, number: str | None = None, description: Description | None = None, quantity_requested: str | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, unit: str | None = None, unit_price_requested: str | None = None, price_breakdown_requested: str | None = None, price: Price | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ...) -> SubDescription: ...
-    def __replace__(self, /, **changes) -> SubDescription:
+    def __new__(cls, /, *, number: str | None = None, description: Description | None = None, quantity_requested: str | None = None, quantity_to_be_determined: str | None = None, quantity: str | None = None, unit: str | None = None, unit_price_requested: str | None = None, price_breakdown_requested: str | None = None, price: Price | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> SubDescription: ...
+    def __replace__(self, /, *, number: str | None = ..., description: Description | None = ..., quantity_requested: str | None = ..., quantity_to_be_determined: str | None = ..., quantity: str | None = ..., unit: str | None = ..., unit_price_requested: str | None = ..., price_breakdown_requested: str | None = ..., price: Price | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ...) -> SubDescription:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -4990,8 +4917,8 @@ class SustainabilityIndicator:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, key: str | None = None, value: str | None = None, unit: str | None = None, conversion_factor: str | None = None, source: str | None = None, comment: str | None = None, stages: SupportsGetItem[int, LifeCycleStage] = ...) -> SustainabilityIndicator: ...
-    def __replace__(self, /, **changes) -> SustainabilityIndicator:
+    def __new__(cls, /, *, key: str | None = None, value: str | None = None, unit: str | None = None, conversion_factor: str | None = None, source: str | None = None, comment: str | None = None, stages: Sequence[LifeCycleStage] = ...) -> SustainabilityIndicator: ...
+    def __replace__(self, /, *, key: str | None = ..., value: str | None = ..., unit: str | None = ..., conversion_factor: str | None = ..., source: str | None = ..., comment: str | None = ..., stages: Sequence[LifeCycleStage] = ...) -> SustainabilityIndicator:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5043,7 +4970,7 @@ class SustainabilityIndicatorInfo:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, key: str | None = None, description: str | None = None) -> SustainabilityIndicatorInfo: ...
-    def __replace__(self, /, **changes) -> SustainabilityIndicatorInfo:
+    def __replace__(self, /, *, key: str | None = ..., description: str | None = ...) -> SustainabilityIndicatorInfo:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5069,8 +4996,8 @@ class Table:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, rows: SupportsGetItem[int, Text] = ..., class_: str | None = None, style: str | None = None, align: str | None = None, border: str | None = None, cell_padding: str | None = None, frame: str | None = None, height: str | None = None, width: str | None = None, organization: str | None = None) -> Table: ...
-    def __replace__(self, /, **changes) -> Table:
+    def __new__(cls, /, *, rows: Sequence[Text] = ..., class_: str | None = None, style: str | None = None, align: str | None = None, border: str | None = None, cell_padding: str | None = None, frame: str | None = None, height: str | None = None, width: str | None = None, organization: str | None = None) -> Table: ...
+    def __replace__(self, /, *, rows: Sequence[Text] = ..., class_: str | None = ..., style: str | None = ..., align: str | None = ..., border: str | None = ..., cell_padding: str | None = ..., frame: str | None = ..., height: str | None = ..., width: str | None = ..., organization: str | None = ...) -> Table:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5149,8 +5076,8 @@ class Text:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, style_sheet: str | None = None, style_sheet_type: str | None = None, content: SupportsGetItem[int, TextNode] = ..., class_: str | None = None, style: str | None = None, width: str | None = None, start: str | None = None, align: str | None = None, vertical_align: str | None = None, column_span: str | None = None, row_span: str | None = None) -> Text: ...
-    def __replace__(self, /, **changes) -> Text:
+    def __new__(cls, /, *, style_sheet: str | None = None, style_sheet_type: str | None = None, content: Sequence[TextNode] = ..., class_: str | None = None, style: str | None = None, width: str | None = None, start: str | None = None, align: str | None = None, vertical_align: str | None = None, column_span: str | None = None, row_span: str | None = None) -> Text: ...
+    def __replace__(self, /, *, style_sheet: str | None = ..., style_sheet_type: str | None = ..., content: Sequence[TextNode] = ..., class_: str | None = ..., style: str | None = ..., width: str | None = ..., start: str | None = ..., align: str | None = ..., vertical_align: str | None = ..., column_span: str | None = ..., row_span: str | None = ...) -> Text:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5177,6 +5104,16 @@ class Text:
     def content(self, /) -> tuple[TextNode, ...]:
         """
         Paragraphs, lists, tables and so on, in order.
+        """
+    @staticmethod
+    def from_str(text: str) -> Text:
+        """
+        Makes a text without formatting, with a line break between two lines.
+
+        In `Description.outline` and `Description.detail`, it goes into a
+        `TextNode.Text`::
+
+            Text(content=[TextNode.Text(Text.from_str("Brickwork"))])
         """
     @property
     def row_span(self, /) -> str | None:
@@ -5228,8 +5165,8 @@ class TextComplement:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, caption: Text | None = None, value: ComplementValue | None = None, body: Text | None = None, tail: Text | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., id: str | None = None, mark: str | None = None, completed_by: str | None = None, empty: str | None = None, characteristic: str | None = None) -> TextComplement: ...
-    def __replace__(self, /, **changes) -> TextComplement:
+    def __new__(cls, /, *, caption: Text | None = None, value: ComplementValue | None = None, body: Text | None = None, tail: Text | None = None, catalogue_assignments: Sequence[CatalogueAssignment] = ..., id: str | None = None, mark: str | None = None, completed_by: str | None = None, empty: str | None = None, characteristic: str | None = None) -> TextComplement: ...
+    def __replace__(self, /, *, caption: Text | None = ..., value: ComplementValue | None = ..., body: Text | None = ..., tail: Text | None = ..., catalogue_assignments: Sequence[CatalogueAssignment] = ..., id: str | None = ..., mark: str | None = ..., completed_by: str | None = ..., empty: str | None = ..., characteristic: str | None = ...) -> TextComplement:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5237,7 +5174,7 @@ class TextComplement:
     @property
     def body(self, /) -> Text | None:
         """
-        The complement.
+        The complement. It is an empty text as long as nobody has completed it.
         """
     @property
     def caption(self, /) -> Text | None:
@@ -5264,7 +5201,8 @@ class TextComplement:
     @property
     def empty(self, /) -> str | None:
         """
-        Marks a complement that has not been filled in.
+        Marks a complement that has not been filled in. Clear it together with setting
+        `body`.
 
         Texts in GAEB: `Yes`.
         """
@@ -5286,7 +5224,7 @@ class TextComplement:
     @property
     def value(self, /) -> ComplementValue | None:
         """
-        The complement as a number.
+        The complement as a number, which `body` repeats as a text.
         """
 
 @disjoint_base
@@ -5300,6 +5238,11 @@ class TextNode:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class Attachment(TextNode):
         """
@@ -5445,7 +5388,7 @@ class TextSource:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, kind: str | None = None, item: str | None = None, performance_description: str | None = None) -> TextSource: ...
-    def __replace__(self, /, **changes) -> TextSource:
+    def __replace__(self, /, *, kind: str | None = ..., item: str | None = ..., performance_description: str | None = ...) -> TextSource:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5480,7 +5423,7 @@ class Totals:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, discount_percent: str | None = None, discount_amount: str | None = None, lump_sum: str | None = None, vat_percent: str | None = None) -> Totals: ...
-    def __replace__(self, /, **changes) -> Totals:
+    def __replace__(self, /, *, discount_percent: str | None = ..., discount_amount: str | None = ..., lump_sum: str | None = ..., vat_percent: str | None = ...) -> Totals:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5552,8 +5495,8 @@ class Usage:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, kind: str | None = None, duration: str | None = None, duration_unit: str | None = None, base_items: SupportsGetItem[int, str] = ...) -> Usage: ...
-    def __replace__(self, /, **changes) -> Usage:
+    def __new__(cls, /, *, kind: str | None = None, duration: str | None = None, duration_unit: str | None = None, base_items: Sequence[str] = ...) -> Usage: ...
+    def __replace__(self, /, *, kind: str | None = ..., duration: str | None = ..., duration_unit: str | None = ..., base_items: Sequence[str] = ...) -> Usage:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5594,7 +5537,7 @@ class UserValue:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, name: str | None = None, value: str | None = None) -> UserValue: ...
-    def __replace__(self, /, **changes) -> UserValue:
+    def __replace__(self, /, *, name: str | None = ..., value: str | None = ...) -> UserValue:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5646,8 +5589,8 @@ class WageChange:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, reference_wage: str | None = None, price_reduction: str | None = None, groups: SupportsGetItem[int, WageChangeGroup] = ...) -> WageChange: ...
-    def __replace__(self, /, **changes) -> WageChange:
+    def __new__(cls, /, *, reference_wage: str | None = None, price_reduction: str | None = None, groups: Sequence[WageChangeGroup] = ...) -> WageChange: ...
+    def __replace__(self, /, *, reference_wage: str | None = ..., price_reduction: str | None = ..., groups: Sequence[WageChangeGroup] = ...) -> WageChange:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5678,8 +5621,8 @@ class WageChangeGroup:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, parts: SupportsGetItem[int, WageChangePart] = ..., factor: str | None = None) -> WageChangeGroup: ...
-    def __replace__(self, /, **changes) -> WageChangeGroup:
+    def __new__(cls, /, *, parts: Sequence[WageChangePart] = ..., factor: str | None = None) -> WageChangeGroup: ...
+    def __replace__(self, /, *, parts: Sequence[WageChangePart] = ..., factor: str | None = ...) -> WageChangeGroup:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5706,6 +5649,11 @@ class WageChangePart:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __repr__(self, /) -> str: ...
+    @property
+    def value(self, /) -> Any:
+        """
+        What the variant contains. Variants without content do not have it.
+        """
     @final
     class BillOfQuantities(WageChangePart):
         """
@@ -5754,7 +5702,7 @@ class Weight:
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
     def __new__(cls, /, *, value: str | None = None, unit: str | None = None) -> Weight: ...
-    def __replace__(self, /, **changes) -> Weight:
+    def __replace__(self, /, *, value: str | None = ..., unit: str | None = ...) -> Weight:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
@@ -5787,22 +5735,22 @@ def convert(document: Document, *, version: str | None = None, phase: str | None
     Converts a document to another version, phase or both.
 
     Content that the target does not allow is left out, e.g. the prices of a
-    cost estimate (82) in a tender (83). Converting to the current phase removes
-    everything that the phase does not allow. Without `phase`, only the version
-    decides.
+    cost estimate (82) in a tender (83). Without `phase`, the document keeps its phase.
+    Version 3.1 allows nearly the same content in every phase. So give the phase to
+    remove what does not belong to it, e.g. prices in a tender (83).
 
     Nothing is made up. If the target requires more, such as the bidder of a bid,
     the caller has to add it. What the document already contains is used: the items
     of an individual order (86ZE) refer to their ordinal numbers in the time contract.
 
     If the version or phase changes, `creation` loses the names and the certificate of
-    the programs that wrote the old file, unless the schema requires them. The caller
-    sets the new ones.
+    the programs that wrote the old file. The caller sets the new ones.
 
     An entry that is marked as dropped is left out as a whole if the target does not
     allow the mark. Only a bid (84) keeps it. In a new invoice (89, 89B), discounts that
     are amounts become percentages, so that a partial invoice contains only a part of
-    them.
+    them. The quantities to which a markup item applies are reduced to the billed part. An
+    agreed lump sum stays.
 
     A bid (84) keeps what its file cannot contain, for example which items are
     alternatives, because its amounts depend on it. It is reported here, and `to_xml`
@@ -5815,13 +5763,15 @@ def convert(document: Document, *, version: str | None = None, phase: str | None
         phase: The number of the phase, e.g. `83`.
 
     Returns:
-        The new document, and what was left out or replaced.
+        The new document, and what was left out or replaced. Content that the target only
+        writes in another way is not listed, for example a list in the long text of a
+        time contract, which becomes paragraphs without numbers.
 
     Raises:
         Error: The version or phase is unknown, or the version does not have the phase.
     """
 
-def from_xml(data: bytes | bytearray | str) -> Document:
+def from_xml(data: bytes | bytearray) -> Document:
     """
     Reads a GAEB XML document of any version.
 
@@ -5841,8 +5791,7 @@ def from_xml(data: bytes | bytearray | str) -> Document:
     vendor, are ignored. They are missing when the document is written again.
 
     Args:
-        data: The bytes of the file, which say themselves which encoding they have. A
-            `str` works too.
+        data: The bytes of the file, which say themselves which encoding they have.
 
     Raises:
         Error: The file is truncated, is not XML or is nested too deeply, its
@@ -5944,15 +5893,19 @@ def renumber(document: Document, *, step: SupportsIndex = 1) -> Document:
 
 def take_over_bid(tender: Document, bid: Document) -> Document:
     """
-    Copies the answers of a bid (84) into the tender it answers: the bidder, the
-    prices, the text complements and so on. Everything else stays as in the
-    tender.
+    Copies the answers of a bid (84, or 84Z of a time contract) into the tender it
+    answers: the bidder, the prices or markups, the text complements and so on.
+    Everything else stays as in the tender.
+
+    Entries are matched by their ordinal numbers. Those that the bid does not contain
+    stay as they are.
 
     The result keeps the phase of the tender. Use `convert` to turn it into an
-    order (86).
+    order (86 or 86ZR).
 
     Raises:
-        Error: The document is not a bid, or it answers another tender.
+        Error: `bid` is not a bid or answers another tender, or `tender` is already an
+            order or an invoice.
     """
 
 def to_xml(document: Document) -> bytes:

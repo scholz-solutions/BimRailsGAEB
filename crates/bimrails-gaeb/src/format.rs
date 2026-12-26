@@ -11,6 +11,8 @@ pub(crate) enum Format {
     Number,
     /// Any number, also with an exponent such as `1.5E3`.
     Float,
+    /// A `Float` above zero.
+    Factor,
     /// Any integer.
     Integer,
     /// An integer above zero.
@@ -86,6 +88,9 @@ impl Format {
                 is_number && halves.next().is_none_or(|it| integer(it).is_some())
                     || matches!(trimmed, "INF" | "-INF" | "NaN")
             }
+            Self::Factor => {
+                Self::Float.check(text).is_ok() && trimmed.parse().is_ok_and(|it: f32| it > 0.0)
+            }
             Self::Integer => integer(trimmed).is_some(),
             Self::Positive => integer(trimmed).is_some_and(|number| number > 0),
             Self::Range(from, to) => {
@@ -128,6 +133,7 @@ impl Format {
             Self::Range(from, to) => return format!("an integer from {from} to {to}"),
             Self::Text(_) => "a text",
             Self::Decimal(..) | Self::Number | Self::Float => "a number such as 12.5",
+            Self::Factor => "a number above zero such as 12.5",
             Self::Integer => "an integer",
             Self::Positive => "an integer above zero",
             Self::Date => "a date such as 2026-12-31",
@@ -161,7 +167,7 @@ fn length(text: &str, most: usize) -> Result<(), Fault> {
 }
 
 /// The digits before and after the decimal point, without zeros that do not count.
-fn parts(text: &str) -> Option<(&str, &str)> {
+pub(crate) fn parts(text: &str) -> Option<(&str, &str)> {
     let text = text.strip_prefix(['+', '-']).unwrap_or(text);
     let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
     let mut digits = whole.bytes().chain(fraction.bytes());

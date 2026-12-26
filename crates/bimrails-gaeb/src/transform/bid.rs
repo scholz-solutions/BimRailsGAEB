@@ -37,13 +37,18 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// If `bid` has another phase than [`Phase::Bid`] or [`Phase::TimeContractBid`], or
-    /// if it answers another tender: the identifiers of the bills differ, or the bid
-    /// contains something that the tender does not, such as an item, a text complement
-    /// or a wage change.
+    /// If `bid` has another phase than [`Phase::Bid`] or [`Phase::TimeContractBid`], if
+    /// this document is already an order or an invoice (86 and later), or if the bid
+    /// answers another tender: the identifiers of the bills differ, or the bid contains
+    /// something that the tender does not, such as an item, a text complement or a wage
+    /// change.
     pub fn take_over_bid(&mut self, bid: &Self) -> Result<(), Error> {
         if !matches!(bid.phase, Phase::Bid | Phase::TimeContractBid) {
             let reason = format!("{:?} is not the phase of a bid", bid.phase.code());
+            return Err(Error::new("phase", reason));
+        }
+        if self.phase.is_order() || self.phase.is_invoice() {
+            let reason = format!("a bid answers a tender, not phase {:?}", self.phase.code());
             return Err(Error::new("phase", reason));
         }
         let mut document = self.clone();

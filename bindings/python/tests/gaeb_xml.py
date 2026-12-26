@@ -107,6 +107,18 @@ def expected(document: etree._Element) -> bytes:
     return canonical(document)
 
 
+def full_numbers(bills: etree._Element) -> dict[str, str]:
+    """The ordinal numbers of the categories and items, by identifier."""
+    numbers = {}
+    for node in bills.iterfind(".//{*}BoQBody//{*}*[@RNoPart]"):
+        above = [*node.iterancestors("{*}BoQCtgy")]
+        parts = [it.get("RNoPart", "") for it in [*reversed(above), node]]
+        parts += filter(None, [node.get("RNoIndex")])
+        id = node.get("ID", "").strip(XML_SPACE)
+        numbers[id] = ".".join(part.strip(XML_SPACE) for part in parts)
+    return numbers
+
+
 def readable(text: etree._Element) -> str:
     """What a reader sees of a text in a file. Only the words, lines and cells count."""
     result = ""

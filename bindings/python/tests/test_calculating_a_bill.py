@@ -26,7 +26,6 @@ from bimrails_gaeb import (
     LotGroup,
     MarkedQuantity,
     MarkupItem,
-    MaterialItem,
     Price,
     Property,
     QuantityDetermination,
@@ -101,7 +100,9 @@ CHANGE_ORDER = mostly(
     st.builds(
         ChangeOrderMark,
         number=st.just("1"),
-        status=st.sampled_from(["Approved", "Rejected", "Withdrawn"]),
+        status=st.sampled_from(
+            ["Approved", "FormAckn", "Offered", "Rejected", "ObjToRecj", "Withdrawn"]
+        ),
     ),
 )
 # The markup of a time contract. The item, its title or its lot can have it.
@@ -153,12 +154,12 @@ HOURLY = st.builds(
 )
 MARKUP_ON_LIST = st.builds(
     MarkupItem,
-    items=st.lists(ITEM_IDS, max_size=3),
+    marked_quantities=st.lists(st.builds(MarkedQuantity, item=ITEM_IDS), max_size=3),
     markup=mostly(PERCENT, st.none()),
 )
 AGREEMENT = st.one_of(
     HOURLY.map(Entry.Hourly),
-    st.builds(MaterialItem, predicted_total=AMOUNTS).map(Entry.Material),
+    st.builds(Item, predicted_total=AMOUNTS).map(Entry.Material),
     MARKUP_ON_LIST.map(Entry.ClientMarkup),
     MARKUP_ON_LIST.map(Entry.ContractorMarkup),
 )
@@ -344,7 +345,8 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     # No quantity follows from a price of zero, so the total of such an item may be missing.
     totals = [it.total or 0 for it in find_all(document, Item)]
     assert [it.total or 0 for it in find_all(sent, Item)] == totals
-    assert _figures(take_over_bid(document, sent)) == _figures(document)
+    tender = document.__replace__(phase="83")
+    assert _figures(take_over_bid(tender, sent)) == _figures(document)
     # It does not show the items of a markup and the lots of a group, whose VAT matters.
     if find_all(document, MarkupItem) or find_all(document, LotGroup):
         shown = [it[:2] for it in _figures(document)]
@@ -412,6 +414,7 @@ def _check_as_percentages(order: Document, markup: str) -> None:
 def test_all_amounts_are_right_to_the_cent(
     edition: Edition, phase: str, data: st.DataObject
 ):
+    content: dict[str, Any]
     if has_costs(phase):
         # Elements cannot contain others in 50.1.
         costs = COSTS if phase == "50.1" else NESTED_COSTS
@@ -419,8 +422,8 @@ def test_all_amounts_are_right_to_the_cent(
     else:
         bills = CALCULATIONS if phase == "52" else BILLS
         content = {"bill_of_quantities": data.draw(bills)}
-    # The file of a bid does not say what counts, so it is checked as an order first.
-    shown = "86" if phase == "84" else phase
+    # The file of a bid does not say what counts, so it is checked as an estimate first.
+    shown = "82" if phase == "84" else phase
     document = Document(version=edition.name, phase=shown).__replace__(**content)
     document = _with_ids(document)
     written = to_xml(document)

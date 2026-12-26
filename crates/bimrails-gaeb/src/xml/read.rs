@@ -61,13 +61,6 @@ fn first<T: Read>(root: &Element, name: &str) -> Result<T, Error> {
 pub(crate) trait Read: Bindings + Sized {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error>;
 
-    /// Whether the element has any content of this type.
-    fn present(element: &Element, cx: &Cx<'_>) -> bool {
-        let bindings = Self::BINDINGS;
-        let is_found = |b: &Binding| !b.find(element, None, cx).is_empty();
-        bindings.is_empty() || bindings.iter().any(is_found)
-    }
-
     /// The value without the white space around it, if it is a text.
     fn trimmed(self) -> Self {
         self
@@ -163,7 +156,13 @@ impl<T: Read> ReadField for Vec<T> {
             let groups = found.iter().flat_map(|e| groups(T::BINDINGS, e, &inner));
             return groups.map(|group| binding.read(&group, &inner)).collect();
         }
-        found.iter().map(|e| binding.read(e, &inner)).collect()
+        // Not `collect`, which would reserve space for four values. Most lists are texts
+        // with a single part, so this would take much of the memory of a document.
+        let mut values = Self::with_capacity(found.len());
+        for element in found {
+            values.push(binding.read(element, &inner)?);
+        }
+        Ok(values)
     }
 }
 
@@ -211,16 +210,5 @@ impl Read for String {
 impl<T: Read> Read for Box<T> {
     fn read(element: &Element, cx: &Cx<'_>) -> Result<Self, Error> {
         T::read(element, cx).map(Self::new)
-    }
-
-    fn trimmed(self) -> Self {
-        Self::new((*self).trimmed())
-    }
-}
-
-/// An empty element, e.g. a line break.
-impl Read for () {
-    fn read(_: &Element, _: &Cx<'_>) -> Result<Self, Error> {
-        Ok(())
     }
 }

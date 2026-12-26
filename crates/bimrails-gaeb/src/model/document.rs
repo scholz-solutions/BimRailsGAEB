@@ -85,7 +85,11 @@ pub struct Document {
     )]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
-    #[gaeb(path = "89: Invoice/. | Award/.", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "89: Invoice/. | Award/.",
+        forbidden = "84 | 3.2.. 85",
+        required = "86ZE"
+    )]
     pub sites: Vec<Site>,
     /// Additional texts of the award or invoice.
     #[gaeb(path = "89: Invoice/AddText | Award/AddText", forbidden = "84")]
@@ -206,6 +210,7 @@ impl Document {
 ///             edit(item, |complement: &mut TextComplement| {
 ///                 if complement.mark.as_deref() == Some(mark) {
 ///                     complement.body = Some(answer.clone());
+///                     complement.empty = None;
 ///                 }
 ///             });
 ///         }
@@ -319,7 +324,8 @@ pub enum Phase {
     /// 52, calculation of a bill of quantities (Kalkulationsdaten); not in 3.1.
     #[gaeb(value = "52", only = "3.2..3.3-2021 3.4")]
     Calculation,
-    /// 80, catalogue (LV-Katalog); not in 3.1.
+    /// 80, bill data for any purpose (Universelle LV-Daten), e.g. a catalogue of items
+    /// (LV-Katalog); not in 3.1.
     #[gaeb(value = "80", only = "3.2..3.3-2021 3.4")]
     Catalogue,
     /// 81, description of works (Leistungsbeschreibung).
@@ -387,6 +393,17 @@ impl Phase {
         self.code().contains('Z')
     }
 
+    /// Whether the client says with it what is ordered, or the contractor confirms it.
+    pub(crate) fn is_order(self) -> bool {
+        matches!(
+            self,
+            Self::ContractAward
+                | Self::OrderConfirmation
+                | Self::TimeContractAward
+                | Self::TimeContractOrder
+        )
+    }
+
     pub(crate) fn is_invoice(self) -> bool {
         matches!(self, Self::Invoice | Self::InvoiceSupplement)
     }
@@ -394,7 +411,7 @@ impl Phase {
 
 /// A project.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
-#[gaeb(fields = "31: name id")]
+#[gaeb(fields = "31: name id | 84: name id title communication")]
 pub struct Project {
     /// Short name.
     #[gaeb(
@@ -410,28 +427,28 @@ pub struct Project {
     #[gaeb(path = "LblPrj", format = "3.1-2007: text 60 | text 100")]
     pub title: Option<String>,
     /// Short description.
-    #[gaeb(path = "Descrip", forbidden = "84", role = "formatted")]
+    #[gaeb(path = "Descrip", role = "formatted")]
     pub description: Option<Text>,
     /// Currency.
-    #[gaeb(path = ".", forbidden = "84")]
+    #[gaeb(path = ".")]
     pub currency: Option<Currency>,
     /// Bidders may comment.
-    #[gaeb(path = "BidCommPerm", forbidden = "84 89")]
+    #[gaeb(path = "BidCommPerm", forbidden = "89")]
     pub bid_comments_allowed: Option<YesNo>,
     /// Alternative bids are allowed.
-    #[gaeb(path = "AlterBidPerm", forbidden = "84 | 3.2.. 85 89", values = "Yes")]
+    #[gaeb(path = "AlterBidPerm", forbidden = "3.2.. 85 89", values = "Yes")]
     pub alternative_bids_allowed: Option<YesNo>,
     /// Questions and answers of the parties.
     #[gaeb(path = "Communication", until = "3.1")]
     pub communication: Vec<Communication>,
     /// Additional texts.
-    #[gaeb(path = "AddText", forbidden = "84")]
+    #[gaeb(path = "AddText")]
     pub additional_texts: Vec<AdditionalText>,
     /// Number of decimals of the unit prices, 2 or 3.
-    #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85", format = "range 2 3")]
+    #[gaeb(path = "UPFracDig", forbidden = "3.2.. 85", format = "range 2 3")]
     pub unit_price_decimals: Option<String>,
     /// Assignments to catalogues.
-    #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
+    #[gaeb(path = "CtlgAssign", since = "3.3")]
     pub catalogue_assignments: Vec<CatalogueAssignment>,
 }
 

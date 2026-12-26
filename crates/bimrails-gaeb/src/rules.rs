@@ -155,6 +155,8 @@ pub(crate) struct Member {
     pub(crate) expected: Cond,
     /// Where the text has no formatting, so that it has no elements in the file.
     pub(crate) plain: Cond,
+    /// Whether no two values in a bill of quantities may be the same.
+    pub(crate) unique: bool,
     /// How many values are allowed; without a value, any number.
     pub(crate) most: Valued<usize>,
     /// Where the struct makes no sense without the field.
@@ -198,6 +200,11 @@ impl Member {
     /// Whether the value is an identifier, which references can name.
     pub(crate) fn is_id(&self) -> bool {
         matches!(self.format, [(_, Format::Id)])
+    }
+
+    /// Whether the value names an identifier.
+    pub(crate) fn is_reference(&self) -> bool {
+        matches!(self.format, [(_, Format::Reference)])
     }
 
     pub(crate) fn is_inline(&self, cx: &Cx<'_>) -> bool {
