@@ -92,6 +92,8 @@ def net(level: Node, total: Fraction) -> Fraction:
     own = totals(level)
     agreed = number(own, "TotalLSUM")
     if agreed is not None:
+        # What the agreement takes off is an amount too, so its digits are limited.
+        rounded(agreed - total)
         return rounded(agreed)
     total = rounded(total - (number(own, "DiscountAmt") or 0))
     return less(total, number(own, "DiscountPcnt"))
@@ -389,7 +391,8 @@ class Bill:
         total = known(lambda: self.sum(level))
         after = known(lambda: net(level, self.sum(level)))
         if after is None or not self.has_amounts:
-            assert kinds <= AGREED
+            # A stated total stays, even if the total after the discount is unknown.
+            assert kinds <= (AGREED | {"Total"} if self.is_stated else AGREED)
             return
         assert number(own, "Total") == total
         has_discount = kinds & {"DiscountPcnt", "DiscountAmt"}

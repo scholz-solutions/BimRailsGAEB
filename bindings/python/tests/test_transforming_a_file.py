@@ -46,7 +46,7 @@ from gaeb_steps import (
     without_answers,
     without_empty_award,
 )
-from gaeb_xml import as_other, canonical, expected, text, without_amounts
+from gaeb_xml import as_other, canonical, complete_file, expected, text, without_amounts
 from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
@@ -138,7 +138,10 @@ def test_only_what_has_no_place_is_left_out(
     markups = [it for it in losses if it.path.endswith(".markup")]
     changed = _without(before, [*new_file, *markups]).__replace__(phase=phase)
     if (own[1][:2], phase) != ("89", "84"):
-        assert convert(changed, version=edition.name, phase=phase)[0] == document
+        again, _ = convert(changed, version=edition.name, phase=phase)
+        # Only the file of a bid shows the totals of items that do not count.
+        is_bid = phase == "84"
+        assert to_xml(again) == to_xml(document) if is_bid else again == document
     document = without_empty_award(document, own[1])
     note(f"from {own[0].version} {own[1]}, losses: {[str(loss) for loss in losses]}")
 
@@ -160,7 +163,7 @@ def test_only_what_has_no_place_is_left_out(
     assert phase == "84" or _dropped(before) & left <= _dropped(document)
 
     def without(some: Iterable[Loss]) -> etree._Element:
-        file = etree.fromstring(to_xml(_without(before, some)))
+        file = complete_file(_without(before, some))
         return as_other(file, own, (edition, phase))
 
     # The file contains nothing that the target does not allow, even if it is incomplete.

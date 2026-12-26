@@ -16,8 +16,8 @@ use super::structure::{drop_references, ids};
 use crate::Error;
 use crate::calc::{Known, Number};
 use crate::model::{
-    AwardInfo, BillOfQuantities, CatalogueAssignment, ComponentKind, ComponentLabel, Content,
-    CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
+    AwardInfo, BillOfQuantities, CatalogueAssignment, Category, ComponentKind, ComponentLabel,
+    Content, CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
     MarkupKind, MasterAgreement, Phase, Span, SubDescription, Table, Text, TextComplement,
     TextNode, Totals, Version, YesNo, markup_or,
 };
@@ -30,9 +30,12 @@ impl Document {
     ///
     /// Content that the target does not allow is left out and reported as a
     /// [`Loss`]. This is also how one phase becomes another: a tender (83) made
-    /// from a cost estimate (82) has no prices. A bid (84) made from a tender keeps
-    /// the ordinal numbers, the quantities and the text complements to fill in, but
-    /// not the short texts.
+    /// from a cost estimate (82) has no prices.
+    ///
+    /// The file of a bid (84) contains the ordinal numbers, the quantities and the
+    /// answers of the bidder, but not, for example, the short texts and which items are
+    /// alternatives. The document keeps what has no place in the file, because its amounts
+    /// depend on it. It is reported here, but only [`to_xml`](Self::to_xml) leaves it out.
     ///
     /// GAEB has special rules for these losses:
     ///
@@ -88,10 +91,7 @@ impl Document {
     ///
     /// # Amounts
     ///
-    /// Amounts are calculated from what the new document contains. A bid (84) cannot mark
-    /// an item as an alternative, for example. So it keeps the sums from before, unless
-    /// entries that it cannot contain are left out. Do not change the prices after the
-    /// conversion: then [other items count](Self::calculate).
+    /// Amounts are calculated from what the new document contains.
     ///
     /// # Version 3.1
     ///
@@ -125,12 +125,12 @@ impl Document {
         if (version, phase) != (self.version, self.phase) {
             forget_program(&mut self.creation, phase, &mut losses);
         }
+        let is_new_phase = self.phase != phase;
         let is_new_invoice = is_invoice(phase) && !is_invoice(self.phase);
-        if is_new_invoice {
+        if is_new_invoice || !is_new_phase {
             // The user may have assigned to a field since the last calculation.
             self.calculate();
         }
-        let is_new_phase = self.phase != phase;
         (self.version, self.phase) = (version, phase);
         move_bill(self);
         if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
@@ -155,23 +155,20 @@ impl Document {
             edit(self, &mut replace_agreement_item);
         }
         simplify(self);
-        if phase == Phase::Bid {
-            // A bid does not say which entries count, so its sums stay those from before.
-            if is_new_phase {
-                self.recalculate();
-            } else {
-                self.calculate();
-            }
-        }
         let count = |document: &Self| Some(document.bill_of_quantities.as_ref()?.sums().len());
         let (before, ids_before) = (count(self), ids(self));
         fit(self, &Path::Document, &cx, &mut losses);
         drop_references(self, &ids_before);
         adapt(self);
-        if count(self) == before {
-            self.complete();
-        } else {
+        if phase == Phase::Bid {
+            // The recipient does not know these markups, so no later price may include them.
+            edit(self, &mut |it: &mut Category| it.markup = None);
+            edit(self, &mut |it: &mut Item| it.markup = None);
+        }
+        if is_new_phase || count(self) != before {
             self.recalculate();
+        } else {
+            self.complete();
         }
         Ok(losses)
     }
@@ -180,6 +177,9 @@ impl Document {
 /// Leaves out the parts of `node`, which is at `path`, that the version and phase
 /// do not allow, and adds them to `losses`. Returns false if it lost a part
 /// without which it makes no sense.
+///
+/// A bid (84) keeps what has no place in its file, because its amounts depend on it. The
+/// writer leaves it out.
 fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>) -> bool {
     let is_choice = node.variant().is_some();
     let mut fields: Vec<_> = (node.parts_mut().into_iter())
@@ -201,21 +201,30 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
         let was_present = field.is_present();
         let (member, path, losses) = (field.member, &field.path, &mut field.losses);
         let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
-        let mut is_refused = false;
+        let (mut is_kept, mut is_refused, mut is_misplaced) = (false, false, false);
         (field.slot).retain(&mut |number, value| {
             let path = path.of_value(member, number);
             if free == 0 {
                 losses.push(path.lost(None));
                 return false;
             }
-            let is_kept = keep(member, value, &path, cx, losses);
-            free -= usize::from(is_kept);
-            is_refused |= !is_kept;
-            is_kept
+            let inner = place(member, value, cx);
+            // A value that always exists cannot be left out; only its parts can.
+            if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
+                losses.push(path.lost(None));
+                is_misplaced = true;
+                return cx.phase == Phase::Bid.code();
+            }
+            let fits = keep(member, value, &path, &inner, cx, losses);
+            free -= usize::from(fits);
+            is_kept |= fits;
+            is_refused |= !fits;
+            fits
         });
         // The value of a variant cannot be removed here, only the whole choice.
         let is_variant = member.holds == Holds::Variant;
-        field.is_lost = was_present && (!field.is_present() || is_variant && is_refused);
+        let is_left_out = !field.is_present() || is_misplaced && !is_kept;
+        field.is_lost = was_present && (is_left_out || is_variant && is_refused);
     }
     while let Some(i) = conflict(&fields, cx) {
         fields[i].leave_out();
@@ -228,15 +237,9 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
     is_whole
 }
 
-/// Fits a value of the field or variant `member`. Returns false if the
-/// value has to be left out.
-fn keep(
-    member: &Member,
-    value: &mut dyn Node,
-    path: &Path<'_>,
-    cx: &Cx<'_>,
-    losses: &mut Vec<Loss>,
-) -> bool {
+/// The context of a value of the field or variant `member`, which says whether it has a
+/// place in the version and phase.
+fn place(member: &Member, value: &dyn Node, cx: &Cx<'_>) -> Cx<'static> {
     let mut inner = member.cx(cx);
     if member.holds == Holds::Variant {
         // Already decided for the field that holds the choice, see below.
@@ -248,13 +251,21 @@ fn keep(
         let moves = inner.has_place && !is_short && node.is_some_and(moves);
         inner.has_place = moves || variant.cx(&inner).has_place;
     }
-    // A value that always exists cannot be left out; only its parts can.
-    if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
-        losses.push(path.lost(None));
-        return false;
-    }
+    inner
+}
+
+/// Fits a value of the field or variant `member`, whose context is `inner`. Returns false
+/// if the value has to be left out.
+fn keep(
+    member: &Member,
+    value: &mut dyn Node,
+    path: &Path<'_>,
+    inner: &Cx<'_>,
+    cx: &Cx<'_>,
+    losses: &mut Vec<Loss>,
+) -> bool {
     let suits = |value: &dyn Node| {
-        holds(value.allowed(), &inner) && (value.text()).is_none_or(|text| member.lists(text, cx))
+        holds(value.allowed(), inner) && (value.text()).is_none_or(|text| member.lists(text, cx))
     };
     if !suits(value) {
         let is_replaced = value.substitute() && suits(value);
@@ -264,7 +275,7 @@ fn keep(
     }
     let before = losses.len();
     let was_dropped = is_dropped(value);
-    let mut is_whole = fit(value, path, &inner, losses);
+    let mut is_whole = fit(value, path, inner, losses);
     // Without its mark, a dropped entry would count again. Only a bid keeps it,
     // because a bid has the entries of the tender.
     is_whole &= !was_dropped || is_dropped(value) || cx.phase == Phase::Bid.code();

@@ -325,13 +325,16 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     figures = _figures(document)
     if any(total is None for total, *_ in figures):
         return
-    # So it needs the sums from before the marks were left out.
+    # The document still has them, but its file has only the sums.
     bid, _ = convert(document, phase="84")
     assert _figures(bid) == figures
     written = to_xml(bid)
     note(written)
     check_amounts(etree.fromstring(written), is_stated=True)
-    assert to_xml(from_xml(written)) == written
+    sent = from_xml(written)
+    # Version 3.1 has no field for the VAT of several rates.
+    shown = 2 if bid.version.startswith("3.1") else 3
+    assert [it[:shown] for it in _figures(sent)] == [it[:shown] for it in figures]
 
     # They stay as long as nothing changes that they depend on.
     comment = Text(content=[TextNode.Span(Span(text="ab Lager"))])
@@ -339,10 +342,13 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     commented = commented.__replace__(creation=Creation(date="2026-12-24"))
     assert _figures(commented) == _figures(bid)
 
-    # After any other change, everything in the bid counts.
-    changed = to_xml(data.draw(st.sampled_from(CHANGES))(bid))
+    # After any other change, the same entries count as before, but everything in a bid
+    # that was read from its file.
+    change = data.draw(st.sampled_from(CHANGES))
+    assert _figures(change(bid)) == _figures(change(document))
+    changed = to_xml(change(sent))
     note(changed)
-    check_amounts(etree.fromstring(changed), is_stated=changed == written)
+    check_amounts(etree.fromstring(changed), is_stated=changed == to_xml(sent))
 
 
 def _cost_per_unit(it: CostApproach) -> str | None:
@@ -408,7 +414,9 @@ def test_all_amounts_are_right_to_the_cent(
     else:
         bills = CALCULATIONS if phase == "52" else BILLS
         content = {"bill_of_quantities": data.draw(bills)}
-    document = Document(version=edition.name, phase=phase).__replace__(**content)
+    # The file of a bid does not say what counts, so it is checked as an order first.
+    shown = "86" if phase == "84" else phase
+    document = Document(version=edition.name, phase=shown).__replace__(**content)
     document = _with_ids(document)
     written = to_xml(document)
     note(written)

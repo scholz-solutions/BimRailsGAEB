@@ -35,10 +35,11 @@ impl AsRef<[u8]> for File {
 /// calculated are not taken from the file. They are calculated here and after
 /// every change of the document.
 ///
-/// A bid (84) does not say which items are alternatives, for example, so its sums
-/// are taken from the file. If a change can affect them, such as another price or an
-/// entry that is inserted, moved or removed, everything is calculated again. Then
-/// every item with a quantity and a price counts, but no markup item.
+/// The file of a bid (84) does not say which items are alternatives, for example, so
+/// its sums are taken from the file. If a change can affect them, such as another price
+/// or an entry that is inserted, moved or removed, everything is calculated again. Then
+/// every item with a quantity and a price counts, but no markup item. To avoid this,
+/// use `take_over_bid` first.
 ///
 /// Errors in the XML are accepted if the content is still clear, e.g. control
 /// characters, which are dropped, or a `&` that is not escaped. White space around
@@ -66,7 +67,8 @@ pub fn from_xml(py: Python<'_>, data: File) -> PyResult<PyDocument> {
 ///
 /// The document is not validated. It can be saved while it is still incomplete,
 /// and `from_xml` reads all of it again. Use `convert` to leave out what the
-/// version and phase do not allow.
+/// version and phase do not allow. The file of a bid (84) never contains what has no
+/// place in it.
 ///
 /// Raises:
 ///     Error: XML cannot represent the content, e.g. a control character.
@@ -126,10 +128,9 @@ impl PyLoss {
 /// are amounts become percentages, so that a partial invoice contains only a part of
 /// them.
 ///
-/// Amounts are calculated from what the new document contains. A bid (84) cannot
-/// mark an item as an alternative, for example. So it keeps the sums from before,
-/// unless entries that it cannot contain are left out. Do not change the prices
-/// after the conversion: then other items count, see `from_xml`.
+/// The file of a bid (84) cannot contain, for example, which items are alternatives. The
+/// document keeps what has no place in the file, because its amounts depend on it. It is
+/// reported here, but only `to_xml` leaves it out.
 ///
 /// Args:
 ///     document: The document. It is not changed.

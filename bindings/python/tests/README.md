@@ -102,9 +102,9 @@ calculated amounts. The test therefore puts the markups of a time contract into 
 An order (86) also becomes an invoice. A discount that was agreed as an amount then has the
 same share of the total, and so has the markup of a time contract, which becomes a discount.
 
-A bid (84) made from a bill has the same sums, although it lacks the marks for
-alternatives and the like. They stay until the user changes a price, a quantity, a
-discount or the structure. Then everything in the bid counts.
+A bid (84) made from a bill has the same sums, also after a change of a price, a quantity,
+a discount or the structure. Its file lacks the marks for alternatives and the like. After
+it is read, the sums stay until such a change, and then everything in the bid counts.
 
 [gaeb_amounts.py](gaeb_amounts.py) checks the file as its recipient would: each amount has
 to follow from the figures next to it and one level below it.

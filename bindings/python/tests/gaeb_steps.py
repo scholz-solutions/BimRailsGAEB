@@ -37,6 +37,8 @@ from bimrails_gaeb import (
     WageChangeGroup,
     edit,
     find_all,
+    from_xml,
+    to_xml,
 )
 from gaeb_schemas import is_time_contract
 from hypothesis import strategies as st
@@ -70,7 +72,9 @@ def has_costs(phase: str) -> bool:
 
 def without_empty_award(document: Document, phase: str) -> Document:
     """In phase 31 the award has no element, so an empty one is the same as none."""
-    is_nothing = phase == "31" and document.award == AwardInfo()
+    # A bid can still have what its file does not contain.
+    file = from_xml(to_xml(document)) if document.phase == "84" else document
+    is_nothing = phase == "31" and file.award == AwardInfo()
     return document.__replace__(award=None) if is_nothing else document
 
 

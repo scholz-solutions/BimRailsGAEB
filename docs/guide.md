@@ -225,8 +225,7 @@ shortened either.
 
 ## From the tender to the order
 
-The bidder enters the prices in the tender (83) and turns it into a bid (84) as the last
-step:
+The bidder enters the prices in the tender (83) and turns it into a bid (84):
 
 ```python
 def add_price(item: gaeb.Item) -> gaeb.Item:
@@ -249,10 +248,14 @@ bid, losses = gaeb.convert(work, phase="84")
 In a markup item, the bidder fills in the percentage (`MarkupItem.markup`) instead of a
 price. A bid also has to name the bidder (`contractor`).
 
-Do not enter the prices after `convert`. A bid contains neither the short texts nor the
-information which items are alternatives or provisional and what a markup item applies to.
-It therefore keeps the totals from before. If you change something that they depend on, they are calculated
-again. Then every item with a quantity and a price counts, but no markup item.
+You can still change prices in `bid`. It keeps the information which items are alternatives
+or provisional and what a markup item applies to, so its totals stay right. Only the file
+does not contain this, nor the short texts. `losses` lists what `to_xml` will leave out, so
+save a draft of `work` and not of `bid`.
+
+If you read a bid from its file, it therefore has the totals that the bidder states. Before
+you change anything in it, combine it with the tender as shown below. Otherwise every item
+with a quantity and a price counts in the new totals, but no markup item.
 
 For the order, the client needs both the tender and the bid:
 

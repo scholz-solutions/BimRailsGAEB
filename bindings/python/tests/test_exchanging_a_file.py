@@ -20,7 +20,7 @@ from gaeb_documents import documents
 from gaeb_schemas import CASES, XML_SPACE, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
 from gaeb_xml import as_other, canonical, expected, readable, without_amounts
-from hypothesis import given, note
+from hypothesis import assume, given, note
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -67,6 +67,9 @@ def test_nothing_in_a_file_is_lost(
     if data.draw(st.booleans()):
         # lxml would drop the tag characters (U+E0000 to U+E007F) here.
         xml = xml.encode(encoding, "xmlcharrefreplace")
+        # A few letters in windows-1252 can also be UTF-8, which the library tries first.
+        is_other = xml.isascii() or "\ufffd" in xml.decode("utf-8", "replace")
+        assume(encoding != "windows-1252" or is_other)
     note(xml)
     document = from_xml(xml)
     written = to_xml(document)
@@ -90,8 +93,8 @@ def test_nothing_in_a_file_is_lost(
     document = document.__replace__(version=other.name, phase=other_phase)
     document = without_empty_award(document, other_phase)
     written = to_xml(document)
-    if (other.version, other_phase) == ("3.1", "84"):
-        # A bidder also states net totals and VAT rates, which 3.1 lacks.
+    if other_phase == "84":
+        # The file of a bid contains only what its schema allows.
         assert to_xml(from_xml(written)) == written
     else:
         assert from_xml(written) == document

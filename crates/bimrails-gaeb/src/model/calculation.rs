@@ -61,11 +61,13 @@ impl Document {
     /// It also fills in the full number of every category and item, such as
     /// [`Item::full_number`].
     ///
-    /// A bid (84) does not say which entries count. So it keeps the sums that the bidder
-    /// states, and its VAT and net and gross totals follow from them. If they no longer
-    /// fit the prices, quantities, discounts and VAT rates, or if an entry is inserted,
-    /// moved or removed, everything is calculated again. Then every item with a quantity
-    /// and a price counts, and nothing else, not even a markup item. Use [`edit`](Self::edit),
+    /// The file of a bid (84) does not say which entries count. So a bid that was read
+    /// from a file keeps the sums that the bidder states, and its VAT and net and gross
+    /// totals follow from them. If they no longer fit the prices, quantities,
+    /// discounts and VAT rates, or if an entry is inserted, moved or removed, everything is
+    /// calculated again. Then every item with a quantity and a price counts, and nothing
+    /// else, not even a markup item. To avoid this, take the bid over into its tender with
+    /// [`take_over_bid`](Self::take_over_bid) first. Use [`edit`](Self::edit),
     /// [`insert_entry`](Self::insert_entry) and [`remove_entry`](Self::remove_entry) to
     /// change a bid: they notice every such change. This method cannot tell, for example,
     /// that an entry is missing.
@@ -125,10 +127,16 @@ impl Document {
     /// Like [`calculate`](Self::calculate), but keeps the sums of a bid without a
     /// comparison with its prices.
     pub(crate) fn complete(&mut self) {
+        self.state();
+        self.calculate();
+    }
+
+    /// Calculates the total of each item of a bid, also of those that do not count,
+    /// because the file does not say which these are. The sums stay.
+    pub(crate) fn state(&mut self) {
         if let (Phase::Bid, Some(bill)) = (self.phase, &mut self.bill_of_quantities) {
             bill.calculate(Counting::Stated);
         }
-        self.calculate();
     }
 
     /// Makes a change and calculates. The sums of a bid stay if nothing has changed
@@ -317,6 +325,9 @@ impl Above<'_> {
     }
 
     fn counts(&self, entry: &Entry) -> bool {
+        if self.counting == Counting::Stated {
+            return true;
+        }
         if self.counting == Counting::All {
             // Only an item can lack a billed quantity.
             let is_billed = |it: &Item| it.billed_quantity.is_some();
