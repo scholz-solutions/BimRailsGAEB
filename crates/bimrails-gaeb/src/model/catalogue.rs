@@ -10,13 +10,13 @@ use crate::calc::{Amount, Computed};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CatalogueAssignment {
     /// Identifier of the catalogue.
-    #[gaeb(path = "CtlgID")]
+    #[gaeb(path = "CtlgID", format = "text 100", required)]
     pub catalogue_id: Option<String>,
     /// Key of the entry.
-    #[gaeb(path = "CtlgCode")]
+    #[gaeb(path = "CtlgCode", format = "text 100", required)]
     pub code: Option<String>,
     /// Quantity assigned to the entry.
-    #[gaeb(path = "Quantity", since = "3.3")]
+    #[gaeb(path = "Quantity", since = "3.3", format = "decimal 16 6")]
     pub quantity: Option<String>,
     /// Whether the quantity is absolute or a percentage.
     #[gaeb(path = "Quantity/@Type", since = "3.3", requires = "quantity")]
@@ -41,13 +41,13 @@ pub enum QuantityKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Catalogue {
     /// Identifier, used by the assignments.
-    #[gaeb(path = "CtlgID")]
+    #[gaeb(path = "CtlgID", required, format = "3.1: text 20 | text 100")]
     pub id: Option<String>,
     /// Kind of the catalogue.
-    #[gaeb(path = "CtlgType")]
+    #[gaeb(path = "CtlgType", required)]
     pub kind: Option<CatalogueKind>,
     /// Name.
-    #[gaeb(path = "CtlgName")]
+    #[gaeb(path = "CtlgName", required, format = "text 80")]
     pub name: Option<String>,
     /// How entries are assigned.
     #[gaeb(path = "CtlgAssignType", since = "3.3")]
@@ -128,16 +128,16 @@ pub enum AssignmentKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct CostType {
     /// Key, used by the cost approaches.
-    #[gaeb(path = "@Key")]
+    #[gaeb(path = "@Key", required)]
     pub key: Option<String>,
     /// Description.
     #[gaeb(path = "CostDescription", role = "cost")]
     pub description: Option<Text>,
     /// Unit.
-    #[gaeb(path = "CostTypeUnit")]
+    #[gaeb(path = "CostTypeUnit", format = "text 4")]
     pub unit: Option<String>,
     /// Markup in percent.
-    #[gaeb(path = "Markup")]
+    #[gaeb(path = "Markup", format = "decimal 9 6")]
     pub markup: Option<String>,
     /// The costs of all items for this cost type, without the markup. Not in the
     /// XML.
@@ -149,9 +149,9 @@ pub struct CostType {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct SustainabilityIndicatorInfo {
     /// Key, used by the indicators of the items.
-    #[gaeb(path = "@Key")]
+    #[gaeb(path = "@Key", required, format = "text 50")]
     pub key: Option<String>,
     /// Description.
-    #[gaeb(path = "IndicatorInfo/Desc", wrapper)]
+    #[gaeb(path = "IndicatorInfo/Desc", wrapper, format = "text 256")]
     pub description: Option<String>,
 }

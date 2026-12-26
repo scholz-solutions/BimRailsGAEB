@@ -68,9 +68,9 @@ def find_all(within: object, kind: type[T]) -> tuple[T, ...]:
     """Returns all values of one class in a document or a part of it, at any depth.
 
     This includes `within` itself. Calculated fields are not searched. For the VAT of
-    each rate, use `Totals.vat_parts`. For example, the items that still need a price::
+    each rate, use `Totals.vat_parts`. For example, the items of a category::
 
-        [item for item in find_all(document, Item) if item.price is None]
+        [item.full_number for item in find_all(category, Item)]
 
     Args:
         within: The document, or any object of the model, e.g. a `Category`.

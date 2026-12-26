@@ -138,13 +138,17 @@ not checked for an invoice that becomes a bid, because other entries count in it
 The test removes the reported entries from the original and compares the rest. It also
 puts one of them back and checks that the official schema then rejects the file. The
 schemas of version 3.1 are too permissive for this second check. It also leaves out two
-losses that all schemas allow but other rules of GAEB require: the names of the old program,
+changes that all schemas allow but other rules of GAEB require: the names of the old program,
 and the discounts of an invoice, which have to be percentages.
 
 If the new file needs more than the old one contains, such as the client of an order,
 the library does not add it. The test therefore uses the official schema in a form in
 which nothing is required. The library never cuts off a text, so texts and numbers may be
 longer than allowed.
+
+`notices` reports both. The test compares it with the official schema: there are notices
+exactly if the schema rejects the file. It checks this again after someone has typed
+something wrong into one field, such as a date that does not exist.
 
 ### The order has the work of the tender and the prices of the bid
 
@@ -162,7 +166,6 @@ item. The test makes the same change directly in the XML and compares the result
 
 ## What is not tested
 
-- **Invalid values**, such as a date that does not exist. The library does not validate.
 - **Whether a field has the right name.** The schemas say what is allowed, not what it
   means.
 - **Speed**, because tests with time limits fail at random on slow machines.

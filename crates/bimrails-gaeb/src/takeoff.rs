@@ -66,7 +66,7 @@ impl Address {
 ///
 /// All items are needed at once, because a row can use the results of another
 /// item.
-pub(crate) fn quantities(items: &[Vec<&str>]) -> Vec<Option<Known<Number>>> {
+pub(crate) fn quantities(items: &[Vec<String>]) -> Vec<Option<Known<Number>>> {
     let (mut all, mut ranges) = (Vec::new(), Vec::new());
     for rows in items {
         let start = all.len();
@@ -183,7 +183,7 @@ struct Calculation {
 }
 
 /// Puts the rows of an item in order and combines them to calculations.
-fn calculations(rows: &[&str]) -> Vec<Calculation> {
+fn calculations(rows: &[String]) -> Vec<Calculation> {
     let rows = rows.iter().map(|text| Row::parse(text));
     let mut rows: Vec<_> = rows.filter(Row::counts).collect();
     if rows.iter().all(|row| row.address.is_some()) {

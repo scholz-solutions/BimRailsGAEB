@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use super::tree::Element;
-use crate::rules::{Cond, Cx, Holds, Member, Valued, value};
+use crate::rules::{Cx, Holds, Member, Valued, value};
 
 /// Where the values of a field, or of a variant of a choice, are located.
 pub(crate) struct Binding {
@@ -25,8 +25,6 @@ pub(crate) struct Binding {
     /// Name of the element in front of which the value is written, if there is
     /// one.
     pub(crate) before: Valued<&'static str>,
-    /// Where the text is written without elements inside it.
-    pub(crate) plain: Cond,
     /// The element of the variant is optional: a text without an element is
     /// read as this variant.
     pub(crate) bare: bool,

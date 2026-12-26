@@ -15,69 +15,97 @@ pub struct AwardInfo {
     #[gaeb(
         path = "31: BoQ/RefBoQID | BoQID",
         since = "3.2",
-        forbidden = "85 86 87 | 3.2 31"
+        forbidden = "85 86 87 | 3.2 31",
+        format = "3.2: text 36"
     )]
     pub bill_id: Option<String>,
     /// Kind of the procedure (Vergabeart).
-    #[gaeb(path = "Cat", forbidden = "84 | 3.2.. 85 86 87 !86ZR")]
+    #[gaeb(path = "Cat", forbidden = "84 | 3.2.. 85 86 87 !86ZR", required = "Z")]
     pub procedure: Option<Procedure>,
     /// Special kind of the award.
     #[gaeb(path = "SpecialType", forbidden = "84 | 3.2.. 85 86 87")]
     pub special: Option<SpecialAward>,
     /// Currency.
-    #[gaeb(path = ".")]
+    #[gaeb(path = ".", required = "Z")]
     pub currency: Option<Currency>,
     /// Date of the bid.
-    #[gaeb(path = "BidDate")]
+    #[gaeb(path = "BidDate", format = "date", required = "84Z 86ZR")]
     pub bid_date: Option<String>,
     /// Date of the opening of the bids.
-    #[gaeb(path = "OpenDate", forbidden = "84 | 3.2.. 85 86 87")]
+    #[gaeb(path = "OpenDate", forbidden = "84 | 3.2.. 85 86 87", format = "date")]
     pub opening_date: Option<String>,
     /// Time of the opening of the bids.
     #[gaeb(
         path = "OpenTime",
         forbidden = "84 | 3.2.. 85 86 87",
-        requires = "opening_date"
+        requires = "opening_date",
+        format = "time"
     )]
     pub opening_time: Option<String>,
     /// End of the period for the award (Zuschlagsfrist).
-    #[gaeb(path = "EvalEnd", forbidden = "84 | 3.2.. 85 86 87")]
+    #[gaeb(path = "EvalEnd", forbidden = "84 | 3.2.. 85 86 87", format = "date")]
     pub award_period_end: Option<String>,
     /// Place to submit the bids.
-    #[gaeb(path = "SubmLoc", forbidden = "84 | 3.2.. 85 86 87")]
+    #[gaeb(
+        path = "SubmLoc",
+        forbidden = "84 | 3.2.. 85 86 87",
+        format = "text 60"
+    )]
     pub submission_place: Option<String>,
     /// Expected start of the construction.
-    #[gaeb(path = "CnstStart", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "CnstStart", forbidden = "84 | 3.2.. 85", format = "date")]
     pub construction_start: Option<String>,
     /// Expected end of the construction.
-    #[gaeb(path = "CnstEnd", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "CnstEnd", forbidden = "84 | 3.2.. 85", format = "date")]
     pub construction_end: Option<String>,
     /// Number of the contract.
-    #[gaeb(path = "ContrNo", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "ContrNo",
+        forbidden = "84 | 3.2.. 85",
+        format = "text 20",
+        required = "86ZE"
+    )]
     pub contract_number: Option<String>,
     /// Date of the contract.
-    #[gaeb(path = "ContrDate", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "ContrDate",
+        forbidden = "84 | 3.2.. 85",
+        format = "date",
+        required = "86ZE"
+    )]
     pub contract_date: Option<String>,
     /// Kind of the acceptance of the work (Abnahme).
-    #[gaeb(path = "AcceptType", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "AcceptType", forbidden = "84 | 3.2.. 85", format = "text 60")]
     pub acceptance_kind: Option<String>,
     /// Date of the acceptance of the work.
-    #[gaeb(path = "AcceptDate", forbidden = "84 | 3.2.. 85 86 87")]
+    #[gaeb(
+        path = "AcceptDate",
+        forbidden = "84 | 3.2.. 85 86 87",
+        format = "date"
+    )]
     pub acceptance_date: Option<String>,
     /// Duration of the warranty.
-    #[gaeb(path = "WarrDur", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "WarrDur", forbidden = "84 | 3.2.. 85", format = "range 0 99")]
     pub warranty_duration: Option<String>,
     /// Unit of the duration of the warranty.
     #[gaeb(path = "WarrUnit", forbidden = "84 | 3.2.. 85")]
     pub warranty_unit: Option<WarrantyUnit>,
     /// End of the warranty.
-    #[gaeb(path = "WarrEnd", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "WarrEnd", forbidden = "84 | 3.2.. 85", format = "date")]
     pub warranty_end: Option<String>,
     /// Performance bond, in percent of the contract sum with change orders.
-    #[gaeb(path = "PerformPcnt", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "PerformPcnt",
+        forbidden = "84 | 3.2.. 85",
+        format = "3.1: decimal 5 2 | decimal 9 6"
+    )]
     pub performance_bond: Option<String>,
     /// Warranty bond, in percent of the final sum.
-    #[gaeb(path = "WarrantPcnt", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(
+        path = "WarrantPcnt",
+        forbidden = "84 | 3.2.. 85",
+        format = "3.1: decimal 5 2 | decimal 9 6"
+    )]
     pub warranty_bond: Option<String>,
     /// Change orders (Nachträge).
     #[gaeb(path = "COInfo", forbidden = "84 | 3.2.. 85")]
@@ -86,7 +114,7 @@ pub struct AwardInfo {
     #[gaeb(path = "MaintInfo", forbidden = "84 | 3.2.. 85")]
     pub maintenance: Option<Maintenance>,
     /// Master agreement, only for master agreements (Rahmenvertrag).
-    #[gaeb(path = "MastAgrInfo", forbidden = "80 84 | 3.2.. 85")]
+    #[gaeb(path = "MastAgrInfo", forbidden = "80 84 | 3.2.. 85", required = "Z")]
     pub master_agreement: Option<MasterAgreement>,
     /// Cash discounts (Skonto).
     #[gaeb(path = "CashDiscount", forbidden = "3.2.. 83")]
@@ -172,7 +200,7 @@ pub enum WarrantyUnit {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrder {
     /// Number.
-    #[gaeb(path = "CONo")]
+    #[gaeb(path = "CONo", format = "range 0 999", required)]
     pub number: Option<String>,
     /// Exchange phase of the change order.
     #[gaeb(path = "COPhase")]
@@ -187,10 +215,10 @@ pub struct ChangeOrder {
     #[gaeb(path = "COReas", role = "formatted")]
     pub reasons: Option<Text>,
     /// Name of the bill of quantities of the contract.
-    #[gaeb(path = "RefBoQCOInfo")]
+    #[gaeb(path = "RefBoQCOInfo", format = "text 60")]
     pub contract_bill: Option<String>,
     /// Date of the award of the change order.
-    #[gaeb(path = "CODate")]
+    #[gaeb(path = "CODate", format = "date")]
     pub date: Option<String>,
 }
 
@@ -230,7 +258,7 @@ pub enum ChangeOrderStatus {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct ChangeOrderMark {
     /// Number of the change order.
-    #[gaeb(path = "CONo", requires = "status")]
+    #[gaeb(path = "CONo", requires = "status", format = "range 0 999")]
     pub number: Option<String>,
     /// Status of the change order.
     #[gaeb(path = "COStatus", requires = "number")]
@@ -258,16 +286,16 @@ pub enum ChangeOrderPhase {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Maintenance {
     /// Kind of the maintenance.
-    #[gaeb(path = "MaintType")]
+    #[gaeb(path = "MaintType", required)]
     pub kind: Option<MaintenanceKind>,
     /// How the order is processed.
-    #[gaeb(path = "ProcessType")]
+    #[gaeb(path = "ProcessType", required)]
     pub process: Option<MaintenanceProcess>,
     /// Date the order is handed over.
-    #[gaeb(path = "ContrTransDate")]
+    #[gaeb(path = "ContrTransDate", format = "date")]
     pub handover_date: Option<String>,
     /// Time the order is handed over.
-    #[gaeb(path = "ContrTransTime", requires = "handover_date")]
+    #[gaeb(path = "ContrTransTime", requires = "handover_date", format = "time")]
     pub handover_time: Option<String>,
     /// Who orders for whom.
     #[gaeb(path = "ContrLaw")]
@@ -365,49 +393,67 @@ pub enum Urgency {
 pub struct MasterAgreement {
     /// Bidders offer a markup or markdown on given prices (Auf- und
     /// Abgebotsverfahren).
-    #[gaeb(path = "BidUpDown", values = "3.2..: Yes")]
+    #[gaeb(path = "BidUpDown", values = "3.2..: Yes", required = "Z")]
     pub bidding_up_down: Option<YesNo>,
     /// Name of the work.
-    #[gaeb(path = "MastAgrLbl", plain = "3.1")]
+    #[gaeb(path = "MastAgrLbl", plain = "3.1", required = "3.1 | Z")]
     pub name: Option<Text>,
     /// Number of the measure.
-    #[gaeb(path = "MastAgrNo", since = "3.2")]
+    #[gaeb(path = "MastAgrNo", since = "3.2", format = "text 60")]
     pub number: Option<String>,
     /// Description of the work categories and their expected yearly value.
-    #[gaeb(path = "Descrip", since = "3.2", role = "formatted")]
+    #[gaeb(path = "Descrip", since = "3.2", role = "formatted", required = "Z")]
     pub description: Option<Text>,
     /// Start.
-    #[gaeb(path = "MastAgrBeg")]
+    #[gaeb(path = "MastAgrBeg", format = "date", required = "3.1 | Z")]
     pub start: Option<String>,
     /// Duration in months.
-    #[gaeb(path = "MastAgrDur", excludes = "end")]
+    #[gaeb(
+        path = "MastAgrDur",
+        excludes = "end",
+        format = "range 1 99",
+        required = "3.1 !+end"
+    )]
     pub duration: Option<String>,
     /// End.
-    #[gaeb(path = "MastAgrEnd")]
+    #[gaeb(path = "MastAgrEnd", format = "date", required = "Z")]
     pub end: Option<String>,
     /// Date of the agreement.
-    #[gaeb(path = "MastAgrDate", forbidden = "83Z")]
+    #[gaeb(
+        path = "MastAgrDate",
+        forbidden = "83Z",
+        format = "date",
+        required = "86ZR"
+    )]
     pub date: Option<String>,
     /// Version of the agreement.
-    #[gaeb(path = "MastAgrVers")]
+    #[gaeb(path = "MastAgrVers", format = "text 20")]
     pub version: Option<String>,
     /// Total value of the orders.
-    #[gaeb(path = "TotContrVal")]
+    #[gaeb(path = "TotContrVal", format = "decimal 13 2")]
     pub total_value: Option<String>,
     /// Minimum value of an order. Smaller orders are charged `minimum_markup`.
-    #[gaeb(path = "MinContrVal")]
+    #[gaeb(path = "MinContrVal", format = "decimal 13 2")]
     pub minimum_value: Option<String>,
     /// Markup for very small orders, in percent.
-    #[gaeb(path = "MinContrAwd")]
+    #[gaeb(path = "MinContrAwd", format = "decimal 5 2")]
     pub minimum_markup: Option<String>,
     /// Maximum value of an order.
-    #[gaeb(path = "MaxContrVal")]
+    #[gaeb(path = "MaxContrVal", format = "decimal 13 2")]
     pub maximum_value: Option<String>,
     /// Share of the orders per master agreement, in percent.
-    #[gaeb(path = "ContrValCode/Percent", requires = "agreement_count")]
+    #[gaeb(
+        path = "ContrValCode/Percent",
+        requires = "agreement_count",
+        format = "3.1: decimal 5 2 | decimal 9 6"
+    )]
     pub order_share: Option<String>,
     /// Number of master agreements.
-    #[gaeb(path = "ContrValCode/Number", requires = "order_share")]
+    #[gaeb(
+        path = "ContrValCode/Number",
+        requires = "order_share",
+        format = "range 1 99999"
+    )]
     pub agreement_count: Option<String>,
     /// Address of the awarding agency.
     #[gaeb(path = "AwardAgencyAdr", since = "3.2")]
@@ -422,10 +468,10 @@ pub struct MasterAgreement {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct IndividualOrder {
     /// Contact person.
-    #[gaeb(path = "InfoPerson")]
+    #[gaeb(path = "InfoPerson", format = "text 80")]
     pub contact: Option<String>,
     /// Who signs the time sheets (Stundenlohnzettel).
-    #[gaeb(path = "AttestPerson")]
+    #[gaeb(path = "AttestPerson", format = "text 80")]
     pub attestor: Option<String>,
     /// Where the work is done.
     #[gaeb(path = "CnstSiteLoc")]
@@ -436,13 +482,13 @@ pub struct IndividualOrder {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct WageChange {
     /// Name of the relevant wage.
-    #[gaeb(path = "LblRefWage")]
+    #[gaeb(path = "LblRefWage", format = "text 120", required)]
     pub reference_wage: Option<String>,
     /// Reduction of the prices in percent.
-    #[gaeb(path = "RedPriceComp")]
+    #[gaeb(path = "RedPriceComp", format = "3.1: decimal 5 2 | decimal 9 6")]
     pub price_reduction: Option<String>,
     /// The parts of the bill and their factors.
-    #[gaeb(path = ".")]
+    #[gaeb(path = ".", required)]
     pub groups: Vec<WageChangeGroup>,
 }
 
@@ -450,10 +496,10 @@ pub struct WageChange {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct WageChangeGroup {
     /// The parts.
-    #[gaeb(path = "*")]
+    #[gaeb(path = "*", required)]
     pub parts: Vec<WageChangePart>,
     /// Factor of the wage change.
-    #[gaeb(path = "WgChangeRate")]
+    #[gaeb(path = "WgChangeRate", format = "decimal 6 4", required = "3.1 84")]
     pub factor: Option<String>,
 }
 
@@ -461,15 +507,15 @@ pub struct WageChangeGroup {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum WageChangePart {
     /// A bill of quantities.
-    #[gaeb(path = "RefBoQ/@IDRef")]
+    #[gaeb(path = "RefBoQ/@IDRef", format = "reference")]
     BillOfQuantities(String),
     /// A lot.
-    #[gaeb(path = "RefLotNo/@IDRef")]
+    #[gaeb(path = "RefLotNo/@IDRef", format = "reference")]
     Lot(String),
     /// A lot group.
-    #[gaeb(path = "RefLotGrNo/@IDRef")]
+    #[gaeb(path = "RefLotGrNo/@IDRef", format = "reference")]
     LotGroup(String),
     /// An item.
-    #[gaeb(path = "RefItem/@IDRef")]
+    #[gaeb(path = "RefItem/@IDRef", format = "reference")]
     Item(String),
 }

@@ -7,21 +7,21 @@
 
 use std::any::Any;
 use std::collections::HashMap;
-use std::{fmt, mem};
+use std::mem;
 
 use Piece::{Inside, Outside};
 
-use super::Loss;
 use super::structure::{drop_references, ids};
 use crate::Error;
 use crate::calc::{Known, Number, number};
 use crate::model::{
     AwardInfo, BillOfQuantities, CatalogueAssignment, Category, ComponentKind, ComponentLabel,
     Content, CostElement, CostEntry, Creation, Description, Document, Entry, Item, MarkedQuantity,
-    MarkupKind, MasterAgreement, Phase, Span, SubDescription, Table, Text, TextComplement,
-    TextNode, Totals, Version, YesNo, markup_or,
+    MarkupKind, MasterAgreement, Phase, SubDescription, Table, Text, TextComplement, TextNode,
+    Totals, Version, YesNo, markup_or,
 };
 use crate::node::{Node, Slot, edit, find};
+use crate::notices::{Notice, Path, assign_id, is_nothing};
 use crate::rules::{self, Cx, Holds, LinkKind, Member, holds};
 
 impl Document {
@@ -29,14 +29,14 @@ impl Document {
     /// current one. Giving the current phase removes everything it does not allow.
     ///
     /// Content that the target does not allow is left out and reported as a
-    /// [`Loss`]. This is also how one phase becomes another: a tender (83) made
+    /// [`Notice`]. This is also how one phase becomes another: a tender (83) made
     /// from a cost estimate (82) has no prices.
     ///
     /// A bid (84) keeps such content, because its amounts depend on it: the file does not
     /// say, for example, which items are alternatives. It is reported here, and
     /// [`to_xml`](Self::to_xml) leaves it out.
     ///
-    /// GAEB has special rules for these losses:
+    /// GAEB has special rules for this:
     ///
     /// - An entry that is marked as dropped (entfällt) is left out as a whole if the
     ///   target does not allow the mark, for example in a tender (items) or an invoice.
@@ -102,7 +102,7 @@ impl Document {
         &mut self,
         version: Option<Version>,
         phase: Option<Phase>,
-    ) -> Result<Vec<Loss>, Error> {
+    ) -> Result<Vec<Notice>, Error> {
         let is_given = phase.is_some();
         let version = version.unwrap_or(self.version);
         let phase = phase.unwrap_or(self.phase);
@@ -116,9 +116,9 @@ impl Document {
         if is_given && phase != Phase::Bid {
             cx.phases_of = version.max(Version::V3_2);
         }
-        let mut losses = Vec::new();
+        let mut changes = Vec::new();
         if (version, phase) != (self.version, self.phase) {
-            forget_program(&mut self.creation, phase, &mut losses);
+            forget_program(&mut self.creation, phase, &mut changes);
         }
         // The user may have assigned to a field since the last calculation.
         self.calculate();
@@ -128,7 +128,7 @@ impl Document {
         move_bill(self);
         if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
             let path = Path::Field(&Path::Document, "bill_of_quantities");
-            discounts_to_percent(bill, &path, &mut losses);
+            discounts_to_percent(bill, &path, &mut changes);
             bill_marked_quantities(bill);
         }
         if is_new_phase && phase == Phase::TimeContractOrder {
@@ -149,7 +149,7 @@ impl Document {
         }
         simplify(self);
         let ids_before = ids(self);
-        fit(self, &Path::Document, &cx, &mut losses);
+        fit(self, &Path::Document, &cx, &mut changes);
         drop_references(self, &ids_before);
         adapt(self);
         if phase == Phase::Bid {
@@ -158,17 +158,17 @@ impl Document {
             edit(self, &mut |it: &mut Item| it.markup = None);
         }
         self.calculate();
-        Ok(losses)
+        Ok(changes)
     }
 }
 
 /// Leaves out the parts of `node`, which is at `path`, that the version and phase
-/// do not allow, and adds them to `losses`. Returns false if it lost a part
+/// do not allow, and adds them to `changes`. Returns false if it lost a part
 /// without which it makes no sense.
 ///
 /// In a bid (84), content without a place counts as lost but stays, because the amounts
 /// depend on it.
-fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>) -> bool {
+fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, changes: &mut Vec<Notice>) -> bool {
     let is_choice = node.variant().is_some();
     let mut fields: Vec<_> = (node.parts_mut().into_iter())
         .map(|(member, slot)| Field {
@@ -176,36 +176,37 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
             member,
             slot,
             is_lost: false,
-            losses: Vec::new(),
+            changes: Vec::new(),
         })
         .collect();
     let present = fields.iter().filter(|field| field.is_present());
-    let present: Vec<_> = present.map(|field| field.member.name).collect();
+    let present: Vec<_> = present.map(|field| (field.member.name, None)).collect();
     let cx = &Cx {
         fields: &present,
         ..*cx
     };
     for field in &mut fields {
         let was_present = field.is_present();
-        let (member, path, losses) = (field.member, &field.path, &mut field.losses);
+        let (member, path, changes) = (field.member, &field.path, &mut field.changes);
         let mut free = rules::value(member.most, cx).unwrap_or(usize::MAX);
         let mut fits_any = false;
         (field.slot).retain(&mut |number, value| {
             let path = path.of_value(member, number);
-            if free == 0 {
-                losses.push(path.lost(None));
-                return false;
-            }
+            let before = changes.len();
             let inner = place(member, value, cx);
             // A value that always exists cannot be left out; only its parts can.
-            if !inner.has_place && !matches!(member.holds, Holds::Always | Holds::Variant) {
-                losses.push(path.lost(None));
-                return cx.phase == Phase::Bid.code();
-            }
-            let fits = keep(member, value, &path, &inner, cx, losses);
-            free -= usize::from(fits);
-            fits_any |= fits;
-            fits
+            let is_part = matches!(member.holds, Holds::Always | Holds::Variant);
+            let stays = if free > 0 && (inner.has_place || is_part) {
+                let fits = keep(member, value, &path, &inner, cx, changes);
+                free -= usize::from(fits);
+                fits_any |= fits;
+                fits
+            } else {
+                changes.push(path.left_out());
+                free > 0 && cx.phase == Phase::Bid.code()
+            };
+            assign_id(&mut changes[before..], value);
+            stays
         });
         field.is_lost = was_present && !fits_any && member.holds != Holds::Always;
     }
@@ -216,7 +217,7 @@ fn fit(node: &mut dyn Node, path: &Path<'_>, cx: &Cx<'_>, losses: &mut Vec<Loss>
     // A choice makes no sense without the value of its variant.
     let is_whole =
         !lost.any(|it| it.member.holds == Holds::Variant || holds(it.member.essential, cx));
-    losses.extend(fields.into_iter().flat_map(|field| field.losses));
+    changes.extend(fields.into_iter().flat_map(|field| field.changes));
     is_whole
 }
 
@@ -245,38 +246,34 @@ fn keep(
     path: &Path<'_>,
     inner: &Cx<'_>,
     cx: &Cx<'_>,
-    losses: &mut Vec<Loss>,
+    changes: &mut Vec<Notice>,
 ) -> bool {
     let suits = |value: &dyn Node| {
         holds(value.allowed(), inner) && (value.text()).is_none_or(|text| member.lists(text, cx))
     };
     if !suits(value) {
         let is_replaced = value.substitute() && suits(value);
-        let text = value.text().filter(|_| is_replaced);
-        losses.push(path.lost(text.map(str::to_owned)));
+        changes.push(match value.text().filter(|_| is_replaced) {
+            Some(text) => path.replaced(text.to_owned()),
+            None => path.left_out(),
+        });
         return is_replaced;
     }
-    let before = losses.len();
+    let before = changes.len();
     let was_dropped = is_dropped(value);
-    let mut is_whole = fit(value, path, inner, losses);
+    let mut is_whole = fit(value, path, inner, changes);
     // Without its mark, a dropped entry would count again. Only a bid keeps it,
     // because a bid has the entries of the tender.
     is_whole &= !was_dropped || is_dropped(value) || cx.phase == Phase::Bid.code();
     if !is_whole {
         // The loss of a variant is that of the choice, which has the same path.
         if member.holds != Holds::Variant {
-            losses.truncate(before);
-            losses.push(path.lost(None));
+            changes.truncate(before);
+            changes.push(path.left_out());
         }
         return false;
     }
-    // Without an element of its own, a struct only exists with content.
-    let is_struct = value.text().is_none() && value.variant().is_none();
-    let is_nothing = matches!(member.holds, Holds::One | Holds::Many)
-        && member.is_inline(cx)
-        && is_struct
-        && value.parts().into_iter().all(Slot::is_empty);
-    !is_nothing
+    !is_nothing(member, value, cx)
 }
 
 /// A field of the value being fitted.
@@ -287,7 +284,7 @@ struct Field<'a> {
     /// The field had a value, which was left out.
     is_lost: bool,
     /// What was left out of the field.
-    losses: Vec<Loss>,
+    changes: Vec<Notice>,
 }
 
 impl Field<'_> {
@@ -296,17 +293,18 @@ impl Field<'_> {
         !self.is_lost && !self.slot.is_empty()
     }
 
-    /// Leaves out the whole field, which replaces the losses in it.
+    /// Leaves out the whole field, which replaces the changes in it.
     fn leave_out(&mut self) {
         let Self {
             member,
             path,
-            losses,
+            changes,
             ..
         } = self;
-        losses.clear();
-        self.slot.retain(&mut |number, _| {
-            losses.push(path.of_value(member, number).lost(None));
+        changes.clear();
+        self.slot.retain(&mut |number, value| {
+            changes.push(path.of_value(member, number).left_out());
+            assign_id(changes.last_mut(), value);
             false
         });
         self.is_lost = true;
@@ -328,53 +326,6 @@ fn conflict(fields: &[Field<'_>], cx: &Cx<'_>) -> Option<usize> {
             LinkKind::Excludes => link.others.iter().copied().find(present),
         })
     })
-}
-
-/// The path from the document to a value.
-#[derive(Clone, Copy)]
-enum Path<'a> {
-    Document,
-    Field(&'a Self, &'static str),
-    /// One of several values of a field.
-    Number(&'a Self, usize),
-}
-
-impl Path<'_> {
-    /// The path of a field, or of the variant of a choice. Variants do not appear in
-    /// paths.
-    fn of_member(&self, member: &Member, is_choice: bool) -> Path<'_> {
-        if is_choice {
-            *self
-        } else {
-            Path::Field(self, member.name)
-        }
-    }
-
-    /// The path of one value of `member`, whose own path this is.
-    fn of_value(&self, member: &Member, number: usize) -> Path<'_> {
-        match member.holds {
-            Holds::Many => Path::Number(self, number),
-            _ => *self,
-        }
-    }
-
-    fn lost(&self, replacement: Option<String>) -> Loss {
-        Loss {
-            path: self.to_string(),
-            replacement,
-        }
-    }
-}
-
-impl fmt::Display for Path<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Document => Ok(()),
-            Self::Field(Self::Document, name) => f.write_str(name),
-            Self::Field(above, name) => write!(f, "{above}.{name}"),
-            Self::Number(above, number) => write!(f, "{above}[{number}]"),
-        }
-    }
 }
 
 /// Whether [`adapt`] moves the node, or text complements in it, to a place that
@@ -495,7 +446,7 @@ fn move_bill(document: &mut Document) {
 
 /// Leaves out what another program says about itself. What the schema requires stays:
 /// the date and, in a time contract, the names of the programs.
-fn forget_program(creation: &mut Creation, phase: Phase, losses: &mut Vec<Loss>) {
+fn forget_program(creation: &mut Creation, phase: Phase, changes: &mut Vec<Notice>) {
     let programs = [
         ("software", &mut creation.software),
         ("converter", &mut creation.converter),
@@ -505,7 +456,7 @@ fn forget_program(creation: &mut Creation, phase: Phase, losses: &mut Vec<Loss>)
     let path = Path::Field(&Path::Document, "creation");
     for (name, value) in optional {
         if value.take().is_some() {
-            losses.push(Path::Field(&path, name).lost(None));
+            changes.push(Path::Field(&path, name).left_out());
         }
     }
 }
@@ -518,8 +469,8 @@ fn is_dropped(node: &dyn Node) -> bool {
 
 /// Replaces the discounts that are amounts by percentages of the totals, as GAEB
 /// requires for an invoice: an invoice for a part of the work gets only a part of the
-/// discount. Adds them to `losses`.
-fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, losses: &mut Vec<Loss>) {
+/// discount. Adds them to `changes`.
+fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, changes: &mut Vec<Notice>) {
     // Such an entry is left out as a whole.
     if is_dropped(node) {
         return;
@@ -528,7 +479,9 @@ fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, losses: &mut Vec<L
     for (member, slot) in node.parts_mut() {
         let path = path.of_member(member, is_choice);
         slot.retain(&mut |number, value| {
-            discounts_to_percent(value, &path.of_value(member, number), losses);
+            let before = changes.len();
+            discounts_to_percent(value, &path.of_value(member, number), changes);
+            assign_id(&mut changes[before..], value);
             true
         });
     }
@@ -537,7 +490,7 @@ fn discounts_to_percent(node: &mut dyn Node, path: &Path<'_>, losses: &mut Vec<L
         && let Some(percent) = totals.discount_amount_in_percent()
     {
         let replacement = format!("{percent} %");
-        losses.push(Path::Field(path, "discount_amount").lost(Some(replacement)));
+        changes.push(Path::Field(path, "discount_amount").replaced(replacement));
         totals.discount_amount = None;
         totals.discount_percent = Some(percent);
     }
@@ -664,21 +617,7 @@ fn simplify(document: &mut Document) {
     // Before 3.2 the name of a master agreement is plain text.
     edit(document, &mut |agreement: &mut MasterAgreement| {
         if let Some(name) = &mut agreement.name {
-            let text = match &name.content[..] {
-                [TextNode::Span(span)] => span.text.clone(),
-                _ => name.to_string().replace('\n', " "),
-            };
-            let text = text.trim_ascii().to_owned();
-            let span = (!text.is_empty()).then(|| {
-                TextNode::Span(Span {
-                    text,
-                    ..Span::default()
-                })
-            });
-            *name = Text {
-                content: span.into_iter().collect(),
-                ..Text::default()
-            };
+            *name = name.unformatted();
         }
     });
     // A free quantity (freie Menge) is always a requested quantity. 3.1 allows

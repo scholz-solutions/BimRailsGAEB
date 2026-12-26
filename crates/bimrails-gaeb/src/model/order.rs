@@ -24,22 +24,22 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/CallOrder")]
     pub call_off: Option<CallOff>,
     /// Number of the order that this one repeats (Nachbestellung).
-    #[gaeb(path = "OrderInfo/RepOrder")]
+    #[gaeb(path = "OrderInfo/RepOrder", format = "text 15")]
     pub repeated_order_number: Option<String>,
     /// Number of the price inquiry (Anfragenummer).
-    #[gaeb(path = "OrderInfo/InquiryNo")]
+    #[gaeb(path = "OrderInfo/InquiryNo", format = "text 15")]
     pub inquiry_number: Option<String>,
     /// Number of the quotation (Angebotsnummer).
-    #[gaeb(path = "OrderInfo/OfferNo")]
+    #[gaeb(path = "OrderInfo/OfferNo", format = "text 15")]
     pub quotation_number: Option<String>,
     /// Number of the purchase order (Bestellnummer).
-    #[gaeb(path = "OrderInfo/PartNo")]
+    #[gaeb(path = "OrderInfo/PartNo", format = "text 15")]
     pub order_number: Option<String>,
     /// Number of the order confirmation (Auftragsbestätigungsnummer).
-    #[gaeb(path = "OrderInfo/OrderConfNo")]
+    #[gaeb(path = "OrderInfo/OrderConfNo", format = "text 15")]
     pub confirmation_number: Option<String>,
     /// Date when the bids of the tender are opened (Submissionstermin).
-    #[gaeb(path = "OrderInfo/TenderDate")]
+    #[gaeb(path = "OrderInfo/TenderDate", format = "date")]
     pub opening_date: Option<String>,
     /// Kind of the delivery.
     #[gaeb(path = "OrderInfo/DeliveryType")]
@@ -48,10 +48,10 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/.")]
     pub delivery: Option<DueDate>,
     /// Until when the prices of the quotation are fixed (Preisbindungsdatum).
-    #[gaeb(path = "OrderInfo/FixedPriceDate")]
+    #[gaeb(path = "OrderInfo/FixedPriceDate", format = "date")]
     pub fixed_price_date: Option<String>,
     /// Mode of shipment (Versandart): delivery, collection or drop shipment.
-    #[gaeb(path = "OrderInfo/ModeOfShipment")]
+    #[gaeb(path = "OrderInfo/ModeOfShipment", format = "text 30")]
     pub shipment: Option<String>,
     /// Currency.
     #[gaeb(path = "OrderInfo/.", role = "iso")]
@@ -73,7 +73,7 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/PriceModification")]
     pub price_modifications: Vec<PriceModification>,
     /// VAT rate in percent.
-    #[gaeb(path = "OrderInfo/VAT")]
+    #[gaeb(path = "OrderInfo/VAT", format = "decimal 5 2")]
     pub vat_percent: Option<String>,
     /// Cash discounts (Skonto).
     #[gaeb(path = "OrderInfo/CashDiscount")]
@@ -103,7 +103,7 @@ pub struct Order {
     #[gaeb(path = "OrderInfo/.", role = "total", since = "3.2")]
     pub total_weight: Option<Weight>,
     /// Actual date of the delivery.
-    #[gaeb(path = "OrderInfo/ProvisionDate", since = "3.2")]
+    #[gaeb(path = "OrderInfo/ProvisionDate", since = "3.2", format = "date")]
     pub actual_delivery_date: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "OrderInfo/CtlgAssign", since = "3.3")]
@@ -204,17 +204,25 @@ pub enum DeliveryKind {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct DueDate {
     /// Date.
-    #[gaeb(path = "@offer: OfferFixedPriceDate | DeliveryDate", excludes = "week")]
+    #[gaeb(
+        path = "@offer: OfferFixedPriceDate | DeliveryDate",
+        excludes = "week",
+        format = "date"
+    )]
     pub date: Option<String>,
     /// Time; only of a delivery.
     #[gaeb(
         path = "@offer: OfferFixedPriceTime | DeliveryTime",
         only = "!@offer",
-        requires = "date"
+        requires = "date",
+        format = "time"
     )]
     pub time: Option<String>,
     /// Number of the calendar week.
-    #[gaeb(path = "@offer: OfferFixedPriceWeek | DeliveryWeek")]
+    #[gaeb(
+        path = "@offer: OfferFixedPriceWeek | DeliveryWeek",
+        format = "range 1 53"
+    )]
     pub week: Option<String>,
 }
 
@@ -225,24 +233,26 @@ pub struct PriceModification {
     #[gaeb(path = "Type", values = "info")]
     pub kind: Option<String>,
     /// The part of the quantity it applies to.
-    #[gaeb(path = "SubQty")]
+    #[gaeb(path = "SubQty", format = "decimal 10 2")]
     pub quantity: Option<String>,
     /// The quantity from which on it applies.
-    #[gaeb(path = "Threshold")]
+    #[gaeb(path = "Threshold", format = "decimal 10 2")]
     pub threshold: Option<String>,
     /// Name.
     #[gaeb(path = "Name")]
     pub name: Option<String>,
-    /// Identifier of the raw material price it depends on.
+    /// Identifier of the raw material price it depends on. Not in 3.1: its schema has a
+    /// place for it, but nothing there can refer to the price.
     // By mistake, the schema of 3.1 declares it as an identifier of its own, which
     // cannot refer to anything. Many programs write `IDRef` instead.
     #[gaeb(
         path = "3.1 +raw_material_price: Quotation/@ID | Quotation/@IDRef",
-        since = "3.2"
+        since = "3.2",
+        format = "reference"
     )]
     pub raw_material_price: Option<String>,
     /// The change of the price.
-    #[gaeb(path = "*")]
+    #[gaeb(path = "*", required)]
     pub change: Option<PriceChange>,
 }
 
@@ -250,19 +260,19 @@ pub struct PriceModification {
 #[derive(Debug, Clone, PartialEq, Eq, Gaeb)]
 pub enum PriceChange {
     /// Discount in percent.
-    #[gaeb(path = "DiscountPcnt")]
+    #[gaeb(path = "DiscountPcnt", format = "3.1: decimal 5 2 | decimal 9 6")]
     DiscountPercent(String),
     /// Discount as an amount.
-    #[gaeb(path = "DiscountAbs")]
+    #[gaeb(path = "DiscountAbs", format = "decimal 13 2")]
     DiscountAmount(String),
     /// Surcharge in percent.
-    #[gaeb(path = "MarkupPcnt")]
+    #[gaeb(path = "MarkupPcnt", format = "3.1: decimal 5 2 | decimal 9 6")]
     MarkupPercent(String),
     /// Surcharge as an amount.
-    #[gaeb(path = "MarkupAbs")]
+    #[gaeb(path = "MarkupAbs", format = "decimal 13 2")]
     MarkupAmount(String),
     /// Factor (Multiplikator).
-    #[gaeb(path = "Multiplicator")]
+    #[gaeb(path = "Multiplicator", format = "3.1: decimal 6 4 | decimal 9 6")]
     Factor(String),
 }
 
@@ -270,22 +280,22 @@ pub enum PriceChange {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct RawMaterialPrice {
     /// Identifier within the file, which also names the material, e.g. `CU150`.
-    #[gaeb(path = "Kind/@ID", wrapper)]
+    #[gaeb(path = "Kind/@ID", wrapper, format = "id")]
     pub id: Option<String>,
     /// Price, or the lowest one of a range.
-    #[gaeb(path = "PriceFrom")]
+    #[gaeb(path = "PriceFrom", format = "decimal 13 2", required)]
     pub lowest: Option<String>,
     /// Highest price of a range.
-    #[gaeb(path = "PriceTo")]
+    #[gaeb(path = "PriceTo", format = "decimal 13 2")]
     pub highest: Option<String>,
     /// Currency.
     #[gaeb(path = ".", role = "iso")]
     pub currency: Option<Currency>,
     /// Conversion factor.
-    #[gaeb(path = "ConversionRate")]
+    #[gaeb(path = "ConversionRate", format = "3.1: decimal 5 2 | decimal 9 6")]
     pub conversion_factor: Option<String>,
     /// The weight that the price is for.
-    #[gaeb(path = ".")]
+    #[gaeb(path = ".", required = "3.2..")]
     pub weight: Option<Weight>,
     /// Weights of the material (Gewichtsanteile).
     #[gaeb(path = "3.2: WeigthPart | WeightPart", since = "3.2")]
@@ -296,10 +306,19 @@ pub struct RawMaterialPrice {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Weight {
     /// Value.
-    #[gaeb(path = "@total: TotalWeight | @metal: WeigthPartValue | Weight")]
+    #[gaeb(
+        path = "@total: TotalWeight | @metal: WeigthPartValue | Weight",
+        requires = "!@total: unit",
+        format = "decimal 13 2",
+        required = "3.2.. <raw_material_prices> <raw_materials> <shares>"
+    )]
     pub value: Option<String>,
     /// Unit, e.g. `KGM`.
-    #[gaeb(path = "@metal: WPU | UW")]
+    #[gaeb(
+        path = "@metal: WPU | UW",
+        requires = "!@total: value",
+        required = "3.2.. <raw_material_prices> <raw_materials> <shares>"
+    )]
     pub unit: Option<String>,
 }
 
@@ -309,22 +328,26 @@ pub struct Weight {
 #[gaeb(fields = "!@metal: weight quantity unit")]
 pub struct RawMaterialShare {
     /// The metal, e.g. `CU` for copper.
-    #[gaeb(path = "Resource", essential = "@metal")]
+    #[gaeb(path = "Resource", essential = "@metal", required)]
     pub material: Option<Metal>,
     /// The weight.
-    #[gaeb(path = ".")]
+    #[gaeb(path = ".", required)]
     pub weight: Option<Weight>,
     /// Quantity of the article.
-    #[gaeb(path = "@metal: BaseValue | Base")]
+    #[gaeb(
+        path = "@metal: BaseValue | Base",
+        format = "decimal 13 2",
+        required = "@metal"
+    )]
     pub quantity: Option<String>,
     /// Unit of the quantity.
-    #[gaeb(path = "@metal: BU | UnitBase")]
+    #[gaeb(path = "@metal: BU | UnitBase", required = "@metal")]
     pub unit: Option<String>,
     /// Base price of the material (Basis-DEL-Notierung).
-    #[gaeb(path = "BaseDELQuotation")]
+    #[gaeb(path = "BaseDELQuotation", format = "decimal 13 2", required)]
     pub base_price: Option<String>,
     /// Current price of the material (aktuelle DEL-Notierung).
-    #[gaeb(path = "CurDELQuotation")]
+    #[gaeb(path = "CurDELQuotation", format = "decimal 13 2", required)]
     pub current_price: Option<String>,
 }
 
@@ -383,7 +406,7 @@ pub enum Metal {
 pub struct OrderItem {
     /// Identifier within the file. It is usually the same in the price inquiry
     /// and the phases after it.
-    #[gaeb(path = "@ID")]
+    #[gaeb(path = "@ID", format = "id", required)]
     pub id: Option<String>,
     /// Whether the item is an alternative or provisional.
     #[gaeb(path = "ItemChara")]
@@ -404,22 +427,22 @@ pub struct OrderItem {
     #[gaeb(path = "Service", since = "3.2")]
     pub service: Option<YesNo>,
     /// Global trade item number (EAN, GTIN).
-    #[gaeb(path = "EAN")]
+    #[gaeb(path = "EAN", format = "decimal 13 0")]
     pub gtin: Option<String>,
     /// Who assigned the article number, e.g. as ILN, if not the supplier.
-    #[gaeb(path = "ArtNoID")]
+    #[gaeb(path = "ArtNoID", format = "text 13")]
     pub article_number_issuer: Option<String>,
     /// Article number of the supplier.
-    #[gaeb(path = "ArtNo")]
+    #[gaeb(path = "ArtNo", format = "text 15")]
     pub article_number: Option<String>,
     /// Who assigned the other article number, e.g. as ILN.
-    #[gaeb(path = "SupplierArtNoID")]
+    #[gaeb(path = "SupplierArtNoID", format = "text 13")]
     pub other_article_number_issuer: Option<String>,
     /// Another article number, e.g. of the manufacturer (Werksnummer).
-    #[gaeb(path = "SupplierArtNo")]
+    #[gaeb(path = "SupplierArtNo", format = "text 15")]
     pub other_article_number: Option<String>,
     /// Article number of the customer.
-    #[gaeb(path = "3.1: CustumerArtNo | CustomerArtNo")]
+    #[gaeb(path = "3.1: CustumerArtNo | CustomerArtNo", format = "text 15")]
     pub customer_article_number: Option<String>,
     /// Article number in a catalogue.
     #[gaeb(path = "CatalogArtNo")]
@@ -428,10 +451,10 @@ pub struct OrderItem {
     #[gaeb(path = "CatalogNo", requires = "catalogue_article_number")]
     pub catalogue_number: Option<String>,
     /// Quantity.
-    #[gaeb(path = "Qty")]
+    #[gaeb(path = "Qty", format = "decimal 13 2", required = "3.1")]
     pub quantity: Option<String>,
     /// Unit, e.g. `m`.
-    #[gaeb(path = "QU")]
+    #[gaeb(path = "QU", format = "text 4", required = "3.1")]
     pub unit: Option<String>,
     /// ISO code of the unit.
     #[gaeb(path = "QU/@ISO", until = "3.1", requires = "unit")]
@@ -446,13 +469,13 @@ pub struct OrderItem {
     #[gaeb(path = "BidComm", most = "3.1: 1")]
     pub bidder_comments: Vec<Text>,
     /// List price (Bruttopreis).
-    #[gaeb(path = "OfferPrice")]
+    #[gaeb(path = "OfferPrice", format = "decimal 10 2")]
     pub list_price: Option<String>,
     /// Net price, which the customer pays (Einkaufspreis).
-    #[gaeb(path = "NetPrice")]
+    #[gaeb(path = "NetPrice", format = "decimal 10 2")]
     pub net_price: Option<String>,
     /// The number of units that the prices are for (Preisbasis), e.g. 100.
-    #[gaeb(path = "PriceBasis")]
+    #[gaeb(path = "PriceBasis", format = "decimal 10 2")]
     pub price_basis: Option<String>,
     /// Unit of the price basis, if it is not that of the quantity.
     #[gaeb(path = "AQU")]
@@ -476,10 +499,10 @@ pub struct OrderItem {
     #[gaeb(path = "PriceChara")]
     pub price_source: Option<PriceSource>,
     /// VAT rate in percent.
-    #[gaeb(path = "VAT")]
+    #[gaeb(path = "VAT", format = "decimal 5 2")]
     pub vat_percent: Option<String>,
     /// Actual date of the delivery.
-    #[gaeb(path = "ProvisionDate", since = "3.2")]
+    #[gaeb(path = "ProvisionDate", since = "3.2", format = "date")]
     pub actual_delivery_date: Option<String>,
     /// Further values.
     #[gaeb(path = "UserValue")]
@@ -629,7 +652,7 @@ pub struct OrderItemReference {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct UserValue {
     /// Name.
-    #[gaeb(path = "Name")]
+    #[gaeb(path = "Name", required)]
     pub name: Option<String>,
     /// Value.
     #[gaeb(path = "Value")]
@@ -640,15 +663,15 @@ pub struct UserValue {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Dimensions {
     /// Unit of measure.
-    #[gaeb(path = "UM")]
+    #[gaeb(path = "UM", format = "text 3", required)]
     pub unit: Option<String>,
     /// Height.
-    #[gaeb(path = "Height")]
+    #[gaeb(path = "Height", format = "number")]
     pub height: Option<String>,
     /// Width.
-    #[gaeb(path = "Width")]
+    #[gaeb(path = "Width", format = "number")]
     pub width: Option<String>,
     /// Length.
-    #[gaeb(path = "Length")]
+    #[gaeb(path = "Length", format = "number")]
     pub length: Option<String>,
 }

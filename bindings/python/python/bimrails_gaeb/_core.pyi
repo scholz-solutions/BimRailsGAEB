@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Any, Final, SupportsIndex, final
 from typing_extensions import disjoint_base
 
-__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "Loss", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "remove_entry", "renumber", "take_over_bid", "to_xml"]
+__all__ = ["AdditionalText", "Address", "Alternative", "Article", "Attachment", "AuditNote", "AwardInfo", "Bank", "BillOfQuantities", "Breakdown", "CashDiscount", "Catalogue", "CatalogueAssignment", "Category", "ChangeOrder", "ChangeOrderMark", "Communication", "ComplementValue", "ComponentLabel", "ConsortiumMember", "Content", "ContractParty", "CostApproach", "CostBasis", "CostDetermination", "CostElement", "CostEntry", "CostReference", "CostSection", "CostType", "CpvCode", "Creation", "Currency", "Description", "Dimensions", "Document", "DueDate", "Entry", "Image", "IndividualOrder", "Insurance", "Invoice", "InvoiceShare", "InvoiceTotal", "Item", "ItemFlags", "LifeCycleStage", "LotGroup", "Maintenance", "MarkedQuantity", "MarkupItem", "MasterAgreement", "MaterialItem", "NamedAddress", "Notice", "Order", "OrderItem", "OrderItemReference", "Payment", "PaymentDays", "PerformanceDescription", "Price", "PriceChange", "PriceModification", "PriceRange", "Product", "Project", "ProjectItemReference", "Property", "QuantityDetermination", "QuantityDeterminationInfo", "QuantityDeterminationLine", "QuantitySplit", "RawMaterialPrice", "RawMaterialShare", "Reference", "ReferenceGroup", "Remark", "Site", "Span", "StlbBau", "StlbCharacteristic", "SubDescription", "SustainabilityIndicator", "SustainabilityIndicatorInfo", "Table", "Text", "TextComplement", "TextNode", "TextSource", "Totals", "Usage", "UserValue", "VatPart", "WageChange", "WageChangeGroup", "WageChangePart", "Weight", "_edit", "_find_all", "convert", "from_xml", "insert_entry", "move_entry", "notices", "remove_entry", "renumber", "take_over_bid", "to_xml"]
 
 @final
 class AdditionalText:
@@ -2827,28 +2827,6 @@ class LifeCycleStage:
         """
 
 @final
-class Loss:
-    """
-    Content that `convert` left out or replaced.
-    """
-    def __eq__(self, value: object, /) -> bool: ...
-    def __ne__(self, value: object, /) -> bool: ...
-    def __repr__(self, /) -> str: ...
-    def __str__(self, /) -> str: ...
-    @property
-    def path(self, /) -> str:
-        """
-        The path of the value in the old document, e.g.
-        `project.catalogue_assignments[1]`. Indices start at 0.
-        """
-    @property
-    def replacement(self, /) -> str | None:
-        """
-        The value it was replaced by, or `None` if it was left out. A discount that became
-        a percentage ends with ` %`.
-        """
-
-@final
 class LotGroup:
     """
     A lot group (Losgruppe): lots that are awarded together.
@@ -3301,6 +3279,56 @@ class NamedAddress:
     def tax_number(self, /) -> str | None:
         """
         Tax number (Steuernummer) of a supplier, or of a party of an invoice.
+        """
+
+@final
+class Notice:
+    """
+    Something in a document that a person should look at.
+
+    `convert` says with it what it changed, and `notices` what is still to be done.
+    """
+    def __eq__(self, value: object, /) -> bool: ...
+    def __ne__(self, value: object, /) -> bool: ...
+    def __repr__(self, /) -> str: ...
+    def __str__(self, /) -> str: ...
+    @property
+    def id(self, /) -> str | None:
+        """
+        The identifier of the item, category or other part that contains the field, if
+        there is one around it.
+        """
+    @property
+    def kind(self, /) -> str:
+        """
+        What it is about.
+
+        - `left out`: the target of the conversion does not allow the value
+        - `replaced`: the conversion put another value in its place
+        - `missing`: the version and phase require the field
+        - `unanswered`: the bidder has not answered yet: a price, a percentage or a text
+          complement. The file is valid without it.
+        - `too long`: the text or number is longer than the version and phase allow
+        - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
+          or a number is out of range
+        - `not allowed`: the version and phase do not allow the value here
+        """
+    @property
+    def path(self, /) -> str:
+        """
+        The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
+        0. From `convert` it is the path in the old document.
+        """
+    @property
+    def replacement(self, /) -> str | None:
+        """
+        The value that a conversion put in place of the old one. A discount that became a
+        percentage ends with ` %`.
+        """
+    @property
+    def text(self, /) -> str:
+        """
+        The notice for a person, e.g. `longer than 20 characters`.
         """
 
 @final
@@ -4090,7 +4118,8 @@ class PriceModification:
     @property
     def raw_material_price(self, /) -> str | None:
         """
-        Identifier of the raw material price it depends on.
+        Identifier of the raw material price it depends on. Not in 3.1: its schema has a
+        place for it, but nothing there can refer to the price.
         """
     @property
     def threshold(self, /) -> str | None:
@@ -5753,7 +5782,7 @@ def _find_all(within: Any, kind: type) -> tuple:
     to add the types.
     """
 
-def convert(document: Document, *, version: str | None = None, phase: str | None = None) -> tuple[Document, tuple[Loss, ...]]:
+def convert(document: Document, *, version: str | None = None, phase: str | None = None) -> tuple[Document, tuple[Notice, ...]]:
     """
     Converts a document to another version, phase or both.
 
@@ -5865,6 +5894,19 @@ def move_entry(document: Document, id: str, *, before: str | None = None, into: 
             the entry, or items and categories would be next to each other.
     """
 
+def notices(document: Document) -> tuple[Notice, ...]:
+    """
+    Returns what is missing or wrong in a document for its version and phase, in the
+    order of the document.
+
+    If there are none, or only those of the kind `unanswered`, the file from `to_xml` is
+    valid by the GAEB schema. A document with notices can still be edited, converted and
+    written, for example as a draft.
+
+    They are found anew with each call, so they always fit the given document. Content
+    without a place in the file of a bid (84) is no notice, because `to_xml` leaves it out.
+    """
+
 def remove_entry(document: Document, id: str) -> Document:
     """
     Removes the entry with the identifier `id` and everything in it.
@@ -5918,8 +5960,8 @@ def to_xml(document: Document) -> bytes:
     Writes a document as GAEB XML in its version and phase, following
     Canonical XML 1.0, which is always in UTF-8.
 
-    The document is not validated. It can be saved while it is still incomplete,
-    and `from_xml` reads all of it again. Use `convert` to leave out what the
+    A document can be saved while it is still incomplete, and `from_xml` reads all of it
+    again. `notices` says what is missing or wrong. Use `convert` to leave out what the
     version and phase do not allow. For a bid (84) this happens here, because `convert`
     keeps such content.
 

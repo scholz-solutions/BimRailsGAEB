@@ -3,9 +3,10 @@
 use std::mem;
 
 use super::binding::{Binding, below, elements, groups, numbered};
-use super::tree::{self, Element, is_xml_char};
+use super::tree::{self, Element};
 use crate::Error;
 use crate::calc::{Amount, Computed};
+use crate::format::is_xml_char;
 use crate::model::{Document, Phase};
 use crate::rules::{self, Cx, Holds, holds};
 
@@ -15,10 +16,11 @@ impl Document {
     /// All quantities and amounts are calculated first, as by
     /// [`calculate`](Self::calculate).
     ///
-    /// The document is not validated. It can be saved while it is still incomplete,
-    /// and [`from_xml`](Self::from_xml) reads all of it again. Use
-    /// [`convert`](Self::convert) to leave out what the version and phase do not
-    /// allow. For a bid (84) this happens here, because `convert` keeps such content.
+    /// A document can be saved while it is still incomplete, and
+    /// [`from_xml`](Self::from_xml) reads all of it again. [`notices`](Self::notices) says
+    /// what is missing or wrong. Use [`convert`](Self::convert) to leave out what the
+    /// version and phase do not allow. For a bid (84) this happens here, because `convert`
+    /// keeps such content.
     ///
     /// The output is Canonical XML 1.0: UTF-8 without an XML declaration, empty
     /// elements as start and end tag, and sorted attributes in double quotes.
@@ -99,7 +101,9 @@ pub(crate) fn write_struct(
     let values: Vec<_> = fields.iter().map(|field| field.values()).collect();
     let members = || bindings.iter().zip(&values);
     let present = members().filter(|(_, values)| !values.is_empty());
-    let present: Vec<_> = present.map(|(binding, _)| binding.member.name).collect();
+    let present: Vec<_> = present
+        .map(|(binding, _)| (binding.member.name, None))
+        .collect();
     let cx = &Cx {
         fields: &present,
         ..*cx
@@ -212,7 +216,7 @@ fn write_value(
     if binding.wrapper && is_variant && child.text.is_empty() {
         return Ok(());
     }
-    if holds(binding.plain, cx) {
+    if holds(binding.member.plain, cx) {
         make_plain(&mut child);
     }
     let parent = element.descend(wrappers);

@@ -4,7 +4,7 @@
 #![expect(clippy::doc_markdown, reason = "the documentation is for Python")]
 
 use bimrails_gaeb::model::Entry;
-use bimrails_gaeb::{Document, Loss, Phase, Place, Version};
+use bimrails_gaeb::{Document, Notice, Phase, Place, Version};
 use pyo3::exceptions::PyTypeError;
 use pyo3::prelude::*;
 use pyo3::pybacked::{PyBackedBytes, PyBackedStr};
@@ -62,8 +62,8 @@ pub fn from_xml(py: Python<'_>, data: File) -> PyResult<PyDocument> {
 /// Writes a document as GAEB XML in its version and phase, following
 /// Canonical XML 1.0, which is always in UTF-8.
 ///
-/// The document is not validated. It can be saved while it is still incomplete,
-/// and `from_xml` reads all of it again. Use `convert` to leave out what the
+/// A document can be saved while it is still incomplete, and `from_xml` reads all of it
+/// again. `notices` says what is missing or wrong. Use `convert` to leave out what the
 /// version and phase do not allow. For a bid (84) this happens here, because `convert`
 /// keeps such content.
 ///
@@ -75,22 +75,53 @@ pub fn to_xml<'py>(py: Python<'py>, document: &PyDocument) -> PyResult<Bound<'py
     Ok(PyBytes::new(py, text.as_bytes()))
 }
 
-/// Content that `convert` left out or replaced.
-#[pyclass(frozen, eq, name = "Loss", module = "bimrails_gaeb")]
+/// Something in a document that a person should look at.
+///
+/// `convert` says with it what it changed, and `notices` what is still to be done.
+#[pyclass(frozen, eq, name = "Notice", module = "bimrails_gaeb")]
 #[derive(Clone, PartialEq)]
-pub struct PyLoss(Loss);
+pub struct PyNotice(Notice);
 
 #[pymethods]
-impl PyLoss {
-    /// The path of the value in the old document, e.g.
-    /// `project.catalogue_assignments[1]`. Indices start at 0.
+impl PyNotice {
+    /// The path of the field, e.g. `project.catalogue_assignments[1]`. Indices start at
+    /// 0. From `convert` it is the path in the old document.
     #[getter]
     fn path(&self) -> &str {
         &self.0.path
     }
 
-    /// The value it was replaced by, or `None` if it was left out. A discount that became
-    /// a percentage ends with ` %`.
+    /// The identifier of the item, category or other part that contains the field, if
+    /// there is one around it.
+    #[getter]
+    fn id(&self) -> Option<&str> {
+        self.0.id.as_deref()
+    }
+
+    /// What it is about.
+    ///
+    /// - `left out`: the target of the conversion does not allow the value
+    /// - `replaced`: the conversion put another value in its place
+    /// - `missing`: the version and phase require the field
+    /// - `unanswered`: the bidder has not answered yet: a price, a percentage or a text
+    ///   complement. The file is valid without it.
+    /// - `too long`: the text or number is longer than the version and phase allow
+    /// - `malformed`: the value is not written as it has to be, e.g. a number with a comma,
+    ///   or a number is out of range
+    /// - `not allowed`: the version and phase do not allow the value here
+    #[getter]
+    fn kind(&self) -> &str {
+        self.0.kind.name()
+    }
+
+    /// The notice for a person, e.g. `longer than 20 characters`.
+    #[getter]
+    fn text(&self) -> &str {
+        &self.0.text
+    }
+
+    /// The value that a conversion put in place of the old one. A discount that became a
+    /// percentage ends with ` %`.
     #[getter]
     fn replacement(&self) -> Option<&str> {
         self.0.replacement.as_deref()
@@ -101,8 +132,23 @@ impl PyLoss {
     }
 
     fn __repr__(slf: &Bound<'_, Self>) -> PyResult<String> {
-        repr(slf.as_any(), &["path", "replacement"])
+        repr(slf.as_any(), &["path", "id", "kind", "text", "replacement"])
     }
+}
+
+/// Returns what is missing or wrong in a document for its version and phase, in the
+/// order of the document.
+///
+/// If there are none, or only those of the kind `unanswered`, the file from `to_xml` is
+/// valid by the GAEB schema. A document with notices can still be edited, converted and
+/// written, for example as a draft.
+///
+/// They are found anew with each call, so they always fit the given document. Content
+/// without a place in the file of a bid (84) is no notice, because `to_xml` leaves it out.
+#[pyfunction]
+pub fn notices(py: Python<'_>, document: &PyDocument) -> Tuple<PyNotice> {
+    let notices = py.detach(|| document.0.notices());
+    Tuple(notices.into_iter().map(PyNotice).collect())
 }
 
 /// Converts a document to another version, phase or both.
@@ -147,12 +193,12 @@ pub fn convert(
     document: &PyDocument,
     version: Option<String>,
     phase: Option<String>,
-) -> PyResult<(PyDocument, Tuple<PyLoss>)> {
+) -> PyResult<(PyDocument, Tuple<PyNotice>)> {
     let version = Option::<Version>::from_python(version)?;
     let phase = Option::<Phase>::from_python(phase)?;
-    let (document, losses) = changed(py, document, |it| it.convert(version, phase))?;
-    let losses = losses.into_iter().map(PyLoss).collect();
-    Ok((document, Tuple(losses)))
+    let (document, changes) = changed(py, document, |it| it.convert(version, phase))?;
+    let changes = changes.into_iter().map(PyNotice).collect();
+    Ok((document, Tuple(changes)))
 }
 
 /// Copies the answers of a bid (84) into the tender it answers: the bidder, the

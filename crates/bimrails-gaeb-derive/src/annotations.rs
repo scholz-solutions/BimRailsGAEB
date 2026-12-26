@@ -4,8 +4,8 @@
 
 use darling::util::{Flag, Override};
 use darling::{FromDeriveInput, FromField, FromMeta, FromVariant, ast};
-use proc_macro2::TokenStream;
-use quote::quote;
+use proc_macro2::{Literal, TokenStream};
+use quote::{format_ident, quote};
 use syn::Error;
 use syn::spanned::Spanned;
 
@@ -104,6 +104,13 @@ pub(crate) struct Field {
     forbidden: Option<String>,
     /// The allowed texts, separated by spaces.
     values: Option<String>,
+    /// How the text has to look, e.g. `text 40` or `decimal 11 3`; see [`format`].
+    format: Option<String>,
+    /// Without this field, the file is invalid; optionally only under a condition.
+    required: Option<Override<String>>,
+    /// Condition under which the bidder has to give the value, although the file is
+    /// valid without it.
+    expected: Option<String>,
     /// How many values are allowed, if some version allows more than another, e.g.
     /// `3.1: 1`.
     most: Option<String>,
@@ -130,6 +137,8 @@ pub(crate) struct Variant {
     pub(crate) path: Option<String>,
     /// Same as the role of a field.
     role: Option<String>,
+    /// Same as the format of a field.
+    format: Option<String>,
     wrapper: Flag,
     /// A text without an element is read as this variant.
     bare: Flag,
@@ -168,6 +177,18 @@ pub(crate) fn words(text: &str) -> TokenStream {
     quote!(&[#(#words),*])
 }
 
+/// The `crate::format::Format` for its name and numbers, e.g. `Text(40)` for `text 40`.
+fn format(text: &str) -> Tokens {
+    let mut words = text.split_whitespace();
+    let name = words.next().unwrap_or_default();
+    let numbers = words.map(|word| word.parse().map(Literal::i64_unsuffixed));
+    let numbers: Result<Vec<_>, _> = numbers.collect();
+    let numbers = numbers.map_err(|_| format!("`{text}` has something else than numbers"))?;
+    let name = format_ident!("{}{}", name[..1].to_uppercase(), &name[1..]);
+    let numbers = (!numbers.is_empty()).then(|| quote!((#(#numbers),*)));
+    Ok(quote!(crate::format::Format::#name #numbers))
+}
+
 fn cond(text: Option<&str>) -> Result<Cond, String> {
     text.map_or(Ok(Cond::default()), Cond::parse)
 }
@@ -203,6 +224,14 @@ impl Field {
             let most: usize = t.parse().map_err(|_| format!("`{t}` is not a number"))?;
             Ok(quote!(#most))
         })?;
+        let format = valued(self.format.as_deref(), format)?;
+        let required = match &self.required {
+            Some(Override::Inherit) => Cond::always(),
+            Some(Override::Explicit(text)) => Cond::parse(text)?,
+            None => Cond::default(),
+        };
+        let expected = cond(self.expected.as_deref())?;
+        let plain = cond(self.plain.as_deref())?;
         let essential = cond(self.essential.as_deref())?;
         let links = self.links(names)?;
         Ok(quote!(crate::rules::Member {
@@ -213,6 +242,10 @@ impl Field {
             only: #only,
             forbidden: #forbidden,
             values: #values,
+            format: #format,
+            required: #required,
+            expected: #expected,
+            plain: #plain,
             most: #most,
             essential: #essential,
             links: &[#(#links),*],
@@ -223,7 +256,6 @@ impl Field {
         let path = valued(self.path.as_deref(), |t| Ok(path(t)))?;
         let (raw, wrapper) = (self.raw.is_present(), self.wrapper.is_present());
         let before = valued(self.before.as_deref(), |t| Ok(quote!(#t)))?;
-        let plain = cond(self.plain.as_deref())?;
         let ty = &self.ty;
         let value = quote!(<#ty as crate::xml::read::ReadField>::Value);
         Ok(quote! {
@@ -231,7 +263,6 @@ impl Field {
             raw: #raw,
             wrapper: #wrapper,
             before: #before,
-            plain: #plain,
             bare: false,
             present: <#value as crate::xml::read::Read>::present,
             variants: || <#value as crate::xml::binding::Bindings>::BINDINGS,
@@ -311,6 +342,10 @@ impl Variant {
         );
         let only = self.place.cond()?;
         let forbidden = cond(self.forbidden.as_deref())?;
+        let format = valued(self.format.as_deref(), format)?;
+        // A `wrapper` without a text says that there is no value yet.
+        let is_required = self.content().is_none() && !self.wrapper.is_present();
+        let required = is_required.then(Cond::always).unwrap_or_default();
         Ok(quote!(crate::rules::Member {
             name: #name,
             inline: &[],
@@ -319,6 +354,10 @@ impl Variant {
             only: #only,
             forbidden: #forbidden,
             values: &[],
+            format: #format,
+            required: #required,
+            expected: &[],
+            plain: &[],
             most: &[],
             essential: &[],
             links: &[],
@@ -340,7 +379,6 @@ impl Variant {
             raw: false,
             wrapper: #wrapper,
             before: &[],
-            plain: &[],
             bare: #bare,
             present: |_, _| true,
             variants: #variants,

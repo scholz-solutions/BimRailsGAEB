@@ -6,7 +6,7 @@
 //! to 52 (costs), 80 to 87 (bills of quantities), 83Z to 86ZE (time contracts), 89 and 89B
 //! (invoices), and 93, 94, 96 and 97 (trade). They are in the module [`model`].
 //!
-//! The library does not check documents against the GAEB schemas.
+//! [`Document::notices`] says what is missing or wrong for the version and phase.
 //!
 //! # Examples
 //!
@@ -36,8 +36,10 @@
 
 mod calc;
 mod error;
+mod format;
 pub mod model;
 mod node;
+mod notices;
 mod rules;
 mod takeoff;
 mod transform;
@@ -47,4 +49,5 @@ pub use calc::{Amount, Computed};
 pub use error::Error;
 pub use model::{Document, Phase, Version, edit, find_all};
 pub use node::Part;
-pub use transform::{Loss, Place};
+pub use notices::{Notice, NoticeKind};
+pub use transform::Place;

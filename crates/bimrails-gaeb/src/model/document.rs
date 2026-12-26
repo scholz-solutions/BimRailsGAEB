@@ -33,34 +33,41 @@ use crate::node::{self, Part};
 pub struct Document {
     /// Version of the GAEB DA XML standard: `3.1-2007`, `3.1-2009`, `3.2`, `3.3-2021`,
     /// `3.3-2023` or `3.4`.
-    #[gaeb(path = "GAEBInfo/.")]
+    #[gaeb(path = "GAEBInfo/.", required)]
     pub version: Version,
     /// Creation date, time and software.
-    #[gaeb(path = "GAEBInfo/.")]
+    #[gaeb(path = "GAEBInfo/.", required)]
     pub creation: Creation,
     /// The project.
     #[gaeb(path = "31: QtyDeterm/PrjInfo | PrjInfo", forbidden = "3.2 31")]
     pub project: Option<Project>,
     /// Exchange phase.
     #[gaeb(
-        path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | 89: Invoice/DP | Award/DP"
+        path = "31: QtyDeterm/DP | 50 51: ElementalCosting/DP | 93 94 96 97: Order/DP | 89: Invoice/DP | Award/DP",
+        required
     )]
     pub phase: Phase,
     /// Information about the award.
-    #[gaeb(path = "31: QtyDeterm/. | Award/AwardInfo", forbidden = "3.2 31 | 89")]
+    #[gaeb(
+        path = "31: QtyDeterm/. | Award/AwardInfo",
+        forbidden = "3.2 31 | 89",
+        required = "Z"
+    )]
     pub award: Option<AwardInfo>,
     /// Information about an individual order of a master agreement.
     #[gaeb(
         path = "Award/IndivAgrInfo",
         since = "3.2",
-        forbidden = "80 83 84 85 86 !86ZE | 87 89"
+        forbidden = "80 83 84 85 86 !86ZE | 87 89",
+        required = "86ZE"
     )]
     pub individual_order: Option<IndividualOrder>,
     /// The client (Auftraggeber).
     #[gaeb(
         path = "31: QtyDeterm/OWN | 89: Invoice/OWN | Award/OWN",
         before = "31: BoQ",
-        forbidden = "84 !Z | 3.2.. 85"
+        forbidden = "84 !Z | 3.2.. 85",
+        required = "3.2.. 86 87 | Z"
     )]
     pub client: Option<ContractParty>,
     /// The parties for whom the work is done (Bedarfsträger).
@@ -73,7 +80,8 @@ pub struct Document {
     #[gaeb(
         path = "31: QtyDeterm/CTR | 89: Invoice/CTR | Award/CTR",
         before = "31: BoQ",
-        forbidden = "3.2.. 83 | 86ZE"
+        forbidden = "3.2.. 83 | 86ZE",
+        required = "3.2.. 84 86 87"
     )]
     pub contractor: Option<ContractParty>,
     /// Construction sites and the places to notify about them.
@@ -83,13 +91,16 @@ pub struct Document {
     #[gaeb(path = "89: Invoice/AddText | Award/AddText", forbidden = "84")]
     pub award_texts: Vec<AdditionalText>,
     /// The bill of quantities. A cost determination has its own list of bills.
-    #[gaeb(path = "31: QtyDeterm/. | 89: Invoice/BoQ | Award/BoQ")]
+    #[gaeb(
+        path = "31: QtyDeterm/. | 89: Invoice/BoQ | Award/BoQ",
+        required = "3.1 | 31 84 Z"
+    )]
     pub bill_of_quantities: Option<BillOfQuantities>,
     /// The invoice for the work.
-    #[gaeb(path = "Invoice/.", only = "89")]
+    #[gaeb(path = "Invoice/.", only = "89", required)]
     pub invoice: Option<Invoice>,
     /// The cost determination or the construction cost catalogue.
-    #[gaeb(path = "ElementalCosting/.", only = "50 51")]
+    #[gaeb(path = "ElementalCosting/.", only = "50 51", required)]
     pub cost_determination: Option<CostDetermination>,
     /// The order between a trade business and a wholesaler.
     #[gaeb(path = "Order/.", only = "93 94 96 97")]
@@ -386,13 +397,17 @@ impl Phase {
 #[gaeb(fields = "31: name id")]
 pub struct Project {
     /// Short name.
-    #[gaeb(path = "31: RefPrjName | NamePrj")]
+    #[gaeb(
+        path = "31: RefPrjName | NamePrj",
+        format = "3.1-2007 93 94 96 97: text 8 | 3.1-2007: text 20 | text 60",
+        required = "3.1 | 84"
+    )]
     pub name: Option<String>,
     /// Identifier.
     #[gaeb(path = "31: RefPrjID | PrjID", since = "3.3")]
     pub id: Option<String>,
     /// Title.
-    #[gaeb(path = "LblPrj")]
+    #[gaeb(path = "LblPrj", format = "3.1-2007: text 60 | text 100")]
     pub title: Option<String>,
     /// Short description.
     #[gaeb(path = "Descrip", forbidden = "84", role = "formatted")]
@@ -413,7 +428,7 @@ pub struct Project {
     #[gaeb(path = "AddText", forbidden = "84")]
     pub additional_texts: Vec<AdditionalText>,
     /// Number of decimals of the unit prices, 2 or 3.
-    #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85")]
+    #[gaeb(path = "UPFracDig", forbidden = "84 | 3.2.. 85", format = "range 2 3")]
     pub unit_price_decimals: Option<String>,
     /// Assignments to catalogues.
     #[gaeb(path = "CtlgAssign", since = "3.3", forbidden = "84")]
@@ -424,10 +439,10 @@ pub struct Project {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Communication {
     /// The question.
-    #[gaeb(path = "Question")]
+    #[gaeb(path = "Question", format = "text 80", required)]
     pub question: Option<String>,
     /// The answer.
-    #[gaeb(path = "Response")]
+    #[gaeb(path = "Response", format = "text 80")]
     pub response: Option<String>,
 }
 
@@ -435,16 +450,16 @@ pub struct Communication {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Gaeb)]
 pub struct Creation {
     /// Date, e.g. `2009-01-05`.
-    #[gaeb(path = "Date")]
+    #[gaeb(path = "Date", format = "date", required)]
     pub date: Option<String>,
     /// Time, e.g. `14:00:00`.
-    #[gaeb(path = "Time")]
+    #[gaeb(path = "Time", format = "time", required = "Z")]
     pub time: Option<String>,
     /// The program that created the document (Programmsystem).
-    #[gaeb(path = "ProgSystem")]
+    #[gaeb(path = "ProgSystem", format = "text 60", required = "Z")]
     pub software: Option<String>,
     /// The program that converted it to GAEB (Umsetzprogramm).
-    #[gaeb(path = "ProgName")]
+    #[gaeb(path = "ProgName", format = "text 60", required = "Z")]
     pub converter: Option<String>,
     /// `Available` if the program has a certificate for this GAEB version.
     #[gaeb(path = "Certific", values = "Available")]

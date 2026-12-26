@@ -329,8 +329,8 @@ fn module(names: &[&Ident]) -> TokenStream {
             use super::{#(#classes),*};
             #[pymodule_export]
             use crate::functions::{
-                PyLoss, convert, edit, find_all, from_xml, insert_entry, move_entry, remove_entry,
-                renumber, take_over_bid, to_xml,
+                PyNotice, convert, edit, find_all, from_xml, insert_entry, move_entry, notices,
+                remove_entry, renumber, take_over_bid, to_xml,
             };
         }
 

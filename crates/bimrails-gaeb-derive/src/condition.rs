@@ -10,7 +10,8 @@
 //! | `Z`, `!Z` | in the phases of a time contract, `83Z` to `86ZE`, not in them |
 //! | `<Item>`, `!<Item>` | directly in this field or variant, not in it |
 //! | `@detail`, `!@detail` | in this role, not in it |
-//! | `+detail` | if this field of the same struct has a value |
+//! | `+detail`, `!+detail` | if this field of the same struct has a value, or has none |
+//! | `+kind=Bidder` | if the field has this text; only for `expected` |
 //!
 //! Tokens of the same kind are alternatives, so `3.2.. 83 85` means version 3.2
 //! or later, in phase 83 or 85. Tokens of different kinds must all hold, and so
@@ -34,7 +35,8 @@ pub(crate) struct Clause {
     phases: Names,
     within: Names,
     roles: Names,
-    present: Vec<String>,
+    present: Vec<(String, Option<String>)>,
+    absent: Vec<String>,
 }
 
 /// A name must be one of `any`, unless that is empty, and none of `none`.
@@ -94,12 +96,15 @@ impl Clause {
                 (&mut clause.roles, role)
             } else if let Some(e) = name.strip_prefix('<').and_then(|n| n.strip_suffix('>')) {
                 (&mut clause.within, e)
-            } else if negated {
-                return Err(format!("unknown token `{token}`"));
             } else {
-                match name.strip_prefix('+') {
-                    Some(field) => clause.present.push(field.to_owned()),
-                    None => clause.versions.push(versions(name)?),
+                match (name.strip_prefix('+'), negated) {
+                    (Some(field), true) => clause.absent.push(field.to_owned()),
+                    (Some(field), false) => clause.present.push(match field.split_once('=') {
+                        Some((field, text)) => (field.to_owned(), Some(text.to_owned())),
+                        None => (field.to_owned(), None),
+                    }),
+                    (None, true) => return Err(format!("unknown token `{token}`")),
+                    (None, false) => clause.versions.push(versions(name)?),
                 }
                 continue;
             };
@@ -190,14 +195,22 @@ impl ToTokens for Clause {
             within,
             roles,
             present,
+            absent,
             ..
         } = self;
+        let present = present.iter().map(|(field, text)| {
+            let text = text
+                .as_ref()
+                .map_or_else(|| quote!(None), |text| quote!(Some(#text)));
+            quote!((#field, #text))
+        });
         out.extend(quote!(crate::rules::Clause {
             versions: &[#((crate::Version::#from, crate::Version::#to)),*],
             phases: #phases,
             within: #within,
             roles: #roles,
             present: &[#(#present),*],
+            absent: &[#(#absent),*],
         }));
     }
 }

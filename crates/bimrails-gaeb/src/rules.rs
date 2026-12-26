@@ -2,6 +2,7 @@
 //! phase allow, and the conditions under which a rule applies.
 
 use crate::Version;
+use crate::format::Format;
 
 /// What conditions are checked against: the place of a value in the document.
 #[derive(Clone, Copy)]
@@ -19,9 +20,13 @@ pub(crate) struct Cx<'a> {
     pub(crate) role: &'static str,
     /// Whether the version and phase allow the value.
     pub(crate) has_place: bool,
-    /// Names of the fields of the struct that have a value.
-    pub(crate) fields: &'a [&'static str],
+    /// The fields of the struct that have a value.
+    pub(crate) fields: &'a [Present<'a>],
 }
+
+/// The name of a field that has a value, and its text. Only `notices` gives the text, so
+/// only `expected` can ask for it.
+pub(crate) type Present<'a> = (&'static str, Option<&'a str>);
 
 impl Cx<'_> {
     /// The context of a whole document.
@@ -48,8 +53,10 @@ pub(crate) struct Clause {
     pub(crate) phases: Names,
     pub(crate) within: Names,
     pub(crate) roles: Names,
-    /// Fields of the same struct that must have a value.
-    pub(crate) present: &'static [&'static str],
+    /// Fields of the same struct that must have a value, or this text.
+    pub(crate) present: &'static [Present<'static>],
+    /// Fields of the same struct that must not have a value.
+    pub(crate) absent: &'static [&'static str],
 }
 
 /// A test of a name: it must be one of `any`, unless that is empty, and none of
@@ -91,14 +98,21 @@ impl Clause {
         within: Names::ANY,
         roles: Names::ANY,
         present: &[],
+        absent: &[],
     };
 
     pub(crate) fn holds(&self, cx: &Cx<'_>) -> bool {
-        self.can_hold(cx) && self.present.iter().all(|field| cx.fields.contains(field))
+        let has = |field| cx.fields.iter().find(|(name, _)| *name == field);
+        let is_present = |(field, text): &Present<'_>| {
+            has(*field).is_some_and(|(_, own)| text.is_none() || own == text)
+        };
+        self.can_hold(cx)
+            && self.present.iter().all(is_present)
+            && !self.absent.iter().any(|field| has(*field).is_some())
     }
 
-    /// Like [`holds`](Self::holds), but takes for granted that the fields in
-    /// `present` have a value.
+    /// Like [`holds`](Self::holds), but takes for granted what the clause says about
+    /// other fields.
     pub(crate) fn can_hold(&self, cx: &Cx<'_>) -> bool {
         let version = |(from, to): &(Version, Version)| (*from..=*to).contains(&cx.version);
         (self.versions.is_empty() || self.versions.iter().any(version))
@@ -133,6 +147,14 @@ pub(crate) struct Member {
     pub(crate) only: Cond,
     pub(crate) forbidden: Cond,
     pub(crate) values: Valued<&'static [&'static str]>,
+    /// How the text has to look.
+    pub(crate) format: Valued<Format>,
+    /// Where a file is invalid without the field, or without the text of the variant.
+    pub(crate) required: Cond,
+    /// Where the bidder has to give the value, although the file is valid without it.
+    pub(crate) expected: Cond,
+    /// Where the text has no formatting, so that it has no elements in the file.
+    pub(crate) plain: Cond,
     /// How many values are allowed; without a value, any number.
     pub(crate) most: Valued<usize>,
     /// Where the struct makes no sense without the field.
@@ -171,6 +193,11 @@ impl Member {
             has_place: cx.has_place && self.has_place(cx),
             fields: &[],
         }
+    }
+
+    /// Whether the value is an identifier, which references can name.
+    pub(crate) fn is_id(&self) -> bool {
+        matches!(self.format, [(_, Format::Id)])
     }
 
     pub(crate) fn is_inline(&self, cx: &Cx<'_>) -> bool {

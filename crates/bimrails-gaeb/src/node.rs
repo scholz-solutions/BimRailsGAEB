@@ -16,12 +16,12 @@ pub trait Part: Node {}
 /// A value of the model and the values inside it.
 pub(crate) trait Node: Any {
     /// The fields of a struct or the content of a choice, in the order of their
-    /// declaration.
-    fn parts(&self) -> Vec<&dyn Slot> {
+    /// declaration, each with its annotations.
+    fn parts(&self) -> Vec<(&'static Member, &dyn Slot)> {
         Vec::new()
     }
 
-    /// The same values for editing, each with its annotations.
+    /// The same values for editing.
     fn parts_mut(&mut self) -> Vec<(&'static Member, &mut dyn Slot)> {
         Vec::new()
     }
@@ -56,10 +56,15 @@ impl Node for String {
 
 /// The content of a field: one value or a container of values.
 pub(crate) trait Slot {
-    fn values(&self) -> Vec<&dyn Node>;
+    /// The number of values, including the empty places of an array.
+    fn size(&self) -> usize;
 
-    fn is_empty(&self) -> bool {
-        self.values().is_empty()
+    /// The value with this index, unless the place is empty.
+    fn value(&self, index: usize) -> Option<&dyn Node>;
+
+    /// Whether the field is calculated and has a result.
+    fn is_calculated(&self) -> bool {
+        false
     }
 
     /// Calls `keep` with the index of each value and the value, and removes
@@ -67,12 +72,22 @@ pub(crate) trait Slot {
     /// it.
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool);
 
-    /// Removes the calculated values.
-    fn forget(&mut self) {
-        self.retain(&mut |_, value| {
-            forget(value);
-            true
-        });
+    /// Removes the result if the field is calculated.
+    fn forget(&mut self) {}
+}
+
+impl dyn Slot + '_ {
+    /// The values with their indices.
+    pub(crate) fn numbered(&self) -> impl Iterator<Item = (usize, &dyn Node)> {
+        (0..self.size()).filter_map(|index| Some((index, self.value(index)?)))
+    }
+
+    pub(crate) fn values(&self) -> impl Iterator<Item = &dyn Node> {
+        self.numbered().map(|(_, value)| value)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.values().next().is_none()
     }
 }
 
@@ -86,8 +101,12 @@ impl<T: Node> Field for T {
 }
 
 impl<T: Node> Slot for T {
-    fn values(&self) -> Vec<&dyn Node> {
-        vec![self]
+    fn size(&self) -> usize {
+        1
+    }
+
+    fn value(&self, _: usize) -> Option<&dyn Node> {
+        Some(self)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
@@ -100,8 +119,12 @@ impl<T: Node> Field for Option<T> {
 }
 
 impl<T: Node> Slot for Option<T> {
-    fn values(&self) -> Vec<&dyn Node> {
-        self.iter().map(|value| value as &dyn Node).collect()
+    fn size(&self) -> usize {
+        usize::from(self.is_some())
+    }
+
+    fn value(&self, _: usize) -> Option<&dyn Node> {
+        self.as_ref().map(|value| value as &dyn Node)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
@@ -114,8 +137,12 @@ impl<T: Node> Field for Vec<T> {
 }
 
 impl<T: Node> Slot for Vec<T> {
-    fn values(&self) -> Vec<&dyn Node> {
-        self.iter().map(|value| value as &dyn Node).collect()
+    fn size(&self) -> usize {
+        self.len()
+    }
+
+    fn value(&self, index: usize) -> Option<&dyn Node> {
+        self.get(index).map(|value| value as &dyn Node)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
@@ -129,9 +156,12 @@ impl<T: Node, const N: usize> Field for [Option<T>; N] {
 }
 
 impl<T: Node, const N: usize> Slot for [Option<T>; N] {
-    fn values(&self) -> Vec<&dyn Node> {
-        let values = self.iter().flatten();
-        values.map(|value| value as &dyn Node).collect()
+    fn size(&self) -> usize {
+        N
+    }
+
+    fn value(&self, index: usize) -> Option<&dyn Node> {
+        self.get(index)?.as_ref().map(|value| value as &dyn Node)
     }
 
     fn retain(&mut self, keep: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {
@@ -146,9 +176,17 @@ impl<T> Field for Computed<T> {
 }
 
 /// Calculated fields are invisible to searching and editing.
-impl<T: Default> Slot for Computed<T> {
-    fn values(&self) -> Vec<&dyn Node> {
-        Vec::new()
+impl<T: Default + PartialEq> Slot for Computed<T> {
+    fn size(&self) -> usize {
+        0
+    }
+
+    fn value(&self, _: usize) -> Option<&dyn Node> {
+        None
+    }
+
+    fn is_calculated(&self) -> bool {
+        **self != T::default()
     }
 
     fn retain(&mut self, _: &mut dyn FnMut(usize, &mut dyn Node) -> bool) {}
@@ -158,27 +196,34 @@ impl<T: Default> Slot for Computed<T> {
     }
 }
 
-/// Removes the calculated values in `node`.
-pub(crate) fn forget(node: &mut dyn Node) {
+/// Calls `change` for every value in `node`, including `node` itself. Inner values come
+/// first, so that a value inserted by `change` is not changed again. With `forget`, the
+/// results of the calculated fields of a value are removed before that.
+pub(crate) fn walk(node: &mut dyn Node, forget: bool, change: &mut dyn FnMut(&mut dyn Any)) {
     for (_, slot) in node.parts_mut() {
-        slot.forget();
-    }
-}
-
-/// Calls `change` for every value of type `T` in `node`, including `node`
-/// itself. Inner values come first, so that a value inserted by `change` is not
-/// changed again.
-pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T)) {
-    for (_, slot) in node.parts_mut() {
+        if forget {
+            slot.forget();
+        }
         slot.retain(&mut |_, value| {
-            edit(value, change);
+            walk(value, forget, change);
             true
         });
     }
-    let node: &mut dyn Any = node;
-    if let Some(value) = node.downcast_mut() {
-        change(value);
-    }
+    change(node);
+}
+
+/// Removes the results of all calculated fields in `node`.
+pub(crate) fn forget(node: &mut dyn Node) {
+    walk(node, true, &mut |_| {});
+}
+
+/// Calls `change` for every value of type `T` in `node`, in the order of [`walk`].
+pub(crate) fn edit<T: Part>(node: &mut dyn Node, change: &mut dyn FnMut(&mut T)) {
+    walk(node, false, &mut |value| {
+        if let Some(value) = value.downcast_mut() {
+            change(value);
+        }
+    });
 }
 
 /// Returns every value of type `T` in `node`, including `node` itself, in the
@@ -190,7 +235,8 @@ pub(crate) fn find<T: Part>(node: &dyn Node) -> Vec<&T> {
 }
 
 fn collect<'a, T: Part>(node: &'a dyn Node, found: &mut Vec<&'a T>) {
-    for value in node.parts().into_iter().flat_map(Slot::values) {
+    let slots = node.parts().into_iter().map(|(_, slot)| slot);
+    for value in slots.flat_map(<dyn Slot>::values) {
         collect(value, found);
     }
     let node: &dyn Any = node;
