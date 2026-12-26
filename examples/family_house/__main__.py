@@ -20,9 +20,9 @@ OUTPUT = Path(__file__).parent / "output"
 EXPECTED = {
     "Rough estimate": "97530.00",
     "Cost calculation": "95876.64",
-    "Priced bill": "98368.53",
-    "Contracts": "91727.79",
-    "Final costs": "93359.40",
+    "Priced bill": "98384.63",
+    "Contracts": "91690.30",
+    "Final costs": "93295.88",
     "Service": "409.69",
 }
 

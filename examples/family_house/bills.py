@@ -1,6 +1,6 @@
 """The items: a library of standard texts, and which of them this house needs."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
@@ -334,36 +334,37 @@ LIBRARY = {
     ),
 }
 
-# What the house needs: the number in the library and the quantity.
+# What the house needs: the number in the library, and the quantity as a calculation with
+# the measures from the drawings.
 HOUSE = {
     "01.0010": "1",
-    "01.0020": "236",
-    "01.0030": "1888",
-    "02.0010": "124",
-    "02.0020": "7",
-    "03.0010": "151",
-    "03.0020": "101",
-    "03.0030": "101",
-    "03.0040": "124",
-    "03.0050": "20",
-    "04.0010": "124",
-    "04.0020": "124",
-    "04.0030": "10",
+    "01.0020": "2*(11+9)*5.9",
+    "01.0030": "2*(11+9)*5.9*8",
+    "02.0010": "2*9.8*6.3",
+    "02.0020": "2*9.8*6.3*0.055",
+    "03.0010": "2*12*6.3",
+    "03.0020": "2*8.9*5.7",
+    "03.0030": "2*8.9*5.7",
+    "03.0040": "2*9.8*6.3",
+    "03.0050": "2*9.8",
+    "04.0010": "2*9.8*6.3",
+    "04.0020": "2*9.8*6.3",
+    "04.0030": "9.8",
     "04.0040": "2",
-    "05.0010": "20",
-    "05.0020": "20",
-    "05.0030": "20",
+    "05.0010": "2*9.8",
+    "05.0020": "2*9.8",
+    "05.0030": "4*4.9",
     "06.0010": "13",
     "06.0020": "12",
     "06.0030": "1",
     "06.0040": "12",
-    "07.0010": "185",
+    "07.0010": "36.2*4.9+8.9*3.6-26.1",
     "07.0020": "15",
-    "07.0030": "185",
-    "07.0040": "56",
-    "07.0050": "18",
-    "07.0060": "185",
-    "07.0070": "185",
+    "07.0030": "36.2*4.9+8.9*3.6-26.1",
+    "07.0040": "12*4.1+6.3",
+    "07.0050": "36.2*0.5",
+    "07.0060": "36.2*4.9+8.9*3.6-26.1",
+    "07.0070": "36.2*4.9+8.9*3.6-26.1",
     "08.0010": "8",
     "08.0020": "6",
     "08.0030": "2",
@@ -458,16 +459,23 @@ def only_titles(document: gaeb.Document, numbers: tuple[str, ...]) -> gaeb.Docum
 
 
 def select(
-    document: gaeb.Document, name: str, title: str, quantities: Mapping[str, str]
+    document: gaeb.Document, name: str, title: str, numbers: Collection[str]
 ) -> gaeb.Document:
     """A new bill with some items of the library."""
     for item in gaeb.find_all(document, gaeb.Item):
-        if item.full_number not in quantities:
+        if item.full_number not in numbers:
             document = document.remove_entry(item.id)
-    document = only_titles(document, tuple(number[:2] for number in quantities))
+    document = only_titles(document, tuple(number[:2] for number in numbers))
     bill = document.bill_of_quantities.__replace__(id=name, name=name, title=title)
+    return document.__replace__(bill_of_quantities=bill)
+
+
+def with_quantities(
+    document: gaeb.Document, quantities: Mapping[str, str]
+) -> gaeb.Document:
+    """The bill with a quantity for every item."""
     return gaeb.edit(
-        document.__replace__(bill_of_quantities=bill),
+        document,
         gaeb.Item,
         lambda it: it.__replace__(quantity=quantities[it.full_number]),
     )

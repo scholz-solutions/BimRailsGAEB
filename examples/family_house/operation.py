@@ -51,6 +51,7 @@ def _agree(exchange: Exchange, library: gaeb.Document) -> gaeb.Document:
         "says how many percent more or less it wants (Auf- und Abgebotsverfahren)."
     )
     source = bills.select(library, "service", "Service of the ventilation", SERVICE)
+    source = bills.with_quantities(source, SERVICE)
     source = gaeb.edit(source, gaeb.Item, bills.enter_usual_price)
     tender, _ = gaeb.WorkPackage().create_time_contract_tender(source)
 
@@ -128,11 +129,7 @@ def _call(exchange: Exchange, contract: gaeb.Document) -> gaeb.Document:
         "In October, before the windows stay closed, Max wants the first service. A call "
         "order is enough, because the prices are clear."
     )
-    planned = gaeb.edit(
-        contract,
-        gaeb.Item,
-        lambda it: it.__replace__(quantity=SERVICE[it.full_number]),
-    )
+    planned = bills.with_quantities(contract, SERVICE)
     call, _ = gaeb.WorkPackage([contract]).create_call_order(planned)
     call = call.__replace__(
         bill_of_quantities=call.bill_of_quantities.__replace__(date="2028-10-02"),

@@ -85,6 +85,11 @@ SPAN = _party("Span", "3.1-2009", "Span Joinery", "Hobelgasse 2")
 BRISE = _party(
     "Brise", "3.3-2021", "Brise Ventilation GmbH", "Windgasse 9", "99/111/00003"
 )
+KERN = _party("Kern", "3.2", "Kern Core Drilling GmbH", "Bohrweg 6")
+# Brise leads the consortium with Kern.
+CONSORTIUM = _party(
+    "Brise", "3.3-2021", "Consortium Brise and Kern", "Windgasse 9", "99/111/00006"
+)
 PUTZ = _party("Putz", "3.3-2021", "Putz Facades GmbH", "Kellenweg 14", "99/111/00004")
 NORD = _party("Nord", "3.1-2007", "Nord Building Supplies GmbH", "Hafenstr. 40")
 

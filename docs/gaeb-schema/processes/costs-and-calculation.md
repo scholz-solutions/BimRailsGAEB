@@ -95,9 +95,22 @@ DIN 276 of 2018 calls such a priced bill a
 ## Calculation (52)
 
 A bidder calculates each unit price from the costs of wages, materials, plant and
-subcontractors, and adds a markup. This phase carries that calculation. The members of a
-consortium exchange it while they prepare a bid together, and databases provide standard
-costs in this way.
+subcontractors, and adds a markup. This phase carries that calculation.
+[GAEB](https://www.gaeb.de/wp-content/uploads/2026/12/Fachdokumentation_GAEB-DA-XML_3.4_2026-09.pdf)
+(section 10.3) names two uses: the members of a consortium (Bietergemeinschaft) prepare a bid
+together, and databases provide standard costs.
+
+In a consortium, each member calculates its part in its own program and sends it to the member that
+leads the bid. That one checks whether both use the same cost types and markups, and that
+common costs such as the site setup
+[are not counted twice](https://baugpt.com/wissen/lexikon/gaeb-x52). Then it sends one bid (84)
+for all. The [example project](../../../examples/family_house/README.md#two-companies-one-bid-52)
+shows this with numbers.
+
+GAEB does not name main contractors and their subcontractors. A subcontractor does not have to
+show its costs: it can send a normal bid (84), and the main contractor adds
+[a markup to that price](https://www.bauprofessor.de/austausch-zwischen-eigen-und-fremdleistung/).
+If both calculate together, the exchange works as in a consortium.
 
 The calculation matters again after the award. If the work changes, the new price is derived
 from how the price of the contract was calculated (VOB/B § 2). The contractor can also refer

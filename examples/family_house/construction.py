@@ -11,7 +11,7 @@ from award import PERIODS, Contracts, fill_in, sign
 from measuring import PHOTO, calculation, measure, remark, with_shares
 from project import (
     ARCHITECT,
-    BRISE,
+    CONSORTIUM,
     HOLZER,
     KLAR,
     MAX,
@@ -108,7 +108,8 @@ def _first_invoice(
     """Measures the work of the first month and bills it. Returns the measurement."""
     display.say(
         "Holzer sets up the scaffold and opens the roof. At the end of the month, Holzer "
-        "and the architect measure what is done. The contract says that Max keeps 5 % as "
+        "and the architect measure what is done (Aufmaß). This is again a 31, but now with "
+        "the work that was done instead of the drawings. The contract says that Max keeps 5 % as "
         "security until all is ready."
     )
     period = ("2027-08-02", "2027-08-27")
@@ -116,7 +117,7 @@ def _first_invoice(
     measured = exchange.send(
         measured, HOLZER, ARCHITECT, "2027-08-30", "Measurement roof 1"
     )
-    display.measurement(measured)
+    display.quantities("Measured by Holzer", measured)
 
     invoice, _ = package.create_invoice(order, [measured])
     gross = invoice.bill_of_quantities.totals.total_gross
@@ -334,7 +335,7 @@ def build(
     )
     finished = [
         _bill(exchange, contracts.windows, WINDOWS, KLAR, "2027-09-13"),
-        _bill(exchange, contracts.ventilation, VENTILATION, BRISE, "2027-09-27"),
+        _bill(exchange, contracts.ventilation, VENTILATION, CONSORTIUM, "2027-09-27"),
         _bill(exchange, contracts.facade, FACADE, PUTZ, "2027-10-18"),
     ]
     gutters = _gutters(exchange, contracts.roof)

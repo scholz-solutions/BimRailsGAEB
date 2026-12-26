@@ -160,9 +160,37 @@ def _by_main_group(costs: Mapping[str, Decimal]) -> Mapping[str, Decimal]:
     return sums
 
 
-def measurement(document: gaeb.Document) -> None:
-    """The measured quantities and the rows they follow from."""
-    table = Table(title="Measured", title_justify="left")
+def calculation(title: str, document: gaeb.Document) -> None:
+    """How the unit prices come about: quantity x costs per unit / output, plus a markup."""
+    kinds = {it.key: it for it in document.bill_of_quantities.cost_types}
+    table = Table(title=title, title_justify="left")
+    table.add_column("Item")
+    table.add_column("Text", max_width=24)
+    table.add_column("Cost type")
+    for name in ("Quantity", "Per unit", "Output", "Costs", "Markup", "In the price"):
+        table.add_column(name, justify="right")
+    for item in gaeb.find_all(document, gaeb.Item):
+        cells = (item.full_number, str(item.description.outline))
+        for approach in item.cost_approaches:
+            kind = kinds[approach.cost_type]
+            markup = 1 + Decimal(kind.markup) / 100
+            table.add_row(
+                *cells,
+                str(kind.description),
+                f"{Decimal(approach.quantity):f} {kind.unit or ''}",
+                euro(approach.cost_per_unit),
+                approach.output,
+                euro(approach.value),
+                f"{kind.markup} %",
+                euro(Decimal(approach.value) * markup),
+            )
+            cells = ("", "")
+    console.print(table)
+
+
+def quantities(title: str, document: gaeb.Document) -> None:
+    """The planned or measured quantities, and the rows they follow from."""
+    table = Table(title=title, title_justify="left")
     table.add_column("Item")
     table.add_column("Calculation")
     table.add_column("Quantity", justify="right")

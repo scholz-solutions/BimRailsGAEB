@@ -533,7 +533,8 @@ the markup to a whole sum.
 ## Measured quantities
 
 A quantity determination (Mengenermittlung) shows how much of each item was built and how
-this was measured. It is a document of its own, but a bill of quantities can contain one too.
+this was measured. The planner can also create one from a specification, for the quantities that
+follow from the drawings. It is a document of its own, but a bill of quantities can contain one too.
 Each item has rows that contain a small calculation, for example length × width of a wall.
 
 GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the

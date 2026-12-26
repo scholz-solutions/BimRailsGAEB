@@ -1,4 +1,4 @@
-"""Measurements by the rules REB 23.003, and the invoices that follow from them."""
+"""Quantities by the rules REB 23.003, and the invoices that follow from them."""
 
 from collections.abc import Mapping
 from decimal import Decimal
@@ -34,17 +34,18 @@ def remark(text: str) -> gaeb.QuantityDeterminationLine:
 
 def measure(
     package: gaeb.WorkPackage,
-    order: gaeb.Document,
+    source: gaeb.Document,
     rows: Mapping[str, tuple[gaeb.QuantityDeterminationLine, ...]],
-    contractor: Party,
-    period: tuple[str, str],
+    creator: Party,
+    period: tuple[str | None, str | None] = (None, None),
     photos: tuple[gaeb.Attachment, ...] = (),
 ) -> gaeb.Document:
-    """A quantity determination with the items of the order that have rows.
+    """A quantity determination with the items of the source that have rows.
 
-    A row names a photo with `#Bild`.
+    The source is the specification when the quantities are planned, and the order when
+    they are measured. A row names a photo with `#Bild`.
     """
-    document, _ = package.create_quantity_determination(order, version="3.3-2023")
+    document, _ = package.create_quantity_determination(source, version="3.3-2023")
     for item in gaeb.find_all(document, gaeb.Item):
         if item.full_number not in rows:
             document = document.remove_entry(item.id)
@@ -60,7 +61,7 @@ def measure(
         project="House Mustermann",
         service_start=start,
         service_end=end,
-        creator=contractor.address,
+        creator=creator.address,
     )
     bill = document.bill_of_quantities.__replace__(
         quantity_determination=info, attachments=photos

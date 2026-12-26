@@ -1,9 +1,13 @@
 """Chapter 2: what exactly is to be done? The architect writes the bill of quantities."""
 
+from decimal import Decimal
+from math import ceil
+
 import bills
 import bimrails_gaeb as gaeb
 import costs
 import display
+from measuring import calculation, measure
 from project import ARCHITECT, EURO, INSTITUTE, MAX, Exchange
 
 PROJECT = gaeb.Project(
@@ -53,8 +57,8 @@ def prepare(
     )
     display.say(
         "The architect draws every detail, such as how the windows sit in the insulation "
-        "(Ausführungsplanung, LPH 5). The bill of quantities takes its quantities from these "
-        "drawings and its texts from a library of standard items. Max reads the result."
+        "(Ausführungsplanung, LPH 5). The texts of the bill of quantities come from a library "
+        "of standard items."
     )
     library = exchange.send(
         bills.library("2027-04-01"),
@@ -68,6 +72,25 @@ def prepare(
         bills.select(specification, "house", PROJECT.title, bills.HOUSE)
     )
     specification = specification.__replace__(project=PROJECT)
+
+    display.say(
+        "The quantities come from the drawings. The architect writes down every calculation "
+        "(Mengenermittlung, 31), so that everybody can check them later. The bill gets the "
+        "results, rounded up."
+    )
+    rows = {
+        number: (calculation(expression, f"{row:04}A0"),)
+        for row, (number, expression) in enumerate(bills.HOUSE.items(), start=1)
+    }
+    package = gaeb.WorkPackage([specification])
+    planned = measure(package, specification, rows, ARCHITECT)
+    planned = exchange.send(planned, ARCHITECT, MAX, "2027-05-03", "Planned quantities")
+    display.quantities("Planned by the architect", planned)
+    quantities = {
+        it.full_number: str(ceil(Decimal(it.quantity_determination.quantity)))
+        for it in gaeb.find_all(planned, gaeb.Item)
+    }
+    specification = bills.with_quantities(specification, quantities)
     specification = exchange.send(
         specification, ARCHITECT, MAX, "2027-05-03", "Specification"
     )

@@ -1,6 +1,6 @@
 """Chapter 3: who does it? Bids, price comparisons and the orders."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -12,15 +12,16 @@ from bills import describe, text
 from project import (
     ARCHITECT,
     BRISE,
+    CONSORTIUM,
     EURO,
     HOLZER,
+    KERN,
     KESSLER,
     KLAR,
     MAX,
     NORD,
     PUTZ,
     SPAN,
-    SPENGLER,
     Exchange,
     Party,
 )
@@ -168,83 +169,6 @@ def _ask_for_tiles(exchange: Exchange, tender: gaeb.Document) -> gaeb.Document:
     )
 
 
-COST_TYPES = (
-    gaeb.CostType(key="W", description=text("Wages"), unit="h", markup="22"),
-    gaeb.CostType(key="M", description=text("Material"), markup="12"),
-    gaeb.CostType(key="P", description=text("Plant"), markup="10"),
-)
-HOURLY_WAGE = Decimal(44)
-
-
-def _calculate(
-    document: gaeb.Document, efforts: Mapping[str, prices.Effort], tiles: Decimal
-) -> gaeb.Document:
-    """One of the partners enters what its items cost, and the prices that follow."""
-    markups = {it.key: 1 + Decimal(it.markup) / 100 for it in COST_TYPES}
-
-    def calculate(item: gaeb.Item) -> gaeb.Item:
-        effort = efforts.get(item.full_number)
-        if effort is None:
-            return item
-        material = Decimal(effort.material)
-        if item.full_number == "04.0020":
-            material += tiles
-        values = {
-            "W": Decimal(effort.hours) * HOURLY_WAGE,
-            "M": material,
-            "P": Decimal(effort.plant),
-        }
-        approaches = tuple(
-            gaeb.CostApproach(
-                cost_type=key,
-                quantity=effort.hours if key == "W" else "1",
-                value=str(value),
-            )
-            for key, value in values.items()
-            if value
-        )
-        price = sum(value * markups[key] for key, value in values.items())
-        return item.__replace__(
-            cost_approaches=approaches, price=gaeb.Price(unit=f"{price:.2f}")
-        )
-
-    return gaeb.edit(document, gaeb.Item, calculate)
-
-
-def _bid_of_holzer(
-    exchange: Exchange, tender: gaeb.Document, quotation: gaeb.Document
-) -> gaeb.Document:
-    """Holzer calculates together with Spengler."""
-    (article,) = quotation.order.items
-    per_tile = Decimal(article.net_price) / Decimal(article.price_basis)
-    tiles = per_tile * prices.TILES_PER_M2
-
-    display.say(
-        f"One square metre needs {prices.TILES_PER_M2} tiles, so {display.euro(tiles)}. "
-        "Holzer calculates all wood and tiles, the partner Spengler the gutters."
-    )
-    package = gaeb.WorkPackage([tender])
-    calculation, _ = package.create_calculation(tender)
-    bill = calculation.bill_of_quantities.__replace__(cost_types=COST_TYPES)
-    calculation = calculation.__replace__(bill_of_quantities=bill)
-    calculation = _calculate(calculation, prices.HOLZER, tiles)
-    calculation = exchange.send(
-        calculation, HOLZER, SPENGLER, "2027-06-02", "Calculation roof"
-    )
-    calculation = _calculate(calculation, prices.SPENGLER, tiles)
-    calculation = exchange.send(
-        calculation, SPENGLER, HOLZER, "2027-06-07", "Calculation roof with gutters"
-    )
-    cost_types = calculation.bill_of_quantities.cost_types
-    display.say(
-        ", ".join(f"{it.description}: {display.euro(it.total)}" for it in cost_types)
-    )
-
-    bid, _ = package.create_bid(calculation)
-    bid = gaeb.edit(bid, gaeb.MarkupItem, lambda it: it.__replace__(markup="2.5"))
-    return sign(bid, HOLZER, "Nord ZR-2846, natural red", discount="2")
-
-
 def _roof(
     exchange: Exchange, package: gaeb.WorkPackage
 ) -> tuple[gaeb.Document, gaeb.Document]:
@@ -255,7 +179,19 @@ def _roof(
     for_kessler = exchange.send(tender, ARCHITECT, KESSLER, "2027-05-20", "Tender roof")
 
     quotation = _ask_for_tiles(exchange, for_holzer)
-    bid = _bid_of_holzer(exchange, for_holzer, quotation)
+    (article,) = quotation.order.items
+    per_tile = Decimal(article.net_price) / Decimal(article.price_basis)
+    tiles = per_tile * prices.TILES_PER_M2
+    display.say(
+        f"One square metre needs {prices.TILES_PER_M2} tiles, so {display.euro(tiles)}. "
+        f"Holzer adds {prices.MARKUP_ON_TILES} % and the work."
+    )
+    work = Decimal(prices.HOLZER["04.0020"])
+    price = work + tiles * (1 + Decimal(prices.MARKUP_ON_TILES) / 100)
+    bid, _ = gaeb.WorkPackage().create_bid(for_holzer)
+    bid = fill_in(bid, prices.HOLZER | {"04.0020": f"{price:.2f}"})
+    bid = gaeb.edit(bid, gaeb.MarkupItem, lambda it: it.__replace__(markup="2.5"))
+    bid = sign(bid, HOLZER, "Nord ZR-2846, natural red", discount="2")
     best = exchange.send(bid, HOLZER, ARCHITECT, "2027-06-14", "Bid roof Holzer")
     package.add(best)
 
@@ -306,6 +242,57 @@ def _windows(exchange: Exchange, package: gaeb.WorkPackage) -> gaeb.Document:
     return _conclude(exchange, package, best, KLAR, "windows")
 
 
+COST_TYPES = (
+    gaeb.CostType(key="W", description=text("Wages"), unit="h", markup="22"),
+    gaeb.CostType(key="M", description=text("Material"), markup="12"),
+    gaeb.CostType(key="P", description=text("Plant"), markup="10"),
+)
+
+
+def _calculate(
+    tender: gaeb.Document, costs_of_items: Mapping[str, Sequence[prices.Cost]]
+) -> gaeb.Document:
+    """The calculation of one partner: what the items that it does cost."""
+    calculation, _ = gaeb.WorkPackage().create_calculation(tender)
+    bill = calculation.bill_of_quantities.__replace__(cost_types=COST_TYPES)
+    calculation = calculation.__replace__(bill_of_quantities=bill)
+    for item in gaeb.find_all(calculation, gaeb.Item):
+        if item.full_number not in costs_of_items:
+            calculation = calculation.remove_entry(item.id)
+
+    def calculate(item: gaeb.Item) -> gaeb.Item:
+        approaches = tuple(
+            gaeb.CostApproach(
+                cost_type=it.cost_type,
+                quantity=it.quantity,
+                output=it.output,
+                value=str(
+                    Decimal(it.quantity) * Decimal(it.per_unit) / Decimal(it.output)
+                ),
+            )
+            for it in costs_of_items[item.full_number]
+        )
+        return item.__replace__(cost_approaches=approaches)
+
+    return gaeb.edit(calculation, gaeb.Item, calculate)
+
+
+def _prices(*calculations: gaeb.Document) -> dict[str, str]:
+    """The unit prices that follow from the calculations of all partners."""
+    result = {}
+    for calculation in calculations:
+        markups = {
+            it.key: 1 + Decimal(it.markup) / 100
+            for it in calculation.bill_of_quantities.cost_types
+        }
+        for item in gaeb.find_all(calculation, gaeb.Item):
+            price = sum(
+                Decimal(it.value) * markups[it.cost_type] for it in item.cost_approaches
+            )
+            result[item.full_number] = f"{price:.2f}"
+    return result
+
+
 def _ventilation(exchange: Exchange, package: gaeb.WorkPackage) -> gaeb.Document:
     display.say(
         "[bold]The ventilation.[/] Six units work in pairs for the living room and the "
@@ -316,10 +303,40 @@ def _ventilation(exchange: Exchange, package: gaeb.WorkPackage) -> gaeb.Document
     received = exchange.send(
         tender, ARCHITECT, BRISE, "2027-05-20", "Tender ventilation"
     )
+    display.say(
+        "Brise cannot drill the holes through the wall. So it bids together with Kern, as a "
+        "consortium (Bietergemeinschaft) that Brise leads. Kern gets the tender, calculates "
+        "the drilling in its own program, and sends the costs to Brise as a calculation (52)."
+    )
+    for_kern = exchange.send(
+        received, BRISE, KERN, "2027-05-24", "Tender for partner Kern"
+    )
+    drilling = exchange.send(
+        _calculate(for_kern, prices.KERN),
+        KERN,
+        BRISE,
+        "2027-06-02",
+        "Calculation core drilling",
+    )
+    display.calculation("Calculated by Kern", drilling)
+    display.say(
+        "Brise takes this into its own calculation. It checks two things: do both use the "
+        "same cost types and markups? And is nothing counted twice? Kern has the sleeves in "
+        "its material, so Brise leaves them out."
+    )
+    units = _calculate(received, prices.BRISE)
+    display.calculation("Calculated by Brise", units)
+
     bid, _ = gaeb.WorkPackage().create_bid(received)
-    bid = sign(fill_in(bid, prices.BRISE), BRISE, "Brise Duo, heat recovery 82 %")
+    bid = fill_in(bid, _prices(drilling, units))
+    bid = sign(bid, CONSORTIUM, "Brise Duo, heat recovery 82 %")
+    display.say(
+        "The unit price of an item is the sum of its last column. Only these prices go into "
+        "the bid. The architect does not see the costs."
+    )
     bid = exchange.send(bid, BRISE, ARCHITECT, "2027-06-14", "Bid ventilation")
     package.add(bid)
+    display.comparison(package.compare_bids(), "Bid for the ventilation")
     return _conclude(exchange, package, bid, BRISE, "ventilation")
 
 
