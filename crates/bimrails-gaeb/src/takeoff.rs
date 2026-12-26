@@ -898,7 +898,14 @@ impl Add for Value {
             let sum = a.checked_mul(d)?.checked_add(c.checked_mul(b)?)?;
             Some((sum, b.checked_mul(d)?))
         };
-        self.with(other, exact, |a, b| a + b)
+        // Of two equal numbers that were rounded, the last digits can differ. Their
+        // difference is zero, and not a tiny negative number that has no root.
+        let near = |a: f64, b: f64| {
+            let sum = a + b;
+            let is_lost = sum.abs() <= a.abs().max(b.abs()) * 1e-15;
+            if is_lost { 0.0 } else { sum }
+        };
+        self.with(other, exact, near)
     }
 }
 
