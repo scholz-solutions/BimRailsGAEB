@@ -387,8 +387,7 @@ several documents of a kind are possible, the one that you added last counts. Th
 exists in memory. Store the files as you like, and put the documents into a new `WorkPackage`
 when you need it.
 
-Several bids take little memory: the package shares the documents with your program and does not
-copy them.
+A document can be in several packages. They share it, so this takes nearly no memory.
 
 ## From the tender to the order
 
