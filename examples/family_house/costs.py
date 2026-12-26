@@ -14,6 +14,14 @@ VAT = "19"
 # The architect gets a fixed fee. It is in no bill of quantities.
 FEE: Costs = {"730": Decimal(11_000)}
 
+# How DIN 276 calls each stage.
+STAGES = {
+    "Rough estimate": "Kostenschätzung",
+    "Cost calculation": "Kostenberechnung",
+    "Priced bill": "Kostenvoranschlag",
+    "Contracts": "Kostenanschlag",
+    "Final costs": "Kostenfeststellung",
+}
 GROUPS = {
     "300": "Building construction",
     "330": "Outer walls",
@@ -38,6 +46,11 @@ GROUPS = {
 CATALOGUE = gaeb.Catalogue(
     id="DIN276", kind="cost group DIN 276 2018-12", name="DIN 276", assignment="Unique"
 )
+
+
+def title(stage: str) -> str:
+    """The title of a document with the costs at a stage."""
+    return f"{stage} ({STAGES[stage]})"
 
 
 def assign(group: str) -> tuple[gaeb.CatalogueAssignment, ...]:

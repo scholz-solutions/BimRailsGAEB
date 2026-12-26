@@ -54,7 +54,8 @@ flowchart TB
     subgraph P1["1 Planning: LPH 2 and 3"]
         X50["50 Cost catalogue"] --> X51a["51 Rough estimate"] --> X51b["51 Cost calculation"]
     end
-    subgraph P2["2 Preparing the tenders: LPH 6"]
+    subgraph P2["2 Preparing the tenders: LPH 5 and 6"]
+        D["Drawings<br/>(no GAEB file)"] --> X81
         X80["80 Item library"] --> X81["81 Specification"] --> X82["82 Priced bill"]
     end
     subgraph P3["3 Bids and award: LPH 7"]
@@ -92,13 +93,16 @@ the size of the house, this gives a rough estimate, and Max compares it with his
 the final design, the architect calculates the costs again, now by the third level of DIN 276
 and with the area of the roof as a formula.
 
-### 2. Preparing the tenders (LPH 6)
+### 2. Preparing the tenders (LPH 5 and 6)
 
-The architect takes standard items and writes a bill of quantities for the whole house. Some
-things are still open: the gutters can be of zinc or copper (alternative), and nobody knows how
-much of the old plaster is loose or what needs work by the hour (provisional items). The architect enters the usual prices and
-compares them with the cost calculation. Then each trade gets its part of the bill as a tender,
-without these prices.
+First, the architect draws every detail (Ausführungsplanung, LPH 5). With the quantities from
+these drawings and with standard texts, the architect writes a bill of quantities for the whole
+house. Some things are still open: the gutters can be of zinc or copper (alternative), and nobody
+knows how much of the old plaster is loose or what needs work by the hour (provisional items).
+
+The architect then enters the usual price of every item. This is the most exact estimate
+before there are bids, and it is compared with the cost calculation. Each trade gets its
+part of the bill as a tender, without these prices.
 
 ### 3. Bids and award (LPH 7)
 
@@ -137,6 +141,18 @@ without these prices.
   one, but the documents are the same.
 - In October, Max orders the first service with a call order. Brise measures and sends an invoice
   with the prices of the time contract.
+
+## The costs at each stage
+
+The program compares the costs after every step. DIN 276 has a name for each stage:
+
+| Stage | DIN 276 | LPH | Comes from |
+| --- | --- | --- | --- |
+| Rough estimate | Kostenschätzung | 2 | the size of the house and usual costs |
+| Cost calculation | Kostenberechnung | 3 | the final design |
+| Priced bill | Kostenvoranschlag | 6 | the drawings of LPH 5 and usual prices |
+| Contracts | Kostenanschlag | 7 | the bids that Max has accepted |
+| Final costs | Kostenfeststellung | 8 | the checked invoices |
 
 ## The files
 

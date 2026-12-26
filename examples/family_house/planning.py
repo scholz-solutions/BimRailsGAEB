@@ -145,7 +145,7 @@ def plan(exchange: Exchange) -> dict[str, Costs]:
     estimate = gaeb.edit(estimate, gaeb.CostElement, multiply)
     determination = estimate.cost_determination
     determination = determination.__replace__(
-        title="Rough estimate (Kostenschätzung)",
+        title=costs.title("Rough estimate"),
         kind="cost estimation",
         content=(*determination.content, *tree(lump_sums(costs.FEE))),
     )
@@ -169,7 +169,7 @@ def plan(exchange: Exchange) -> dict[str, Costs]:
     }
     calculation = cost_document(
         "cost determination",
-        "Cost calculation (Kostenberechnung)",
+        costs.title("Cost calculation"),
         "2027-03-15",
         elements | lump_sums(costs.FEE),
     )

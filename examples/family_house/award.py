@@ -376,6 +376,9 @@ def award(
         _ventilation(exchange, packages["ventilation"]),
         _facade(exchange, packages["facade"]),
     )
+    display.say(
+        "The prices are agreed now. The contracts replace the estimated prices."
+    )
     stages["Contracts"] = costs.add(costs.FEE, *map(costs.of_bill, contracts))
     display.costs(stages, costs.BUDGET)
     return contracts, quotation

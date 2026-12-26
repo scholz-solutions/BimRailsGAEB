@@ -6,7 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import bimrails_gaeb as gaeb
-from costs import GROUPS, VAT
+from costs import GROUPS, STAGES, VAT
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
@@ -145,11 +145,11 @@ def costs(stages: Mapping[str, Mapping[str, Decimal]], budget: Decimal) -> None:
         for name, costs in sums.items()
     }
     bars = Table.grid(padding=(0, 2))
-    scale = 60 / max(*gross.values(), budget)
+    scale = 50 / max(*gross.values(), budget)
     for name, amount in {**gross, "Budget": budget}.items():
         colour = "blue" if name == "Budget" else "green" if amount <= budget else "red"
         bar = "█" * round(float(amount * scale))
-        bars.add_row(name, f"[{colour}]{bar}[/]", euro(amount))
+        bars.add_row(name, STAGES.get(name), f"[{colour}]{bar}[/]", euro(amount))
     console.print(Panel.fit(bars, title="Costs with VAT", title_align="left"))
 
 

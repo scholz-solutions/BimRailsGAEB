@@ -42,7 +42,8 @@ takes the quantities from the drawings and uses standard texts such as those of 
 
 ### Cost estimate (82)
 
-The same bill with the prices that the planner expects (Kostenanschlag). It has the same
+The same bill with the prices that the planner expects (Kostenanschlag, in DIN 276 today
+[Kostenvoranschlag](costs-and-calculation.md#the-stages-of-a-cost-determination)). It has the same
 content as 81; only the meaning of the prices differs. The planner compares it twice: with
 the [cost determination](costs-and-calculation.md#cost-determination-51) before the tender,
 and with the bids afterwards. If it is kept up to date, it also serves for cost control

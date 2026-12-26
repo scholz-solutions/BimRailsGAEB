@@ -73,19 +73,24 @@ building gets too expensive.
 |---|---|---|
 | Kostenschätzung (rough estimate) | 2 | for decisions in preliminary planning; compared with the money there is |
 | Kostenberechnung (cost calculation) | 3 | detailed determination of the expected costs |
-| Kostenanschlag (cost estimate) | – | basis for the award decision and cost control during construction |
+| Kostenvoranschlag (priced bills) | 6 | the most exact estimate before there are bids; the quantities come from the drawings of phase 5 |
+| Kostenanschlag (cost estimate) | 7 | costs from bids and orders, for decisions on the award and the construction |
 | Kostenfeststellung (final cost statement) | 8 | determination of the costs actually incurred on the basis of the checked final invoice |
 
-HOAI 2021 no longer names the Kostenanschlag. In its place, the planner prices the bills of
-quantities.
+For buildings, [HOAI 2021](https://www.hoai.de/wp-content/uploads/2021/01/HOAI-2021_clean.pdf)
+does not use the names Kostenvoranschlag and Kostenanschlag. It describes the work: in phase 6,
+the planner prices the bills of quantities and compares them with the Kostenberechnung. In phase 7,
+the bids are compared with these priced bills. Phase 5 has the drawings, but no
+costs. Some sources still assign the Kostenvoranschlag to it, because it is based on them.
 
 The cost determination has no field for the stage. Its optional kind seems to be meant for
 it, but GAEB does not say which of the English values (cost estimate, cost estimation, cost
 determination, cost planning, other) stands for which stage.
 
-The Kostenanschlag exists twice: as a stage of cost determination, broken down by costs, and
-as [phase 82](bill-of-quantities.md#cost-estimate-82), a BoQ with estimated prices, broken down by
-work.
+The name Kostenanschlag has two meanings: the stage above, and in GAEB also
+[phase 82](bill-of-quantities.md#cost-estimate-82), a BoQ with the prices that the planner expects.
+DIN 276 of 2018 calls such a priced bill a
+[Kostenvoranschlag](https://byak.de/data/pdfs/AuT/Normung/DAB_Artikel_ab_17-09/NN_19-01_DIN-276.pdf).
 
 ## Calculation (52)
 

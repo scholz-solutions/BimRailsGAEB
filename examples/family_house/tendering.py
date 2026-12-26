@@ -48,10 +48,13 @@ def prepare(
     exchange: Exchange, stages: dict[str, costs.Costs]
 ) -> tuple[gaeb.Document, dict[str, gaeb.WorkPackage]]:
     """Returns the item library, and for each trade a package with its priced bill."""
-    display.chapter("2  Preparing the tenders (LPH 6): what exactly is to be done?")
+    display.chapter(
+        "2  Preparing the tenders (LPH 5 and 6): what exactly is to be done?"
+    )
     display.say(
-        "The architect takes the items from a library of standard texts and the quantities "
-        "from the drawings. Max reads the result."
+        "The architect draws every detail, such as how the windows sit in the insulation "
+        "(Ausführungsplanung, LPH 5). The bill of quantities takes its quantities from these "
+        "drawings and its texts from a library of standard items. Max reads the result."
     )
     library = exchange.send(
         bills.library("2027-04-01"),
@@ -70,11 +73,13 @@ def prepare(
     )
 
     display.say(
-        "Now the architect enters the usual prices and compares the sum with the cost "
-        "calculation."
+        "Now the architect enters the usual price of every item. Without bids, the costs "
+        "cannot be known more exactly. The sum is compared with the cost calculation."
     )
     estimate, _ = gaeb.WorkPackage().create_cost_estimate(specification)
     estimate = gaeb.edit(estimate, gaeb.Item, bills.enter_usual_price)
+    bill = estimate.bill_of_quantities.__replace__(title=costs.title("Priced bill"))
+    estimate = estimate.__replace__(bill_of_quantities=bill)
     estimate = exchange.send(estimate, ARCHITECT, MAX, "2027-05-10", "Priced bill")
     stages["Priced bill"] = costs.add(costs.FEE, costs.of_bill(estimate))
     display.costs(stages, costs.BUDGET)

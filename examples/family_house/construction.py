@@ -344,7 +344,7 @@ def build(
     actual = costs.add(costs.FEE, *map(costs.of_bill, finished))
     final = planning.cost_document(
         "cost determination",
-        "Final costs (Kostenfeststellung)",
+        costs.title("Final costs"),
         "2027-11-19",
         planning.lump_sums(actual),
     )
