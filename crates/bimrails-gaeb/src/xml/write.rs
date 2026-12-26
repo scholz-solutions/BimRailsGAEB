@@ -83,12 +83,6 @@ impl<T: Write, const N: usize> WriteField for [Option<T>; N] {
     }
 }
 
-impl WriteField for bool {
-    fn values(&self) -> Vec<(usize, &dyn Write)> {
-        Vec::new()
-    }
-}
-
 impl<T: WriteField> WriteField for Computed<T> {
     fn values(&self) -> Vec<(usize, &dyn Write)> {
         (**self).values()

@@ -359,8 +359,14 @@ def without_answers(document: Document) -> Document:
         # Both sides can fill in these fields; the bidder's value replaces the client's.
         # Only the prices that a markup is requested for are those of the client.
         price = item.price if item.markup_requested else None
+        is_free = item.quantity_to_be_determined == "Yes"
         return item.__replace__(
-            price=price, markup=None, product=None, sustainability=(), vat_percent=None
+            quantity=None if is_free else item.quantity,
+            price=price,
+            markup=None,
+            product=None,
+            sustainability=(),
+            vat_percent=None,
         )
 
     def clear_markup(entry: Entry) -> Entry:

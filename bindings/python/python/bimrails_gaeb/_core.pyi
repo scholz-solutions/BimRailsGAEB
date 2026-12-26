@@ -492,22 +492,12 @@ class BillOfQuantities:
     def __eq__(self, value: object, /) -> bool: ...
     def __getnewargs_ex__(self, /) -> tuple[tuple[()], dict]: ...
     def __ne__(self, value: object, /) -> bool: ...
-    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content = ..., lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ..., answers_only: bool = ...) -> BillOfQuantities: ...
+    def __new__(cls, /, *, id: str | None = None, name: str | None = None, title: str | None = None, cpv_codes: SupportsGetItem[int, CpvCode] = ..., change_order: ChangeOrderMark | None = None, date: str | None = None, text_completeness: str | None = None, breakdown: SupportsGetItem[int, Breakdown] = ..., component_count: str | None = None, component_labels: SupportsGetItem[int, ComponentLabel | None] = ..., time_unit: str | None = None, catalogue_assignments: SupportsGetItem[int, CatalogueAssignment] = ..., totals: Totals = ..., catalogues: SupportsGetItem[int, Catalogue] = ..., sustainability_indicators: SupportsGetItem[int, SustainabilityIndicatorInfo] = ..., cost_types: SupportsGetItem[int, CostType] = ..., quantity_determination: QuantityDeterminationInfo | None = None, content: Content = ..., lot_groups: SupportsGetItem[int, LotGroup] = ..., attachments: SupportsGetItem[int, Attachment] = ...) -> BillOfQuantities: ...
     def __replace__(self, /, **changes) -> BillOfQuantities:
         """
         Returns a copy with changed fields, as `copy.replace` does.
         """
     def __repr__(self, /) -> str: ...
-    @property
-    def answers_only(self, /) -> bool:
-        """
-        Whether the bill has only the answers of a bidder, because it was read from the
-        file of a bid (84).
-
-        Such a file does not say which items are alternatives, for example, and mostly
-        lacks the quantities. So the amounts are those that the bidder states, or `None`
-        after a change that affects them. Not in the XML.
-        """
     @property
     def attachments(self, /) -> tuple[Attachment, ...]:
         """
@@ -5810,9 +5800,10 @@ def from_xml(data: bytes | bytearray | str) -> Document:
     calculated are not taken from the file. They are calculated here and after
     every change of the document.
 
-    The amounts of a bid (84) are taken from the file, because only the tender says how
-    they are calculated. After a change that affects them, they are `None`. Use
-    `take_over_bid` to combine the bid with its tender.
+    If an item has a total and a unit price but no quantity, as in most bids (84), its
+    quantity is calculated from them. An item of a bid without a total does not count.
+    A bid does not say which items a markup item applies to, so their sum stays as it is
+    in the file. Use `take_over_bid` to combine the bid with its tender.
 
     Errors in the XML are accepted if the content is still clear, e.g. control
     characters, which are dropped, or a `&` that is not escaped. White space around

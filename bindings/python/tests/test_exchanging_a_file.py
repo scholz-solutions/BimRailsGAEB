@@ -15,7 +15,7 @@ from bimrails_gaeb import (
     from_xml,
     to_xml,
 )
-from gaeb_amounts import amounts, check_amounts
+from gaeb_amounts import check_amounts, with_quantities
 from gaeb_documents import documents
 from gaeb_schemas import CASES, XML_SPACE, Edition, Schemas, each_version_and_phase
 from gaeb_steps import without_empty_award
@@ -74,12 +74,9 @@ def test_nothing_in_a_file_is_lost(
     document = from_xml(xml)
     written = to_xml(document)
     assert written == canonical(etree.fromstring(written))
+    source = with_quantities(source)
     assert without_amounts(written) == expected(source)
-    if phase == "84":
-        # The amounts of a bid cannot be calculated from the file.
-        assert amounts(source) <= amounts(etree.fromstring(written))
-    else:
-        check_amounts(etree.fromstring(written))
+    check_amounts(etree.fromstring(written))
     entries = [it for kind in NUMBERED for it in find_all(document, kind)]
     numbers = {it.id: it.full_number for it in entries if it.full_number}
     assert numbers == _full_numbers(source)
@@ -93,12 +90,11 @@ def test_nothing_in_a_file_is_lost(
     document = document.__replace__(version=other.name, phase=other_phase)
     document = without_empty_award(document, other_phase)
     written = to_xml(document)
-    if other_phase == "84":
-        # The file of a bid contains only what its schema allows.
-        assert to_xml(from_xml(written)) == written
-    elif phase == "84":
-        # Its amounts stay only in a bid.
-        assert without_amounts(to_xml(from_xml(written))) == without_amounts(written)
+    if "84" in (phase, other_phase):
+        # The file of a bid contains less than the document, and only a bid keeps sums that
+        # the bidder states without their items.
+        file = with_quantities(etree.fromstring(written))
+        assert without_amounts(to_xml(from_xml(written))) == expected(file)
     else:
         assert from_xml(written) == document
 

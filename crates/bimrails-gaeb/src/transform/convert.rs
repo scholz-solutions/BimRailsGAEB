@@ -148,8 +148,7 @@ impl Document {
             edit(self, &mut replace_agreement_item);
         }
         simplify(self);
-        let count = |document: &Self| Some(document.bill_of_quantities.as_ref()?.sums().len());
-        let (before, ids_before) = (count(self), ids(self));
+        let ids_before = ids(self);
         fit(self, &Path::Document, &cx, &mut losses);
         drop_references(self, &ids_before);
         adapt(self);
@@ -158,11 +157,7 @@ impl Document {
             edit(self, &mut |it: &mut Category| it.markup = None);
             edit(self, &mut |it: &mut Item| it.markup = None);
         }
-        if phase == Phase::Bid && !is_new_phase && count(self) == before {
-            self.calculate();
-        } else {
-            self.recalculate();
-        }
+        self.calculate();
         Ok(losses)
     }
 }

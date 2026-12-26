@@ -5,9 +5,9 @@ documentation of GAEB (chapters 4.5, 4.6, 5.2 and 10.3.2, and the rules for mark
 items and `TotalNetPart` in the schema).
 """
 
-from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
 from copy import deepcopy
+from decimal import Decimal
 from fractions import Fraction
 from itertools import takewhile
 from math import floor
@@ -123,6 +123,7 @@ class Bill:
         phase = document.findtext("*/{*}DP", "").strip(XML_SPACE)
         # Everything that is billed in an invoice counts, because the work was done.
         self.is_invoice = is_invoice(phase)
+        self.is_bid = phase == "84"
         # Only version 3.1 allows amounts in a tender. Quantity takeoffs and time
         # contracts have none.
         self.is_3_1 = text(document, "GAEBInfo/Version") == "3.1"
@@ -193,6 +194,8 @@ class Bill:
             or text(node, "COStatus") in {"Rejected", "Withdrawn"}
             or "Yes" in (text(node, "NotAppl"), text(node, "NotApplBoQ"))
             or text(node, "AlterBidStatus") == "N/A"
+            # A bid has no marks, but only a unit price for what does not count.
+            or (self.is_bid and name(node) != "BoQCtgy" and self._is_unpaid(node))
             or (
                 text(node, "Provis") == "WithoutTotal"
                 and text(node, "ProvisAccpt") != "Yes"
@@ -258,11 +261,19 @@ class Bill:
             return self._cost(node)
         if name(node) in ITEMS:
             return self.priced(node) if self.counts(node) else None
+        return self._marked_up(node) if self.counts(node) else Fraction(0)
+
+    def _marked_up(self, node: Node) -> Fraction:
         markup = number(node, "Markup")
-        if markup is None or not self.counts(node):
+        if not markup:
             return Fraction(0)
         total = rounded(add_up(self.marked(node).values()) * markup / 100)
         return less(total, number(node, "DiscountPcnt"))
+
+    def _is_unpaid(self, node: Node) -> bool:
+        """Whether an entry has no total although its figures give one."""
+        calculate = self.priced if name(node) in ITEMS else self._marked_up
+        return bool(calculate(node)) and not number(node, "IT")
 
     def _cost(self, element: Node) -> Fraction | None:
         quantity, price = number(element, "Qty"), number(element, "UP")
@@ -291,6 +302,12 @@ class Bill:
 
     def marked(self, node: Node) -> Parts:
         """The totals of the items that a markup item applies to, by VAT rate."""
+        if text(node, "MarkupType") is None and name(node) == "MarkupItem":
+            # Nothing says which items these are.
+            marked = number(node, "ITMarkup")
+            if marked is None:
+                raise UnknownError
+            return {self.rate(node): marked}
         parts: Parts = {}
         for item, quantity in self._marked_items(node):
             total = self.priced(item, quantity) if self.counts(item) else None
@@ -330,6 +347,9 @@ class Bill:
         return [(it, None) for it in items]
 
     def sum(self, level: Node) -> Fraction:
+        if name(level) == "LotGrp" and level.find("{*}RefLotNo") is None:
+            # Nothing says which lots these are.
+            return number(totals(level), "Total") or Fraction(0)
         return add_up(map(self.net, self.summands(level)))
 
     def net(self, node: Node) -> Fraction:
@@ -436,12 +456,42 @@ def check_amounts(document: Node) -> None:
         bill.check()
 
 
-def amounts(document: Node) -> Counter[tuple[str, Fraction]]:
-    """The amounts in the totals and items of a file, whoever calculated them."""
-    found = [*document.iterfind(".//{*}Totals//{*}*"), *document.iter("{*}IT")]
-    found += document.iter("{*}ITMarkup")
-    texts = [(name(it), (it.text or "").strip(XML_SPACE)) for it in found]
-    return Counter((kind, Fraction(text)) for kind, text in texts if text)
+def with_quantities(document: Node) -> Node:
+    """The document with the quantities that follow from the totals and unit prices."""
+    document = deepcopy(document)
+    phase = document.findtext("*/{*}DP", "").strip(XML_SPACE)
+    if is_invoice(phase) or is_time_contract(phase):
+        return document
+    for bill in bills(document):
+        for item in bill.root.iter("{*}Item", "{*}HourItem"):
+            has_quantity = text(item, "LumpSumItem") == "Yes" or any(
+                text(item, kind) is not None for kind in ["Qty", "PredQty", "BillQty"]
+            )
+            quantity = None if has_quantity else _derived_quantity(item)
+            if quantity is not None:
+                node = etree.Element(f"{{{etree.QName(item).namespace}}}Qty")
+                node.text = f"{Decimal(quantity).scaleb(-3):.3f}"
+                after = {"QtySplit", "QU", "CtlgAssign", "UP"}
+                next(it for it in item if name(it) in after).addprevious(node)
+    return document
+
+
+def _derived_quantity(item: Node) -> int | None:
+    """The quantity in thousandths that gives the total of the item."""
+    total, price = number(item, "IT"), number(item, "UP")
+    discount = number(item, "DiscountPcnt")
+    paid = (price or 0) * (1 - (discount or Fraction(0)) / 100)
+    if not (total and price and paid):
+        return None
+    exact = 1000 * total / paid
+    nearest = floor(abs(exact) + Fraction(1, 2)) * (1 if exact > 0 else -1)
+    if abs(nearest) >= 10**11:
+        return None
+    # The total was rounded before and after the discount, so a neighbour can fit better.
+    for quantity in [nearest, nearest - 1, nearest + 1]:
+        if less(rounded(quantity * price / 1000), discount) == total:
+            return quantity
+    return nearest
 
 
 def costs_by_type(document: Node) -> list[Fraction | None]:

@@ -25,7 +25,7 @@ from bimrails_gaeb import (
     take_over_bid,
     to_xml,
 )
-from gaeb_amounts import name
+from gaeb_amounts import name, with_quantities
 from gaeb_documents import documents
 from gaeb_schemas import (
     CASES,
@@ -240,7 +240,7 @@ def test_a_change_applies_everywhere_and_to_nothing_else(
 ):
     edition, phase = data.draw(st.sampled_from(CASES))
     schema = schemas.load(edition, phase)
-    source = data.draw(documents(schema.root, edition.header(phase)))
+    source = with_quantities(data.draw(documents(schema.root, edition.header(phase))))
     kind, field, places = data.draw(
         st.sampled_from(
             [

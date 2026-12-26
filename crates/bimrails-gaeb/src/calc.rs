@@ -21,8 +21,9 @@ const MAX_DIGITS: u32 = 17;
 /// (`tgDecimal_9_6`).
 const PERCENT_DIGITS: u32 = 9;
 
-/// A calculated field. It cannot be set, and its value in a file is ignored, except for
-/// the amounts of a bid (84). [`Document::calculate`](crate::Document::calculate) fills it.
+/// A calculated field. It cannot be set, and its value in a file only counts if the file
+/// lacks something to calculate it from, as in a bid (84).
+/// [`Document::calculate`](crate::Document::calculate) fills it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Computed<T>(T);
 
@@ -103,6 +104,24 @@ impl Amount {
     pub(crate) fn in_percent_of(self, total: Self) -> Known<Number> {
         let dividend = 100 * 1000 * i128::from(self.0);
         Number::quantity(dividend, i128::from(total.0), PERCENT_DIGITS)?.thousandth()
+    }
+
+    /// Returns the quantity that has this total at a unit price, less a discount in
+    /// percent. GAEB allows it 11 digits, including the three decimals (`tgDecimal_11_3`).
+    pub(crate) fn quantity(self, price: Number, discount: Option<Number>) -> Known<Number> {
+        let percent = discount.unwrap_or(Number::ZERO);
+        let unit = price.unit().checked_mul(percent.unit()).ok_or(Unknown)?;
+        let total = i128::from(self.0).checked_mul(unit).ok_or(Unknown)?;
+        let divisor = price.digits * (100 * percent.unit() - percent.digits);
+        let quantity = Number::quantity(total, divisor, 11)?;
+        // The total was rounded before and after the discount, so a neighbour can fit better.
+        let near = [0, -1, 1].map(|step| Number {
+            digits: quantity.digits + step,
+            ..quantity
+        });
+        let fits =
+            |it: &Number| it.times(price).and_then(|it| it.less_percent(discount)) == Ok(self);
+        Ok(near.into_iter().find(fits).unwrap_or(quantity))
     }
 
     /// Scales the amount by `net / total`. A `total` of zero gives no ratio, so
@@ -221,6 +240,14 @@ impl Number {
     fn thousandth(self) -> Known<Self> {
         let scale = self.scale + 3;
         Self::parse(&Self { scale, ..self }.to_string())
+    }
+
+    /// Returns the factor that a percentage stands for, e.g. 0.19 for 19 percent.
+    pub(crate) fn hundredth(self) -> Self {
+        Self {
+            scale: self.scale + 2,
+            ..self
+        }
     }
 
     fn unit(self) -> i128 {

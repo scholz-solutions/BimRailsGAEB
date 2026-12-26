@@ -204,7 +204,8 @@ impl Document {
 pub fn edit<T: Part>(within: &mut dyn Part, mut change: impl FnMut(&mut T)) {
     let any: &mut dyn Any = within;
     if let Some(document) = any.downcast_mut::<Document>() {
-        document.change(|document| node::edit(document, &mut change));
+        node::edit(document, &mut change);
+        document.calculate();
         return;
     }
     node::edit(within, &mut change);

@@ -40,7 +40,7 @@ impl Document {
         let entry = content.take(id)?;
         content.insert(entry, to)?;
         bill.content = content;
-        self.recalculate();
+        self.calculate();
         Ok(())
     }
 
@@ -62,7 +62,7 @@ impl Document {
     pub fn insert_entry(&mut self, mut entry: Entry, at: Place<'_>) -> Result<(), Error> {
         identify(&mut entry, self);
         bill(self)?.content.insert(entry, at)?;
-        self.recalculate();
+        self.calculate();
         Ok(())
     }
 
@@ -81,7 +81,7 @@ impl Document {
         let before = ids(self);
         let entry = bill(self)?.content.take(id)?;
         drop_references(self, &before);
-        self.recalculate();
+        self.calculate();
         Ok(entry)
     }
 

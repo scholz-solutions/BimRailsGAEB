@@ -19,7 +19,6 @@ from bimrails_gaeb import (
     CostReference,
     CostSection,
     CostType,
-    Creation,
     Document,
     Entry,
     Item,
@@ -34,9 +33,6 @@ from bimrails_gaeb import (
     QuantityDeterminationLine,
     Reference,
     ReferenceGroup,
-    Span,
-    Text,
-    TextNode,
     Totals,
     convert,
     edit,
@@ -67,8 +63,9 @@ QUANTITIES = mostly(
 )
 USUAL = ["9.77", "0.01", "0.005", "150", "333.33", "-20.5"] * 3
 # The last price gives some totals more digits than GAEB allows.
-PRICES = st.sampled_from([*USUAL, "9999999999.99"])
-COMPONENTS = st.sampled_from([*USUAL, "9999999999.99", "not a number"])
+HUGE = "9999999999.99"
+PRICES = st.sampled_from([*USUAL, HUGE])
+COMPONENTS = st.sampled_from([*USUAL, HUGE, "not a number"])
 AMOUNTS = st.sampled_from(["0.01", "150", "333.33", "-20.5"])
 PERCENT = st.sampled_from(["1.5", "10", "33.333333", "50", "-5", "0"])
 RATES = st.sampled_from([None, None, "19", "19.00", "7", "0"])
@@ -323,29 +320,40 @@ def _check_bid(document: Document, data: st.DataObject) -> None:
     """Checks a bid (84), which has no marks for the entries that do not count."""
     # Only the bid on a time contract has markups.
     document = _each(Category, markup=None)(_each(Item, markup=None)(document))
+    # If it is unknown what a markup applies to, only the sum in the file of a bid counts.
+    known = lambda it: it.__replace__(kind=it.kind or "AllInCat")
+    document = edit(document, MarkupItem, known)
     figures = _figures(document)
-    # The document still has them, but its file has only the amounts of what counts.
+    # The document still has the marks for them, but its file does not.
     bid, _ = convert(document, phase="84")
     assert _figures(bid) == figures
-    written = to_xml(bid)
-    note(written)
-    sent = from_xml(written)
-    assert _figures(sent) == figures
-    totals = [it.total for it in find_all(document, Item)]
-    assert [it.total for it in find_all(sent, Item)] == totals
-
-    # They stay as long as nothing changes that they depend on.
-    comment = Text(content=[TextNode.Span(Span(text="ab Lager"))])
-    commented = edit(sent, Item, lambda it: it.__replace__(bidder_comments=[comment]))
-    commented = commented.__replace__(creation=Creation(date="2026-12-24"))
-    assert _figures(commented) == figures
-
-    # After any other change, the file alone is not enough to calculate them.
     change = data.draw(st.sampled_from(CHANGES))
     assert _figures(change(bid)) == _figures(change(document))
-    changed = change(sent)
-    assert changed == sent or {it[:2] for it in _figures(changed)} == {(None, None)}
-    assert _figures(take_over_bid(document, sent)) == figures
+
+    # The file only shows what counts if every total has a valid number of digits.
+    usual = lambda it: it.__replace__(unit="150" if it.unit == HUGE else it.unit)
+    document = edit(document, Price, usual)
+    # Nor does it show that a category with an agreed amount of its own does not count.
+    levels = [it.totals for it in find_all(document, Category)]
+    if any(it.lump_sum or it.discount_amount for it in levels):
+        marks = {"alternative": None, "change_order": None, "not_applicable": None}
+        document = _each(Category, **marks)(document)
+    written = to_xml(convert(document, phase="84")[0])
+    note(written)
+    sent = from_xml(written)
+    # No quantity follows from a price of zero, so the total of such an item may be missing.
+    totals = [it.total or 0 for it in find_all(document, Item)]
+    assert [it.total or 0 for it in find_all(sent, Item)] == totals
+    assert _figures(take_over_bid(document, sent)) == _figures(document)
+    # It does not show the items of a markup and the lots of a group, whose VAT matters.
+    if find_all(document, MarkupItem) or find_all(document, LotGroup):
+        shown = [it[:2] for it in _figures(document)]
+        assert [it[:2] for it in _figures(sent)] == shown
+    else:
+        assert _figures(sent) == _figures(document)
+        if all(it.quantity for it in find_all(document, Item)):
+            change = _each(Price, unit="1.23")
+            assert _figures(change(sent)) == _figures(change(document))
 
 
 def _cost_per_unit(it: CostApproach) -> str | None:

@@ -129,8 +129,7 @@ An `Entry` can also be a `MarkupItem` (Zuschlagsposition), a `Remark` or a
 ## Amounts
 
 Totals are always calculated, never entered. This also applies to totals in a file you
-read: if the sender calculated something else, the amounts will differ. Only a
-[bid](#from-the-tender-to-the-order) keeps the totals that the bidder states.
+read: if the sender calculated something else, the amounts will differ.
 
 ```python
 totals = document.bill_of_quantities.totals
@@ -255,26 +254,28 @@ markup item applies to. Items that do not count have only a unit price in it and
 as GAEB defines. `losses` lists everything that `to_xml` will leave out. So save a draft of
 `work` and not of `bid`.
 
-A bid that you read from its file has the amounts that the bidder states. To calculate with
-it, you need the tender too: if you change a price in the bid alone, all its amounts become
-`None`.
+When you read a bid from its file, an item with a unit price but no total does not count.
+The quantity of an item can be missing in the file. It is then calculated from the total and
+the unit price. So the totals are right, also after you change a price. Only the sum that a
+markup item applies to stays as the bidder states it, because the file does not name the
+items. In Python, a markup item that you replace loses this sum, and the totals become
+`None`. Combine the bid with the tender first, as shown below.
 
 For the order, the client needs both the tender and the bid:
 
 ```python
 offer = gaeb.take_over_bid(tender, bid)
-print(offer.bill_of_quantities.totals.total_net)  # calculated
-print(bid.bill_of_quantities.totals.total_net)  # stated by the bidder
+print(offer.bill_of_quantities.totals.total_net)
 
 order, losses = gaeb.convert(offer, phase="86")
 ```
 
 `take_over_bid` copies everything the bidder may fill in, for example prices, products
 and text complements. The rest stays as in the tender. It raises a `gaeb.Error` if the
-bid belongs to another tender. If the two totals differ, the bidder has calculated
-something else. To compare several bids, combine each one with the tender and not with your
-estimate, because items that a bid does not contain would keep your prices. An item without
-a price is missing from the total, so look for such items first, as in `open_items` above.
+bid belongs to another tender. To compare several bids, combine each one with the tender and
+not with your estimate, because items that a bid does not contain would keep your prices. An
+item without a price is missing from the total, so look for such items first, as in
+`open_items` above.
 
 If you award an alternative or a provisional item, mark it before you convert:
 `alternative.awarded` becomes `"AltAccept"`, or `flags.provisional_awarded` becomes `"Yes"`.
@@ -473,9 +474,9 @@ The documentation of a field names the texts of its value list. Most lists accep
 texts too, because a file may contain them.
 
 Documents and their parts can be pickled, for example to send them to another process. A
-document keeps its amounts, but a part on its own loses them. So does a bid (84) that was
-read from a file: send its XML instead. A `Loss` cannot be pickled; send
-`str(loss)` instead.
+document keeps its amounts, but a part on its own loses them. A bid (84) that was read from
+a file loses the sums that its markup items apply to, and its totals become `None`: send
+its XML instead. A `Loss` cannot be pickled; send `str(loss)` instead.
 
 ### Performance
 
@@ -512,9 +513,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-After you have assigned to a field directly, call `calculate` to update the amounts. Change
-a bid (84) that was read from a file only with the methods, because `calculate` keeps its
-amounts.
+After you have assigned to a field directly, call `calculate` to update the amounts.
 
 The free functions `edit` and `find_all` do the same as the methods for a part of a document.
 A changed part has no amounts until you call `calculate`.

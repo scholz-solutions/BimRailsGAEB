@@ -61,7 +61,7 @@ impl Document {
             (None, Some(_)) => return Err(unknown(BILL, "the bill of quantities")),
             (_, None) => {}
         }
-        document.recalculate();
+        document.calculate();
         *self = document;
         Ok(())
     }
