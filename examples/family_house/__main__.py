@@ -21,7 +21,6 @@ from parties import (
     windows_span,
 )
 from shared import display
-from shared.costs import BUDGET
 from shared.office import OUTPUT, PHASES
 
 STORY = {
@@ -32,6 +31,7 @@ STORY = {
     ),
     "2  Preparing the tenders (LPH 5 and 6): what exactly is to be done?": (
         institute.send_standard_items,
+        architect_linden.plan_quantities,
         architect_linden.describe_work,
         architect_linden.enter_usual_prices,
     ),
@@ -61,12 +61,18 @@ STORY = {
         client_max.ask_for_change,
         roof_holzer.bid_for_change,
         client_max.order_change,
+        roof_holzer.measure_first_month,
         roof_holzer.bill_first_month,
-        windows_klar.bill,
-        ventilation_brise.bill,
-        facade_putz.bill,
+        windows_klar.measure_work,
+        windows_klar.bill_work,
+        ventilation_brise.measure_work,
+        ventilation_brise.bill_work,
+        facade_putz.measure_work,
+        facade_putz.bill_work,
         roof_holzer.order_gutters,
-        gutters_spengler.bill,
+        gutters_spengler.measure_work,
+        gutters_spengler.bill_work,
+        roof_holzer.measure_rest,
         roof_holzer.bill_all,
         client_max.give_copies,
         architect_linden.check_invoice,
@@ -82,6 +88,7 @@ STORY = {
         architect_linden.compare_service,
         client_max.agree_on_service,
         client_max.call_service,
+        ventilation_brise.measure_service,
         ventilation_brise.bill_service,
         client_max.give_copies,
     ),
@@ -94,7 +101,7 @@ def main() -> None:
     display.cover(
         display.OLD_HOUSE,
         "The house of Max Mustermann, built in 1974",
-        f"Loses heat everywhere. Budget: {display.euro(BUDGET)}",
+        f"Loses heat everywhere. Budget: {display.euro(architect_linden.BUDGET)}",
         "yellow",
     )
     for title, steps in STORY.items():

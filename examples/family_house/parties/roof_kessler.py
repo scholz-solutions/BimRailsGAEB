@@ -6,6 +6,16 @@ from shared.contacts import KESSLER, MAX
 from shared.office import Office
 
 OFFICE = Office(KESSLER)
+
+
+def bid() -> None:
+    """The program of Kessler can only read version 3.2, so the tender came in this version."""
+    offer, _ = OFFICE.package("roof").create_bid(OFFICE.last("roof", "tender"))
+    offer = gaeb.edit(offer, gaeb.MarkupItem, lambda it: it.__replace__(markup="1.5"))
+    offer = sign(fill_in(offer, PRICES), KESSLER, "Red clay tile, own stock")
+    OFFICE.send(offer, MAX, "roof", "2027-06-14", "Bid roof Kessler")
+
+
 PRICES = {
     "01.0010": "1950",
     "01.0020": "9.40",
@@ -26,11 +36,3 @@ PRICES = {
     "05.0030": "39.00",
     "09.0010": "64.00",
 }
-
-
-def bid() -> None:
-    """The program of Kessler can only read version 3.2, so the tender came in this version."""
-    offer, _ = OFFICE.package("roof").create_bid(OFFICE.last("roof", "tender"))
-    offer = gaeb.edit(offer, gaeb.MarkupItem, lambda it: it.__replace__(markup="1.5"))
-    offer = sign(fill_in(offer, PRICES), KESSLER, "Red clay tile, own stock")
-    OFFICE.send(offer, MAX, "roof", "2027-06-14", "Bid roof Kessler")

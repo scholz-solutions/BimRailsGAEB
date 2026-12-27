@@ -8,28 +8,6 @@ from shared.office import Office
 from shared.texts import describe
 
 OFFICE = Office(PUTZ)
-PRICES = {
-    "07.0010": "4.90",
-    "07.0020": "36.00",
-    # For boards of EPS, which are cheaper than the mineral wool of the tender.
-    "07.0030": "58.00",
-    "07.0040": "22.50",
-    "07.0050": "84.00",
-    "07.0060": "30.00",
-    "07.0070": "28.00",
-}
-DONE = {
-    "07.0010": (
-        remark("Walls and gables less windows"),
-        calculation("36.2*4.9+8.9*3.6-12*1.3*1.4-2.0*2.15", "0001A0"),
-    ),
-    "07.0020": (remark("West side"), calculation("8.9*2.0", "0002A0")),
-    "07.0030": (calculation("0001A0", "0003A0"),),
-    "07.0040": (calculation("12*(2*1.4+1.3)+2*2.15+2.0", "0004A0"),),
-    "07.0050": (calculation("36.2*0.5", "0005A0"),),
-    "07.0060": (calculation("0001A0", "0006A0"),),
-    "07.0070": (calculation("0001A0", "0007A0"),),
-}
 
 
 def bid() -> None:
@@ -55,17 +33,46 @@ def bid() -> None:
     )
 
 
-def bill() -> None:
-    """Putz insulates around the windows and the ventilation, on the scaffold of Holzer, and sends
-    one invoice.
+def measure_work() -> None:
+    """Putz insulates around the windows and the ventilation, on the scaffold of Holzer, and
+    measures the walls.
     """
     package = OFFICE.package("facade")
     order = OFFICE.last("facade", "order")
     measured = measure(package, order, DONE, PUTZ)
     OFFICE.send(measured, MAX, "facade", "2027-10-18", "Measurement facade")
 
+
+def bill_work() -> None:
+    """Putz sends one invoice for the measured work."""
+    package = OFFICE.package("facade")
+    order = OFFICE.last("facade", "order")
     measured = OFFICE.last("facade", "quantity determination")
     invoice, _ = package.create_invoice(order, [measured])
     invoice = with_shares(invoice, "final account")
     invoice = with_details(invoice, PUTZ, [measured], "Putz-2027-1", "2027-10-18")
     OFFICE.send(invoice, MAX, "facade", "2027-10-18", "Invoice facade")
+
+
+PRICES = {
+    "07.0010": "4.90",
+    "07.0020": "36.00",
+    # For boards of EPS, which are cheaper than the mineral wool of the tender.
+    "07.0030": "58.00",
+    "07.0040": "22.50",
+    "07.0050": "84.00",
+    "07.0060": "30.00",
+    "07.0070": "28.00",
+}
+DONE = {
+    "07.0010": (
+        remark("Walls and gables less windows"),
+        calculation("36.2*4.9+8.9*3.6-12*1.3*1.4-2.0*2.15", "0001A0"),
+    ),
+    "07.0020": (remark("West side"), calculation("8.9*2.0", "0002A0")),
+    "07.0030": (calculation("0001A0", "0003A0"),),
+    "07.0040": (calculation("12*(2*1.4+1.3)+2*2.15+2.0", "0004A0"),),
+    "07.0050": (calculation("36.2*0.5", "0005A0"),),
+    "07.0060": (calculation("0001A0", "0006A0"),),
+    "07.0070": (calculation("0001A0", "0007A0"),),
+}

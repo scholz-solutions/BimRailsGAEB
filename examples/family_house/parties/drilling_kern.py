@@ -8,6 +8,19 @@ from shared.office import Office
 from shared.texts import text
 
 OFFICE = Office(KERN)
+
+
+def calculate() -> None:
+    """Kern calculates the drilling in its own program, and sends the costs to Brise as a
+    calculation (52).
+    """
+    tender = OFFICE.last("ventilation", "tender")
+    drilling = calculate_costs(OFFICE.package("ventilation"), tender, COSTS, COST_TYPES)
+    subject = "Calculation core drilling"
+    OFFICE.send(drilling, BRISE, "ventilation", "2027-06-02", subject)
+    display.calculation("Calculated by Kern", drilling)
+
+
 COST_TYPES = (
     gaeb.CostType(key="W", description=text("Wages"), unit="h", markup="22"),
     gaeb.CostType(key="M", description=text("Material"), markup="12"),
@@ -21,14 +34,3 @@ COSTS = {
         Cost("P", "1", "22.00", output="0.8"),
     ),
 }
-
-
-def calculate() -> None:
-    """Kern calculates the drilling in its own program, and sends the costs to Brise as a
-    calculation (52).
-    """
-    tender = OFFICE.last("ventilation", "tender")
-    drilling = calculate_costs(OFFICE.package("ventilation"), tender, COSTS, COST_TYPES)
-    subject = "Calculation core drilling"
-    OFFICE.send(drilling, BRISE, "ventilation", "2027-06-02", subject)
-    display.calculation("Calculated by Kern", drilling)

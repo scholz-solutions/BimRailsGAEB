@@ -90,8 +90,8 @@ flowchart LR
   calculates.
 
 In the code, each party has an `Office` with a folder, such as `output/brise/`. In it, there is a
-folder for each work, such as `ventilation/`. A step of the story always works like this one of
-Holzer:
+folder for each work, such as `ventilation/`. The code of a party starts with its steps, and ends with
+what only this party knows, such as its prices. A step always works like this one of Holzer:
 
 ```python
 def confirm_order() -> None:
@@ -115,8 +115,9 @@ this party does not know.
 ## The story, step by step
 
 Every step creates a new file from the one before. The tables say what the new file takes over,
-what is added, and who does it. The last column names the method of `WorkPackage`. The diagrams show
-who sends each file to whom.
+what is added, and who does it. `roof_holzer.bid` is the function `bid` in `parties/roof_holzer.py`,
+and the program prints the same name. The last column names the methods of `WorkPackage` that it
+uses. The diagrams show who sends each file to whom.
 
 ### 1. Planning (LPH 2 and 3)
 
@@ -134,10 +135,11 @@ sequenceDiagram
     Linden->>Max: 51 Cost calculation
 ```
 
-| Step | What happens | Method |
-| --- | --- | --- |
-| 50 → 51 | The architect takes the usual costs of a roof or an insulated wall from a cost catalogue and adds the size of the house. The result is a rough estimate. Max compares it with his budget. | `create_cost_determination` |
-| 51 → 51 | The final design is ready. The architect calculates the costs again, now by the third level of DIN 276 and with the area of the roof as a formula. | – |
+| Files | What happens | Step | Method |
+| --- | --- | --- | --- |
+| → 50 | The institute sells a catalogue with the usual costs of a roof, an insulated wall and a ventilation. | [`institute.send_usual_costs`](parties/institute.py) | – |
+| 50 → 51 | The architect takes the usual costs of a roof or an insulated wall from a cost catalogue and adds the size of the house. The result is a rough estimate. Max compares it with his budget. | [`architect_linden.estimate_costs`](parties/architect_linden.py) | `create_cost_determination` |
+| 51 → 51 | The final design is ready. The architect calculates the costs again, now by the third level of DIN 276 and with the area of the roof as a formula. | [`architect_linden.calculate_costs`](parties/architect_linden.py) | – |
 
 ### 2. Preparing the tenders (LPH 5 and 6)
 
@@ -156,12 +158,12 @@ sequenceDiagram
     Linden->>Max: 82 Priced bill
 ```
 
-| Step | What happens | Method |
-| --- | --- | --- |
-| 80 → 81 | The architect chooses the items that the house needs from a library of standard texts. There are no quantities yet. Some things are still open: the gutters can be of zinc or copper (alternative), and nobody knows how much old plaster is loose (provisional item). | `create_specification` |
-| drawings → 31 | For each item, the architect writes down how its quantity follows from the drawings, such as `2*9.8*6.3` for the two sides of the roof (Mengenermittlung). | `create_quantity_determination` |
-| 31 → 81 | The results become the quantities of the items, rounded up. Now the specification is complete, and Max reads it. | – |
-| 81 → 82 | The architect enters the usual price of every item. This is the most exact estimate before there are bids, and it is compared with the cost calculation. | `create_cost_estimate` |
+| Files | What happens | Step | Method |
+| --- | --- | --- | --- |
+| → 80 | The institute also has a library of standard texts. | [`institute.send_standard_items`](parties/institute.py) | – |
+| 80 → 31 | The architect chooses the items that the house needs from a library of standard texts. Some things are still open: the gutters can be of zinc or copper (alternative), and nobody knows how much old plaster is loose (provisional item). For each item, the architect writes down how its quantity follows from the drawings, such as `2*9.8*6.3` for the two sides of the roof (Mengenermittlung). | [`architect_linden.plan_quantities`](parties/architect_linden.py) | `create_specification`, `create_quantity_determination` |
+| 80, 31 → 81 | The specification has the text of each item, and the planned quantities, rounded up. Max reads it. | [`architect_linden.describe_work`](parties/architect_linden.py) | `create_specification` |
+| 81 → 82 | The architect enters the usual price of every item. This is the most exact estimate before there are bids, and it is compared with the cost calculation. | [`architect_linden.enter_usual_prices`](parties/architect_linden.py) | `create_cost_estimate` |
 
 ### 3. Bids and award (LPH 7)
 
@@ -211,17 +213,18 @@ sequenceDiagram
     Max->>Brise: 86 Order
 ```
 
-| Step | What happens | Method |
-| --- | --- | --- |
-| 82 → 83 | Max takes the part of a trade from the priced bill. The prices are left out, because the bidders must not see them, and a deadline is added. Kessler can only read version 3.2, so this file is converted. | `create_tender` |
-| 83 → 93 | Holzer needs the price of the roof tiles. The square metres of the tender become a number of tiles, and Holzer asks the supplier. | – |
-| 93 → 94 | The supplier adds its prices. | `create_quotation` |
-| 94 → 84 | Holzer adds a markup and its own work to the price of the tiles. That is one unit price in the bid. | `create_bid` |
-| 83 → 52 | Kern calculates the core drilling for the ventilation and gives the costs to its partner Brise. See [below](#two-companies-one-bid-52). | `create_calculation` |
-| 52 → 84 | Brise adds its own calculation. The bid contains only the unit prices, not the costs behind them. | `create_bid` |
-| 83 → 85 | Putz offers other boards for the facade that insulate as well and cost less. The changed item gets a new text. That is an alternative bid. | `create_alternative_bid` |
-| 84, 85 → 86 | The architect compares all prices item by item (Preisspiegel). Span's old program has multiplied wrong, which shows when the file is read. Then Max decides, for example for gutters of copper. The order joins the texts of the tender with the prices of the bid. | `compare_bids`, `create_order` |
-| 86 → 87 | Holzer confirms the order. | `create_order_confirmation` |
+| Files | What happens | Step | Method |
+| --- | --- | --- | --- |
+| 82 → 83 | Max takes the part of a trade from the priced bill. The prices are left out, because the bidders must not see them, and a deadline is added. Kessler can only read version 3.2, so this file is converted. | [`client_max.ask_for_bids`](parties/client_max.py) | `create_tender` |
+| 83 → 93 | Holzer needs the price of the roof tiles. The square metres of the tender become a number of tiles, and Holzer asks the supplier. | [`roof_holzer.ask_for_tiles`](parties/roof_holzer.py) | – |
+| 93 → 94 | The supplier adds its prices. | [`tiles_nord.quote`](parties/tiles_nord.py) | `create_quotation` |
+| 94 → 84 | Holzer adds a markup and its own work to the price of the tiles. That is one unit price in the bid. Holzer also offers a cash discount (Skonto) of 3 % for payment within 14 days. | [`roof_holzer.bid`](parties/roof_holzer.py) | `create_bid` |
+| 83 → 52 | Kern calculates the core drilling for the ventilation and gives the costs to its partner Brise. See [below](#two-companies-one-bid-52). | [`ventilation_brise.ask_partner`](parties/ventilation_brise.py), [`drilling_kern.calculate`](parties/drilling_kern.py) | `create_calculation` |
+| 52 → 84 | Brise adds its own calculation. The bid contains only the unit prices, not the costs behind them. | [`ventilation_brise.bid`](parties/ventilation_brise.py) | `create_bid` |
+| 83 → 84 | The other companies enter their prices. Klar and Span also name the window that they offer. | [`roof_kessler.bid`](parties/roof_kessler.py), [`windows_klar.bid`](parties/windows_klar.py), [`windows_span.bid`](parties/windows_span.py) | `create_bid` |
+| 83 → 85 | Putz offers other boards for the facade that insulate as well and cost less. The changed item gets a new text. That is an alternative bid. | [`facade_putz.bid`](parties/facade_putz.py) | `create_alternative_bid` |
+| 84, 85 → 86 | The architect compares all prices item by item (Preisspiegel). Span's old program has multiplied wrong, which shows when the file is read. Then Max decides, for example for gutters of copper. The order joins the texts of the tender with the prices of the bid. | [`client_max.give_copies`](parties/client_max.py), [`architect_linden.compare_bids`](parties/architect_linden.py), [`client_max.give_orders`](parties/client_max.py) | `compare_bids`, `create_order` |
+| 86 → 87 | Holzer confirms the order. Then the architect compares the agreed prices with the estimates. | [`roof_holzer.confirm_order`](parties/roof_holzer.py), [`architect_linden.compare_contracts`](parties/architect_linden.py) | `create_order_confirmation` |
 
 #### Two companies, one bid (52)
 
@@ -290,15 +293,16 @@ sequenceDiagram
     Linden->>Max: 51 Final costs
 ```
 
-| Step | What happens | Method |
-| --- | --- | --- |
-| 94 → 96 → 97 | Holzer orders the tiles from the quotation, some more for breakage, and the supplier confirms. | `create_purchase_order`, `create_purchase_order_confirmation` |
-| 80 → 81 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: the architect describes the repair, Max asks for a price, Holzer offers one, Max agrees. | `create_specification`, `create_tender`, `create_bid`, `create_order` |
-| 86 → 31 | Each company measures what it has done, together with the architect (Aufmaß). It is the same kind of file as in the planning, but with the measures of the finished work. | `create_quantity_determination` |
-| 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first payment. | `create_invoice` |
-| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max gets the checked invoice and sends it to Holzer. | – |
-| 86, 31 → 89B | Spengler installs the gutters and bills them to Holzer. An e-invoice between companies has no place for the bill of quantities, so a supplement goes with it. Max is a private person and does not need an e-invoice. | `create_invoice_supplement` |
-| 89 → 51 | The architect adds up the invoices by the cost groups. This is what the renovation has really cost. | – |
+| Files | What happens | Step | Method |
+| --- | --- | --- | --- |
+| 94 → 96 → 97 | Holzer orders the tiles from the quotation, some more for breakage, and the supplier confirms. | [`roof_holzer.order_tiles`](parties/roof_holzer.py), [`tiles_nord.confirm`](parties/tiles_nord.py) | `create_purchase_order`, `create_purchase_order_confirmation` |
+| 80 → 81 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: the architect describes the repair, Max asks for a price, Holzer offers one, Max agrees. | [`architect_linden.describe_change`](parties/architect_linden.py), [`client_max.ask_for_change`](parties/client_max.py), [`roof_holzer.bid_for_change`](parties/roof_holzer.py), [`client_max.order_change`](parties/client_max.py) | `create_specification`, `create_tender`, `create_bid`, `create_order` |
+| 86 → 31 | Each company measures what it has done, together with the architect (Aufmaß). It is the same kind of file as in the planning, but with the measures of the finished work. | [`roof_holzer.measure_first_month`](parties/roof_holzer.py), [`windows_klar.measure_work`](parties/windows_klar.py), [`ventilation_brise.measure_work`](parties/ventilation_brise.py), [`facade_putz.measure_work`](parties/facade_putz.py), [`roof_holzer.measure_rest`](parties/roof_holzer.py) | `create_quantity_determination` |
+| 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first invoice, which is deducted [without regard to the cash discount](https://www.bauprofessor.de/schlussrechnung/). Max and Holzer have agreed on the cash discount only once, in the first order. It applies to every invoice, and also to the change order. | [`roof_holzer.bill_first_month`](parties/roof_holzer.py), [`windows_klar.bill_work`](parties/windows_klar.py), [`ventilation_brise.bill_work`](parties/ventilation_brise.py), [`facade_putz.bill_work`](parties/facade_putz.py), [`roof_holzer.bill_all`](parties/roof_holzer.py) | `create_invoice` |
+| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max gets the checked invoice and sends it to Holzer. | [`architect_linden.check_invoice`](parties/architect_linden.py), [`client_max.return_checked_invoice`](parties/client_max.py) | – |
+| 86 → 86 → 31 | Holzer passes the gutters on to Spengler, who installs and measures them. | [`roof_holzer.order_gutters`](parties/roof_holzer.py), [`gutters_spengler.measure_work`](parties/gutters_spengler.py) | `create_quantity_determination` |
+| 86, 31 → 89B | Spengler bills the gutters to Holzer. An e-invoice between companies has no place for the bill of quantities, so a supplement goes with it. Max is a private person and does not need an e-invoice. | [`gutters_spengler.bill_work`](parties/gutters_spengler.py) | `create_invoice_supplement` |
+| 89 → 51 | The architect adds up the invoices by the cost groups. This is what the renovation has really cost. | [`architect_linden.determine_final_costs`](parties/architect_linden.py) | – |
 
 ### 5. Operation (LPH 9)
 
@@ -324,18 +328,19 @@ sequenceDiagram
     Brise->>Max: 89 Invoice
 ```
 
-| Step | What happens | Method |
-| --- | --- | --- |
-| 51 → 50 | The architect divides the final costs by the size of the house, as a cost catalogue for the next project. | `create_cost_catalogue` |
-| 80 → 83Z | The architect chooses the items for the service. This time the prices are already in the tender. Max sends it. | `create_time_contract_tender` |
-| 83Z → 84Z | Brise only says how many percent more or less it wants, and names its hourly rate. | `create_bid` |
-| 84Z → 86ZR | Max accepts. The prices are fixed for four years, but nothing is ordered yet. | `create_order` |
-| 86ZR → 86ZE | In October, Max orders the first service. The call order only says what is needed and how much of it. | `create_call_order` |
-| 86ZE → 31 → 89 | Brise measures and sends an invoice. The prices come from the time contract. | `create_quantity_determination`, `create_invoice` |
+| Files | What happens | Step | Method |
+| --- | --- | --- | --- |
+| 51 → 50 | The architect divides the final costs by the size of the house, as a cost catalogue for the next project. | [`architect_linden.share_costs`](parties/architect_linden.py) | `create_cost_catalogue` |
+| 80 → 83Z | The architect chooses the items for the service. This time the prices are already in the tender. Max sends it. | [`architect_linden.prepare_service`](parties/architect_linden.py), [`client_max.ask_for_service`](parties/client_max.py) | `create_time_contract_tender` |
+| 83Z → 84Z | Brise only says how many percent more or less it wants, and names its hourly rate. | [`ventilation_brise.bid_for_service`](parties/ventilation_brise.py) | `create_bid` |
+| 84Z → 86ZR | Max accepts. The prices are fixed for four years, but nothing is ordered yet. | [`architect_linden.compare_service`](parties/architect_linden.py), [`client_max.agree_on_service`](parties/client_max.py) | `compare_bids`, `create_order` |
+| 86ZR → 86ZE | In October, Max orders the first service. The call order only says what is needed and how much of it. | [`client_max.call_service`](parties/client_max.py) | `create_call_order` |
+| 86ZE → 31 → 89 | Brise measures and sends an invoice. The prices come from the time contract. | [`ventilation_brise.measure_service`](parties/ventilation_brise.py), [`ventilation_brise.bill_service`](parties/ventilation_brise.py) | `create_quantity_determination`, `create_invoice` |
 
 ## The costs at each stage
 
-The program compares the costs after every step. DIN 276 has a name for each stage:
+The program compares the costs at every stage, without cash discounts. DIN 276 has a name for each
+stage:
 
 | Stage | DIN 276 | LPH | Comes from |
 | --- | --- | --- | --- |
@@ -351,11 +356,11 @@ The program compares the costs after every step. DIN 276 has a name for each sta
 | --- | --- |
 | `__main__.py` | the story: which party does which step, in five chapters |
 | `check.py` | the integration test after the last step |
-| `parties/` | the code of each party, with what only this party knows, such as its prices |
+| `parties/` | the code of each party: its steps, and what only this party knows |
 | `shared/office.py` | how a party reads its files, and how it sends files to others |
 | `shared/contacts.py` | the address book |
 | `shared/bills.py`, `shared/texts.py` | choosing items, and entering quantities, prices and texts |
 | `shared/calculating.py` | the calculation of prices from the costs |
 | `shared/measuring.py` | quantities by REB 23.003, and invoices for the measured work |
-| `shared/costs.py` | the costs by DIN 276 at each stage |
+| `shared/costs.py` | the cost groups and stages of DIN 276, and documents with costs |
 | `shared/display.py` | everything that is printed |

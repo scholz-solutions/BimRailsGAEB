@@ -11,13 +11,47 @@ from shared.texts import describe
 
 OFFICE = Office(INSTITUTE)
 
-# Usual prices of building elements: unit, lowest, average, highest.
-USUAL_PRICES = {
-    "330": ("m2", "170", "210", "270"),
-    "360": ("m2", "190", "245", "310"),
-    "390": ("m2", "19", "25", "34"),
-    "430": ("St", "700", "900", "1300"),
-}
+
+def send_usual_costs() -> None:
+    """The institute sells a catalogue to architects: what a roof, an insulated wall with new
+    windows and a ventilation usually cost.
+    """
+    usual = {
+        group: {
+            "unit": unit,
+            "price_range": gaeb.PriceRange(
+                lowest=lowest, average=average, highest=highest
+            ),
+        }
+        for group, (unit, lowest, average, highest) in USUAL_PRICES.items()
+    }
+    catalogue = costs.cost_document(
+        "cost catalogue", "Usual costs of old houses", "2027-01-04", usual
+    )
+    OFFICE.send(catalogue, ARCHITECT, "house", "2027-01-11", "Usual costs")
+
+
+def send_standard_items() -> None:
+    """The institute also has a library with standard texts for bills of quantities."""
+    bill = gaeb.BillOfQuantities(
+        id="library",
+        name="Standard",
+        title="Standard items for old houses",
+        date="2027-04-01",
+        text_completeness="AllTxt",
+        breakdown=(
+            gaeb.Breakdown(name="Title", kind="BoQLevel", length="2", numeric="Yes"),
+            gaeb.Breakdown(name="Item", kind="Item", length="4", numeric="Yes"),
+        ),
+        catalogues=(costs.CATALOGUE,),
+        totals=gaeb.Totals(vat_percent=costs.VAT),
+        content=gaeb.Content.Categories(()),
+    )
+    document = gaeb.Document(version="3.4", kind="catalogue", bill_of_quantities=bill)
+    for number, (title, entries) in LIBRARY.items():
+        items = (_item(*row) for row in entries.items())
+        document = document.insert_entry(category(number, title, *items))
+    OFFICE.send(document, ARCHITECT, "house", "2027-04-01", "Standard items")
 
 
 class Entry(NamedTuple):
@@ -32,6 +66,30 @@ class Entry(NamedTuple):
     question: str = ""
 
 
+def _item(number: str, entry: Entry) -> gaeb.Entry:
+    lowest, average, highest = entry.prices
+    flags = gaeb.ItemFlags(
+        lump_sum="Yes" if entry.unit == "psch" else None,
+        hourly="Yes" if entry.unit == "h" else None,
+    )
+    item = gaeb.Item(
+        number=number,
+        unit=entry.unit,
+        flags=flags,
+        description=describe(entry.outline, entry.detail, entry.question),
+        price_range=gaeb.PriceRange(lowest=lowest, average=average, highest=highest),
+        catalogue_assignments=costs.assign(entry.group),
+    )
+    return gaeb.Entry.Item(item)
+
+
+# Usual prices of building elements: unit, lowest, average, highest.
+USUAL_PRICES = {
+    "330": ("m2", "170", "210", "270"),
+    "360": ("m2", "190", "245", "310"),
+    "390": ("m2", "19", "25", "34"),
+    "430": ("St", "700", "900", "1300"),
+}
 LIBRARY = {
     "01": (
         "Site and scaffolding",
@@ -346,62 +404,3 @@ LIBRARY = {
         },
     ),
 }
-
-
-def _item(number: str, entry: Entry) -> gaeb.Entry:
-    lowest, average, highest = entry.prices
-    flags = gaeb.ItemFlags(
-        lump_sum="Yes" if entry.unit == "psch" else None,
-        hourly="Yes" if entry.unit == "h" else None,
-    )
-    item = gaeb.Item(
-        number=number,
-        unit=entry.unit,
-        flags=flags,
-        description=describe(entry.outline, entry.detail, entry.question),
-        price_range=gaeb.PriceRange(lowest=lowest, average=average, highest=highest),
-        catalogue_assignments=costs.assign(entry.group),
-    )
-    return gaeb.Entry.Item(item)
-
-
-def send_usual_costs() -> None:
-    """The institute sells a catalogue to architects: what a roof, an insulated wall with new
-    windows and a ventilation usually cost.
-    """
-    usual = {
-        group: {
-            "unit": unit,
-            "price_range": gaeb.PriceRange(
-                lowest=lowest, average=average, highest=highest
-            ),
-        }
-        for group, (unit, lowest, average, highest) in USUAL_PRICES.items()
-    }
-    catalogue = costs.cost_document(
-        "cost catalogue", "Usual costs of old houses", "2027-01-04", usual
-    )
-    OFFICE.send(catalogue, ARCHITECT, "house", "2027-01-11", "Usual costs")
-
-
-def send_standard_items() -> None:
-    """The institute also has a library with standard texts for bills of quantities."""
-    bill = gaeb.BillOfQuantities(
-        id="library",
-        name="Standard",
-        title="Standard items for old houses",
-        date="2027-04-01",
-        text_completeness="AllTxt",
-        breakdown=(
-            gaeb.Breakdown(name="Title", kind="BoQLevel", length="2", numeric="Yes"),
-            gaeb.Breakdown(name="Item", kind="Item", length="4", numeric="Yes"),
-        ),
-        catalogues=(costs.CATALOGUE,),
-        totals=gaeb.Totals(vat_percent=costs.VAT),
-        content=gaeb.Content.Categories(()),
-    )
-    document = gaeb.Document(version="3.4", kind="catalogue", bill_of_quantities=bill)
-    for number, (title, entries) in LIBRARY.items():
-        items = (_item(*row) for row in entries.items())
-        document = document.insert_entry(category(number, title, *items))
-    OFFICE.send(document, ARCHITECT, "house", "2027-04-01", "Standard items")

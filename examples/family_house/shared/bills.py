@@ -24,18 +24,6 @@ def only_titles(document: gaeb.Document, numbers: Collection[str]) -> gaeb.Docum
     return document
 
 
-def select(
-    document: gaeb.Document, name: str, title: str, numbers: Collection[str]
-) -> gaeb.Document:
-    """A new bill with some items of the library."""
-    for item in gaeb.find_all(document, gaeb.Item):
-        if item.full_number not in numbers:
-            document = document.remove_entry(item.id)
-    document = only_titles(document, {number[:2] for number in numbers})
-    bill = document.bill_of_quantities.__replace__(id=name, name=name, title=title)
-    return document.__replace__(bill_of_quantities=bill)
-
-
 def with_quantities(
     document: gaeb.Document, quantities: Mapping[str, str]
 ) -> gaeb.Document:
@@ -45,12 +33,6 @@ def with_quantities(
         gaeb.Item,
         lambda it: it.__replace__(quantity=quantities[it.full_number]),
     )
-
-
-def enter_usual_price(item: gaeb.Item) -> gaeb.Item:
-    """The item with the average price of the library."""
-    price = gaeb.Price(unit=item.price_range.average)
-    return item.__replace__(price=price, price_range=None)
 
 
 def find_item(document: gaeb.Document, number: str) -> gaeb.Item:
