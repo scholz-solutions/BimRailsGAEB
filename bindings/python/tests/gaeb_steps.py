@@ -22,6 +22,7 @@ from bimrails_gaeb import (
     Description,
     Document,
     Entry,
+    Invoice,
     Item,
     LotGroup,
     MarkupItem,
@@ -36,7 +37,14 @@ from bimrails_gaeb import (
     edit,
     find_all,
 )
-from gaeb_schemas import PHASES, Edition, has_costs, is_time_contract, kind_of
+from gaeb_schemas import (
+    PHASES,
+    Edition,
+    has_costs,
+    is_invoice,
+    is_time_contract,
+    kind_of,
+)
 from hypothesis import strategies as st
 from lxml import etree
 
@@ -92,6 +100,7 @@ def as_written_in(document: Document, phase: str) -> Document:
     document = with_numbering(document, phase)
     ways = [
         _with_bill_in_place,
+        _with_cash_discounts,
         _with_numbers,
         _with_references,
         _with_discounts,
@@ -139,6 +148,18 @@ def _with_bill_in_place(document: Document, phase: str) -> Document:
     costs = costs.__replace__(bills_of_quantities=())
     return document.__replace__(
         award=award, bill_of_quantities=bill, cost_determination=costs
+    )
+
+
+def _with_cash_discounts(document: Document, phase: str) -> Document:
+    """Moves the cash discounts of the award to a new invoice."""
+    award = document.award
+    if not is_invoice(phase) or not award or not award.cash_discounts:
+        return document
+    invoice = document.invoice or Invoice()
+    return document.__replace__(
+        award=award.__replace__(cash_discounts=()),
+        invoice=invoice.__replace__(cash_discounts=award.cash_discounts),
     )
 
 

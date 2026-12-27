@@ -306,9 +306,11 @@ impl WorkPackage {
     ///   Quantities that are given without rows are added. It is 0 if there is neither. Without
     ///   a quantity determination, the caller sets the billed quantities.
     /// - The orders for changes are part of it, as described at [`WorkPackage`].
+    /// - The cash discounts (Skonto) of the order apply to the whole invoice, including the
+    ///   changes. Those of an order for a change are not used.
     /// - A call order has no prices and texts. They come from the last time contract in the
-    ///   package, or else from the first order, with the VAT rate, markups, discounts and
-    ///   parties. The discounts become part of those of the items.
+    ///   package, or else from the first order, with the VAT rate, markups, discounts, cash
+    ///   discounts and parties. The discounts become part of those of the items.
     /// - The invoices in the package become the
     ///   [`previous_invoices`](Invoice::previous_invoices).
     /// - A discount that is an amount becomes a percentage of the total, with six decimals, so
@@ -491,14 +493,15 @@ fn create(mut document: Document, kind: DocumentKind, version: Option<Version>) 
     Ok((document, changes))
 }
 
-/// Gives a call order what only its contract contains: the parties, the VAT rate, and the
-/// prices, markups and texts of the entries to which its own refer. Discounts of the contract
-/// become part of those of the items.
+/// Gives a call order what only its contract contains: the parties, the VAT rate, the cash
+/// discounts, and the prices, markups and texts of the entries to which its own refer.
+/// Discounts of the contract become part of those of the items.
 fn take_rates(call: &mut Document, mut contract: Document, version: Version) -> Result<(), Error> {
     contract.discounts_to_items();
     contract.rates_to_items();
     // In an invoice, the markups of the contract are part of the discounts, too.
-    let (contract, _) = create(contract, DocumentKind::Invoice, Some(version))?;
+    let (mut contract, _) = create(contract, DocumentKind::Invoice, Some(version))?;
+    call.invoice = contract.invoice.take();
     for (ours, theirs) in [
         (&mut call.client, &contract.client),
         (&mut call.contractor, &contract.contractor),

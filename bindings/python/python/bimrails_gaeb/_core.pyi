@@ -6128,9 +6128,11 @@ class WorkPackage:
           Quantities that are given without rows are added. It is 0 if there is neither. Without
           a quantity determination, the caller sets the billed quantities.
         - The orders for changes are part of it, as described at `WorkPackage`.
+        - The cash discounts (Skonto) of the order apply to the whole invoice, including the
+          changes. Those of an order for a change are not used.
         - A call order has no prices and texts. They come from the last time contract in the
-          package, or else from the first order, with the VAT rate, markups, discounts and
-          parties. The discounts become part of those of the items.
+          package, or else from the first order, with the VAT rate, markups, discounts, cash
+          discounts and parties. The discounts become part of those of the items.
         - The invoices in the package become the
           `previous_invoices`.
         - A discount that is an amount becomes a percentage of the total, with six decimals, so

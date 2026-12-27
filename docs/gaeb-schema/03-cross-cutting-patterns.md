@@ -107,6 +107,18 @@ so all of it counts there. In the order, the client says what is ordered, and th
 confirms this. Only approved work is ordered, so nothing else counts: not what is accepted
 in principle, and not what the contractor still demands with an objection.
 
+**Conditions of the main contract:** the parties usually negotiate the conditions once, for the
+main contract, and a change order refers to them. GAEB does not say what this means for the
+files. We distinguish two cases:
+
+- **Cash discount (Skonto):** a condition for the payment of invoices, and not a part of the
+  price. One invoice bills the main contract and its change orders together, so the cash
+  discounts of the main contract apply to all of it.
+- **Discount on the prices (Nachlass):** it does
+  [not apply to change orders](https://deegryl.de/gilt-ein-vertraglich-vereinbarter-nachlass-auch-fuer-nachtraege/)
+  by itself, according to BGB § 650c and to the prevailing opinion on VOB/B. The parties can
+  agree otherwise. Each order therefore contains its own discount.
+
 ## Variants and alternatives
 
 | Pattern | Level | Meaning |
@@ -142,7 +154,9 @@ The award contains information that is not attached to individual items:
   start and end of execution
 - **Contract**: order number and date, kind and date of acceptance
 - **Securities**: warranty duration and end, performance and warranty bond in percent
-- **Payment**: cash discount levels
+- **Payment**: up to three cash discounts (Skonto), each with a percentage and a number of days or a
+  date. The bidder offers them (84, 85), and the order contains them (86, 87). Since 3.2, the
+  tender (83) has no field for them. In the invoice (89), they are the terms of payment.
 - **Wage escalation**: reference wage, change factor, price reduction in percent, scope
 - **Maintenance**: kind of maintenance and treatment, date and time of order handover,
   who orders for whom, urgency
