@@ -43,7 +43,6 @@ def check(exchange: Exchange, amounts: dict[str, Decimal]) -> None:
 def main() -> None:
     """Tells the story from the first estimate to the first service."""
     shutil.rmtree(OUTPUT, ignore_errors=True)
-    OUTPUT.mkdir()
     exchange = Exchange(OUTPUT)
     display.cover(
         display.OLD_HOUSE,
@@ -52,13 +51,14 @@ def main() -> None:
         "yellow",
     )
     stages = planning.plan(exchange)
-    library, packages = tendering.prepare(exchange, stages)
-    contracts, tiles = award.award(exchange, packages, stages)
-    final = construction.build(exchange, contracts, tiles, stages)
-    service = operation.operate(exchange, library, final)
+    tendering.prepare(exchange, stages)
+    award.award(exchange, stages)
+    construction.build(exchange, stages)
+    service = operation.operate(exchange)
 
     amounts = {stage: sum(groups.values()) for stage, groups in stages.items()}
     check(exchange, amounts | {"Service": Decimal(service.invoice.total_gross)})
+    display.packages(exchange.packages, PHASES)
     display.phases(exchange.sent, PHASES)
     display.cover(
         display.NEW_HOUSE,

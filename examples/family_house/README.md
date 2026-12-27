@@ -7,8 +7,8 @@ files that the parties send each other. It uses every kind of document that the 
 just example
 ```
 
-The program prints the story and writes all files to `output/`, so that you can open them in
-any other GAEB program. It is also an integration test: it stops if a file is incomplete, if
+The program prints the story and writes the files to `output/`, with a folder for each party. You
+can open them in any other GAEB program. It is also an integration test: it stops if a file is incomplete, if
 an amount is wrong, or if a kind of document was not used.
 
 The people, the house and the prices are made up. The steps are real: they follow the service
@@ -34,8 +34,8 @@ wall and 0.95 for the windows.
 
 | Who | Role | Program writes |
 | --- | --- | --- |
-| Max Mustermann | client (Bauherr), decides and pays | reads only |
-| Linden Architects | plans, prepares the tenders, checks the work and the invoices | 3.4 |
+| Max Mustermann | client (Bauherr), decides, signs and pays | 3.4 |
+| Linden Architects | plans, describes the work, compares the bids and checks the invoices, all for Max | 3.4 |
 | Holzer Carpentry | bids for the roof, and wins | 3.3 |
 | Spengler Sheet Metal | installs the gutters for Holzer | 3.3 |
 | Kessler Roofing | also bids for the roof | 3.2 |
@@ -48,51 +48,70 @@ wall and 0.95 for the windows.
 
 The usual costs and the standard items come from an institute.
 
-## The way of the documents
+## Who has which documents
+
+There is no common folder. Each party has its own collection of documents, and a file is only in
+the collections of the two parties that exchange it. In the diagram, each box is such a
+collection, and the numbers are the kinds of documents that go along the line:
 
 ```mermaid
-flowchart TB
-    subgraph P1["1 Planning: LPH 2 and 3"]
-        X50["50 Cost catalogue"] --> X51a["51 Rough estimate"] --> X51b["51 Cost calculation"]
+flowchart LR
+    Institute["<b>Institute</b><br/>costs and standard items"] <-- "50, 80" --> Linden
+    subgraph client["Project of Max"]
+        Linden["<b>Linden</b><br/>architect"] <-- "31, 51, 81, 82, 83Z" --> Max["<b>Max</b><br/>client"]
     end
-    subgraph P2["2 Preparing the tenders: LPH 5 and 6"]
-        D["Drawings<br/>(no GAEB file)"] --> X31p["31 Planned quantities"] --> X81
-        X80["80 Item library"] --> X81["81 Specification"] --> X82["82 Priced bill"]
+    subgraph roof["Holzer's own project"]
+        Holzer["<b>Holzer</b><br/>roof"] <-- "93, 94, 96, 97" --> Nord["<b>Nord</b><br/>supplier"]
+        Holzer <-- "86, 31, 89B" --> Spengler["<b>Spengler</b><br/>subcontractor"]
     end
-    subgraph P3["3 Bids and award: LPH 7"]
-        X83["83 Tenders"] --> X84["84 Bids"] --> X86["86 Orders"] --> X87["87 Confirmation"]
-        X83 --> X93["93 Price inquiry"] --> X94["94 Quotation"] --> X84
-        X83 --> X52["52 Calculation<br/>of a partner"] --> X84
-        X83 --> X85["85 Alternative bid"] --> X86
+    subgraph ventilation["Brise's own project"]
+        Brise["<b>Brise</b><br/>ventilation"] <-- "83, 52" --> Kern["<b>Kern</b><br/>partner in the consortium"]
     end
-    subgraph P4["4 Construction: LPH 8"]
-        X96["96 Purchase order"] --> X97["97 Its confirmation"]
-        CO["83, 84, 86 Change order"] --> X89
-        X31["31 Measured quantities"] --> X89["89 Invoices"] --> X51c["51 Final costs"]
-        X31 --> X89B["89B Invoice supplement"]
-    end
-    subgraph P5["5 Operation: LPH 9"]
-        X50b["50 Cost catalogue<br/>for the next project"]
-        X83Z["83Z Tender"] --> X84Z["84Z Bid"] --> X86ZR["86ZR Time contract"]
-        X86ZR --> X86ZE["86ZE Call order"] --> X31b["31 Measured quantities"] --> X89b["89 Invoice"]
-    end
-    X51b -. "budget" .-> X82
-    X82 --> X83
-    X94 --> X96
-    X86 --> X96
-    X86 --> CO
-    X86 --> X31
-    X51c --> X50b
+    Max <-- "83, 84, 86, 87, 31, 89" --> Holzer
+    Max <-- "83, 84, 86, 31, 89,<br/>83Z, 84Z, 86ZR, 86ZE" --> Brise
+    Max <-- "83, 84, 86, 31, 89" --> Klar["<b>Klar</b><br/>windows"]
+    Max <-- "83, 85, 86, 31, 89" --> Putz["<b>Putz</b><br/>facade"]
+    Max <-- "83, 84" --> Losers["<b>Kessler</b> and <b>Span</b><br/>no order"]
 ```
+
+- **Max and Linden** are two parties. As in the
+  [documentation of GAEB](https://www.gaeb.de/wp-content/uploads/2026/12/Fachdokumentation_GAEB-DA-XML_3.4_2026-09.pdf)
+  (chapter 3), the architect exchanges the planning with the client, and only the client
+  exchanges tenders, bids, orders and invoices with the companies. They are his contracts, and the
+  architect [only assists him](https://www.bauprofessor.de/architektenvollmacht/). To do so, the
+  architect gets a copy of each of these files. GAEB does not describe this. In the example, it
+  is an agreement between the two.
+- **The companies** know only their own trade. None of them sees the bids of the others.
+- **Holzer and Brise** each have a project of their own behind their bid. A file inside it never
+  gets to Max: what the tiles cost, what the subcontractor charges, and how the partner
+  calculates.
+
+In the code, a collection is a `WorkPackage`: one for each party and each work, such as the roof.
+Whoever creates a document uses only their own package. `output/` has the same structure, such as
+`output/brise/ventilation/`. The numbers of the files go through the whole story, so a gap in a
+folder is a file that this party does not know.
 
 ## The story, step by step
 
 Every step creates a new file from the one before. The tables say what the new file takes over,
-what is added, and who does it. The last column names the method of `WorkPackage`.
+what is added, and who does it. The last column names the method of `WorkPackage`. The diagrams show
+who sends each file to whom.
 
 ### 1. Planning (LPH 2 and 3)
 
 Max wants to know if his money is enough.
+
+```mermaid
+sequenceDiagram
+    participant Institute
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    Institute->>Linden: 50 Cost catalogue
+    Linden->>Max: 51 Rough estimate
+    Linden->>Max: 51 Cost calculation
+```
 
 | Step | What happens | Method |
 | --- | --- | --- |
@@ -103,6 +122,19 @@ Max wants to know if his money is enough.
 
 The architect draws every detail (Ausführungsplanung, LPH 5) and then describes the work.
 
+```mermaid
+sequenceDiagram
+    participant Institute
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    Institute->>Linden: 80 Item library
+    Linden->>Max: 31 Planned quantities
+    Linden->>Max: 81 Specification
+    Linden->>Max: 82 Priced bill
+```
+
 | Step | What happens | Method |
 | --- | --- | --- |
 | 80 → 81 | The architect chooses the items that the house needs from a library of standard texts. There are no quantities yet. Some things are still open: the gutters can be of zinc or copper (alternative), and nobody knows how much old plaster is loose (provisional item). | `create_specification` |
@@ -112,11 +144,55 @@ The architect draws every detail (Ausführungsplanung, LPH 5) and then describes
 
 ### 3. Bids and award (LPH 7)
 
-Each trade gets its part of the bill as a tender: roof, windows, ventilation and facade.
+Each trade gets its part of the bill as a tender: roof, windows, ventilation and facade. Max sends
+the tenders and gets the bids, and Linden compares them.
+
+The roof, without the losing bid:
+
+```mermaid
+sequenceDiagram
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    box rgba(205, 133, 63, 0.2) Holzer's own project
+        participant Holzer
+        participant Nord
+    end
+    Max->>Holzer: 83 Tender
+    Holzer->>Nord: 93 Price inquiry
+    Nord->>Holzer: 94 Quotation
+    Holzer->>Max: 84 Bid
+    Max-->>Linden: copies of all bids
+    Note over Linden: compares the prices
+    Max->>Holzer: 86 Order
+    Holzer->>Max: 87 Confirmation
+```
+
+The ventilation, with the two partners:
+
+```mermaid
+sequenceDiagram
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    box rgba(205, 133, 63, 0.2) Brise's own project
+        participant Brise
+        participant Kern
+    end
+    Max->>Brise: 83 Tender
+    Brise->>Kern: 83 Tender for the partner
+    Kern->>Brise: 52 Calculation of the drilling
+    Note over Brise: adds its own calculation
+    Brise->>Max: 84 Bid of both, only prices
+    Max-->>Linden: copy of the bid
+    Max->>Brise: 86 Order
+```
 
 | Step | What happens | Method |
 | --- | --- | --- |
-| 82 → 83 | The architect removes the prices, because the bidders must not see them, and adds the deadline. Kessler can only read version 3.2, so this file is converted. | `create_tender` |
+| 82 → 83 | Max takes the part of a trade from the priced bill. The prices are left out, because the bidders must not see them, and a deadline is added. Kessler can only read version 3.2, so this file is converted. | `create_tender` |
 | 83 → 93 | Holzer needs the price of the roof tiles. The square metres of the tender become a number of tiles, and Holzer asks the supplier. | – |
 | 93 → 94 | The supplier adds its prices. | `create_quotation` |
 | 94 → 84 | Holzer adds a markup and its own work to the price of the tiles. That is one unit price in the bid. | `create_bid` |
@@ -149,7 +225,8 @@ calculations, and that is what the calculation (52) is for:
    markups? And is nothing counted twice? Kern's material includes the sleeve in the wall, so
    Brise leaves it out.
 
-4. Brise calculates the other items in the same way and sends one bid (84) for both.
+4. Brise calculates the other items in the same way and sends one bid (84) for both. Both
+   calculations stay with the partners. Max sees only 130.33 € for a hole.
 
 If Kern were a subcontractor (Nachunternehmer) of Brise, it would often send only a bid (84) with
 its price. Brise would then add a markup to that price. The calculation is for partners who
@@ -159,15 +236,46 @@ show each other their costs.
 
 The windows come first, then the holes for the ventilation, then the insulation around both.
 
+The roof has the most files. The other trades only measure once and send one invoice.
+
+```mermaid
+sequenceDiagram
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    box rgba(205, 133, 63, 0.2) Holzer's own project
+        participant Holzer
+        participant Nord
+        participant Spengler
+    end
+    Holzer->>Nord: 96 Purchase order
+    Nord->>Holzer: 97 Its confirmation
+    Max->>Holzer: 83 Tender for the change
+    Holzer->>Max: 84 Bid for the change
+    Max->>Holzer: 86 Order for the change
+    Holzer->>Max: 31 Measured quantities
+    Holzer->>Max: 89 First invoice
+    Holzer->>Spengler: 86 Order for the gutters
+    Spengler->>Holzer: 31 Measured gutters
+    Spengler->>Holzer: 89B Invoice supplement
+    Holzer->>Max: 31 Measured quantities
+    Holzer->>Max: 89 Final invoice
+    Max-->>Linden: copies of all files
+    Note over Linden: checks the invoice
+    Max->>Holzer: 89 Checked invoice
+    Linden->>Max: 51 Final costs
+```
+
 | Step | What happens | Method |
 | --- | --- | --- |
 | 94 → 96 → 97 | Holzer orders the tiles from the quotation, some more for breakage, and the supplier confirms. | `create_purchase_order`, `create_purchase_order_confirmation` |
 | 86 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: Max asks for the repair, Holzer offers a price, Max agrees. | `create_tender`, `create_bid`, `create_order` |
 | 86 → 31 | Each company measures what it has done, together with the architect (Aufmaß). It is the same kind of file as in the planning, but with the measures of the finished work. | `create_quantity_determination` |
 | 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first payment. | `create_invoice` |
-| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. | – |
+| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max sends the checked invoice back. | – |
 | 86, 31 → 89B | Spengler installs the gutters and bills them to Holzer. An e-invoice between companies has no place for the bill of quantities, so a supplement goes with it. Max is a private person and does not need an e-invoice. | `create_invoice_supplement` |
-| 89 → 51 | The architect adds up all checked invoices by the cost groups. This is what the renovation has really cost. | – |
+| 89 → 51 | The architect adds up the invoices by the cost groups. This is what the renovation has really cost. | – |
 
 ### 5. Operation (LPH 9)
 
@@ -175,10 +283,28 @@ The ventilation needs new filters and a cleaning every year. Max gives Brise a c
 years. Such time contracts are common for towns and housing companies. A private owner would
 rarely write one, but the documents are the same.
 
+```mermaid
+sequenceDiagram
+    participant Institute
+    box rgba(70, 130, 180, 0.2) Project of Max
+        participant Linden
+        participant Max
+    end
+    participant Brise
+    Linden->>Institute: 50 Costs per unit
+    Linden->>Max: 83Z Draft of the tender
+    Max->>Brise: 83Z Tender
+    Brise->>Max: 84Z Bid
+    Max->>Brise: 86ZR Time contract
+    Max->>Brise: 86ZE Call order
+    Brise->>Max: 31 Measured quantities
+    Brise->>Max: 89 Invoice
+```
+
 | Step | What happens | Method |
 | --- | --- | --- |
 | 51 → 50 | The architect divides the final costs by the size of the house, as a cost catalogue for the next project. | `create_cost_catalogue` |
-| 80 → 83Z | The architect chooses the items for the service. This time the prices are already in the tender. | `create_time_contract_tender` |
+| 80 → 83Z | The architect chooses the items for the service. This time the prices are already in the tender. Max sends it. | `create_time_contract_tender` |
 | 83Z → 84Z | Brise only says how many percent more or less it wants, and names its hourly rate. | `create_bid` |
 | 84Z → 86ZR | Max accepts. The prices are fixed for four years, but nothing is ordered yet. | `create_order` |
 | 86ZR → 86ZE | In October, Max orders the first service. The call order only says what is needed and how much of it. | `create_call_order` |
@@ -206,5 +332,5 @@ The program compares the costs after every step. DIN 276 has a name for each sta
 | `prices.py` | what the bidders ask for, and the costs behind it for the ventilation |
 | `measuring.py` | quantities by REB 23.003, and invoices for the measured work |
 | `costs.py` | the costs by DIN 276 at each stage |
-| `project.py` | the parties, and how they send each other files |
+| `project.py` | the parties, how they send each other files, and what each of them has |
 | `display.py` | everything that is printed |

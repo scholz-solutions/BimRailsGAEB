@@ -3,7 +3,6 @@
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
-from pathlib import Path
 
 import bimrails_gaeb as gaeb
 from costs import GROUPS, STAGES, VAT
@@ -67,7 +66,7 @@ def delivery(
     date: str,
     sender: str,
     recipient: str,
-    path: Path,
+    name: str,
 ) -> None:
     """One line for a file that was sent."""
     bill = document.bill_of_quantities
@@ -77,7 +76,7 @@ def delivery(
     amount = euro(net) if net else ""
     console.print(
         f" [dim]{date}[/] [black on cyan] {phase:<4} [/] "
-        f"{sender:>9} → {recipient:<9} [green]{path.name:<43}[/]"
+        f"{sender:>9} → {recipient:<9} [green]{name:<43}[/]"
         f"[dim]{document.version:<8}[/] {amount:>13}"
     )
 
@@ -253,6 +252,26 @@ def shares(invoice: gaeb.Invoice) -> None:
         table.add_row(share.name, sign + euro(share.amount))
     table.add_section()
     table.add_row("[bold]To be paid", f"[bold]{euro(invoice.total_gross)}")
+    console.print(table)
+
+
+def packages(
+    packages: Mapping[tuple[str, str], gaeb.WorkPackage], numbers: Mapping[str, str]
+) -> None:
+    """The documents that each party has, by the work."""
+    parties = list(dict.fromkeys(party for party, _ in packages))
+    table = Table(title="Each party has its own documents", title_justify="left")
+    for name in ("Party", "Work", "Documents"):
+        table.add_column(name)
+    shown = ""
+    for (party, work), package in sorted(
+        packages.items(), key=lambda it: parties.index(it[0][0])
+    ):
+        if party != shown:
+            table.add_section()
+        phases = " ".join(numbers[it.kind] for it in package.documents)
+        table.add_row(party if party != shown else "", work, phases)
+        shown = party
     console.print(table)
 
 

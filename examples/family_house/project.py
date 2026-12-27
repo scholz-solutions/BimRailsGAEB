@@ -1,5 +1,6 @@
 """The parties of the project, and how they send each other files."""
 
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,7 +71,6 @@ def _party(
 
 
 INSTITUTE = _party("Institute", "3.4", "Institute for Building Costs", "Zahlenweg 7")
-# Max only reads files. The architect writes them for him.
 MAX = _party("Max", "3.4", "Max Mustermann", "Musterweg 5")
 ARCHITECT = _party("Linden", "3.4", "Linden Architects", "Lindenallee 12")
 HOLZER = _party(
@@ -96,16 +96,32 @@ NORD = _party("Nord", "3.1-2007", "Nord Building Supplies GmbH", "Hafenstr. 40")
 
 @dataclass
 class Exchange:
-    """Sends files from one party to another and keeps a list of them."""
+    """Sends files between the parties, and keeps for each party what it has.
+
+    A party has a package for each work, such as the roof. It contains only the documents
+    that this party has sent or received, and its folder contains their files.
+    """
 
     folder: Path
     sent: list[gaeb.Document] = field(default_factory=list)
+    packages: defaultdict[tuple[str, str], gaeb.WorkPackage] = field(
+        default_factory=lambda: defaultdict(gaeb.WorkPackage)
+    )
+
+    def package(self, party: Party, work: str) -> gaeb.WorkPackage:
+        """All documents that a party has about a work."""
+        return self.packages[party.short, work]
+
+    def documents(self, party: Party, work: str, kind: str) -> list[gaeb.Document]:
+        """The documents of one kind that a party has about a work, oldest first."""
+        return [it for it in self.package(party, work).documents if it.kind == kind]
 
     def send(
         self,
         document: gaeb.Document,
         sender: Party,
         recipient: Party,
+        work: str,
         date: str,
         subject: str,
         *,
@@ -113,19 +129,21 @@ class Exchange:
     ) -> gaeb.Document:
         """Writes the document to a file and returns what the recipient reads from it.
 
-        The file has a version that the recipient can read. Nobody sends an incomplete
+        Max gives his architect a copy of every file that he sends or receives. The file has a version that the recipient can read. Nobody sends an incomplete
         file, so there must be nothing left to do. `damage` changes the file as another
         program with an error would write it.
         """
-        lost: tuple[gaeb.Notice, ...] = ()
-        if recipient.version < document.version:
-            document, lost = document.convert(recipient.version)
         creation = gaeb.Creation(
             date=date,
             time="12:00:00",
             software=sender.program,
             converter=sender.program,
         )
+        original = document.__replace__(creation=creation)
+        lost: tuple[gaeb.Notice, ...] = ()
+        if recipient.version < document.version:
+            document = document.__replace__(creation=gaeb.Creation())
+            document, lost = document.convert(recipient.version)
         document = document.__replace__(creation=creation)
         if to_do := document.notices():
             lines = "\n".join(f"  {notice}" for notice in to_do)
@@ -133,12 +151,18 @@ class Exchange:
 
         phase = PHASES[document.kind]
         name = f"{len(self.sent) + 1:02}-{subject.lower().replace(' ', '-')}.x{phase}"
-        path = self.folder / name.replace(",", "")
-        path.write_bytes(damage(document.to_xml()))
-
-        received = gaeb.Document.from_xml(path.read_bytes())
+        xml = damage(document.to_xml())
+        received = gaeb.Document.from_xml(xml)
         self.sent.append(received)
-        display.delivery(received, phase, date, sender.short, recipient.short, path)
+        copies = {sender.short: original, recipient.short: received}
+        if MAX.short in copies:
+            copies.setdefault(ARCHITECT.short, copies[MAX.short])
+        for party, copy in copies.items():
+            self.packages[party, work].add(copy)
+            path = self.folder / party.lower() / work / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(xml)
+        display.delivery(received, phase, date, sender.short, recipient.short, name)
         for notice in lost + received.notices():
             display.warning(str(notice))
         return received

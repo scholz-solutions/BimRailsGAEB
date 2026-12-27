@@ -129,11 +129,13 @@ def plan(exchange: Exchange) -> dict[str, Costs]:
         "cost catalogue", "Usual costs of old houses", "2027-01-04", usual
     )
     catalogue = exchange.send(
-        catalogue, INSTITUTE, ARCHITECT, "2027-01-11", "Usual costs"
+        catalogue, INSTITUTE, ARCHITECT, "house", "2027-01-11", "Usual costs"
     )
 
     display.say("With the areas of the first sketch, this is a rough estimate.")
-    estimate, _ = gaeb.WorkPackage().create_cost_determination(catalogue)
+    estimate, _ = exchange.package(ARCHITECT, "house").create_cost_determination(
+        catalogue
+    )
 
     def multiply(it: gaeb.CostElement) -> gaeb.CostElement:
         return it.__replace__(
@@ -150,7 +152,9 @@ def plan(exchange: Exchange) -> dict[str, Costs]:
         content=(*determination.content, *tree(lump_sums(costs.FEE))),
     )
     estimate = estimate.__replace__(cost_determination=determination)
-    estimate = exchange.send(estimate, ARCHITECT, MAX, "2027-01-25", "Rough estimate")
+    estimate = exchange.send(
+        estimate, ARCHITECT, MAX, "house", "2027-01-25", "Rough estimate"
+    )
 
     display.say(
         "The final design is ready. The walls and the roof meet the values for a grant of "
@@ -174,7 +178,7 @@ def plan(exchange: Exchange) -> dict[str, Costs]:
         elements | lump_sums(costs.FEE),
     )
     calculation = exchange.send(
-        calculation, ARCHITECT, MAX, "2027-03-15", "Cost calculation"
+        calculation, ARCHITECT, MAX, "house", "2027-03-15", "Cost calculation"
     )
     area = gaeb.find_all(calculation, gaeb.Property)[0]
     display.say(f"{area.name}: {area.formula} = {area.value} {area.unit}")

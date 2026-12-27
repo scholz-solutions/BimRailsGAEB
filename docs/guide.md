@@ -393,6 +393,11 @@ several documents of a kind are possible, the one that you added last counts. Th
 exists in memory. Store the files as you like, and put the documents into a new `WorkPackage`
 when you need it.
 
+Each party has packages of its own, with the documents that it has sent or received. The bidder's
+package can contain a calculation or the quotation of a supplier, which the client never sees.
+The [example project](../examples/family_house/README.md#who-has-which-documents) shows this with
+twelve parties.
+
 A document can be in several packages. They share it, so this takes nearly no memory.
 
 ## From the tender to the order

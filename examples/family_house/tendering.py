@@ -48,10 +48,8 @@ def _open_questions(document: gaeb.Document) -> gaeb.Document:
     return document.insert_entry(gaeb.Entry.MarkupItem(chimney), into=covering.id)
 
 
-def prepare(
-    exchange: Exchange, stages: dict[str, costs.Costs]
-) -> tuple[gaeb.Document, dict[str, gaeb.WorkPackage]]:
-    """Returns the item library, and for each trade a package with its priced bill."""
+def prepare(exchange: Exchange, stages: dict[str, costs.Costs]) -> None:
+    """The architect describes the work, and Max gets the bill with the usual prices."""
     display.chapter(
         "2  Preparing the tenders (LPH 5 and 6): what exactly is to be done?"
     )
@@ -64,10 +62,12 @@ def prepare(
         bills.library("2027-04-01"),
         INSTITUTE,
         ARCHITECT,
+        "house",
         "2027-04-01",
         "Standard items",
     )
-    specification, _ = gaeb.WorkPackage().create_specification(library)
+    package = exchange.package(ARCHITECT, "house")
+    specification, _ = package.create_specification(library)
     specification = _open_questions(
         bills.select(specification, "house", PROJECT.title, bills.HOUSE)
     )
@@ -82,9 +82,10 @@ def prepare(
         number: (calculation(expression, f"{row:04}A0"),)
         for row, (number, expression) in enumerate(bills.HOUSE.items(), start=1)
     }
-    package = gaeb.WorkPackage([specification])
     planned = measure(package, specification, rows, ARCHITECT)
-    planned = exchange.send(planned, ARCHITECT, MAX, "2027-05-03", "Planned quantities")
+    planned = exchange.send(
+        planned, ARCHITECT, MAX, "house", "2027-05-03", "Planned quantities"
+    )
     display.quantities("Planned by the architect", planned)
     quantities = {
         it.full_number: str(ceil(Decimal(it.quantity_determination.quantity)))
@@ -92,22 +93,19 @@ def prepare(
     }
     specification = bills.with_quantities(specification, quantities)
     specification = exchange.send(
-        specification, ARCHITECT, MAX, "2027-05-03", "Specification"
+        specification, ARCHITECT, MAX, "house", "2027-05-03", "Specification"
     )
 
     display.say(
         "Now the architect enters the usual price of every item. Without bids, the costs "
         "cannot be known more exactly. The sum is compared with the cost calculation."
     )
-    estimate, _ = gaeb.WorkPackage().create_cost_estimate(specification)
+    estimate, _ = package.create_cost_estimate(specification)
     estimate = gaeb.edit(estimate, gaeb.Item, bills.enter_usual_price)
     bill = estimate.bill_of_quantities.__replace__(title=costs.title("Priced bill"))
     estimate = estimate.__replace__(bill_of_quantities=bill)
-    estimate = exchange.send(estimate, ARCHITECT, MAX, "2027-05-10", "Priced bill")
+    estimate = exchange.send(
+        estimate, ARCHITECT, MAX, "house", "2027-05-10", "Priced bill"
+    )
     stages["Priced bill"] = costs.add(costs.FEE, costs.of_bill(estimate))
     display.costs(stages, costs.BUDGET)
-    packages = {
-        trade: gaeb.WorkPackage([bills.only_titles(estimate, titles)])
-        for trade, titles in bills.TRADES.items()
-    }
-    return library, packages

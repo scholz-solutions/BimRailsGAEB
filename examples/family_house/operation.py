@@ -18,8 +18,9 @@ DONE = {
 }
 
 
-def _share_costs(exchange: Exchange, final: gaeb.Document) -> None:
+def _share_costs(exchange: Exchange) -> None:
     """The next client of the architect profits from what this house has cost."""
+    final = exchange.documents(ARCHITECT, "house", "cost determination")[-1]
     actual = costs.add(
         *(
             {f"{group[:2]}0": amount}
@@ -35,25 +36,31 @@ def _share_costs(exchange: Exchange, final: gaeb.Document) -> None:
         }
         for group, (unit, *_) in planning.USUAL_PRICES.items()
     }
-    catalogue, _ = gaeb.WorkPackage().create_cost_catalogue(final)
+    catalogue, _ = exchange.package(ARCHITECT, "house").create_cost_catalogue(final)
     determination = catalogue.cost_determination.__replace__(
         title="Costs of house Mustermann", content=planning.tree(elements)
     )
     catalogue = catalogue.__replace__(cost_determination=determination)
-    exchange.send(catalogue, ARCHITECT, INSTITUTE, "2028-01-10", "Costs per unit")
+    exchange.send(
+        catalogue, ARCHITECT, INSTITUTE, "house", "2028-01-10", "Costs per unit"
+    )
 
 
-def _agree(exchange: Exchange, library: gaeb.Document) -> gaeb.Document:
-    """Max finds somebody for the service. Returns the time contract."""
+def _agree(exchange: Exchange) -> None:
+    """Max finds somebody for the service."""
     display.say(
         "Every year, the filters have to be replaced and the units cleaned. Max wants one "
         "contract for four years. The prices come from the standard items, and Brise only "
-        "says how many percent more or less it wants (Auf- und Abgebotsverfahren)."
+        "says how many percent more or less it wants (Auf- und Abgebotsverfahren). The "
+        "architect prepares the tender, and Max sends it."
     )
+    (library,) = exchange.documents(ARCHITECT, "house", "catalogue")
     source = bills.select(library, "service", "Service of the ventilation", SERVICE)
     source = bills.with_quantities(source, SERVICE)
     source = gaeb.edit(source, gaeb.Item, bills.enter_usual_price)
-    tender, _ = gaeb.WorkPackage().create_time_contract_tender(source)
+    tender, _ = exchange.package(ARCHITECT, "service").create_time_contract_tender(
+        source
+    )
 
     def ask(category: gaeb.Category) -> gaeb.Category:
         """Asks for one markup on a whole title, or for hourly rates."""
@@ -92,10 +99,14 @@ def _agree(exchange: Exchange, library: gaeb.Document) -> gaeb.Document:
             opening_time="10:00:00",
         ),
     )
-    package = gaeb.WorkPackage([tender])
-    received = exchange.send(tender, ARCHITECT, BRISE, "2028-01-14", "Tender service")
+    tender = exchange.send(
+        tender, ARCHITECT, MAX, "service", "2028-01-12", "Draft tender service"
+    )
+    received = exchange.send(
+        tender, MAX, BRISE, "service", "2028-01-14", "Tender service"
+    )
 
-    bid, _ = gaeb.WorkPackage().create_bid(received)
+    bid, _ = exchange.package(BRISE, "service").create_bid(received)
 
     def offer(item: gaeb.Item) -> gaeb.Item:
         if item.full_number == "09.0010":
@@ -112,25 +123,26 @@ def _agree(exchange: Exchange, library: gaeb.Document) -> gaeb.Document:
         contractor=BRISE.as_partner(),
         award=bid.award.__replace__(bid_date="2028-01-28"),
     )
-    bid = exchange.send(bid, BRISE, ARCHITECT, "2028-01-28", "Bid service")
-    package.add(bid)
-    display.comparison(package.compare_bids(), "Bid for the service")
+    bid = exchange.send(bid, BRISE, MAX, "service", "2028-01-28", "Bid service")
+    comparison = exchange.package(ARCHITECT, "service").compare_bids()
+    display.comparison(comparison, "Bid for the service")
 
-    contract, _ = package.create_order(bid)
+    contract, _ = exchange.package(MAX, "service").create_order(bid)
     agreement = contract.award.master_agreement.__replace__(date="2028-02-14")
     award = contract.award.__replace__(master_agreement=agreement)
     contract = contract.__replace__(award=award)
-    return exchange.send(contract, ARCHITECT, BRISE, "2028-02-14", "Time contract")
+    exchange.send(contract, MAX, BRISE, "service", "2028-02-14", "Time contract")
 
 
-def _call(exchange: Exchange, contract: gaeb.Document) -> gaeb.Document:
+def _call(exchange: Exchange) -> None:
     """Max orders the first service under the time contract."""
     display.say(
         "In October, before the windows stay closed, Max wants the first service. A call "
         "order is enough, because the prices are clear."
     )
+    (contract,) = exchange.documents(MAX, "service", "time contract")
     planned = bills.with_quantities(contract, SERVICE)
-    call, _ = gaeb.WorkPackage([contract]).create_call_order(planned)
+    call, _ = exchange.package(MAX, "service").create_call_order(planned)
     call = call.__replace__(
         bill_of_quantities=call.bill_of_quantities.__replace__(date="2028-10-02"),
         sites=(gaeb.Site(construction=gaeb.NamedAddress(address=MAX.address)),),
@@ -139,7 +151,7 @@ def _call(exchange: Exchange, contract: gaeb.Document) -> gaeb.Document:
         ),
         call_order=gaeb.CallOrder(),
     )
-    return exchange.send(call, ARCHITECT, BRISE, "2028-10-02", "Call order service")
+    exchange.send(call, MAX, BRISE, "service", "2028-10-02", "Call order service")
 
 
 def _with_titles_of(contract: gaeb.Document, invoice: gaeb.Document) -> gaeb.Document:
@@ -153,19 +165,21 @@ def _with_titles_of(contract: gaeb.Document, invoice: gaeb.Document) -> gaeb.Doc
     )
 
 
-def operate(
-    exchange: Exchange, library: gaeb.Document, final: gaeb.Document
-) -> gaeb.Document:
+def operate(exchange: Exchange) -> gaeb.Document:
     """Returns the invoice for the service."""
     display.chapter("5  Operation (LPH 9): the first service")
-    _share_costs(exchange, final)
-    contract = _agree(exchange, library)
-    call = _call(exchange, contract)
+    _share_costs(exchange)
+    _agree(exchange)
+    _call(exchange)
 
-    package = gaeb.WorkPackage([contract, call])
+    package = exchange.package(BRISE, "service")
+    (contract,) = exchange.documents(BRISE, "service", "time contract")
+    (call,) = exchange.documents(BRISE, "service", "call order")
     period = ("2028-10-12", "2028-10-12")
     measured = measure(package, call, DONE, BRISE, period)
-    measured = exchange.send(measured, BRISE, MAX, "2028-10-13", "Measurement service")
+    measured = exchange.send(
+        measured, BRISE, MAX, "service", "2028-10-13", "Measurement service"
+    )
     invoice, _ = package.create_invoice(call, [measured])
     invoice = with_shares(
         _with_titles_of(contract, invoice),
@@ -178,6 +192,8 @@ def operate(
         issuer=BRISE.as_issuer(),
         recipient=MAX.as_issuer(),
     )
-    invoice = exchange.send(invoice, BRISE, MAX, "2028-10-16", "Invoice service")
+    invoice = exchange.send(
+        invoice, BRISE, MAX, "service", "2028-10-16", "Invoice service"
+    )
     display.invoice(invoice)
     return invoice

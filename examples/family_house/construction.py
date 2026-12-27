@@ -7,7 +7,7 @@ import bimrails_gaeb as gaeb
 import costs
 import display
 import planning
-from award import PERIODS, Contracts, fill_in, sign
+from award import PERIODS, fill_in, sign
 from measuring import PHOTO, calculation, measure, remark, with_shares
 from project import (
     ARCHITECT,
@@ -75,10 +75,10 @@ FACADE = {
 }
 
 
-def _order_tiles(exchange: Exchange, quotation: gaeb.Document) -> None:
+def _order_tiles(exchange: Exchange) -> None:
     """Holzer orders the tiles, with some more for breakage."""
-    trade = gaeb.WorkPackage([quotation])
-    purchase, _ = trade.create_purchase_order(quotation)
+    (quotation,) = exchange.documents(HOLZER, "roof", "quotation")
+    purchase, _ = exchange.package(HOLZER, "roof").create_purchase_order(quotation)
     purchase = gaeb.edit(
         purchase, gaeb.OrderItem, lambda it: it.__replace__(quantity="1560")
     )
@@ -89,23 +89,26 @@ def _order_tiles(exchange: Exchange, quotation: gaeb.Document) -> None:
         delivery_place=gaeb.NamedAddress(address=MAX.address),
     )
     purchase = purchase.__replace__(order=order)
-    purchase = exchange.send(purchase, HOLZER, NORD, "2027-07-12", "Purchase of tiles")
+    purchase = exchange.send(
+        purchase, HOLZER, NORD, "roof", "2027-07-12", "Purchase of tiles"
+    )
 
-    confirmation, _ = trade.create_purchase_order_confirmation(purchase)
+    confirmation, _ = exchange.package(NORD, "roof").create_purchase_order_confirmation(
+        purchase
+    )
     order = confirmation.order.__replace__(confirmation_number="C-9034")
     exchange.send(
         confirmation.__replace__(order=order),
         NORD,
         HOLZER,
+        "roof",
         "2027-07-14",
         "Confirmation of tiles",
     )
 
 
-def _first_invoice(
-    exchange: Exchange, package: gaeb.WorkPackage, order: gaeb.Document
-) -> gaeb.Document:
-    """Measures the work of the first month and bills it. Returns the measurement."""
+def _first_invoice(exchange: Exchange) -> None:
+    """Holzer measures the work of the first month and bills it."""
     display.say(
         "Holzer sets up the scaffold and opens the roof. At the end of the month, Holzer "
         "and the architect measure what is done (Aufmaß). This is again a 31, but now with "
@@ -113,9 +116,11 @@ def _first_invoice(
         "security until all is ready."
     )
     period = ("2027-08-02", "2027-08-27")
+    package = exchange.package(HOLZER, "roof")
+    order = exchange.documents(HOLZER, "roof", "order")[0]
     measured = measure(package, order, ROOF_IN_AUGUST, HOLZER, period)
     measured = exchange.send(
-        measured, HOLZER, ARCHITECT, "2027-08-30", "Measurement roof 1"
+        measured, HOLZER, MAX, "roof", "2027-08-30", "Measurement roof 1"
     )
     display.quantities("Measured by Holzer", measured)
 
@@ -139,14 +144,14 @@ def _first_invoice(
         issuer=HOLZER.as_issuer(),
         recipient=MAX.as_issuer(),
     )
-    invoice = exchange.send(invoice, HOLZER, MAX, "2027-08-31", "Invoice roof 1")
+    invoice = exchange.send(
+        invoice, HOLZER, MAX, "roof", "2027-08-31", "Invoice roof 1"
+    )
     display.shares(invoice.invoice)
-    package.add(invoice)
-    return measured
 
 
-def _change(exchange: Exchange, order: gaeb.Document) -> gaeb.Document:
-    """Other work is needed than planned. Returns the order for the change."""
+def _change(exchange: Exchange) -> None:
+    """Other work is needed than planned, so Max gives another order."""
     display.say(
         "Below the old tiles, the ends of 6 rafters are rotten. Nobody could see that "
         "before. Max wants them repaired, Holzer offers a price, and Max agrees "
@@ -168,19 +173,19 @@ def _change(exchange: Exchange, order: gaeb.Document) -> gaeb.Document:
         description=bills.describe(entry.outline, entry.detail),
         catalogue_assignments=costs.assign(entry.group),
     )
-    change = gaeb.WorkPackage()
-    tender, _ = change.create_tender(order)
+    package = exchange.package(MAX, "roof")
+    (order,) = exchange.documents(MAX, "roof", "order")
+    tender, _ = package.create_tender(order)
     title = bills.category("10", "Change orders", gaeb.Entry.Item(item))
     tender = bills.only_titles(tender, ()).insert_entry(title)
     tender = tender.__replace__(award=tender.award.__replace__(change_orders=(repair,)))
-    change.add(tender)
-    received = exchange.send(tender, ARCHITECT, HOLZER, "2027-08-16", "Tender change")
+    received = exchange.send(tender, MAX, HOLZER, "roof", "2027-08-16", "Tender change")
 
-    bid, _ = gaeb.WorkPackage().create_bid(received)
+    bid, _ = exchange.package(HOLZER, "roof").create_bid(received)
     bid = sign(fill_in(bid, {"10.0010": "268.00"}), HOLZER)
-    bid = exchange.send(bid, HOLZER, ARCHITECT, "2027-08-17", "Bid change")
+    bid = exchange.send(bid, HOLZER, MAX, "roof", "2027-08-17", "Bid change")
 
-    decision, _ = change.create_order(bid)
+    decision, _ = package.create_order(bid)
     approved = gaeb.ChangeOrderMark(number="1", status="Approved")
     decision = gaeb.edit(
         decision, gaeb.Item, lambda it: it.__replace__(change_order=approved)
@@ -192,23 +197,23 @@ def _change(exchange: Exchange, order: gaeb.Document) -> gaeb.Document:
         client=order.client,
         award=order.award.__replace__(change_orders=(repair,)),
     )
-    return exchange.send(decision, ARCHITECT, HOLZER, "2027-08-18", "Order change")
+    exchange.send(decision, MAX, HOLZER, "roof", "2027-08-18", "Order change")
 
 
 def _bill(
     exchange: Exchange,
-    order: gaeb.Document,
+    trade: str,
     rows: dict[str, tuple[gaeb.QuantityDeterminationLine, ...]],
     contractor: Party,
     date: str,
-) -> gaeb.Document:
+) -> None:
     """A contractor measures all its work and sends one invoice."""
-    package = gaeb.WorkPackage([order])
-    trade = order.bill_of_quantities.name
+    package = exchange.package(contractor, trade)
+    (order,) = exchange.documents(contractor, trade, "order")
     period = PERIODS[trade]
     measured = measure(package, order, rows, contractor, period)
     measured = exchange.send(
-        measured, contractor, ARCHITECT, date, f"Measurement {trade}"
+        measured, contractor, MAX, trade, date, f"Measurement {trade}"
     )
     invoice, _ = package.create_invoice(order, [measured])
     invoice = with_shares(
@@ -222,25 +227,29 @@ def _bill(
         issuer=contractor.as_issuer(),
         recipient=MAX.as_issuer(),
     )
-    return exchange.send(invoice, contractor, MAX, date, f"Invoice {trade}")
+    exchange.send(invoice, contractor, MAX, trade, date, f"Invoice {trade}")
 
 
-def _gutters(exchange: Exchange, order: gaeb.Document) -> gaeb.Document:
-    """Spengler does its part and bills it to Holzer. Returns the measurement."""
+def _gutters(exchange: Exchange) -> None:
+    """Spengler does its part and bills it to Holzer."""
     display.say(
         "The gutters come last. Spengler does them for Holzer, for the prices of the main "
         "contract. Between two companies, an e-invoice is the rule. It has no place for "
-        "the bill of quantities, so a supplement goes with it."
+        "the bill of quantities, so a supplement goes with it. This is a contract of its own. "
+        "Max gets no file of it."
     )
+    order = exchange.documents(HOLZER, "roof", "order")[0]
     part = bills.only_titles(order, ("05",)).__replace__(
         client=HOLZER.as_partner("gutters"), contractor=SPENGLER.as_partner()
     )
-    part = exchange.send(part, HOLZER, SPENGLER, "2027-10-18", "Order gutters")
-    package = gaeb.WorkPackage([part])
+    part = exchange.send(
+        part, HOLZER, SPENGLER, "gutters", "2027-10-18", "Order gutters"
+    )
+    package = exchange.package(SPENGLER, "gutters")
     period = ("2027-10-20", "2027-10-22")
     measured = measure(package, part, GUTTERS, SPENGLER, period)
     measured = exchange.send(
-        measured, SPENGLER, HOLZER, "2027-10-22", "Measurement gutters"
+        measured, SPENGLER, HOLZER, "gutters", "2027-10-22", "Measurement gutters"
     )
     supplement, _ = package.create_invoice_supplement(part, [measured])
     details = (supplement.invoice or gaeb.Invoice()).__replace__(
@@ -250,27 +259,30 @@ def _gutters(exchange: Exchange, order: gaeb.Document) -> gaeb.Document:
         issuer=SPENGLER.as_issuer(),
     )
     supplement = supplement.__replace__(invoice=details)
-    exchange.send(supplement, SPENGLER, HOLZER, "2027-10-25", "Supplement gutters")
-    return measured
+    exchange.send(
+        supplement, SPENGLER, HOLZER, "gutters", "2027-10-25", "Supplement gutters"
+    )
 
 
-def _final_invoice(
-    exchange: Exchange,
-    package: gaeb.WorkPackage,
-    order: gaeb.Document,
-    measured: list[gaeb.Document],
-) -> gaeb.Document:
-    """Bills all work. Returns the invoice that the architect has checked."""
+def _final_invoice(exchange: Exchange) -> None:
+    """Holzer bills all work, and the architect checks the invoice for Max."""
     display.say(
         "The roof is ready too. The last rows use results of the first measurement, such "
         "as the area of the roof. The final invoice contains all rows and the change order, "
         "less what Max has paid."
     )
     period = ("2027-08-30", "2027-10-29")
+    package = exchange.package(HOLZER, "roof")
+    order = exchange.documents(HOLZER, "roof", "order")[0]
     last = measure(package, order, ROOF_UNTIL_OCTOBER, HOLZER, period, (PHOTO,))
-    last = exchange.send(last, HOLZER, ARCHITECT, "2027-11-02", "Measurement roof 2")
-    invoice, _ = package.create_invoice(order, [*measured, last])
-    (paid,) = (it.invoice for it in package.documents if it.kind == "invoice")
+    exchange.send(last, HOLZER, MAX, "roof", "2027-11-02", "Measurement roof 2")
+    measured = [
+        document
+        for work in ("roof", "gutters")
+        for document in exchange.documents(HOLZER, work, "quantity determination")
+    ]
+    invoice, _ = package.create_invoice(order, measured)
+    paid = exchange.documents(HOLZER, "roof", "invoice")[0].invoice
     payment = gaeb.InvoiceShare(
         kind="amount payments received",
         name=f"Paid for {paid.number}",
@@ -289,12 +301,14 @@ def _final_invoice(
         issuer=HOLZER.as_issuer(),
         recipient=MAX.as_issuer(),
     )
-    invoice = exchange.send(invoice, HOLZER, ARCHITECT, "2027-11-05", "Invoice roof 2")
+    invoice = exchange.send(
+        invoice, HOLZER, MAX, "roof", "2027-11-05", "Invoice roof 2"
+    )
     display.invoice(invoice)
 
     display.say(
-        "The architect checks the invoice. Max has signed time sheets for 16 hours only, "
-        "not for 18."
+        "The architect checks the invoice for Max. There are signed time sheets for 16 hours "
+        "only, not for 18. Holzer gets the checked invoice back."
     )
 
     def check(item: gaeb.Item) -> gaeb.Item:
@@ -307,49 +321,43 @@ def _final_invoice(
         )
         return item.__replace__(billed_quantity="16", audit_notes=(note,))
 
-    checked = gaeb.edit(invoice, gaeb.Item, check)
+    copy = exchange.documents(ARCHITECT, "roof", "invoice")[-1]
+    checked = gaeb.edit(copy, gaeb.Item, check)
     checked = with_shares(checked, "reviewed invoice", payment)
     checked = exchange.send(
-        checked, ARCHITECT, MAX, "2027-11-12", "Checked invoice roof 2"
+        checked, MAX, HOLZER, "roof", "2027-11-12", "Checked invoice roof 2"
     )
     display.shares(checked.invoice)
-    return checked
 
 
-def build(
-    exchange: Exchange,
-    contracts: Contracts,
-    tiles: gaeb.Document,
-    stages: dict[str, costs.Costs],
-) -> gaeb.Document:
-    """Returns the final costs of the project."""
+def build(exchange: Exchange, stages: dict[str, costs.Costs]) -> None:
+    """The companies do their work, and Max pays for it."""
     display.chapter("4  Construction (LPH 8): the work is done, measured and paid")
-    _order_tiles(exchange, tiles)
-    package = gaeb.WorkPackage([contracts.roof])
-    package.add(_change(exchange, contracts.roof))
-    first = _first_invoice(exchange, package, contracts.roof)
+    _order_tiles(exchange)
+    _change(exchange)
+    _first_invoice(exchange)
 
     display.say(
         "The order of the work matters: first the windows, then the holes for the "
         "ventilation, and then the insulation around both. All use the scaffold of Holzer."
     )
-    finished = [
-        _bill(exchange, contracts.windows, WINDOWS, KLAR, "2027-09-13"),
-        _bill(exchange, contracts.ventilation, VENTILATION, CONSORTIUM, "2027-09-27"),
-        _bill(exchange, contracts.facade, FACADE, PUTZ, "2027-10-18"),
-    ]
-    gutters = _gutters(exchange, contracts.roof)
-    finished.append(_final_invoice(exchange, package, contracts.roof, [first, gutters]))
+    _bill(exchange, "windows", WINDOWS, KLAR, "2027-09-13")
+    _bill(exchange, "ventilation", VENTILATION, CONSORTIUM, "2027-09-27")
+    _bill(exchange, "facade", FACADE, PUTZ, "2027-10-18")
+    _gutters(exchange)
+    _final_invoice(exchange)
 
     display.say("Now it is clear what the renovation has really cost.")
-    actual = costs.add(costs.FEE, *map(costs.of_bill, finished))
+    invoices = [
+        exchange.documents(ARCHITECT, trade, "invoice")[-1] for trade in bills.TRADES
+    ]
+    actual = costs.add(costs.FEE, *map(costs.of_bill, invoices))
     final = planning.cost_document(
         "cost determination",
         costs.title("Final costs"),
         "2027-11-19",
         planning.lump_sums(actual),
     )
-    final = exchange.send(final, ARCHITECT, MAX, "2027-11-19", "Final costs")
+    final = exchange.send(final, ARCHITECT, MAX, "house", "2027-11-19", "Final costs")
     stages["Final costs"] = costs.of_elements(final)
     display.costs(stages, costs.BUDGET)
-    return final
