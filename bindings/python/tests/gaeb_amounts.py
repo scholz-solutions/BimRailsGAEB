@@ -192,7 +192,9 @@ class Bill:
         """Whether the change order does not count, and in a category nothing in it."""
         # The status of an item takes precedence over that of the change order.
         nearest = [node, *node.iterancestors("{*}BoQCtgy")]
-        nearest += self.root.iterfind("{*}BoQInfo")
+        # A cost determination can contain several bills.
+        for bill in node.iterancestors("{*}BoQ"):
+            nearest += bill.iterfind("{*}BoQInfo")
         status = next(filter(None, (text(it, "COStatus") for it in nearest)), None)
         # An order says what is ordered, and that is only what is approved.
         is_open = self.is_order and status not in {None, "Approved"}
