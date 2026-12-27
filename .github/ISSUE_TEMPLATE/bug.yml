@@ -1,0 +1,40 @@
+name: Bug report
+description: The library does something wrong, or another program rejects its files
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be **public**. Please report security problems [privately](https://github.com/scholz-solutions/BimRailsGAEB/security/policy) instead.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What did you do?
+      description: |
+        The shortest code that shows the problem, and the part of the GAEB file that it needs. This helps us the most.
+
+        **GAEB files are often confidential.** Please replace names, addresses, prices and texts first. To attach a file, put it into a ZIP archive. If you cannot share any of it, describe what is special about the file.
+      placeholder: |
+        document = gaeb.Document.from_xml(Path("bid.x84").read_bytes())
+        print(document.bill_of_quantities.totals.total_net)
+
+        <Item ID="A1"><Qty>2</Qty><UP>1.50</UP></Item>
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the whole error message, if there is one. If another program rejects the file, which one, and what does it say?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit of BimRailsGAEB
+      description: In the output of `pip freeze`, or for Rust in `Cargo.lock`.
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: For example the program that wrote the file, or your operating system if the installation fails.

@@ -97,6 +97,9 @@ as GAEB requires.
 [CONTRIBUTING.md](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/CONTRIBUTING.md) explains the development setup and the rules for
 tests. Please report security problems as described in the
 [security policy](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/.github/SECURITY.md).
+Everyone who takes part follows the [code of conduct](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/.github/CODE_OF_CONDUCT.md). The
+[accessibility statement](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/.github/ACCESSIBILITY.md) lists known barriers and says how to
+report others.
 
 ## License
 

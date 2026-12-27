@@ -3,3 +3,7 @@ exclude = ["target", ".venv"]
 
 [MD013]
 enabled = false
+
+# The title of a pull request is its first heading.
+[per-file-ignores]
+".github/PULL_REQUEST_TEMPLATE.md" = ["MD041"]

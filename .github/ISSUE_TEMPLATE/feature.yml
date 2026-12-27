@@ -1,0 +1,20 @@
+name: Feature request
+description: Something that the library should be able to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: task
+    attributes:
+      label: What do you want to do?
+      description: |
+        The task in your work, and where the library does not help with it yet. This issue will be public, so please leave out confidential data.
+
+        Phases that GAEB publishes only as beta are [not supported on principle](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md#beta-phases).
+      placeholder: I check invoices for my clients and want to see which items were billed twice.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Do you have an idea for a solution?
+      description: For example the code that you would like to write, or the place in the GAEB documentation that describes it.
