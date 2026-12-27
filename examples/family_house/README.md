@@ -242,9 +242,9 @@ calculations, and that is what the calculation (52) is for:
    | Plant | 1 h × 22.00 € ÷ 0.8 holes | 27.50 € | 10 % | 30.25 € |
    | **One hole** | | | | **130.33 €** |
 
-3. Brise takes over the costs and checks two things. Do both use the same cost types and
-   markups? And is nothing counted twice? Kern's material includes the sleeve in the wall, so
-   Brise leaves it out.
+3. Brise reads the costs from this file, and also the cost types and markups, because both have to
+   use the same. And nothing may be counted twice: Kern's material includes the sleeve in the
+   wall, so Brise leaves it out.
 
 4. Brise calculates the other items in the same way and sends one bid (84) for both. Both
    calculations stay with the partners. Max sees only 130.33 € for a hole.
@@ -355,7 +355,7 @@ The program compares the costs after every step. DIN 276 has a name for each sta
 | `shared/office.py` | how a party reads its files, and how it sends files to others |
 | `shared/contacts.py` | the address book |
 | `shared/bills.py`, `shared/texts.py` | choosing items, and entering quantities, prices and texts |
-| `shared/calculating.py` | the calculation of prices, which Brise and Kern have agreed on |
+| `shared/calculating.py` | the calculation of prices from the costs |
 | `shared/measuring.py` | quantities by REB 23.003, and invoices for the measured work |
 | `shared/costs.py` | the costs by DIN 276 at each stage |
 | `shared/display.py` | everything that is printed |

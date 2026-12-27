@@ -1,17 +1,10 @@
-"""The calculation of prices (52), as the partners of the consortium have agreed on it."""
+"""The calculation of prices (52): what each item costs, by the types of the costs."""
 
 from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
-from shared.texts import text
-
-COST_TYPES = (
-    gaeb.CostType(key="W", description=text("Wages"), unit="h", markup="22"),
-    gaeb.CostType(key="M", description=text("Material"), markup="12"),
-    gaeb.CostType(key="P", description=text("Plant"), markup="10"),
-)
 
 
 class Cost(NamedTuple):
@@ -27,10 +20,11 @@ def calculate_costs(
     package: gaeb.WorkPackage,
     tender: gaeb.Document,
     costs_of_items: Mapping[str, Sequence[Cost]],
+    cost_types: Sequence[gaeb.CostType],
 ) -> gaeb.Document:
     """The calculation of one partner: what the items that it does cost."""
     calculation, _ = package.create_calculation(tender)
-    bill = calculation.bill_of_quantities.__replace__(cost_types=COST_TYPES)
+    bill = calculation.bill_of_quantities.__replace__(cost_types=cost_types)
     calculation = calculation.__replace__(bill_of_quantities=bill)
     for item in gaeb.find_all(calculation, gaeb.Item):
         if item.full_number not in costs_of_items:

@@ -57,15 +57,16 @@ def _prices(*partners: gaeb.Document) -> dict[str, str]:
 
 
 def bid() -> None:
-    """Brise takes the costs of Kern into its own calculation. Both use the same cost types and
-    markups, and nothing may be counted twice: Kern has the sleeves in its material, so Brise
+    """Brise takes the costs of Kern into its own calculation. It uses the cost types and
+    markups of this file, and nothing may be counted twice: Kern has the sleeves in its material, so Brise
     leaves them out. The unit price of an item is the sum of its last column. Only these prices
     go into the bid. Max and the architect never see the costs.
     """
     package = OFFICE.package("ventilation")
     tender = OFFICE.last("ventilation", "tender")
     drilling = OFFICE.last("ventilation", "calculation")
-    units = calculate_costs(package, tender, COSTS)
+    cost_types = drilling.bill_of_quantities.cost_types
+    units = calculate_costs(package, tender, COSTS, cost_types)
     display.calculation("Calculated by Brise", units)
     offer, _ = package.create_bid(tender)
     offer = fill_in(offer, _prices(drilling, units))
