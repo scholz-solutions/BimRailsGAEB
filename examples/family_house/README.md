@@ -53,28 +53,23 @@ wall and 0.95 for the windows.
 
 ## Who has which documents
 
-There is no common folder. Each party has its own collection of documents, and a file is only in
-the collections of the two parties that exchange it. In the diagram, each box is such a
-collection, and the numbers are the kinds of documents that go along the line:
+Each party has its own collection of documents, and no two parties share one. They only exchange XML
+files, and each of the two keeps its own copy. In the diagram, each box is the collection of one
+party, and the numbers are the kinds of documents that go along the line:
 
 ```mermaid
 flowchart LR
     Institute["<b>Institute</b><br/>costs and standard items"] <-- "50, 80" --> Linden
-    subgraph client["Project of Max"]
-        Linden["<b>Linden</b><br/>architect"] <-- "31, 51, 81, 82, 83Z, 89" --> Max["<b>Max</b><br/>client"]
-    end
-    subgraph roof["Holzer's own project"]
-        Holzer["<b>Holzer</b><br/>roof"] <-- "93, 94, 96, 97" --> Nord["<b>Nord</b><br/>supplier"]
-        Holzer <-- "86, 31, 89B" --> Spengler["<b>Spengler</b><br/>subcontractor"]
-    end
-    subgraph ventilation["Brise's own project"]
-        Brise["<b>Brise</b><br/>ventilation"] <-- "83, 52" --> Kern["<b>Kern</b><br/>partner in the consortium"]
-    end
+    Linden["<b>Linden</b><br/>architect"] <-- "31, 51, 81, 82, 83Z, 89" --> Max["<b>Max</b><br/>client"]
+    Holzer["<b>Holzer</b><br/>roof"] <-- "93, 94, 96, 97" --> Nord["<b>Nord</b><br/>supplier"]
+    Holzer <-- "86, 31, 89B" --> Spengler["<b>Spengler</b><br/>subcontractor"]
+    Brise["<b>Brise</b><br/>ventilation"] <-- "83, 52" --> Kern["<b>Kern</b><br/>partner in the consortium"]
     Max <-- "83, 84, 86, 87, 31, 89" --> Holzer
     Max <-- "83, 84, 86, 31, 89,<br/>83Z, 84Z, 86ZR, 86ZE" --> Brise
     Max <-- "83, 84, 86, 31, 89" --> Klar["<b>Klar</b><br/>windows"]
     Max <-- "83, 85, 86, 31, 89" --> Putz["<b>Putz</b><br/>facade"]
-    Max <-- "83, 84" --> Losers["<b>Kessler</b> and <b>Span</b><br/>no order"]
+    Max <-- "83, 84" --> Kessler["<b>Kessler</b><br/>roof, no order"]
+    Max <-- "83, 84" --> Span["<b>Span</b><br/>windows, no order"]
 ```
 
 - **Max and Linden** are two parties. As in the
@@ -85,9 +80,9 @@ flowchart LR
   architect gets a copy of each of these files, and gives back the checked invoice. GAEB does not
   describe this. In the example, it is an agreement between the two.
 - **The companies** know only their own trade. None of them sees the bids of the others.
-- **Holzer and Brise** each have a project of their own behind their bid. A file inside it never
-  gets to Max: what the tiles cost, what the subcontractor charges, and how the partner
-  calculates.
+- **Holzer and Brise** also exchange files with their own partners: Holzer with the supplier Nord and
+  the subcontractor Spengler, and Brise with Kern. Max never gets these files, so he does not know
+  what the tiles cost, what the subcontractor charges, and how the partner calculates.
 
 In the code, each party has an `Office` with a folder, such as `output/brise/`. In it, there is a
 folder for each work, such as `ventilation/`. The code of a party starts with its steps, and ends with
@@ -126,10 +121,8 @@ Max wants to know if his money is enough.
 ```mermaid
 sequenceDiagram
     participant Institute
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
+    participant Linden
+    participant Max
     Institute->>Linden: 50 Cost catalogue
     Linden->>Max: 51 Rough estimate
     Linden->>Max: 51 Cost calculation
@@ -148,10 +141,8 @@ The architect draws every detail (Ausführungsplanung, LPH 5) and then describes
 ```mermaid
 sequenceDiagram
     participant Institute
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
+    participant Linden
+    participant Max
     Institute->>Linden: 80 Item library
     Linden->>Max: 31 Planned quantities
     Linden->>Max: 81 Specification
@@ -174,14 +165,10 @@ The roof, without the losing bid:
 
 ```mermaid
 sequenceDiagram
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
-    box rgba(205, 133, 63, 0.2) Holzer's own project
-        participant Holzer
-        participant Nord
-    end
+    participant Linden
+    participant Max
+    participant Holzer
+    participant Nord
     Max->>Holzer: 83 Tender
     Holzer->>Nord: 93 Price inquiry
     Nord->>Holzer: 94 Quotation
@@ -196,14 +183,10 @@ The ventilation, with the two partners:
 
 ```mermaid
 sequenceDiagram
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
-    box rgba(205, 133, 63, 0.2) Brise's own project
-        participant Brise
-        participant Kern
-    end
+    participant Linden
+    participant Max
+    participant Brise
+    participant Kern
     Max->>Brise: 83 Tender
     Brise->>Kern: 83 Tender for the partner
     Kern->>Brise: 52 Calculation of the drilling
@@ -264,15 +247,11 @@ The roof has the most files. The other trades only measure once and send one inv
 
 ```mermaid
 sequenceDiagram
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
-    box rgba(205, 133, 63, 0.2) Holzer's own project
-        participant Holzer
-        participant Nord
-        participant Spengler
-    end
+    participant Linden
+    participant Max
+    participant Holzer
+    participant Nord
+    participant Spengler
     Holzer->>Nord: 96 Purchase order
     Nord->>Holzer: 97 Its confirmation
     Linden->>Max: 81 Repair of the rafters
@@ -313,10 +292,8 @@ rarely write one, but the documents are the same.
 ```mermaid
 sequenceDiagram
     participant Institute
-    box rgba(70, 130, 180, 0.2) Project of Max
-        participant Linden
-        participant Max
-    end
+    participant Linden
+    participant Max
     participant Brise
     Linden->>Institute: 50 Costs per unit
     Linden->>Max: 83Z Draft of the tender
