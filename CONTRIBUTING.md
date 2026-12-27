@@ -1,5 +1,7 @@
 # Contributing
 
+Everyone who takes part follows the [code of conduct](.github/CODE_OF_CONDUCT.md).
+
 ## Setup
 
 The easiest way is the dev container: open the repository in VS Code and choose

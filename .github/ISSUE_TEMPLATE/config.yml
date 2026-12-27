@@ -1,0 +1,7 @@
+# Questions and everything else without a form of its own use a blank issue. GitHub adds
+# the link to the security policy by itself.
+blank_issues_enabled: true
+contact_links:
+  - name: User guide
+    url: https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/guide.md
+    about: How to use the library, with examples. If it does not answer your question, open a blank issue.
