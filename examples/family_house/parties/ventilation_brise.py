@@ -1,153 +1,145 @@
-"""Brise, the ventilation company: leads the consortium with Kern, and does the service."""
+"""Brise, a ventilation company: leads the consortium with Kern, and does the service later."""
 
 from decimal import Decimal
 
 import bimrails_gaeb as gaeb
 from shared import display
-from shared.bills import fill_in, sign
-from shared.calculating import Cost, calculate_costs
+from shared.approaches import Approach, enter_approaches
+from shared.bills import change, complete_bid
 from shared.contacts import BRISE, CONSORTIUM, KERN, MAX
-from shared.measuring import calculation, measure, remark, with_details, with_shares
-from shared.office import Office
+from shared.folders import Folder
+from shared.invoicing import complete_invoice
+from shared.measuring import enter_measurements, row
 
-OFFICE = Office(BRISE)
+VENTILATION = Folder(BRISE, "ventilation")
+SERVICE = Folder(BRISE, "service")
 
 
 def ask_partner() -> None:
-    """Brise cannot drill the holes through the wall. So it bids together with Kern, as a
-    consortium (Bietergemeinschaft) that Brise leads. Kern gets the tender.
+    """Brise cannot drill holes through walls. So it bids together with Kern as a consortium
+    (Bietergemeinschaft), and gives Kern a copy of the tender.
     """
-    tender = OFFICE.last("ventilation", "tender")
-    subject = "Tender for partner Kern"
-    OFFICE.send(tender, KERN, "ventilation", "2027-05-24", subject)
+    tender = VENTILATION.last("tender")
+    VENTILATION.send(tender, KERN, "2027-05-24", "Tender for partner Kern")
 
 
 def bid() -> None:
-    """Brise takes the costs of Kern into its own calculation. It uses the cost types and
-    markups of this file, and nothing may be counted twice: Kern has the sleeves in its
-    material, so Brise leaves them out. The unit price of an item is the sum of its last column. Only these prices
-    go into the bid. Max and the architect never see the costs.
+    """Brise calculates the other items with the cost types and markups of Kern. The bid contains
+    only the unit prices, so Max does not see the costs.
     """
-    package = OFFICE.package("ventilation")
-    tender = OFFICE.last("ventilation", "tender")
-    drilling = OFFICE.last("ventilation", "calculation")
-    cost_types = drilling.bill_of_quantities.cost_types
-    units = calculate_costs(package, tender, COSTS, cost_types)
+    tender = VENTILATION.last("tender")
+    drilling = VENTILATION.last("calculation")
+    draft, _ = VENTILATION.package().create_calculation(tender)
+    units = enter_approaches(draft, APPROACHES, drilling.bill_of_quantities.cost_types)
     display.calculation("Calculated by Brise", units)
-    offer, _ = package.create_bid(tender)
-    offer = fill_in(offer, _prices(drilling, units))
-    offer = sign(offer, CONSORTIUM, "Brise Duo, heat recovery 82 %")
-    OFFICE.send(offer, MAX, "ventilation", "2027-06-14", "Bid ventilation")
+
+    prices = _unit_prices(drilling) | _unit_prices(units)
+    draft, _ = VENTILATION.package().create_bid(tender)
+    offer = complete_bid(
+        draft, CONSORTIUM, prices, product="Brise Duo, heat recovery 82 %"
+    )
+    VENTILATION.send(offer, MAX, "2027-06-14", "Bid ventilation")
 
 
 def measure_work() -> None:
     """After the windows, Kern drills the holes and Brise installs the units."""
-    package = OFFICE.package("ventilation")
-    order = OFFICE.last("ventilation", "order")
-    measured = measure(package, order, DONE, CONSORTIUM)
-    OFFICE.send(measured, MAX, "ventilation", "2027-09-27", "Measurement ventilation")
+    order = VENTILATION.last("order")
+    draft, _ = VENTILATION.package().create_quantity_determination(order)
+    measured = enter_measurements(draft, DONE, CONSORTIUM, ("2027-09-13", "2027-09-24"))
+    VENTILATION.send(measured, MAX, "2027-09-27", "Measurement ventilation")
 
 
-def bill_work() -> None:
+def send_invoice() -> None:
     """The consortium sends one invoice for the work of both."""
-    package = OFFICE.package("ventilation")
-    order = OFFICE.last("ventilation", "order")
-    measured = OFFICE.last("ventilation", "quantity determination")
-    invoice, _ = package.create_invoice(order, [measured])
-    invoice = with_shares(invoice, "final account")
-    invoice = with_details(
-        invoice, CONSORTIUM, [measured], "Brise-2027-1", "2027-09-27"
+    order = VENTILATION.last("order")
+    measured = VENTILATION.last("quantity determination")
+    draft, _ = VENTILATION.package().create_invoice(order, [measured])
+    invoice = complete_invoice(
+        draft, CONSORTIUM, [measured], "Brise-2027-1", "2027-09-27"
     )
-    OFFICE.send(invoice, MAX, "ventilation", "2027-09-27", "Invoice ventilation")
+    VENTILATION.send(invoice, MAX, "2027-09-27", "Invoice ventilation")
 
 
 def bid_for_service() -> None:
     """Brise wants 4 % less than the prices of the tender, and names its hourly rate."""
-    tender = OFFICE.last("service", "time contract tender")
-    offer, _ = OFFICE.package("service").create_bid(tender)
+    tender = SERVICE.last("time contract tender")
+    draft, _ = SERVICE.package().create_bid(tender)
 
-    def answer(item: gaeb.Item) -> gaeb.Item:
-        if item.full_number == "09.0010":
+    def enter_markup(title: gaeb.Category) -> gaeb.Category:
+        return title.__replace__(markup="-4" if title.number == "08" else "0")
+
+    def enter_rate(item: gaeb.Item) -> gaeb.Item:
+        if item.full_number == HOURLY_WORK:
             return item.__replace__(price=gaeb.Price(unit="58.00"))
         return item.__replace__(markup="0")
 
-    offer = gaeb.edit(offer, gaeb.Item, answer)
-    offer = gaeb.edit(
-        offer,
-        gaeb.Category,
-        lambda it: it.__replace__(markup="-4" if it.number == "08" else "0"),
-    )
-    offer = offer.__replace__(
-        contractor=BRISE.as_partner(),
-        award=offer.award.__replace__(bid_date="2028-01-28"),
-    )
-    OFFICE.send(offer, MAX, "service", "2028-01-28", "Bid service")
+    offer = gaeb.edit(draft, gaeb.Category, enter_markup)
+    offer = gaeb.edit(offer, gaeb.Item, enter_rate)
+    offer = change(offer, gaeb.AwardInfo, bid_date="2028-01-28")
+    offer = offer.__replace__(contractor=BRISE.as_partner())
+    SERVICE.send(offer, MAX, "2028-01-28", "Bid service")
 
 
 def measure_service() -> None:
     """Brise replaces the filters and cleans the units."""
-    package = OFFICE.package("service")
-    call = OFFICE.last("service", "call order")
-    period = ("2028-10-12", "2028-10-12")
-    measured = measure(package, call, SERVICE_DONE, BRISE, period)
-    OFFICE.send(measured, MAX, "service", "2028-10-13", "Measurement service")
+    call = SERVICE.last("call order")
+    draft, _ = SERVICE.package().create_quantity_determination(call)
+    measured = enter_measurements(
+        draft, SERVICE_DONE, BRISE, ("2028-10-12", "2028-10-12")
+    )
+    SERVICE.send(measured, MAX, "2028-10-13", "Measurement service")
 
 
-def bill_service() -> None:
+def send_service_invoice() -> None:
     """The prices of the invoice come from the time contract."""
-    package = OFFICE.package("service")
-    call = OFFICE.last("service", "call order")
-    measured = OFFICE.last("service", "quantity determination")
-    invoice, _ = package.create_invoice(call, [measured])
-    invoice = _with_titles_of(OFFICE.last("service", "time contract"), invoice)
-    invoice = with_shares(invoice, "final account")
-    invoice = with_details(invoice, BRISE, [measured], "Brise-2028-1", "2028-10-16")
-    OFFICE.send(invoice, MAX, "service", "2028-10-16", "Invoice service")
+    contract = SERVICE.last("time contract")
+    call = SERVICE.last("call order")
+    measured = SERVICE.last("quantity determination")
+    draft, _ = SERVICE.package().create_invoice(call, [measured])
+    draft = _with_titles_of(contract, draft)
+    invoice = complete_invoice(draft, BRISE, [measured], "Brise-2028-1", "2028-10-16")
+    SERVICE.send(invoice, MAX, "2028-10-16", "Invoice service")
     display.invoice(invoice)
 
 
-def _prices(*partners: gaeb.Document) -> dict[str, str]:
-    """The unit prices that follow from the calculations of all partners."""
-    result = {}
-    for partner in partners:
-        markups = {
-            it.key: 1 + Decimal(it.markup) / 100
-            for it in partner.bill_of_quantities.cost_types
-        }
-        for item in gaeb.find_all(partner, gaeb.Item):
-            price = sum(
-                Decimal(it.value) * markups[it.cost_type] for it in item.cost_approaches
-            )
-            result[item.full_number] = f"{price:.2f}"
-    return result
+def _unit_prices(calculation: gaeb.Document) -> dict[str, str]:
+    """The price of each item: the sum of its costs with their markups."""
+    markups = {
+        it.key: 1 + Decimal(it.markup) / 100
+        for it in calculation.bill_of_quantities.cost_types
+    }
+    return {
+        item.full_number: f"{sum(Decimal(it.value) * markups[it.cost_type] for it in item.cost_approaches):.2f}"
+        for item in gaeb.find_all(calculation, gaeb.Item)
+    }
 
 
 def _with_titles_of(contract: gaeb.Document, invoice: gaeb.Document) -> gaeb.Document:
-    """Adds the titles, for which the file of a call order has no place."""
-    titles = {it.number: it.title for it in gaeb.find_all(contract, gaeb.Category)}
-    bill = invoice.bill_of_quantities.__replace__(text_completeness="AllTxt")
+    """Adds the names of the titles, which a call order does not contain."""
+    names = {it.number: it.title for it in gaeb.find_all(contract, gaeb.Category)}
+    invoice = change(invoice, gaeb.BillOfQuantities, text_completeness="AllTxt")
     return gaeb.edit(
-        invoice.__replace__(bill_of_quantities=bill),
-        gaeb.Category,
-        lambda category: category.__replace__(title=titles[category.number]),
+        invoice, gaeb.Category, lambda it: it.__replace__(title=names[it.number])
     )
 
 
-COSTS = {
-    "08.0020": (Cost("W", "2.5", "52.00"), Cost("M", "1", "452.00")),
-    "08.0030": (Cost("W", "1.5", "52.00"), Cost("M", "1", "132.00")),
-    "08.0040": (Cost("W", "10", "52.00"), Cost("M", "1", "260.00")),
-    "08.0050": (Cost("W", "5", "52.00"),),
+# The material of Kern contains the sleeves in the wall, so they are not in here.
+APPROACHES = {
+    "08.0020": (Approach("W", "2.5", "52.00"), Approach("M", "1", "452.00")),
+    "08.0030": (Approach("W", "1.5", "52.00"), Approach("M", "1", "132.00")),
+    "08.0040": (Approach("W", "10", "52.00"), Approach("M", "1", "260.00")),
+    "08.0050": (Approach("W", "5", "52.00"),),
 }
 DONE = {
-    "08.0010": (calculation("8", "0001A0"),),
-    "08.0020": (calculation("6", "0002A0"),),
-    "08.0030": (calculation("2", "0003A0"),),
-    "08.0040": (calculation("1", "0004A0"),),
-    "08.0050": (calculation("1", "0005A0"),),
+    "08.0010": row(1, "8"),
+    "08.0020": row(2, "6"),
+    "08.0030": row(3, "2"),
+    "08.0040": row(4, "1"),
+    "08.0050": row(5, "1"),
 }
+HOURLY_WORK = "09.0010"
 SERVICE_DONE = {
-    "08.0060": (calculation("6+2", "0001A0"),),
-    "08.0070": (calculation("6", "0002A0"),),
-    "09.0010": (remark("Unit in the bedroom was noisy"), calculation("1.5", "0003A0")),
+    "08.0060": row(1, "6+2"),
+    "08.0070": row(2, "6"),
+    "09.0010": row(3, "1.5", "Unit in the bedroom was noisy"),
 }

@@ -1,19 +1,22 @@
-"""Kessler, a roofer: bids for the roof, but does not win."""
+"""Kessler, a roofer: bids for the roof, but does not get the order."""
 
 import bimrails_gaeb as gaeb
-from shared.bills import fill_in, sign
+from shared.bills import change, complete_bid
 from shared.contacts import KESSLER, MAX
-from shared.office import Office
+from shared.folders import Folder
 
-OFFICE = Office(KESSLER)
+ROOF = Folder(KESSLER, "roof")
 
 
 def bid() -> None:
-    """The program of Kessler can only read version 3.2, so the tender came in this version."""
-    offer, _ = OFFICE.package("roof").create_bid(OFFICE.last("roof", "tender"))
-    offer = gaeb.edit(offer, gaeb.MarkupItem, lambda it: it.__replace__(markup="1.5"))
-    offer = sign(fill_in(offer, PRICES), KESSLER, "Red clay tile, own stock")
-    OFFICE.send(offer, MAX, "roof", "2027-06-14", "Bid roof Kessler")
+    """Kessler enters its prices. Its program can only read version 3.2, so Max has sent the
+    tender in this version.
+    """
+    tender = ROOF.last("tender")
+    draft, _ = ROOF.package().create_bid(tender)
+    offer = complete_bid(draft, KESSLER, PRICES, product="Red clay tile, own stock")
+    offer = change(offer, gaeb.MarkupItem, markup="1.5")
+    ROOF.send(offer, MAX, "2027-06-14", "Bid roof Kessler")
 
 
 PRICES = {

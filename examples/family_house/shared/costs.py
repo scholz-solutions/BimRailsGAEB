@@ -1,7 +1,7 @@
 """The cost groups and stages of DIN 276, and documents with costs."""
 
-from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
+from itertools import groupby
 from typing import Any
 
 import bimrails_gaeb as gaeb
@@ -10,7 +10,7 @@ from shared.texts import text
 VAT = "19"
 EURO = gaeb.Currency(code="EUR", name="Euro")
 
-# How DIN 276 calls each stage.
+# What DIN 276 calls each stage.
 STAGES = {
     "Rough estimate": "Kostenschätzung",
     "Cost calculation": "Kostenberechnung",
@@ -36,33 +36,31 @@ GROUPS = {
     "400": "Technical systems",
     "430": "Ventilation",
     "431": "Ventilation systems",
-    "700": "Fees",
-    "730": "Architect",
+    "700": "Additional costs",
+    "730": "Planning by the architect",
 }
 CATALOGUE = gaeb.Catalogue(
     id="DIN276", kind="cost group DIN 276 2018-12", name="DIN 276", assignment="Unique"
 )
 
 
-def assign(group: str) -> tuple[gaeb.CatalogueAssignment, ...]:
-    """The assignment of an item to a cost group."""
+def cost_group(group: str) -> tuple[gaeb.CatalogueAssignment, ...]:
+    """The cost group of an item, for its `catalogue_assignments`."""
     return (gaeb.CatalogueAssignment(catalogue_id=CATALOGUE.id, code=group),)
 
 
-def _section(number: str, entries: Iterable[gaeb.CostEntry]) -> gaeb.CostEntry:
-    """A cost group with what is in it."""
+def _section(number: str, content: tuple[gaeb.CostEntry, ...]) -> gaeb.CostEntry:
     return gaeb.CostEntry.Section(
         gaeb.CostSection(
             id=f"group-{number}",
             full_number=number,
             title=text(GROUPS[number]),
-            content=tuple(entries),
+            content=content,
         )
     )
 
 
 def _element(number: str, fields: Mapping[str, Any]) -> gaeb.CostEntry:
-    """A cost group with a price."""
     title = text(GROUPS[number])
     return gaeb.CostEntry.Element(
         gaeb.CostElement(
@@ -71,21 +69,19 @@ def _element(number: str, fields: Mapping[str, Any]) -> gaeb.CostEntry:
     )
 
 
-def tree(elements: Mapping[str, Mapping[str, Any]]) -> tuple[gaeb.CostEntry, ...]:
-    """The elements in the cost groups above them, such as 363 in 360 in 300."""
-    entries = {number: _element(number, it) for number, it in elements.items()}
-    for zeros in (1, 2):
-        above = defaultdict(list)
-        for number, entry in entries.items():
-            above[number[:-zeros] + "0" * zeros].append((number, entry))
-        entries = {
-            # An element of this level has nothing below it.
-            group: below[0][1]
-            if below[0][0] == group
-            else _section(group, (entry for _, entry in below))
-            for group, below in above.items()
-        }
-    return tuple(entries.values())
+def nest_groups(
+    elements: Mapping[str, Mapping[str, Any]], digits: int = 1
+) -> tuple[gaeb.CostEntry, ...]:
+    """Puts each cost group into the ones above it, such as 363 into 360 into 300."""
+    entries = []
+    for prefix, below in groupby(sorted(elements), key=lambda it: it[:digits]):
+        group, numbers = prefix.ljust(3, "0"), list(below)
+        if numbers == [group]:
+            entries.append(_element(group, elements[group]))
+        else:
+            content = {number: elements[number] for number in numbers}
+            entries.append(_section(group, nest_groups(content, digits + 1)))
+    return tuple(entries)
 
 
 def cost_document(
@@ -102,6 +98,6 @@ def cost_document(
         price_date=date,
         currency=EURO,
         totals=gaeb.Totals(vat_percent=VAT),
-        content=tree(elements),
+        content=nest_groups(elements),
     )
     return gaeb.Document(version="3.4", kind=kind, cost_determination=determination)

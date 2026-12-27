@@ -1,42 +1,43 @@
-"""Spengler, the subcontractor of Holzer: installs the gutters."""
+"""Spengler, a subcontractor of Holzer: installs the gutters."""
 
 import bimrails_gaeb as gaeb
 from shared.contacts import HOLZER, SPENGLER
-from shared.measuring import calculation, measure
-from shared.office import Office
+from shared.folders import Folder
+from shared.measuring import enter_measurements, row
 
-OFFICE = Office(SPENGLER)
+GUTTERS = Folder(SPENGLER, "gutters")
 
 
 def measure_work() -> None:
-    """Spengler installs and measures the gutters."""
-    package = OFFICE.package("gutters")
-    order = OFFICE.last("gutters", "order")
-    period = ("2027-10-20", "2027-10-22")
-    measured = measure(package, order, DONE, SPENGLER, period)
-    OFFICE.send(measured, HOLZER, "gutters", "2027-10-22", "Measurement gutters")
-
-
-def bill_work() -> None:
-    """Between two companies, an e-invoice is the rule. It has no place for the bill of
-    quantities, so a supplement goes with it.
+    """Spengler mounts the gutters before the tiles, and the downpipes at the end, because they are
+    fixed to the insulated wall.
     """
-    package = OFFICE.package("gutters")
-    order = OFFICE.last("gutters", "order")
-    measured = OFFICE.last("gutters", "quantity determination")
+    order = GUTTERS.last("order")
+    draft, _ = GUTTERS.package().create_quantity_determination(order)
+    measured = enter_measurements(draft, DONE, SPENGLER, ("2027-08-30", "2027-10-22"))
+    GUTTERS.send(measured, HOLZER, "2027-10-22", "Measurement gutters")
+
+
+def send_invoice_supplement() -> None:
+    """Spengler sends an e-invoice, which is not a GAEB file and not part of this example. It has
+    no place for the bill of quantities, so this supplement goes with it.
+    """
+    order = GUTTERS.last("order")
+    measured = GUTTERS.last("quantity determination")
+    draft, _ = GUTTERS.package().create_invoice_supplement(order, [measured])
     period = measured.bill_of_quantities.quantity_determination
-    supplement, _ = package.create_invoice_supplement(order, [measured])
-    details = (supplement.invoice or gaeb.Invoice()).__replace__(
+    invoice = gaeb.Invoice(
         number="S-2027-412",
         service_start=period.service_start,
         service_end=period.service_end,
         issuer=SPENGLER.as_issuer(),
     )
-    supplement = supplement.__replace__(invoice=details)
-    OFFICE.send(supplement, HOLZER, "gutters", "2027-10-25", "Supplement gutters")
+    supplement = draft.__replace__(invoice=invoice)
+    GUTTERS.send(supplement, HOLZER, "2027-10-25", "Supplement gutters")
 
 
+# Holzer uses the numbers up to 22. Both measurements go into the same invoice.
 DONE = {
-    "05.0020": (calculation("2*9.8", "0031A0"),),
-    "05.0030": (calculation("4*5.1", "0032A0"),),
+    "05.0020": row(31, "2*9.8"),
+    "05.0030": row(32, "4*5.1"),
 }

@@ -3323,7 +3323,7 @@ class MasterAgreement:
     @property
     def minimum_markup(self, /) -> str | None:
         """
-        Markup for very small orders, in percent.
+        Surcharge for very small orders (Kleinstauftragszuschlag), as an amount.
         """
     @property
     def minimum_value(self, /) -> str | None:
