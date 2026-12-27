@@ -75,6 +75,7 @@ impl Document {
     ///
     /// This is rewritten and not reported:
     ///
+    /// - the cash discounts of an order, which are the terms of payment in an invoice
     /// - lists in the long texts of a time contract
     /// - the bill of quantities, which is inside the cost determination if the kind has
     ///   one. It is moved out of it only if it is the only one. It takes the currency along
@@ -111,10 +112,13 @@ impl Document {
         let is_new_invoice = kind.is_invoice() && !self.kind.is_invoice();
         (self.version, self.kind) = (version, kind);
         move_bill(self);
-        if is_new_invoice && let Some(bill) = &mut self.bill_of_quantities {
-            let path = Path::Field(&Path::Document, "bill_of_quantities");
-            discounts_to_percent(bill, &path, &mut changes);
-            bill_marked_quantities(bill);
+        if is_new_invoice {
+            move_cash_discounts(self);
+            if let Some(bill) = &mut self.bill_of_quantities {
+                let path = Path::Field(&Path::Document, "bill_of_quantities");
+                discounts_to_percent(bill, &path, &mut changes);
+                bill_marked_quantities(bill);
+            }
         }
         if is_new_kind && kind == DocumentKind::CallOrder {
             refer_to_contract(self);
@@ -419,6 +423,16 @@ fn move_bill(document: &mut Document) {
         }
         bill.take_catalogues(&costs.catalogues);
         document.bill_of_quantities = Some(bill);
+    }
+}
+
+/// Moves the cash discounts that were agreed in the award to the invoice.
+fn move_cash_discounts(document: &mut Document) {
+    if let Some(award) = &mut document.award
+        && !award.cash_discounts.is_empty()
+    {
+        let invoice = document.invoice.get_or_insert_default();
+        invoice.cash_discounts = std::mem::take(&mut award.cash_discounts);
     }
 }
 

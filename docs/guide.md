@@ -605,6 +605,9 @@ The package also takes into account:
 
 - **Change orders:** the orders that you added after this one add or replace items, as
   [described above](#change-orders).
+- **Cash discounts (Skonto):** the parties agree on them once. The invoice gets those of the main
+  order, as `invoice.cash_discounts`, and they also apply to the change orders. Remove them if
+  they are only for the final invoice, because GAEB has no field for this.
 - **Earlier invoices:** `previous_invoices` contains the number, date, kind and totals of each
   invoice in the package.
 - **Discounts:** a discount that is an amount becomes a percentage, so that a partial invoice
