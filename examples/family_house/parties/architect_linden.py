@@ -1,9 +1,10 @@
 """Linden, the architect: plans, describes the work, compares the bids, checks the bills."""
 
-from collections.abc import Mapping
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from math import ceil
-from typing import Any
+from typing import Any, TypeAlias
 
 import bimrails_gaeb as gaeb
 from shared import bills, costs, display
@@ -13,93 +14,9 @@ from shared.office import Office
 from shared.texts import describe, text
 
 OFFICE = Office(ARCHITECT)
-# The architect gets a fixed fee. It is in no bill of quantities.
-FEE: costs.Costs = {"730": Decimal(11_000)}
 
-# The size of the house: outer walls with windows, roof, scaffold, ventilation units.
-SIZES = {"330": "205", "360": "124", "390": "236", "430": "8"}
-
-# The final design by the third level of DIN 276: unit, quantity, price.
-FINAL_DESIGN = {
-    "334": ("St", "13", "1080"),
-    "335": ("m2", "185", "150"),
-    "361": ("m", "151", "28"),
-    "362": ("St", "2", "1150"),
-    "363": ("m2", "123.48", "168"),
-    "391": ("psch", "1", "1800"),
-    "392": ("m2", "236", "13"),
-    "394": ("m2", "124", "24"),
-    "396": ("t", "7", "110"),
-    "431": ("St", "8", "900"),
-}
-ROOF_AREA = gaeb.Property(
-    id="roof-area", name="Roof area, two sides", formula="2*9.8*6.3", unit="m2"
-)
-PROJECT = gaeb.Project(
-    name="House Mustermann",
-    title="Renovation of a family house",
-    currency=costs.EURO,
-    alternative_bids_allowed="Yes",
-)
-
-# What the house needs: the number of the standard item, and the quantity as a calculation
-# with the measures from the drawings.
-HOUSE = {
-    "01.0010": "1",
-    "01.0020": "2*(11+9)*5.9",
-    "01.0030": "2*(11+9)*5.9*8",
-    "02.0010": "2*9.8*6.3",
-    "02.0020": "2*9.8*6.3*0.055",
-    "03.0010": "2*12*6.3",
-    "03.0020": "2*8.9*5.7",
-    "03.0030": "2*8.9*5.7",
-    "03.0040": "2*9.8*6.3",
-    "03.0050": "2*9.8",
-    "04.0010": "2*9.8*6.3",
-    "04.0020": "2*9.8*6.3",
-    "04.0030": "9.8",
-    "04.0040": "2",
-    "05.0010": "2*9.8",
-    "05.0020": "2*9.8",
-    "05.0030": "4*4.9",
-    "06.0010": "13",
-    "06.0020": "12",
-    "06.0030": "1",
-    "06.0040": "12",
-    "07.0010": "36.2*4.9+8.9*3.6-26.1",
-    "07.0020": "15",
-    "07.0030": "36.2*4.9+8.9*3.6-26.1",
-    "07.0040": "12*4.1+6.3",
-    "07.0050": "36.2*0.5",
-    "07.0060": "36.2*4.9+8.9*3.6-26.1",
-    "07.0070": "36.2*4.9+8.9*3.6-26.1",
-    "08.0010": "8",
-    "08.0020": "6",
-    "08.0030": "2",
-    "08.0040": "1",
-    "08.0050": "1",
-    "09.0010": "20",
-}
-# What the service of the ventilation needs.
-SERVICE = ("08.0060", "08.0070", "09.0010")
-
-
-def costs_at_each_stage() -> dict[str, costs.Costs]:
-    """The costs that follow from the files so far, by the stages of DIN 276."""
-    stages = {
-        it.cost_determination.title: costs.of_elements(it)
-        for it in OFFICE.documents("house", "cost determination")
-    }
-    for estimate in OFFICE.documents("house", "cost estimate"):
-        stages[costs.title("Priced bill")] = costs.add(FEE, costs.of_bill(estimate))
-    # The first order of each trade is the contract, and later ones are changes.
-    orders = [OFFICE.documents(it, "order")[0] for it in OFFICE.works("order")]
-    if orders:
-        parts = map(costs.of_bill, orders)
-        stages[costs.title("Contracts")] = costs.add(FEE, *parts)
-    return {
-        it: stages[costs.title(it)] for it in costs.STAGES if costs.title(it) in stages
-    }
+# Net costs by cost group.
+Costs: TypeAlias = dict[str, Decimal]
 
 
 def estimate_costs() -> None:
@@ -119,9 +36,9 @@ def estimate_costs() -> None:
     estimate = gaeb.edit(estimate, gaeb.CostElement, multiply)
     determination = estimate.cost_determination
     determination = determination.__replace__(
-        title=costs.title("Rough estimate"),
+        title=_title("Rough estimate"),
         kind="cost estimation",
-        content=(*determination.content, *costs.tree(costs.lump_sums(FEE))),
+        content=(*determination.content, *costs.tree(_lump_sums(FEE))),
     )
     estimate = estimate.__replace__(cost_determination=determination)
     OFFICE.send(estimate, MAX, "house", "2027-01-25", "Rough estimate")
@@ -144,74 +61,39 @@ def calculate_costs() -> None:
     }
     document = costs.cost_document(
         "cost determination",
-        costs.title("Cost calculation"),
+        _title("Cost calculation"),
         "2027-03-15",
-        elements | costs.lump_sums(FEE),
+        elements | _lump_sums(FEE),
     )
     OFFICE.send(document, MAX, "house", "2027-03-15", "Cost calculation")
     area = gaeb.find_all(document, gaeb.Property)[0]
     display.say(f"{area.name}: {area.formula} = {area.value} {area.unit}")
-    display.costs(costs_at_each_stage(), costs.BUDGET)
+    display.costs(costs_at_each_stage(), BUDGET)
 
 
-def _open_questions(document: gaeb.Document) -> gaeb.Document:
-    """Marks what is not decided yet, and adds a markup for the work at the chimney."""
-    alternatives = {
-        "05.0010": gaeb.Alternative(group="1", number="0"),
-        "05.0020": gaeb.Alternative(group="1", number="1"),
-    }
-    provisional = {"07.0020": "WithoutTotal", "09.0010": "WithTotal"}
-
-    def mark(item: gaeb.Item) -> gaeb.Item:
-        number = item.full_number
-        flags = item.flags.__replace__(provisional=provisional.get(number))
-        return item.__replace__(flags=flags, alternative=alternatives.get(number))
-
-    document = gaeb.edit(document, gaeb.Item, mark)
-    chimney = gaeb.MarkupItem(
-        number="0050",
-        kind="AllInCat",
-        markup="2",
-        description=describe(
-            "Markup for the chimney",
-            "For all items of this title, because the tiles around it have to be cut.",
-        ),
-        catalogue_assignments=costs.assign("363"),
-    )
-    (covering,) = (
-        it for it in gaeb.find_all(document, gaeb.Category) if it.number == "04"
-    )
-    return document.insert_entry(gaeb.Entry.MarkupItem(chimney), into=covering.id)
-
-
-def describe_work() -> None:
+def plan_quantities() -> None:
     """The architect draws every detail, such as how the windows sit in the insulation
     (Ausführungsplanung, LPH 5), and chooses the standard items that the house needs. The
     quantities come from the drawings. Every calculation goes into a file of its own
-    (Mengenermittlung, 31), so that everybody can check it later. The bill gets the results,
-    rounded up.
+    (Mengenermittlung, 31), so that everybody can check it later.
     """
-    library = OFFICE.last("house", "catalogue")
-    package = OFFICE.package("house")
-    specification, _ = package.create_specification(library)
-    specification = _open_questions(
-        bills.select(specification, "house", PROJECT.title, HOUSE)
-    )
-    specification = specification.__replace__(project=PROJECT)
     rows = {
         number: (calculation(expression, f"{row:04}A0"),)
         for row, (number, expression) in enumerate(HOUSE.items(), start=1)
     }
-    planned = measure(package, specification, rows, ARCHITECT)
+    planned = measure(OFFICE.package("house"), _items_of_house(), rows, ARCHITECT)
     OFFICE.send(planned, MAX, "house", "2027-05-03", "Planned quantities")
-
-    planned = OFFICE.last("house", "quantity determination")
     display.quantities("Planned by the architect", planned)
+
+
+def describe_work() -> None:
+    """The specification has the text of each item, and the planned quantities, rounded up."""
+    planned = OFFICE.last("house", "quantity determination")
     quantities = {
         it.full_number: str(ceil(Decimal(it.quantity_determination.quantity)))
         for it in gaeb.find_all(planned, gaeb.Item)
     }
-    specification = bills.with_quantities(specification, quantities)
+    specification = bills.with_quantities(_items_of_house(), quantities)
     OFFICE.send(specification, MAX, "house", "2027-05-03", "Specification")
 
 
@@ -221,11 +103,11 @@ def enter_usual_prices() -> None:
     """
     specification = OFFICE.last("house", "specification")
     estimate, _ = OFFICE.package("house").create_cost_estimate(specification)
-    estimate = gaeb.edit(estimate, gaeb.Item, bills.enter_usual_price)
-    bill = estimate.bill_of_quantities.__replace__(title=costs.title("Priced bill"))
+    estimate = gaeb.edit(estimate, gaeb.Item, _enter_usual_price)
+    bill = estimate.bill_of_quantities.__replace__(title=_title("Priced bill"))
     estimate = estimate.__replace__(bill_of_quantities=bill)
     OFFICE.send(estimate, MAX, "house", "2027-05-10", "Priced bill")
-    display.costs(costs_at_each_stage(), costs.BUDGET)
+    display.costs(costs_at_each_stage(), BUDGET)
 
 
 def compare_bids() -> None:
@@ -246,7 +128,7 @@ def compare_bids() -> None:
 
 def compare_contracts() -> None:
     """The prices are agreed now. The contracts replace the estimated prices."""
-    display.costs(costs_at_each_stage(), costs.BUDGET)
+    display.costs(costs_at_each_stage(), BUDGET)
 
 
 def describe_change() -> None:
@@ -295,15 +177,15 @@ def determine_final_costs() -> None:
     invoice of each trade.
     """
     invoices = [OFFICE.last(trade, "invoice") for trade in OFFICE.works("order")]
-    actual = costs.add(FEE, *map(costs.of_bill, invoices))
+    actual = _add(FEE, *map(_of_bill, invoices))
     final = costs.cost_document(
         "cost determination",
-        costs.title("Final costs"),
+        _title("Final costs"),
         "2027-11-19",
-        costs.lump_sums(actual),
+        _lump_sums(actual),
     )
     OFFICE.send(final, MAX, "house", "2027-11-19", "Final costs")
-    display.costs(costs_at_each_stage(), costs.BUDGET)
+    display.costs(costs_at_each_stage(), BUDGET)
 
 
 def share_costs() -> None:
@@ -311,11 +193,8 @@ def share_costs() -> None:
     become costs per unit.
     """
     final = OFFICE.last("house", "cost determination")
-    actual = costs.add(
-        *(
-            {f"{group[:2]}0": amount}
-            for group, amount in costs.of_elements(final).items()
-        )
+    actual = _add(
+        *({f"{group[:2]}0": amount} for group, amount in _of_elements(final).items())
     )
     usual = OFFICE.last("house", "cost catalogue")
     elements = {
@@ -341,8 +220,8 @@ def prepare_service() -> None:
     says how many percent more or less it wants (Auf- und Abgebotsverfahren).
     """
     library = OFFICE.last("house", "catalogue")
-    source = bills.select(library, "service", "Service of the ventilation", SERVICE)
-    source = gaeb.edit(source, gaeb.Item, bills.enter_usual_price)
+    source = _select(library, "service", "Service of the ventilation", SERVICE)
+    source = gaeb.edit(source, gaeb.Item, _enter_usual_price)
     tender, _ = OFFICE.package("service").create_time_contract_tender(source)
 
     def ask(category: gaeb.Category) -> gaeb.Category:
@@ -389,3 +268,195 @@ def compare_service() -> None:
     """There is only one bid for the service. The table shows what it means for each item."""
     comparison = OFFICE.package("service").compare_bids()
     display.comparison(comparison, "Bid for the service")
+
+
+def costs_at_each_stage() -> dict[str, Costs]:
+    """The costs that follow from the files so far, by the stages of DIN 276."""
+    stages = {
+        it.cost_determination.title: _of_elements(it)
+        for it in OFFICE.documents("house", "cost determination")
+    }
+    for estimate in OFFICE.documents("house", "cost estimate"):
+        stages[_title("Priced bill")] = _add(FEE, _of_bill(estimate))
+    # The first order of each trade is the contract, and later ones are changes.
+    orders = [OFFICE.documents(it, "order")[0] for it in OFFICE.works("order")]
+    if orders:
+        parts = map(_of_bill, orders)
+        stages[_title("Contracts")] = _add(FEE, *parts)
+    return {it: stages[_title(it)] for it in costs.STAGES if _title(it) in stages}
+
+
+def _open_questions(document: gaeb.Document) -> gaeb.Document:
+    """Marks what is not decided yet, and adds a markup for the work at the chimney."""
+    alternatives = {
+        "05.0010": gaeb.Alternative(group="1", number="0"),
+        "05.0020": gaeb.Alternative(group="1", number="1"),
+    }
+    provisional = {"07.0020": "WithoutTotal", "09.0010": "WithTotal"}
+
+    def mark(item: gaeb.Item) -> gaeb.Item:
+        number = item.full_number
+        flags = item.flags.__replace__(provisional=provisional.get(number))
+        return item.__replace__(flags=flags, alternative=alternatives.get(number))
+
+    document = gaeb.edit(document, gaeb.Item, mark)
+    chimney = gaeb.MarkupItem(
+        number="0050",
+        kind="AllInCat",
+        markup="2",
+        description=describe(
+            "Markup for the chimney",
+            "For all items of this title, because the tiles around it have to be cut.",
+        ),
+        catalogue_assignments=costs.assign("363"),
+    )
+    (covering,) = (
+        it for it in gaeb.find_all(document, gaeb.Category) if it.number == "04"
+    )
+    return document.insert_entry(gaeb.Entry.MarkupItem(chimney), into=covering.id)
+
+
+def _items_of_house() -> gaeb.Document:
+    """The specification with the standard items that the house needs, without quantities."""
+    library = OFFICE.last("house", "catalogue")
+    specification, _ = OFFICE.package("house").create_specification(library)
+    specification = _select(specification, "house", PROJECT.title, HOUSE)
+    return _open_questions(specification).__replace__(project=PROJECT)
+
+
+def _title(stage: str) -> str:
+    """The title of a document with the costs at a stage."""
+    return f"{stage} ({costs.STAGES[stage]})"
+
+
+def _add(*parts: Costs) -> Costs:
+    """The sum of several costs, group by group."""
+    result: Costs = defaultdict(Decimal)
+    for part in parts:
+        for group, amount in part.items():
+            result[group] += amount
+    return dict(result)
+
+
+def _of_elements(document: gaeb.Document) -> Costs:
+    """The costs of the elements of a cost determination."""
+    elements = gaeb.find_all(document, gaeb.CostElement)
+    return {it.full_number: Decimal(it.total) for it in elements}
+
+
+def _of_bill(document: gaeb.Document) -> Costs:
+    """The costs of a bill. Each group bears its share of a discount on the whole bill."""
+    entries = (
+        *gaeb.find_all(document, gaeb.Item),
+        *gaeb.find_all(document, gaeb.MarkupItem),
+    )
+    result = _add(
+        *({it.catalogue_assignments[0].code: it.total} for it in entries if it.total)
+    )
+    totals = document.bill_of_quantities.totals
+    factor = totals.total_net / totals.total
+    result = {group: round(amount * factor, 2) for group, amount in result.items()}
+    # What rounding leaves over goes to the largest group.
+    largest = max(result, key=lambda group: result[group])
+    result[largest] += totals.total_net - sum(result.values())
+    return result
+
+
+def _lump_sums(amounts: Costs) -> dict[str, Mapping[str, Any]]:
+    """An element for each amount."""
+    return {
+        group: {
+            "unit": "psch",
+            "quantity": "1",
+            "price": gaeb.Price(unit=str(amount)),
+        }
+        for group, amount in sorted(amounts.items())
+    }
+
+
+def _select(
+    document: gaeb.Document, name: str, title: str, numbers: Collection[str]
+) -> gaeb.Document:
+    """A new bill with some items of the library."""
+    for item in gaeb.find_all(document, gaeb.Item):
+        if item.full_number not in numbers:
+            document = document.remove_entry(item.id)
+    document = bills.only_titles(document, {number[:2] for number in numbers})
+    bill = document.bill_of_quantities.__replace__(id=name, name=name, title=title)
+    return document.__replace__(bill_of_quantities=bill)
+
+
+def _enter_usual_price(item: gaeb.Item) -> gaeb.Item:
+    """The item with the average price of the library."""
+    price = gaeb.Price(unit=item.price_range.average)
+    return item.__replace__(price=price, price_range=None)
+
+
+# What Max can spend, including VAT. He told the architect at the first meeting.
+BUDGET = Decimal(125_000)
+# The architect gets a fixed fee. It is in no bill of quantities.
+FEE: Costs = {"730": Decimal(11_000)}
+# The size of the house: outer walls with windows, roof, scaffold, ventilation units.
+SIZES = {"330": "205", "360": "124", "390": "236", "430": "8"}
+# The final design by the third level of DIN 276: unit, quantity, price.
+FINAL_DESIGN = {
+    "334": ("St", "13", "1080"),
+    "335": ("m2", "185", "150"),
+    "361": ("m", "151", "28"),
+    "362": ("St", "2", "1150"),
+    "363": ("m2", "123.48", "168"),
+    "391": ("psch", "1", "1800"),
+    "392": ("m2", "236", "13"),
+    "394": ("m2", "124", "24"),
+    "396": ("t", "7", "110"),
+    "431": ("St", "8", "900"),
+}
+ROOF_AREA = gaeb.Property(
+    id="roof-area", name="Roof area, two sides", formula="2*9.8*6.3", unit="m2"
+)
+PROJECT = gaeb.Project(
+    name="House Mustermann",
+    title="Renovation of a family house",
+    currency=costs.EURO,
+    alternative_bids_allowed="Yes",
+)
+# What the house needs: the number of the standard item, and the quantity as a calculation
+# with the measures from the drawings.
+HOUSE = {
+    "01.0010": "1",
+    "01.0020": "2*(11+9)*5.9",
+    "01.0030": "2*(11+9)*5.9*8",
+    "02.0010": "2*9.8*6.3",
+    "02.0020": "2*9.8*6.3*0.055",
+    "03.0010": "2*12*6.3",
+    "03.0020": "2*8.9*5.7",
+    "03.0030": "2*8.9*5.7",
+    "03.0040": "2*9.8*6.3",
+    "03.0050": "2*9.8",
+    "04.0010": "2*9.8*6.3",
+    "04.0020": "2*9.8*6.3",
+    "04.0030": "9.8",
+    "04.0040": "2",
+    "05.0010": "2*9.8",
+    "05.0020": "2*9.8",
+    "05.0030": "4*4.9",
+    "06.0010": "13",
+    "06.0020": "12",
+    "06.0030": "1",
+    "06.0040": "12",
+    "07.0010": "36.2*4.9+8.9*3.6-26.1",
+    "07.0020": "15",
+    "07.0030": "36.2*4.9+8.9*3.6-26.1",
+    "07.0040": "12*4.1+6.3",
+    "07.0050": "36.2*0.5",
+    "07.0060": "36.2*4.9+8.9*3.6-26.1",
+    "07.0070": "36.2*4.9+8.9*3.6-26.1",
+    "08.0010": "8",
+    "08.0020": "6",
+    "08.0030": "2",
+    "08.0040": "1",
+    "08.0050": "1",
+    "09.0010": "20",
+}
+# What the service of the ventilation needs.
+SERVICE = ("08.0060", "08.0070", "09.0010")

@@ -1,17 +1,12 @@
-"""Costs by the cost groups of DIN 276, the thread from the first estimate to the end."""
+"""The cost groups and stages of DIN 276, and documents with costs."""
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
-from decimal import Decimal
-from typing import Any, TypeAlias
+from typing import Any
 
 import bimrails_gaeb as gaeb
 from shared.texts import text
 
-# Net costs by cost group.
-Costs: TypeAlias = dict[str, Decimal]
-
-BUDGET = Decimal(125_000)
 VAT = "19"
 EURO = gaeb.Currency(code="EUR", name="Euro")
 
@@ -49,47 +44,9 @@ CATALOGUE = gaeb.Catalogue(
 )
 
 
-def title(stage: str) -> str:
-    """The title of a document with the costs at a stage."""
-    return f"{stage} ({STAGES[stage]})"
-
-
 def assign(group: str) -> tuple[gaeb.CatalogueAssignment, ...]:
     """The assignment of an item to a cost group."""
     return (gaeb.CatalogueAssignment(catalogue_id=CATALOGUE.id, code=group),)
-
-
-def add(*parts: Costs) -> Costs:
-    """The sum of several costs, group by group."""
-    result: Costs = defaultdict(Decimal)
-    for part in parts:
-        for group, amount in part.items():
-            result[group] += amount
-    return dict(result)
-
-
-def of_elements(document: gaeb.Document) -> Costs:
-    """The costs of the elements of a cost determination."""
-    elements = gaeb.find_all(document, gaeb.CostElement)
-    return {it.full_number: Decimal(it.total) for it in elements}
-
-
-def of_bill(document: gaeb.Document) -> Costs:
-    """The costs of a bill. Each group bears its share of a discount on the whole bill."""
-    entries = (
-        *gaeb.find_all(document, gaeb.Item),
-        *gaeb.find_all(document, gaeb.MarkupItem),
-    )
-    result = add(
-        *({it.catalogue_assignments[0].code: it.total} for it in entries if it.total)
-    )
-    totals = document.bill_of_quantities.totals
-    factor = totals.total_net / totals.total
-    result = {group: round(amount * factor, 2) for group, amount in result.items()}
-    # What rounding leaves over goes to the largest group.
-    largest = max(result, key=lambda group: result[group])
-    result[largest] += totals.total_net - sum(result.values())
-    return result
 
 
 def _section(number: str, entries: Iterable[gaeb.CostEntry]) -> gaeb.CostEntry:
@@ -129,18 +86,6 @@ def tree(elements: Mapping[str, Mapping[str, Any]]) -> tuple[gaeb.CostEntry, ...
             for group, below in above.items()
         }
     return tuple(entries.values())
-
-
-def lump_sums(amounts: Costs) -> dict[str, Mapping[str, Any]]:
-    """An element for each amount."""
-    return {
-        group: {
-            "unit": "psch",
-            "quantity": "1",
-            "price": gaeb.Price(unit=str(amount)),
-        }
-        for group, amount in sorted(amounts.items())
-    }
 
 
 def cost_document(

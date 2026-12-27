@@ -5,12 +5,6 @@ from shared.contacts import MAX, SPAN
 from shared.office import Office
 
 OFFICE = Office(SPAN)
-PRICES = {
-    "06.0010": "78.00",
-    "06.0020": "805.00",
-    "06.0030": "1990.00",
-    "06.0040": "95.00",
-}
 
 
 def bid() -> None:
@@ -25,3 +19,11 @@ def bid() -> None:
         "Bid windows Span",
         damage=lambda xml: xml.replace(b"9660.00", b"9060.00"),
     )
+
+
+PRICES = {
+    "06.0010": "78.00",
+    "06.0020": "805.00",
+    "06.0030": "1990.00",
+    "06.0040": "95.00",
+}

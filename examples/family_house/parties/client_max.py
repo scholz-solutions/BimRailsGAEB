@@ -23,41 +23,6 @@ from shared.texts import text
 OFFICE = Office(MAX)
 
 
-class Trade(NamedTuple):
-    """The titles for one contract, who is asked for a bid, who gets the order, and when."""
-
-    titles: tuple[str, ...]
-    bidders: tuple[Party, ...]
-    winner: Party
-    start: str
-    end: str
-
-
-# The scaffold of the roof stays until all is ready.
-TRADES = {
-    "roof": Trade(
-        ("01", "02", "03", "04", "05", "09"),
-        (HOLZER, KESSLER),
-        HOLZER,
-        "2027-08-02",
-        "2027-10-29",
-    ),
-    "windows": Trade(("06",), (KLAR, SPAN), KLAR, "2027-09-06", "2027-09-10"),
-    "ventilation": Trade(("08",), (BRISE,), CONSORTIUM, "2027-09-13", "2027-09-24"),
-    "facade": Trade(("07",), (PUTZ,), PUTZ, "2027-09-20", "2027-10-15"),
-}
-REPAIR = gaeb.ChangeOrder(
-    number="1",
-    phase="CallChangOrder",
-    status="Filed",
-    initiator="Owner",
-    reasons=text("Rotten rafter ends, found after the tiles were removed"),
-)
-
-# How much of the service Max wants: 8 filters, 6 units, and up to 2 hours for repairs.
-SERVICE = {"08.0060": "8", "08.0070": "6", "09.0010": "2"}
-
-
 def give_copies() -> None:
     """Max gives the architect a copy of everything that is new."""
     OFFICE.copy_to(ARCHITECT)
@@ -89,15 +54,6 @@ def ask_for_bids() -> None:
             OFFICE.send(tender, bidder, name, "2027-05-20", f"Tender {name}")
 
 
-def _bid_of(bidder: Party, trade: str) -> gaeb.Document:
-    """The bid that a company has sent, which can be an alternative one."""
-    bids = (
-        *OFFICE.documents(trade, "bid"),
-        *OFFICE.documents(trade, "alternative bid"),
-    )
-    return next(it for it in bids if it.contractor.address.name == bidder.address.name)
-
-
 def give_orders() -> None:
     """Max decides. Holzer and Klar are cheaper than the others. For the facade, he accepts the
     idea of Putz, because the U-value stays the same. The gutters shall be of copper, which
@@ -127,12 +83,6 @@ def give_orders() -> None:
             ),
         )
         OFFICE.send(order, trade.winner, name, "2027-07-01", f"Order {name}")
-
-
-def _mark(document: gaeb.Document, status: str) -> gaeb.Document:
-    """The document with items that belong to the change order."""
-    mark = gaeb.ChangeOrderMark(number=REPAIR.number, status=status)
-    return gaeb.edit(document, gaeb.Item, lambda it: it.__replace__(change_order=mark))
 
 
 def ask_for_change() -> None:
@@ -204,3 +154,52 @@ def call_service() -> None:
         call_order=gaeb.CallOrder(),
     )
     OFFICE.send(call, BRISE, "service", "2028-10-02", "Call order service")
+
+
+class Trade(NamedTuple):
+    """The titles for one contract, who is asked for a bid, who gets the order, and when."""
+
+    titles: tuple[str, ...]
+    bidders: tuple[Party, ...]
+    winner: Party
+    start: str
+    end: str
+
+
+def _bid_of(bidder: Party, trade: str) -> gaeb.Document:
+    """The bid that a company has sent, which can be an alternative one."""
+    bids = (
+        *OFFICE.documents(trade, "bid"),
+        *OFFICE.documents(trade, "alternative bid"),
+    )
+    return next(it for it in bids if it.contractor.address.name == bidder.address.name)
+
+
+def _mark(document: gaeb.Document, status: str) -> gaeb.Document:
+    """The document with items that belong to the change order."""
+    mark = gaeb.ChangeOrderMark(number=REPAIR.number, status=status)
+    return gaeb.edit(document, gaeb.Item, lambda it: it.__replace__(change_order=mark))
+
+
+# The scaffold of the roof stays until all is ready.
+TRADES = {
+    "roof": Trade(
+        ("01", "02", "03", "04", "05", "09"),
+        (HOLZER, KESSLER),
+        HOLZER,
+        "2027-08-02",
+        "2027-10-29",
+    ),
+    "windows": Trade(("06",), (KLAR, SPAN), KLAR, "2027-09-06", "2027-09-10"),
+    "ventilation": Trade(("08",), (BRISE,), CONSORTIUM, "2027-09-13", "2027-09-24"),
+    "facade": Trade(("07",), (PUTZ,), PUTZ, "2027-09-20", "2027-10-15"),
+}
+REPAIR = gaeb.ChangeOrder(
+    number="1",
+    phase="CallChangOrder",
+    status="Filed",
+    initiator="Owner",
+    reasons=text("Rotten rafter ends, found after the tiles were removed"),
+)
+# How much of the service Max wants: 8 filters, 6 units, and up to 2 hours for repairs.
+SERVICE = {"08.0060": "8", "08.0070": "6", "09.0010": "2"}
