@@ -43,9 +43,9 @@ We agree to restrict the following behaviors in our community. Instances, threat
 
 Tensions can occur between community members even when they are trying their best to collaborate. Not every conflict represents a code of conduct violation, and this Code of Conduct reinforces encouraged behaviors and norms that can help avoid conflicts and minimize harm.
 
-When an incident does occur, it is important to report it promptly. To report a possible violation, write to the maintainers in private: open the **Security** tab of the repository, click **Report a vulnerability** and begin the title with "Code of conduct". The form is made for security problems, but only you and the maintainers can read what you write there. You need a GitHub account for it.
+When an incident does occur, it is important to report it promptly. To report a possible violation, open the menu (**⋯**) of the issue, pull request or comment, click **Report content**, choose a reason and click **Report to repository admins**. Only they can read the report.
 
-If your report is about a maintainer, or if you do not want to contact us, you can [report the content or the person to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) instead.
+[Report it to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) instead if it is about a maintainer, if it did not happen in an issue, pull request or comment, or if you do not see this choice.
 
 In this project, the maintainers are the Community Moderators.
 
