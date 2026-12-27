@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from functools import partial
 from typing import Any, TypeAlias
 
@@ -25,6 +25,7 @@ from bimrails_gaeb import (
     Invoice,
     Item,
     LotGroup,
+    MarkedQuantity,
     MarkupItem,
     Price,
     Product,
@@ -101,6 +102,7 @@ def as_written_in(document: Document, phase: str) -> Document:
     ways = [
         _with_bill_in_place,
         _with_cash_discounts,
+        _with_billed_parts,
         _with_numbers,
         _with_references,
         _with_discounts,
@@ -161,6 +163,31 @@ def _with_cash_discounts(document: Document, phase: str) -> Document:
         award=award.__replace__(cash_discounts=()),
         invoice=invoice.__replace__(cash_discounts=award.cash_discounts),
     )
+
+
+def _with_billed_parts(document: Document, phase: str) -> Document:
+    """Reduces the quantities that a markup applies to as far as a new invoice bills them.
+
+    Without a quantity, the markup applies to all that is billed of the item.
+    """
+    if not is_invoice(phase) or is_invoice(PHASES[document.kind]):
+        return document
+    items = {it.id: it for it in find_all(document, Item)}
+
+    def change(marked: MarkedQuantity) -> MarkedQuantity:
+        item = items.get(marked.item)
+        if not item or not item.quantity or not marked.quantity:
+            return marked
+        part, ordered = Decimal(marked.quantity), Decimal(item.quantity)
+        if part == ordered:
+            return marked.__replace__(quantity=None)
+        if not item.billed_quantity or not ordered:
+            return marked
+        billed = part * Decimal(item.billed_quantity) / ordered
+        billed = billed.quantize(Decimal("0.001"), ROUND_HALF_UP)
+        return marked.__replace__(quantity=str(billed))
+
+    return edit(document, MarkedQuantity, change)
 
 
 def _with_discounts(document: Document, phase: str) -> Document:
