@@ -88,6 +88,8 @@ as GAEB requires.
 - [Model](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/model/README.md): diagram of the entities and their relations
 - [GAEB DA XML](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/gaeb-schema/README.md): the processes, phases and terms of the
   standard
+- [The house of Max Mustermann](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/examples/family_house/README.md): a renovation
+  that uses every kind of document, as a Python program
 - [Architecture](https://github.com/scholz-solutions/BimRailsGAEB/blob/main/docs/architecture.md): how the code is organised
 
 ## Contributing

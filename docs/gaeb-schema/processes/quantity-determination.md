@@ -1,8 +1,16 @@
 # Quantity determination (31)
 
 Quantity determination documents how the quantities of the items of a bill of quantities
-were measured. Usually this is **what was actually executed**, as proof for the invoice.
-Quantities are also determined for the cost estimate and the tender.
+were determined. There are two occasions:
+
+- **Planning:** the planner takes the quantities from the drawings, for the cost estimate (82) and
+  the tender (83). HOAI puts this into service phase 6, with the drawings of phase 5.
+- **Construction:** what was actually executed is measured (Aufmaß), as proof for the invoice
+  (89). This is the usual reason to exchange the file.
+
+[GAEB](https://www.gaeb.de/wp-content/uploads/2026/12/Fachdokumentation_GAEB-DA-XML_3.4_2026-09.pdf)
+(section 7.1) names both. The file is the same: nothing in it says whether the
+quantities are planned or measured.
 
 In a contract with unit prices, the work that was done is paid, not the quantity that was
 tendered (VOB/B § 2). So somebody has to measure it. The contractor and the client should do

@@ -73,26 +73,44 @@ building gets too expensive.
 |---|---|---|
 | Kostenschätzung (rough estimate) | 2 | for decisions in preliminary planning; compared with the money there is |
 | Kostenberechnung (cost calculation) | 3 | detailed determination of the expected costs |
-| Kostenanschlag (cost estimate) | – | basis for the award decision and cost control during construction |
+| Kostenvoranschlag (priced bills) | 6 | the most exact estimate before there are bids; the quantities come from the drawings of phase 5 |
+| Kostenanschlag (cost estimate) | 7 | costs from bids and orders, for decisions on the award and the construction |
 | Kostenfeststellung (final cost statement) | 8 | determination of the costs actually incurred on the basis of the checked final invoice |
 
-HOAI 2021 no longer names the Kostenanschlag. In its place, the planner prices the bills of
-quantities.
+For buildings, [HOAI 2021](https://www.hoai.de/wp-content/uploads/2021/01/HOAI-2021_clean.pdf)
+does not use the names Kostenvoranschlag and Kostenanschlag. It describes the work: in phase 6,
+the planner prices the bills of quantities and compares them with the Kostenberechnung. In phase 7,
+the bids are compared with these priced bills. Phase 5 has the drawings, but no
+costs. Some sources still assign the Kostenvoranschlag to it, because it is based on them.
 
 The cost determination has no field for the stage. Its optional kind seems to be meant for
 it, but GAEB does not say which of the English values (cost estimate, cost estimation, cost
 determination, cost planning, other) stands for which stage.
 
-The Kostenanschlag exists twice: as a stage of cost determination, broken down by costs, and
-as [phase 82](bill-of-quantities.md#cost-estimate-82), a BoQ with estimated prices, broken down by
-work.
+The name Kostenanschlag has two meanings: the stage above, and in GAEB also
+[phase 82](bill-of-quantities.md#cost-estimate-82), a BoQ with the prices that the planner expects.
+DIN 276 of 2018 calls such a priced bill a
+[Kostenvoranschlag](https://byak.de/data/pdfs/AuT/Normung/DAB_Artikel_ab_17-09/NN_19-01_DIN-276.pdf).
 
 ## Calculation (52)
 
 A bidder calculates each unit price from the costs of wages, materials, plant and
-subcontractors, and adds a markup. This phase carries that calculation. The members of a
-consortium exchange it while they prepare a bid together, and databases provide standard
-costs in this way.
+subcontractors, and adds a markup. This phase carries that calculation.
+[GAEB](https://www.gaeb.de/wp-content/uploads/2026/12/Fachdokumentation_GAEB-DA-XML_3.4_2026-09.pdf)
+(section 10.3) names two uses: the members of a consortium (Bietergemeinschaft) prepare a bid
+together, and databases provide standard costs.
+
+In a consortium, each member calculates its part in its own program and sends it to the member that
+leads the bid. That one checks whether both use the same cost types and markups, and that
+common costs such as the site setup
+[are not counted twice](https://baugpt.com/wissen/lexikon/gaeb-x52). Then it sends one bid (84)
+for all. The [example project](../../../examples/family_house/README.md#two-companies-one-bid-52)
+shows this with numbers.
+
+GAEB does not name main contractors and their subcontractors. A subcontractor does not have to
+show its costs: it can send a normal bid (84), and the main contractor adds
+[a markup to that price](https://www.bauprofessor.de/austausch-zwischen-eigen-und-fremdleistung/).
+If both calculate together, the exchange works as in a consortium.
 
 The calculation matters again after the award. If the work changes, the new price is derived
 from how the price of the contract was calculated (VOB/B § 2). The contractor can also refer

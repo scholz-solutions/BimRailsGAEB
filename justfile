@@ -29,10 +29,15 @@ stubs:
 test:
     cargo test --doc
     uv run pytest bindings/python
+    uv run python examples/family_house
 
 # Run all tests with more random documents per version and phase
 fuzz examples="1000" *args:
     uv run pytest bindings/python --examples {{ examples }} {{ args }}
+
+# Tell the story of a renovation, from the first estimate to maintenance
+example:
+    uv run python examples/family_house
 
 # Check licenses, sources and known vulnerabilities of the dependencies
 deny:

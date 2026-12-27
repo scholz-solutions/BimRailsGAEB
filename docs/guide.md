@@ -393,6 +393,11 @@ several documents of a kind are possible, the one that you added last counts. Th
 exists in memory. Store the files as you like, and put the documents into a new `WorkPackage`
 when you need it.
 
+Each party has packages of its own, with the documents that it has sent or received. The bidder's
+package can contain a calculation or the quotation of a supplier, which the client never sees.
+The [example project](../examples/family_house/README.md#who-has-which-documents) shows this with
+twelve parties.
+
 A document can be in several packages. They share it, so this takes nearly no memory.
 
 ## From the tender to the order
@@ -533,7 +538,8 @@ the markup to a whole sum.
 ## Measured quantities
 
 A quantity determination (Mengenermittlung) shows how much of each item was built and how
-this was measured. It is a document of its own, but a bill of quantities can contain one too.
+this was measured. The planner can also create one from a specification, for the quantities that
+follow from the drawings. It is a document of its own, but a bill of quantities can contain one too.
 Each item has rows that contain a small calculation, for example length × width of a wall.
 
 GAEB prescribes the format of these rows: 80 characters in fixed columns, defined by the
