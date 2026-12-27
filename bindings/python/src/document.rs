@@ -24,10 +24,9 @@ impl PyDocument {
     /// If an item has a total and a unit price but no quantity, as in most bids, its
     /// quantity is calculated from them. An item of a bid without a total does not count.
     ///
-    /// Errors in the XML are accepted if the content is still clear, e.g. control
-    /// characters, which are dropped, or a `&` that is not escaped. White space around
-    /// texts is dropped too, except in formatted text, images, style sheets and rows of
-    /// quantity takeoffs.
+    /// Errors in the XML are not repaired. Only a lone `&` in a text is accepted. Entities
+    /// that a DOCTYPE defines are not supported. White space around texts is dropped, except
+    /// in formatted text, images, style sheets and rows of quantity takeoffs.
     ///
     /// Elements and attributes that are not part of GAEB DA XML, such as those of a
     /// vendor, are ignored. They are missing when the document is written again.
@@ -36,7 +35,7 @@ impl PyDocument {
     ///     data: The bytes of the file, which say themselves which encoding they have.
     ///
     /// Raises:
-    ///     Error: The file is truncated, is not XML or is nested too deeply, its
+    ///     Error: The file is truncated, is not correct XML or is nested too deeply, its
     ///         encoding is unknown or wrong, or its version or kind is missing or unknown.
     #[staticmethod]
     fn from_xml(py: Python<'_>, data: PyBackedBytes) -> PyResult<Self> {

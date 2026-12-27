@@ -17,8 +17,8 @@ impl Document {
     /// unknown ones are ignored. If an element that may occur once is repeated, the
     /// first one counts.
     ///
-    /// Errors in the XML are accepted if the content is still clear, e.g. control
-    /// characters, which are dropped, or a `&` that is not escaped.
+    /// Errors in the XML are not repaired. Only a lone `&` in a text is accepted. Entities
+    /// that a DOCTYPE defines are not supported.
     ///
     /// Totals, VAT, the quantities of takeoffs and all other values that can be
     /// calculated are not taken from the file but calculated, as by
@@ -31,7 +31,7 @@ impl Document {
     ///
     /// # Errors
     ///
-    /// If the file is truncated, is not XML or is nested too deeply, its encoding is
+    /// If the file is truncated, is not correct XML or is nested too deeply, its encoding is
     /// unknown or wrong, or the version or kind is missing or unknown.
     pub fn from_xml(data: impl AsRef<[u8]>) -> Result<Self, Error> {
         let root = tree::parse(data.as_ref())?;

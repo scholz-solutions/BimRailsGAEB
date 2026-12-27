@@ -74,10 +74,14 @@ a module or type when its parts change for different reasons, not because of its
 - **Apart:** `VatPart` and `InvoiceTotal` both hold a total for a VAT rate. The library
   calculates the first, and the supplier states the second.
 
-Reading is tolerant and writing is strict. The reader accepts elements in any order and
-small errors in the XML, because files come from many programs. The writer uses the names,
+Reading is tolerant and writing is strict. The reader accepts elements in any order
+and ignores unknown ones, because files come from many programs. The writer uses the names,
 the places and the order of the official schema and produces Canonical XML 1.0. It fails if
 XML cannot represent the content.
+
+`quick-xml` parses the XML, and `from_xml` passes its errors on. The library does not repair
+XML and has no code for it. It only uses what `quick-xml` offers: a lone `&` in a text and
+the names of HTML such as `&nbsp;` are accepted.
 
 Calculated amounts and the full ordinal numbers have the type `Computed`. Their values in a
 file are replaced, so they cannot contradict the rest of the document. Three values can also

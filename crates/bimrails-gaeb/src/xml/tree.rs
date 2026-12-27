@@ -3,12 +3,12 @@
 use std::borrow::Cow;
 use std::error::Error as _;
 
+use quick_xml::XmlVersion;
 use quick_xml::encoding::{self, DetectedEncoding, detect_encoding};
-use quick_xml::escape::resolve_predefined_entity;
-use quick_xml::events::{BytesRef, BytesStart, Event};
+use quick_xml::escape::unescape;
+use quick_xml::events::{BytesStart, Event};
 
 use crate::Error;
-use crate::format::is_xml_char;
 
 /// How deep elements may be nested. Real files stay far below this. The limit
 /// turns a broken file into an error instead of a stack overflow.
@@ -88,15 +88,12 @@ impl Open {
 
 /// Parses a document into its root element.
 ///
-/// Errors that leave the content clear are accepted:
+/// The errors are those of `quick-xml`. This module does not repair XML. It only adds
+/// what the parser does not check, but a tree needs: one root element, whose end tag is
+/// not missing.
 ///
-/// - Characters that XML forbids are dropped, also as a reference like `&#0;`.
-/// - A `&` that starts no known reference is text. The names of HTML such as
-///   `&nbsp;` are known.
-/// - Attributes may be repeated or lack the quotes.
-/// - Text outside the root element is ignored.
-///
-/// A missing or wrong end tag is an error, because the file may be truncated.
+/// `quick-xml` can accept a lone `&` as text, and it knows the names of HTML such as
+/// `&nbsp;`.
 pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
     let text = decode(data)?;
     let mut reader = quick_xml::Reader::from_str(&text);
@@ -107,11 +104,7 @@ pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
     let mut open = vec![Open::default()];
     let mut root_prefix = None;
     loop {
-        let event = reader.read_event().map_err(|error| {
-            // Only the source of the error says what is wrong.
-            let reason = error.source().map(ToString::to_string);
-            Error::new("XML", reason.unwrap_or_else(|| error.to_string()))
-        })?;
+        let event = reader.read_event().map_err(|it| parse_error(&it))?;
         let Some(current) = open.last_mut() else {
             break;
         };
@@ -124,7 +117,7 @@ pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
                         format!("elements nested deeper than {MAX_DEPTH}"),
                     ));
                 }
-                let mut element = start(&tag);
+                let mut element = start(&tag).map_err(|it| parse_error(&it))?;
                 let prefix = tag.name().prefix().map(|p| p.into_inner().to_owned());
                 let expected = root_prefix.get_or_insert_with(|| prefix.clone());
                 if prefix.is_some() && prefix != *expected {
@@ -142,9 +135,12 @@ pub(crate) fn parse(data: &[u8]) -> Result<Element, Error> {
                     parent.element.children.push(closed.element);
                 }
             }
-            Event::Text(text) => push(&mut current.element.text, &text.xml10_content()),
-            Event::CData(text) => push(&mut current.element.text, &text.xml10_content()),
-            Event::GeneralRef(entity) => push_entity(&mut current.element.text, &entity),
+            Event::Text(text) => current.element.text.push_str(&text.xml10_content()),
+            Event::CData(text) => current.element.text.push_str(&text.xml10_content()),
+            Event::GeneralRef(entity) => {
+                let added = push_entity(&mut current.element.text, &entity);
+                added.map_err(|it| parse_error(&it))?;
+            }
             Event::Eof => break,
             Event::Empty(_)
             | Event::Comment(_)
@@ -178,7 +174,7 @@ fn decode(data: &[u8]) -> Result<Cow<'_, str>, Error> {
     } else if let Ok(text) = str::from_utf8(data) {
         return Ok(text.into());
     } else if let Ok(Event::Decl(declaration)) =
-        quick_xml::Reader::from_str(String::from_utf8_lossy(data).trim_ascii_start()).read_event()
+        quick_xml::Reader::from_str(&String::from_utf8_lossy(data)).read_event()
         && let Some(encoding) = declaration.encoder()
     {
         (encoding, 0)
@@ -192,51 +188,33 @@ fn decode(data: &[u8]) -> Result<Cow<'_, str>, Error> {
     text.map_err(|error| Error::new("XML", error.to_string()))
 }
 
+/// An error with what the parser says.
+fn parse_error(error: &quick_xml::Error) -> Error {
+    // Only the source of the error says what is wrong.
+    let reason = error.source().map(ToString::to_string);
+    Error::new("XML", reason.unwrap_or_else(|| error.to_string()))
+}
+
 /// The element of a start tag, with its attributes.
-fn start(tag: &BytesStart<'_>) -> Element {
+fn start(tag: &BytesStart<'_>) -> Result<Element, quick_xml::Error> {
     let mut element = Element::new(tag.local_name().as_ref().to_owned());
-    for attribute in tag.html_attributes().with_checks(false).flatten() {
+    for attribute in tag.attributes() {
+        let attribute = attribute?;
         let name: &str = attribute.key.as_ref();
         if name == "xmlns" || name.starts_with("xmlns:") {
             continue;
         }
         let mut child = Element::new(format!("@{name}"));
-        push_attribute(&mut child.text, &attribute.value);
+        child.text = attribute.normalized_value(XmlVersion::Implicit1_0)?.into();
         element.children.push(child);
     }
-    element
-}
-
-/// Adds the characters that XML allows.
-fn push(text: &mut String, added: &str) {
-    text.extend(added.chars().filter(|c| is_xml_char(*c)));
-}
-
-/// Adds the value of an attribute. White space in it stands for spaces, except as
-/// a reference.
-fn push_attribute(text: &mut String, value: &str) {
-    let value = value.replace("\r\n", " ").replace(['\r', '\n', '\t'], " ");
-    let mut parts = value.split('&');
-    push(text, parts.next().unwrap_or_default());
-    for part in parts {
-        if let Some((name, rest)) = part.split_once(';') {
-            push_entity(text, &BytesRef::new(name));
-            push(text, rest);
-        } else {
-            text.push('&');
-            push(text, part);
-        }
-    }
+    Ok(element)
 }
 
 /// Adds the text that a reference such as `&amp;` or `&#x41;` stands for.
-fn push_entity(text: &mut String, entity: &BytesRef<'_>) {
-    match (entity.resolve_char_ref(), resolve_predefined_entity(entity)) {
-        (Ok(Some(c)), _) => push(text, c.encode_utf8(&mut [0; 4])),
-        (_, Some(value)) => text.push_str(value),
-        _ if entity.starts_with('#') => {}
-        _ => push(text, &format!("&{};", &**entity)),
-    }
+fn push_entity(text: &mut String, entity: &str) -> Result<(), quick_xml::Error> {
+    text.push_str(&unescape(&format!("&{entity};"))?);
+    Ok(())
 }
 
 /// Writes the root element with its namespace as Canonical XML 1.0.
