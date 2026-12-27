@@ -216,7 +216,7 @@ sequenceDiagram
 | 82 → 83 | Max takes the part of a trade from the priced bill. The prices are left out, because the bidders must not see them, and a deadline is added. Kessler can only read version 3.2, so this file is converted. | `create_tender` |
 | 83 → 93 | Holzer needs the price of the roof tiles. The square metres of the tender become a number of tiles, and Holzer asks the supplier. | – |
 | 93 → 94 | The supplier adds its prices. | `create_quotation` |
-| 94 → 84 | Holzer adds a markup and its own work to the price of the tiles. That is one unit price in the bid. | `create_bid` |
+| 94 → 84 | Holzer adds a markup and its own work to the price of the tiles. That is one unit price in the bid. Holzer also offers a cash discount (Skonto) of 3 % for payment within 14 days. | `create_bid` |
 | 83 → 52 | Kern calculates the core drilling for the ventilation and gives the costs to its partner Brise. See [below](#two-companies-one-bid-52). | `create_calculation` |
 | 52 → 84 | Brise adds its own calculation. The bid contains only the unit prices, not the costs behind them. | `create_bid` |
 | 83 → 85 | Putz offers other boards for the facade that insulate as well and cost less. The changed item gets a new text. That is an alternative bid. | `create_alternative_bid` |
@@ -295,7 +295,7 @@ sequenceDiagram
 | 94 → 96 → 97 | Holzer orders the tiles from the quotation, some more for breakage, and the supplier confirms. | `create_purchase_order`, `create_purchase_order_confirmation` |
 | 80 → 81 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: the architect describes the repair, Max asks for a price, Holzer offers one, Max agrees. | `create_specification`, `create_tender`, `create_bid`, `create_order` |
 | 86 → 31 | Each company measures what it has done, together with the architect (Aufmaß). It is the same kind of file as in the planning, but with the measures of the finished work. | `create_quantity_determination` |
-| 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first payment. | `create_invoice` |
+| 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first invoice, which is deducted [without regard to the cash discount](https://www.bauprofessor.de/schlussrechnung/). Max and Holzer have agreed on the cash discount only once, in the first order. It applies to every invoice, and also to the change order. | `create_invoice` |
 | 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max gets the checked invoice and sends it to Holzer. | – |
 | 86, 31 → 89B | Spengler installs the gutters and bills them to Holzer. An e-invoice between companies has no place for the bill of quantities, so a supplement goes with it. Max is a private person and does not need an e-invoice. | `create_invoice_supplement` |
 | 89 → 51 | The architect adds up the invoices by the cost groups. This is what the renovation has really cost. | – |
@@ -335,7 +335,7 @@ sequenceDiagram
 
 ## The costs at each stage
 
-The program compares the costs after every step. DIN 276 has a name for each stage:
+The program compares the costs after every step, without cash discounts. DIN 276 has a name for each stage:
 
 | Stage | DIN 276 | LPH | Comes from |
 | --- | --- | --- | --- |

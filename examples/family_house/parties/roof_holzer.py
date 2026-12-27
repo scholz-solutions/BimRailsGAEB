@@ -36,6 +36,8 @@ PRICES = {
 }
 TILES_PER_M2 = 12
 MARKUP_ON_TILES = 12
+# Whoever pays an invoice of Holzer within 14 days may deduct 3 % (Skonto).
+TERMS = (gaeb.CashDiscount(days="14", day_kind="calendar days", percent="3"),)
 ROOF_IN_AUGUST = {
     "01.0010": (calculation("0.5", "0001A0"),),
     "01.0020": (calculation("2*(11+9)*5.9", "0002A0"),),
@@ -100,7 +102,8 @@ def ask_for_tiles() -> None:
 
 def bid() -> None:
     """Holzer adds a markup and its own work to the price of the tiles. That is one unit price
-    in the bid. Max does not see what the tiles cost.
+    in the bid. Max does not see what the tiles cost. Holzer also offers a cash discount
+    (Skonto) of 3 % if Max pays an invoice within 14 days.
     """
     (article,) = OFFICE.last("roof", "quotation").order.items
     per_tile = Decimal(article.net_price) / Decimal(article.price_basis)
@@ -115,6 +118,8 @@ def bid() -> None:
     offer = fill_in(offer, PRICES | {"04.0020": f"{price:.2f}"})
     offer = gaeb.edit(offer, gaeb.MarkupItem, lambda it: it.__replace__(markup="2.5"))
     offer = sign(offer, HOLZER, "Nord ZR-2846, natural red", discount="2")
+    award = (offer.award or gaeb.AwardInfo()).__replace__(cash_discounts=TERMS)
+    offer = offer.__replace__(award=award)
     OFFICE.send(offer, MAX, "roof", "2027-06-14", "Bid roof Holzer")
 
 
@@ -143,7 +148,9 @@ def order_tiles() -> None:
 
 
 def bid_for_change() -> None:
-    """Holzer offers a price for the repair of the rafters."""
+    """Holzer offers a price for the repair of the rafters. The cash discount is agreed already,
+    so it is not in this bid again.
+    """
     offer, _ = OFFICE.package("roof").create_bid(OFFICE.last("roof", "tender"))
     offer = sign(fill_in(offer, {"10.0010": "268.00"}), HOLZER)
     OFFICE.send(offer, MAX, "roof", "2027-08-17", "Bid change")
@@ -153,7 +160,7 @@ def bill_first_month() -> None:
     """The scaffold is up and the old roof is open. At the end of the month, Holzer and the
     architect measure what is done (Aufmaß). This is again a 31, but now with the work that was
     done instead of the drawings. The contract says that Max keeps 5 % as security until all
-    is ready.
+    is ready. The invoice contains the cash discount of the order.
     """
     package = OFFICE.package("roof")
     order = OFFICE.documents("roof", "order")[0]
@@ -183,7 +190,9 @@ def order_gutters() -> None:
     """
     order = OFFICE.documents("roof", "order")[0]
     part = only_titles(order, ("05",)).__replace__(
-        client=HOLZER.as_partner("gutters"), contractor=SPENGLER.as_partner()
+        client=HOLZER.as_partner("gutters"),
+        contractor=SPENGLER.as_partner(),
+        award=order.award.__replace__(cash_discounts=()),
     )
     OFFICE.send(part, SPENGLER, "gutters", "2027-10-18", "Order gutters")
 
@@ -191,7 +200,8 @@ def order_gutters() -> None:
 def bill_all() -> None:
     """The roof is ready too. The last rows use results of the first measurement, such as the
     area of the roof. The final invoice contains all rows, those of Spengler too, and the
-    change order, less what Max has paid.
+    change order, less the first invoice, which Max has paid. The cash discount also applies to
+    the change order.
     """
     package = OFFICE.package("roof")
     order = OFFICE.documents("roof", "order")[0]
@@ -206,6 +216,7 @@ def bill_all() -> None:
     ]
     invoice, _ = package.create_invoice(order, measured)
     paid = OFFICE.last("roof", "invoice").invoice
+    # This is the full amount, even if Max has deducted the cash discount.
     payment = gaeb.InvoiceShare(
         kind="amount payments received",
         name=f"Paid for {paid.number}",

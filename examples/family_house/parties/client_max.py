@@ -150,7 +150,9 @@ def ask_for_change() -> None:
 
 
 def order_change() -> None:
-    """Max agrees with the price. The change is now a part of the contract."""
+    """Max agrees with the price. The change is now a part of the contract, so the cash discount
+    of the first order also applies to it and is not repeated.
+    """
     order = OFFICE.last("roof", "order")
     change, _ = OFFICE.package("roof").create_order(OFFICE.last("roof", "bid"))
     repair = REPAIR.__replace__(
@@ -158,7 +160,7 @@ def order_change() -> None:
     )
     change = _mark(change, "Approved").__replace__(
         client=order.client,
-        award=order.award.__replace__(change_orders=(repair,)),
+        award=order.award.__replace__(change_orders=(repair,), cash_discounts=()),
     )
     OFFICE.send(change, HOLZER, "roof", "2027-08-18", "Order change")
 

@@ -268,6 +268,11 @@ def shares(invoice: gaeb.Invoice) -> None:
         table.add_row(share.name, sign + euro(share.amount))
     table.add_section()
     table.add_row("[bold]To be paid", f"[bold]{euro(invoice.total_gross)}")
+    for terms in invoice.cash_discounts:
+        reduced = Decimal(invoice.total_gross) * (1 - Decimal(terms.percent) / 100)
+        table.add_row(
+            f"Within {terms.days} days, less {terms.percent} %", euro(reduced)
+        )
     console.print(table)
 
 
