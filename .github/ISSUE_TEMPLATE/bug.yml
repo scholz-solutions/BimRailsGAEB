@@ -5,32 +5,36 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Issues are public.** GAEB files often contain confidential prices, names and addresses. Please remove them, or make a small file that shows the same problem.
-
-        Please report security problems [privately](https://github.com/scholz-solutions/BimRailsGAEB/security/policy) instead.
-  - type: textarea
-    id: problem
-    attributes:
-      label: What happens, and what did you expect?
-      description: Include the whole error message. If another program rejects a file, say which program and what it reports.
-    validations:
-      required: true
+        This issue will be **public**. Please report security problems [privately](https://github.com/scholz-solutions/BimRailsGAEB/security/policy) instead.
   - type: textarea
     id: reproduce
     attributes:
-      label: How can we reproduce it?
-      description: A few lines of code, and the part of the GAEB file that matters. To attach a file, put it into a ZIP archive. If you cannot share anything, describe the file.
+      label: What did you do?
+      description: |
+        The shortest code that shows the problem, and the part of the GAEB file that it needs. This helps us the most.
+
+        **GAEB files are often confidential.** Please replace names, addresses, prices and texts first. To attach a file, put it into a ZIP archive. If you cannot share any of it, describe what is special about the file.
+      placeholder: |
+        document = gaeb.Document.from_xml(Path("bid.x84").read_bytes())
+        print(document.bill_of_quantities.totals.total_net)
+
+        <Item ID="A1"><Qty>2</Qty><UP>1.50</UP></Item>
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: With the whole error message, if there is one. If another program rejects the file, which one, and what does it say?
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version or commit of BimRailsGAEB
-      description: For Python, `pip freeze` shows it. For Rust, it is in `Cargo.lock`. If the installation fails, add your operating system and the versions of Python and Rust.
-    validations:
-      required: true
-  - type: input
-    id: document
+      description: In the output of `pip freeze`, or for Rust in `Cargo.lock`.
+  - type: textarea
+    id: more
     attributes:
-      label: Version and phase of the GAEB file
-      placeholder: "3.3, phase 84"
+      label: Anything else?
+      description: For example the program that wrote the file, or your operating system if the installation fails.
