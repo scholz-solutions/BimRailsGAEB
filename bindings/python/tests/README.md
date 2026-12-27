@@ -64,15 +64,16 @@ allows the content, the file follows it exactly.
 ### A damaged file does no harm
 
 A file that ends too early causes an error. Otherwise, half of an interrupted download
-could pass for a complete bill of quantities. Any other damage causes an error too, or
+could pass for a complete bill of quantities. The library does not repair XML: it passes
+on the errors of the XML parser. Any other damage causes an error too, or
 the rest is read and can be saved, but it never crashes the program. The test cuts off a
 valid file at a random position and replaces some characters there.
 
 ### Small errors in the XML are accepted
 
-Not every program writes correct XML. The test adds common errors to a valid file, such
-as control characters or a `&` that is not escaped, and elements that GAEB does not know.
-The library reads the same content as without them.
+The test adds elements that GAEB does not know to a valid file, and small errors that the
+XML parser accepts: a lone `&` in a text, `--` in a comment and text after the end. The
+library reads the same content as without them.
 
 ## Working on a file
 

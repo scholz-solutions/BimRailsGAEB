@@ -47,9 +47,9 @@ loses the old names; you have to set the new ones.
 All objects are immutable. `__replace__` returns a copy with other values; from
 Python 3.13 on, you can write `copy.replace(document, creation=creation)` instead.
 
-Read the file as bytes, not as text: `from_xml` finds out the encoding. It accepts small
-errors in the XML, such as control characters or a `&` that is not escaped. It raises a
-`gaeb.Error` if the file is truncated, or if its version or kind is missing or unknown.
+Read the file as bytes, not as text: `from_xml` finds out the encoding. Errors in the
+XML are not repaired. It raises a `gaeb.Error` if the file is truncated or is not correct
+XML, or if its version or kind is missing or unknown.
 The older formats GAEB 90 and GAEB 2000 are not XML and not supported.
 
 Elements and attributes that are not part of GAEB DA XML, such as those of a vendor, are
