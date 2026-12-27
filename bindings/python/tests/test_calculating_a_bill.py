@@ -9,8 +9,10 @@ from typing import Any
 import pytest
 from bimrails_gaeb import (
     Alternative,
+    AwardInfo,
     BillOfQuantities,
     Breakdown,
+    CashDiscount,
     Category,
     ChangeOrderMark,
     Content,
@@ -479,13 +481,18 @@ def _refused(order: Document) -> Document:
 
 def _check_invoice(order: Document, data: st.DataObject) -> None:
     """Checks the invoice for an order that consists of several documents."""
+    # Only the main order has terms of payment. They also apply to the changes.
+    terms = (CashDiscount(days="14", percent="3"),)
+    change = order
+    award = (order.award or AwardInfo()).__replace__(cash_discounts=terms)
+    order = order.__replace__(award=award)
     invoice, _ = WorkPackage().create_invoice(order, version="3.4")
     ids = [it.id for it in find_all(order, Item)]
     # The first order lacks some items, which a change order adds. Another one is refused.
     first = order
     for id in data.draw(st.lists(st.sampled_from(ids), unique=True) if ids else NONE):
         first = first.remove_entry(id)
-    package = WorkPackage([first, order, _each(Item, price=None)(_refused(order))])
+    package = WorkPackage([first, change, _each(Item, price=None)(_refused(change))])
     joined, _ = package.create_invoice(first, version="3.4")
     _check_same_work(joined, invoice, [first, order])
     markups = [it.markup for it in find_all(joined, MarkupItem)]
@@ -514,6 +521,9 @@ def _check_invoice(order: Document, data: st.DataObject) -> None:
     assert not find_all(call, Price)
     called, _ = package.create_invoice(call)
     _check_same_work(called, invoice, [order])
+    for it in (invoice, joined, later, called):
+        assert it.invoice
+        assert it.invoice.cash_discounts == terms
 
 
 def _check_as_percentages(order: Document, markup: str) -> None:

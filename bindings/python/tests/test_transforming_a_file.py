@@ -422,6 +422,10 @@ def _check_alternative_bid(
     # What applies only to some items would go with them.
     tender, bid = map(_without_groups, (tender, bid))
     offer = edit(bid, Item, change).__replace__(kind="alternative bid")
+    # A dropped category would take its items along.
+    offer = edit(
+        offer, Category, lambda it: it.__replace__(alternative_bid_status=None)
+    )
     for id, state in states.items():
         tender = tender.remove_entry(id or "") if state == "New" else tender
     order, _ = WorkPackage([tender]).create_order(offer)
