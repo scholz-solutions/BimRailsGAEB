@@ -1,15 +1,17 @@
 """Everything that is printed. Nothing here changes a document."""
 
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
+from inspect import getdoc
+from pathlib import Path
 
 import bimrails_gaeb as gaeb
-from costs import GROUPS, STAGES, VAT
 from rich.console import Console
 from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
+from shared.costs import GROUPS, STAGES, VAT
 
 console = Console(width=110, highlight=False)
 
@@ -55,9 +57,17 @@ def chapter(title: str) -> None:
     console.rule(f"[bold cyan]{title}", align="left")
 
 
+def step(action: Callable[[], None]) -> None:
+    """Who does what now, in the words of the docstring, and where its code is."""
+    module = action.__module__.rsplit(".", 1)[-1]
+    text = " ".join((getdoc(action) or "").split())
+    console.print(f"\n[bold]{module}[/].{action.__name__}")
+    console.print(escape(text))
+
+
 def say(text: str) -> None:
-    """A part of the story."""
-    console.print(f"\n{text}")
+    """Something that follows from the documents."""
+    console.print(f" {text}")
 
 
 def delivery(
@@ -79,6 +89,12 @@ def delivery(
         f"{sender:>9} → {recipient:<9} [green]{name:<43}[/]"
         f"[dim]{document.version:<8}[/] {amount:>13}"
     )
+
+
+def copies(names: Sequence[str], sender: str, recipient: str) -> None:
+    """One line for copies of files."""
+    numbers = ", ".join(name[:2] for name in names)
+    console.print(f"   {sender} → {recipient}: copies of {numbers}")
 
 
 def warning(text: str) -> None:
@@ -255,33 +271,31 @@ def shares(invoice: gaeb.Invoice) -> None:
     console.print(table)
 
 
-def packages(
-    packages: Mapping[tuple[str, str], gaeb.WorkPackage], numbers: Mapping[str, str]
-) -> None:
-    """The documents that each party has, by the work."""
-    parties = list(dict.fromkeys(party for party, _ in packages))
-    table = Table(title="Each party has its own documents", title_justify="left")
-    for name in ("Party", "Work", "Documents"):
+def folders(files: Iterable[Path]) -> None:
+    """The kinds of the files that each party has, by the work."""
+    phases = defaultdict(list)
+    for file in sorted(files):
+        *_, party, work, _ = file.parts
+        phases[party, work].append(file.suffix[2:])
+    table = Table(title="Each party has its own files", title_justify="left")
+    for name in ("Party", "Work", "Files"):
         table.add_column(name)
     shown = ""
-    for (party, work), package in sorted(
-        packages.items(), key=lambda it: parties.index(it[0][0])
-    ):
+    for (party, work), numbers in phases.items():
         if party != shown:
             table.add_section()
-        phases = " ".join(numbers[it.kind] for it in package.documents)
-        table.add_row(party if party != shown else "", work, phases)
+        table.add_row(party if party != shown else "", work, " ".join(numbers))
         shown = party
     console.print(table)
 
 
-def phases(sent: Sequence[gaeb.Document], numbers: Mapping[str, str]) -> None:
+def phases(files: Iterable[str], numbers: Mapping[str, str]) -> None:
     """All kinds of documents and how often each was sent."""
-    count = Counter(document.kind for document in sent)
+    count = Counter(name.rsplit(".x")[-1] for name in files)
     table = Table.grid(padding=(0, 3))
     cells = [
-        f"[{'green' if count[kind] else 'red'}]{'✓' if count[kind] else '✗'}[/] "
-        f"[bold]{number:<5}[/]{kind} [dim]×{count[kind]}[/]"
+        f"[{'green' if count[number] else 'red'}]{'✓' if count[number] else '✗'}[/] "
+        f"[bold]{number:<5}[/]{kind} [dim]×{count[number]}[/]"
         for kind, number in numbers.items()
     ]
     for row in _rows(cells, 3):

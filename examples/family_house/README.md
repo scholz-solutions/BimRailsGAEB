@@ -7,9 +7,13 @@ files that the parties send each other. It uses every kind of document that the 
 just example
 ```
 
-The program prints the story and writes the files to `output/`, with a folder for each party. You
-can open them in any other GAEB program. It is also an integration test: it stops if a file is incomplete, if
-an amount is wrong, or if a kind of document was not used.
+Each party has its own code in [`parties/`](parties). A party only knows the files in its own
+folder: it reads them, does its work, and sends new files to others. The program
+[`__main__.py`](__main__.py) only says whose turn it is.
+
+The program prints the story and writes the files to `output/`. You can open them in any other GAEB
+program. It is also an integration test: it stops if a file is incomplete, if an amount is
+wrong, or if a kind of document was not used.
 
 The people, the house and the prices are made up. The steps are real: they follow the service
 phases (Leistungsphasen, LPH) of the HOAI and the cost groups of DIN 276. The
@@ -32,21 +36,20 @@ All four belong together:
 The design meets the U-values that the BEG asks for a grant: 0.14 W/(m²K) for the roof, 0.20 for the
 wall and 0.95 for the windows.
 
-| Who | Role | Program writes |
-| --- | --- | --- |
-| Max Mustermann | client (Bauherr), decides, signs and pays | 3.4 |
-| Linden Architects | plans, describes the work, compares the bids and checks the invoices, all for Max | 3.4 |
-| Holzer Carpentry | bids for the roof, and wins | 3.3 |
-| Spengler Sheet Metal | installs the gutters for Holzer | 3.3 |
-| Kessler Roofing | also bids for the roof | 3.2 |
-| Klar Windows | bids for the windows, and wins | 3.3 |
-| Span Joinery | also bids for the windows, with an old program | 3.1 |
-| Brise Ventilation | installs the ventilation, and later looks after it | 3.3 |
-| Kern Core Drilling | drills the holes for the ventilation, in a consortium with Brise | 3.2 |
-| Putz Facades | insulates the facade, with an idea of its own | 3.3 |
-| Nord Building Supplies | sells the roof tiles to Holzer | 3.1 |
-
-The usual costs and the standard items come from an institute.
+| Who | Role | Version | Code |
+| --- | --- | --- | --- |
+| Max Mustermann | client (Bauherr), decides, signs and pays | 3.4 | [`client_max.py`](parties/client_max.py) |
+| Linden Architects | plans, describes the work, compares the bids and checks the invoices, all for Max | 3.4 | [`architect_linden.py`](parties/architect_linden.py) |
+| Holzer Carpentry | bids for the roof, and wins | 3.3 | [`roof_holzer.py`](parties/roof_holzer.py) |
+| Spengler Sheet Metal | installs the gutters for Holzer | 3.3 | [`gutters_spengler.py`](parties/gutters_spengler.py) |
+| Kessler Roofing | also bids for the roof | 3.2 | [`roof_kessler.py`](parties/roof_kessler.py) |
+| Klar Windows | bids for the windows, and wins | 3.3 | [`windows_klar.py`](parties/windows_klar.py) |
+| Span Joinery | also bids for the windows, with an old program | 3.1 | [`windows_span.py`](parties/windows_span.py) |
+| Brise Ventilation | installs the ventilation, and later looks after it | 3.3 | [`ventilation_brise.py`](parties/ventilation_brise.py) |
+| Kern Core Drilling | drills the holes for the ventilation, in a consortium with Brise | 3.2 | [`drilling_kern.py`](parties/drilling_kern.py) |
+| Putz Facades | insulates the facade, with an idea of its own | 3.3 | [`facade_putz.py`](parties/facade_putz.py) |
+| Nord Building Supplies | sells the roof tiles to Holzer | 3.1 | [`tiles_nord.py`](parties/tiles_nord.py) |
+| Institute for Building Costs | publishes usual costs and standard texts | 3.4 | [`institute.py`](parties/institute.py) |
 
 ## Who has which documents
 
@@ -58,7 +61,7 @@ collection, and the numbers are the kinds of documents that go along the line:
 flowchart LR
     Institute["<b>Institute</b><br/>costs and standard items"] <-- "50, 80" --> Linden
     subgraph client["Project of Max"]
-        Linden["<b>Linden</b><br/>architect"] <-- "31, 51, 81, 82, 83Z" --> Max["<b>Max</b><br/>client"]
+        Linden["<b>Linden</b><br/>architect"] <-- "31, 51, 81, 82, 83Z, 89" --> Max["<b>Max</b><br/>client"]
     end
     subgraph roof["Holzer's own project"]
         Holzer["<b>Holzer</b><br/>roof"] <-- "93, 94, 96, 97" --> Nord["<b>Nord</b><br/>supplier"]
@@ -79,17 +82,35 @@ flowchart LR
   (chapter 3), the architect exchanges the planning with the client, and only the client
   exchanges tenders, bids, orders and invoices with the companies. They are his contracts, and the
   architect [only assists him](https://www.bauprofessor.de/architektenvollmacht/). To do so, the
-  architect gets a copy of each of these files. GAEB does not describe this. In the example, it
-  is an agreement between the two.
+  architect gets a copy of each of these files, and gives back the checked invoice. GAEB does not
+  describe this. In the example, it is an agreement between the two.
 - **The companies** know only their own trade. None of them sees the bids of the others.
 - **Holzer and Brise** each have a project of their own behind their bid. A file inside it never
   gets to Max: what the tiles cost, what the subcontractor charges, and how the partner
   calculates.
 
-In the code, a collection is a `WorkPackage`: one for each party and each work, such as the roof.
-Whoever creates a document uses only their own package. `output/` has the same structure, such as
-`output/brise/ventilation/`. The numbers of the files go through the whole story, so a gap in a
-folder is a file that this party does not know.
+In the code, each party has an `Office` with a folder, such as `output/brise/`. In it, there is a
+folder for each work, such as `ventilation/`. A step of the story always works like this one of
+Holzer:
+
+```python
+def confirm_order() -> None:
+    """Holzer confirms the order."""
+    order = OFFICE.last("roof", "order")
+    confirmation, _ = OFFICE.package("roof").create_order_confirmation(order)
+    OFFICE.send(confirmation, MAX, "roof", "2027-07-05", "Confirmation roof")
+```
+
+1. **Read:** the office reads the XML files in the folder of Holzer. `package` puts all of them into
+   a `WorkPackage`, and `last` returns the newest document of a kind.
+2. **Work:** the library creates the next document, and Holzer completes it.
+3. **Send:** the office writes one file to the own folder, and one to the folder of the recipient, in a
+   version that its program can read.
+
+Nothing stays in memory between two steps, and no party imports the code of another one. So all that
+a party knows about the others comes from their files, as in reality. Only the address book is
+common. The numbers of the files go through the whole story, so a gap in a folder is a file that
+this party does not know.
 
 ## The story, step by step
 
@@ -251,6 +272,7 @@ sequenceDiagram
     end
     Holzer->>Nord: 96 Purchase order
     Nord->>Holzer: 97 Its confirmation
+    Linden->>Max: 81 Repair of the rafters
     Max->>Holzer: 83 Tender for the change
     Holzer->>Max: 84 Bid for the change
     Max->>Holzer: 86 Order for the change
@@ -263,6 +285,7 @@ sequenceDiagram
     Holzer->>Max: 89 Final invoice
     Max-->>Linden: copies of all files
     Note over Linden: checks the invoice
+    Linden->>Max: 89 Checked invoice
     Max->>Holzer: 89 Checked invoice
     Linden->>Max: 51 Final costs
 ```
@@ -270,10 +293,10 @@ sequenceDiagram
 | Step | What happens | Method |
 | --- | --- | --- |
 | 94 → 96 → 97 | Holzer orders the tiles from the quotation, some more for breakage, and the supplier confirms. | `create_purchase_order`, `create_purchase_order_confirmation` |
-| 86 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: Max asks for the repair, Holzer offers a price, Max agrees. | `create_tender`, `create_bid`, `create_order` |
+| 80 → 81 → 83 → 84 → 86 | Below the old tiles, the ends of six rafters are rotten. This change order (Nachtrag) repeats the steps of the award for one new item: the architect describes the repair, Max asks for a price, Holzer offers one, Max agrees. | `create_specification`, `create_tender`, `create_bid`, `create_order` |
 | 86 → 31 | Each company measures what it has done, together with the architect (Aufmaß). It is the same kind of file as in the planning, but with the measures of the finished work. | `create_quantity_determination` |
 | 86, 31 → 89 | Only measured work is paid. The invoice takes the quantities from the measurements, and the prices from the order and the change order. From the first invoice of Holzer, Max keeps 5 % as security, as agreed in the contract. The last one contains all work, less the first payment. | `create_invoice` |
-| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max sends the checked invoice back. | – |
+| 89 → 89 | The architect checks the last invoice of Holzer and cuts two hours without a signed time sheet. Max gets the checked invoice and sends it to Holzer. | – |
 | 86, 31 → 89B | Spengler installs the gutters and bills them to Holzer. An e-invoice between companies has no place for the bill of quantities, so a supplement goes with it. Max is a private person and does not need an e-invoice. | `create_invoice_supplement` |
 | 89 → 51 | The architect adds up the invoices by the cost groups. This is what the renovation has really cost. | – |
 
@@ -326,11 +349,13 @@ The program compares the costs after every step. DIN 276 has a name for each sta
 
 | File | What it is for |
 | --- | --- |
-| `__main__.py` | tells the story in five chapters |
-| `planning.py`, `tendering.py`, `award.py`, `construction.py`, `operation.py` | one chapter each |
-| `bills.py` | the standard items, which of them the house needs, and how much |
-| `prices.py` | what the bidders ask for, and the costs behind it for the ventilation |
-| `measuring.py` | quantities by REB 23.003, and invoices for the measured work |
-| `costs.py` | the costs by DIN 276 at each stage |
-| `project.py` | the parties, how they send each other files, and what each of them has |
-| `display.py` | everything that is printed |
+| `__main__.py` | the story: which party does which step, in five chapters |
+| `check.py` | the integration test after the last step |
+| `parties/` | the code of each party, with what only this party knows, such as its prices |
+| `shared/office.py` | how a party reads its files, and how it sends files to others |
+| `shared/contacts.py` | the address book |
+| `shared/bills.py`, `shared/texts.py` | choosing items, and entering quantities, prices and texts |
+| `shared/calculating.py` | the calculation of prices, which Brise and Kern have agreed on |
+| `shared/measuring.py` | quantities by REB 23.003, and invoices for the measured work |
+| `shared/costs.py` | the costs by DIN 276 at each stage |
+| `shared/display.py` | everything that is printed |

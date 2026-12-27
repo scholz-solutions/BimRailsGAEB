@@ -1,10 +1,23 @@
-"""The items: a library of standard texts, and which of them this house needs."""
+"""The institute: publishes usual costs and standard texts."""
 
-from collections.abc import Collection, Mapping
 from typing import NamedTuple
 
 import bimrails_gaeb as gaeb
-import costs
+from shared import costs
+from shared.bills import category
+from shared.contacts import ARCHITECT, INSTITUTE
+from shared.office import Office
+from shared.texts import describe
+
+OFFICE = Office(INSTITUTE)
+
+# Usual prices of building elements: unit, lowest, average, highest.
+USUAL_PRICES = {
+    "330": ("m2", "170", "210", "270"),
+    "360": ("m2", "190", "245", "310"),
+    "390": ("m2", "19", "25", "34"),
+    "430": ("St", "700", "900", "1300"),
+}
 
 
 class Entry(NamedTuple):
@@ -334,73 +347,6 @@ LIBRARY = {
     ),
 }
 
-# What the house needs: the number in the library, and the quantity as a calculation with
-# the measures from the drawings.
-HOUSE = {
-    "01.0010": "1",
-    "01.0020": "2*(11+9)*5.9",
-    "01.0030": "2*(11+9)*5.9*8",
-    "02.0010": "2*9.8*6.3",
-    "02.0020": "2*9.8*6.3*0.055",
-    "03.0010": "2*12*6.3",
-    "03.0020": "2*8.9*5.7",
-    "03.0030": "2*8.9*5.7",
-    "03.0040": "2*9.8*6.3",
-    "03.0050": "2*9.8",
-    "04.0010": "2*9.8*6.3",
-    "04.0020": "2*9.8*6.3",
-    "04.0030": "9.8",
-    "04.0040": "2",
-    "05.0010": "2*9.8",
-    "05.0020": "2*9.8",
-    "05.0030": "4*4.9",
-    "06.0010": "13",
-    "06.0020": "12",
-    "06.0030": "1",
-    "06.0040": "12",
-    "07.0010": "36.2*4.9+8.9*3.6-26.1",
-    "07.0020": "15",
-    "07.0030": "36.2*4.9+8.9*3.6-26.1",
-    "07.0040": "12*4.1+6.3",
-    "07.0050": "36.2*0.5",
-    "07.0060": "36.2*4.9+8.9*3.6-26.1",
-    "07.0070": "36.2*4.9+8.9*3.6-26.1",
-    "08.0010": "8",
-    "08.0020": "6",
-    "08.0030": "2",
-    "08.0040": "1",
-    "08.0050": "1",
-    "09.0010": "20",
-}
-# Each trade gets a contract of its own for these titles.
-TRADES = {
-    "roof": ("01", "02", "03", "04", "05", "09"),
-    "windows": ("06",),
-    "ventilation": ("08",),
-    "facade": ("07",),
-}
-
-
-def text(content: str) -> gaeb.Text:
-    """A text without formatting."""
-    return gaeb.Text.from_str(content)
-
-
-def describe(outline: str, detail: str, question: str = "") -> gaeb.Description:
-    """The short and the long text of an item, with a gap for an answer of the bidder."""
-    short = gaeb.Text(content=(gaeb.TextNode.Text(text(outline)),))
-    long: tuple[gaeb.TextNode, ...] = (gaeb.TextNode.Text(text(detail)),)
-    if question:
-        gap = gaeb.TextComplement(
-            mark="1",
-            completed_by="Bidder",
-            empty="Yes",
-            caption=text(question),
-            body=text(""),
-        )
-        long += (gaeb.TextNode.Complement(gap),)
-    return gaeb.Description(outline=short, detail=gaeb.Text(content=long))
-
 
 def _item(number: str, entry: Entry) -> gaeb.Entry:
     lowest, average, highest = entry.prices
@@ -419,21 +365,32 @@ def _item(number: str, entry: Entry) -> gaeb.Entry:
     return gaeb.Entry.Item(item)
 
 
-def category(number: str, title: str, *entries: gaeb.Entry) -> gaeb.Entry:
-    """A title of a bill with its items."""
-    content = gaeb.Content.Items(entries)
-    return gaeb.Entry.Category(
-        gaeb.Category(number=number, title=text(title), content=content)
+def send_usual_costs() -> None:
+    """The institute sells a catalogue to architects: what a roof, an insulated wall with new
+    windows and a ventilation usually cost.
+    """
+    usual = {
+        group: {
+            "unit": unit,
+            "price_range": gaeb.PriceRange(
+                lowest=lowest, average=average, highest=highest
+            ),
+        }
+        for group, (unit, lowest, average, highest) in USUAL_PRICES.items()
+    }
+    catalogue = costs.cost_document(
+        "cost catalogue", "Usual costs of old houses", "2027-01-04", usual
     )
+    OFFICE.send(catalogue, ARCHITECT, "house", "2027-01-11", "Usual costs")
 
 
-def library(date: str) -> gaeb.Document:
-    """All standard items in one document."""
+def send_standard_items() -> None:
+    """The institute also has a library with standard texts for bills of quantities."""
     bill = gaeb.BillOfQuantities(
         id="library",
         name="Standard",
         title="Standard items for old houses",
-        date=date,
+        date="2027-04-01",
         text_completeness="AllTxt",
         breakdown=(
             gaeb.Breakdown(name="Title", kind="BoQLevel", length="2", numeric="Yes"),
@@ -447,41 +404,4 @@ def library(date: str) -> gaeb.Document:
     for number, (title, entries) in LIBRARY.items():
         items = (_item(*row) for row in entries.items())
         document = document.insert_entry(category(number, title, *items))
-    return document
-
-
-def only_titles(document: gaeb.Document, numbers: tuple[str, ...]) -> gaeb.Document:
-    """The document with these titles only."""
-    for title in gaeb.find_all(document, gaeb.Category):
-        if title.number not in numbers:
-            document = document.remove_entry(title.id)
-    return document
-
-
-def select(
-    document: gaeb.Document, name: str, title: str, numbers: Collection[str]
-) -> gaeb.Document:
-    """A new bill with some items of the library."""
-    for item in gaeb.find_all(document, gaeb.Item):
-        if item.full_number not in numbers:
-            document = document.remove_entry(item.id)
-    document = only_titles(document, tuple(number[:2] for number in numbers))
-    bill = document.bill_of_quantities.__replace__(id=name, name=name, title=title)
-    return document.__replace__(bill_of_quantities=bill)
-
-
-def with_quantities(
-    document: gaeb.Document, quantities: Mapping[str, str]
-) -> gaeb.Document:
-    """The bill with a quantity for every item."""
-    return gaeb.edit(
-        document,
-        gaeb.Item,
-        lambda it: it.__replace__(quantity=quantities[it.full_number]),
-    )
-
-
-def enter_usual_price(item: gaeb.Item) -> gaeb.Item:
-    """The item with the average price of the library."""
-    price = gaeb.Price(unit=item.price_range.average)
-    return item.__replace__(price=price, price_range=None)
+    OFFICE.send(document, ARCHITECT, "house", "2027-04-01", "Standard items")
