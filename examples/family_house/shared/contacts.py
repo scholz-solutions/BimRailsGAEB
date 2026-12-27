@@ -1,4 +1,4 @@
-"""The address book: who takes part, and which version their program reads and writes."""
+"""The address book: who takes part, and which GAEB version their program uses."""
 
 from dataclasses import dataclass
 
@@ -7,7 +7,7 @@ import bimrails_gaeb as gaeb
 
 @dataclass(frozen=True)
 class Party:
-    """Somebody who writes and reads files, with their own program."""
+    """Somebody who sends and receives files."""
 
     short: str
     version: str
@@ -24,7 +24,7 @@ class Party:
         return gaeb.ContractParty(address=self.address, award_number=award or None)
 
     def as_issuer(self) -> gaeb.NamedAddress:
-        """The party in an invoice or an order of articles."""
+        """The party that sends an invoice, with its tax number."""
         return gaeb.NamedAddress(
             address=self.address, tax_number=self.tax_number or None
         )
@@ -41,7 +41,7 @@ def _party(
 
 INSTITUTE = _party("Institute", "3.4", "Institute for Building Costs", "Zahlenweg 7")
 MAX = _party("Max", "3.4", "Max Mustermann", "Musterweg 5")
-ARCHITECT = _party("Linden", "3.4", "Linden Architects", "Lindenallee 12")
+LINDEN = _party("Linden", "3.4", "Linden Architects", "Lindenallee 12")
 HOLZER = _party(
     "Holzer", "3.3-2021", "Holzer Carpentry GmbH", "Sägewerkstr. 3", "99/111/00001"
 )
@@ -55,7 +55,7 @@ BRISE = _party(
     "Brise", "3.3-2021", "Brise Ventilation GmbH", "Windgasse 9", "99/111/00003"
 )
 KERN = _party("Kern", "3.2", "Kern Core Drilling GmbH", "Bohrweg 6")
-# Brise leads the consortium with Kern.
+# Brise and Kern together. The files are in the folder of Brise, who leads it.
 CONSORTIUM = _party(
     "Brise", "3.3-2021", "Consortium Brise and Kern", "Windgasse 9", "99/111/00006"
 )

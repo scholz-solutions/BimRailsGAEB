@@ -445,7 +445,7 @@ pub struct MasterAgreement {
     /// Minimum value of an order. Smaller orders are charged `minimum_markup`.
     #[gaeb(path = "MinContrVal", format = "decimal 13 2")]
     pub minimum_value: Option<String>,
-    /// Markup for very small orders, in percent.
+    /// Surcharge for very small orders (Kleinstauftragszuschlag), as an amount.
     #[gaeb(path = "MinContrAwd", format = "decimal 5 2")]
     pub minimum_markup: Option<String>,
     /// Maximum value of an order.

@@ -1,6 +1,7 @@
-"""What everybody does with a bill of quantities: choose, count, enter prices, sign."""
+"""What every party does with a bill of quantities, such as entering its prices."""
 
 from collections.abc import Collection, Mapping
+from typing import Any
 
 import bimrails_gaeb as gaeb
 from shared.contacts import Party
@@ -8,31 +9,9 @@ from shared.costs import VAT
 from shared.texts import text
 
 
-def category(number: str, title: str, *entries: gaeb.Entry) -> gaeb.Entry:
-    """A title of a bill with its items."""
-    content = gaeb.Content.Items(entries)
-    return gaeb.Entry.Category(
-        gaeb.Category(number=number, title=text(title), content=content)
-    )
-
-
-def only_titles(document: gaeb.Document, numbers: Collection[str]) -> gaeb.Document:
-    """The document with these titles only."""
-    for title in gaeb.find_all(document, gaeb.Category):
-        if title.number not in numbers:
-            document = document.remove_entry(title.id)
-    return document
-
-
-def with_quantities(
-    document: gaeb.Document, quantities: Mapping[str, str]
-) -> gaeb.Document:
-    """The bill with a quantity for every item."""
-    return gaeb.edit(
-        document,
-        gaeb.Item,
-        lambda it: it.__replace__(quantity=quantities[it.full_number]),
-    )
+def change(document: gaeb.Document, part: type, **values: Any) -> gaeb.Document:
+    """Gives the same values to every part of one class, e.g. to every `gaeb.Item`."""
+    return gaeb.edit(document, part, lambda it: it.__replace__(**values))
 
 
 def find_item(document: gaeb.Document, number: str) -> gaeb.Item:
@@ -42,25 +21,57 @@ def find_item(document: gaeb.Document, number: str) -> gaeb.Item:
     )
 
 
-def fill_in(document: gaeb.Document, answers: Mapping[str, str]) -> gaeb.Document:
-    """The bidder enters the unit prices."""
-
-    def price(item: gaeb.Item) -> gaeb.Item:
-        answer = answers.get(item.full_number)
-        return item.__replace__(price=gaeb.Price(unit=answer)) if answer else item
-
-    return gaeb.edit(document, gaeb.Item, price)
+def only_items(document: gaeb.Document, numbers: Collection[str]) -> gaeb.Document:
+    """Removes all other items."""
+    for item in gaeb.find_all(document, gaeb.Item):
+        if item.full_number not in numbers:
+            document = document.remove_entry(item.id)
+    return document
 
 
-def sign(
-    bid: gaeb.Document, bidder: Party, product: str = "", discount: str | None = None
+def only_titles(document: gaeb.Document, numbers: Collection[str]) -> gaeb.Document:
+    """Removes all other titles. A title is a `gaeb.Category`, such as 06 for the windows."""
+    for title in gaeb.find_all(document, gaeb.Category):
+        if title.number not in numbers:
+            document = document.remove_entry(title.id)
+    return document
+
+
+def new_title(number: str, name: str, *entries: gaeb.Entry) -> gaeb.Entry:
+    """A title with its items."""
+    content = gaeb.Content.Items(entries)
+    return gaeb.Entry.Category(
+        gaeb.Category(number=number, title=text(name), content=content)
+    )
+
+
+def enter_quantities(
+    document: gaeb.Document, quantities: Mapping[str, str]
 ) -> gaeb.Document:
-    """The bidder names the product and itself, and adds the VAT and a discount."""
+    """Enters the quantity of every item."""
+    return gaeb.edit(
+        document,
+        gaeb.Item,
+        lambda it: it.__replace__(quantity=quantities[it.full_number]),
+    )
 
-    def name(gap: gaeb.TextComplement) -> gaeb.TextComplement:
-        return gap.__replace__(body=text(product), empty=None)
 
-    bid = gaeb.edit(bid, gaeb.TextComplement, name)
+def complete_bid(
+    draft: gaeb.Document,
+    bidder: Party,
+    prices: Mapping[str, str],
+    *,
+    product: str = "",
+    discount: str | None = None,
+) -> gaeb.Document:
+    """Enters what the draft of a bid leaves open: prices, product, VAT and bidder."""
+
+    bid = gaeb.edit(
+        draft,
+        gaeb.Item,
+        lambda it: it.__replace__(price=gaeb.Price(unit=prices[it.full_number])),
+    )
+    bid = change(bid, gaeb.TextComplement, body=text(product), empty=None)
     bill = bid.bill_of_quantities
     totals = bill.totals.__replace__(vat_percent=VAT, discount_percent=discount)
     return bid.__replace__(

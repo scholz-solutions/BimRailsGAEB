@@ -1,20 +1,22 @@
-"""Span, a joiner with an old program: bids for the windows, but does not win."""
+"""Span, a joiner: bids for the windows, but does not get the order."""
 
-from shared.bills import fill_in, sign
+from shared.bills import complete_bid
 from shared.contacts import MAX, SPAN
-from shared.office import Office
+from shared.folders import Folder
 
-OFFICE = Office(SPAN)
+WINDOWS = Folder(SPAN, "windows")
 
 
 def bid() -> None:
-    """Span enters its prices too. Its old program writes version 3.1, and a wrong amount."""
-    offer, _ = OFFICE.package("windows").create_bid(OFFICE.last("windows", "tender"))
-    offer = sign(fill_in(offer, PRICES), SPAN, "Span Wood, Uw 0.92")
-    OFFICE.send(
+    """Span bids too. Its old program writes version 3.1, and multiplies wrong: 12 windows for
+    805 € are 9,660 €, not 9,060 €.
+    """
+    tender = WINDOWS.last("tender")
+    draft, _ = WINDOWS.package().create_bid(tender)
+    offer = complete_bid(draft, SPAN, PRICES, product="Span Wood, Uw 0.92")
+    WINDOWS.send(
         offer,
         MAX,
-        "windows",
         "2027-06-14",
         "Bid windows Span",
         damage=lambda xml: xml.replace(b"9660.00", b"9060.00"),

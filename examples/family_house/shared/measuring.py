@@ -1,110 +1,53 @@
-"""Quantities by the rules of REB 23.003, and the invoices that follow from them."""
+"""Formulas for a quantity determination (31), by the German rules REB 23.003."""
 
 from collections.abc import Mapping, Sequence
-from decimal import Decimal
 
 import bimrails_gaeb as gaeb
+from shared.bills import change, only_items
 from shared.contacts import Party
-from shared.costs import VAT
 
 
-def calculation(expression: str, address: str) -> gaeb.QuantityDeterminationLine:
-    """A row with a free expression, which has the number 91.
+def row(number: int, formula: str, remark: str = "") -> gaeb.QuantityDetermination:
+    """The quantity of an item, as a formula with an optional remark.
 
-    Other rows can use its result by the address.
+    Row 3 has the address `0003A0`. Other formulas can use it instead of the result of row 3.
+    A remark `#Bild name.png` refers to a photo.
     """
-    row = f"{'':29}91{expression + '=':<38}{address:<11}"
-    return gaeb.QuantityDeterminationLine(takeoff=row)
+    # REB prescribes rows of 80 columns. A remark has a * in column 13. A free formula has
+    # the number 91 in columns 30 and 31, and the address starts in column 70.
+    takeoffs = [f"{'':12}*{remark:<67}"] if remark else []
+    takeoffs.append(f"{'':29}91{formula + '=':<38}{f'{number:04}A0':<11}")
+    lines = tuple(gaeb.QuantityDeterminationLine(takeoff=it) for it in takeoffs)
+    return gaeb.QuantityDetermination(lines=lines)
 
 
-def remark(text: str) -> gaeb.QuantityDeterminationLine:
-    """A row with a text."""
-    return gaeb.QuantityDeterminationLine(takeoff=f"{'':12}*{text:<67}")
-
-
-def measure(
-    package: gaeb.WorkPackage,
-    source: gaeb.Document,
-    rows: Mapping[str, tuple[gaeb.QuantityDeterminationLine, ...]],
+def enter_measurements(
+    draft: gaeb.Document,
+    rows: Mapping[str, gaeb.QuantityDetermination],
     creator: Party,
-    period: tuple[str, str] | None = None,
-    photos: tuple[gaeb.Attachment, ...] = (),
+    period: tuple[str, str] | tuple[None, None] = (None, None),
+    photos: Sequence[gaeb.Attachment] = (),
 ) -> gaeb.Document:
-    """A quantity determination with the items of the source that have rows.
+    """Enters the row of each item, who wrote them, and when the work was done.
 
-    The source is the specification when the quantities are planned, and the order when
-    they are measured. The work was done in the period of the order, unless another one is
-    given. A row names a photo with `#Bild`.
+    Items without a row are removed.
     """
-    document, _ = package.create_quantity_determination(source, version="3.3-2023")
-    for item in gaeb.find_all(document, gaeb.Item):
-        if item.full_number not in rows:
-            document = document.remove_entry(item.id)
-
-    def enter(item: gaeb.Item) -> gaeb.Item:
-        determination = gaeb.QuantityDetermination(lines=rows[item.full_number])
-        return item.__replace__(quantity_determination=determination)
-
-    document = gaeb.edit(document, gaeb.Item, enter)
-    award = source.award or gaeb.AwardInfo()
-    start, end = period or (award.construction_start, award.construction_end)
+    start, end = period
     info = gaeb.QuantityDeterminationInfo(
         method="REB23003-2009",
-        project=source.project.name if source.project else None,
+        project=draft.project.name if draft.project else None,
         service_start=start,
         service_end=end,
         creator=creator.address,
     )
-    bill = document.bill_of_quantities.__replace__(
-        quantity_determination=info, attachments=photos
+    document = gaeb.edit(
+        only_items(draft, rows),
+        gaeb.Item,
+        lambda it: it.__replace__(quantity_determination=rows[it.full_number]),
     )
-    return document.__replace__(bill_of_quantities=bill)
-
-
-def with_shares(
-    document: gaeb.Document, kind: str, *deductions: gaeb.InvoiceShare
-) -> gaeb.Document:
-    """Fills in how the invoice comes to its total, less the deductions."""
-    bill = document.bill_of_quantities
-    totals = bill.totals.__replace__(vat_percent=VAT)
-    document = document.__replace__(bill_of_quantities=bill.__replace__(totals=totals))
-    totals = document.bill_of_quantities.totals
-    shares = (
-        gaeb.InvoiceShare(
-            kind="basic amount", name="Work done", amount=str(totals.total_net)
-        ),
-        gaeb.InvoiceShare(
-            kind="VAT", name=f"VAT {VAT} %", amount=str(totals.vat_amount)
-        ),
-        *deductions,
+    return change(
+        document,
+        gaeb.BillOfQuantities,
+        quantity_determination=info,
+        attachments=photos,
     )
-    deducted = sum(Decimal(it.amount) for it in deductions)
-    invoice = (document.invoice or gaeb.Invoice()).__replace__(
-        kind=kind,
-        settlement="accumulated",
-        shares=shares,
-        total_gross=str(totals.total_gross - deducted),
-    )
-    return document.__replace__(invoice=invoice)
-
-
-def with_details(
-    document: gaeb.Document,
-    issuer: Party,
-    measured: Sequence[gaeb.Document],
-    number: str,
-    date: str,
-    sequence_number: str = "1",
-) -> gaeb.Document:
-    """Fills in who bills whom, and when the measured work was done."""
-    periods = [it.bill_of_quantities.quantity_determination for it in measured]
-    invoice = document.invoice.__replace__(
-        number=number,
-        date=date,
-        sequence_number=sequence_number,
-        service_start=min(it.service_start for it in periods),
-        service_end=max(it.service_end for it in periods),
-        issuer=issuer.as_issuer(),
-        recipient=gaeb.NamedAddress(address=document.client.address),
-    )
-    return document.__replace__(invoice=invoice)
