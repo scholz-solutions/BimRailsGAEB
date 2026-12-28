@@ -1,2 +1,2 @@
-prek==0.6.1
-rust-just==1.59.0
+prek==0.6.2
+rust-just==1.60.0
